@@ -1,6 +1,6 @@
 {
   "suite": "GATE 4: Multi-Tenant Data Isolation, Timed DR Restore & Rollback Raw Evidence",
-  "timestamp_utc": "2026-11-21T22:12:09.399341+00:00",
+  "timestamp_utc": "2026-11-21T22:31:58.730114+00:00",
   "cross_site_negative_penetration_tests": [
     {
       "vector": "BNF token requests RNF cameras (/api/v1/sites/{RNF}/cameras)",

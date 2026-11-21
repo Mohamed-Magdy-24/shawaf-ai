@@ -204,8 +204,10 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 		targetState = domain.StateResolved
 	case "DISMISS":
 		targetState = domain.StateDismissed
+	case "ESCALATE":
+		targetState = domain.StateAcknowledged
 	default:
-		http.Error(w, `{"error":"invalid action; expected acknowledge, resolve, or dismiss"}`, http.StatusBadRequest)
+		http.Error(w, `{"error":"invalid action; expected acknowledge, resolve, dismiss, or escalate"}`, http.StatusBadRequest)
 		return
 	}
 

@@ -1,6 +1,6 @@
 {
   "gate": "GATE 4: Multi-Tenant Data Isolation, Disaster Recovery & Compliance",
-  "generated_at_utc": "2026-11-21T22:12:09.399711+00:00",
+  "generated_at_utc": "2026-11-21T22:31:58.731406+00:00",
   "raw_data_file": "VERIFICATION_EVIDENCE/gate4_raw_data_control.json",
   "regulatory_governance": "Egyptian Personal Data Protection Law (Law 151/2020) & Enterprise Multi-Site Isolation",
   "rls_tenant_isolation": {

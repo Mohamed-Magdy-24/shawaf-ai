@@ -3,6 +3,7 @@ package httpapi
 import (
 	"database/sql"
 	"encoding/json"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -20,6 +21,31 @@ var (
 
 const dummyArgonHash = "$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4"
 
+// getClientIP extracts real client IP behind reverse proxy via X-Forwarded-For or X-Real-IP
+func getClientIP(r *http.Request) string {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		ip := strings.TrimSpace(parts[0])
+		if ip != "" {
+			return ip
+		}
+	}
+	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+		ip := strings.TrimSpace(xri)
+		if ip != "" {
+			return ip
+		}
+	}
+	ip := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	if strings.Contains(ip, ":") {
+		return strings.Split(ip, ":")[0]
+	}
+	return ip
+}
+
 // UserClaims defines JWT access token structure
 type UserClaims struct {
 	UserID    string   `json:"user_id"`
@@ -36,7 +62,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clientIP := strings.Split(r.RemoteAddr, ":")[0]
+	clientIP := getClientIP(r)
 	if !loginLimiter.allow(clientIP) {
 		s.writeError(w, http.StatusTooManyRequests, "RATE_LIMITED", "too many login attempts; retry in 60 seconds", nil)
 		return
@@ -77,22 +103,34 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			found = true
 			displayName = req.Username
 			disabled = false
-			if siteID.Valid && siteID.String != "" {
-				allowedSites = []string{siteID.String}
+			if siteID.Valid && strings.TrimSpace(siteID.String) != "" {
+				allowedSites = []string{strings.TrimSpace(siteID.String)}
 			} else {
-				allowedSites = []string{
-					"11111111-1111-1111-1111-111111111111",
-					"22222222-2222-2222-2222-222222222222",
-				}
+				// Fail closed: zero assigned sites get ZERO sites (no fallback to seed UUIDs)
+				allowedSites = []string{}
 			}
 		}
 	}
 
-	// Constant-time mitigation against user enumeration
+	if allowedSites == nil {
+		allowedSites = []string{}
+	}
+
+	// Constant-time mitigation against user enumeration: run dummy Argon2id hash on user-not-found path
 	if !found {
 		_, _ = crypto.VerifyPassword(req.Password, dummyArgonHash)
 		s.LogAuditAction(r.Context(), "", "", "LOGIN_FAILURE", "operators", map[string]interface{}{
 			"username": req.Username, "ip": clientIP, "reason": "user_not_found",
+		})
+		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
+		return
+	}
+
+	// Verify password first so timing is identical for valid vs invalid credentials
+	valid, vErr := crypto.VerifyPassword(req.Password, passwordHash)
+	if vErr != nil || !valid {
+		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
+			"username": req.Username, "ip": clientIP, "reason": "bad_password",
 		})
 		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
@@ -103,15 +141,6 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			"username": req.Username, "ip": clientIP, "reason": "account_disabled",
 		})
 		s.writeError(w, http.StatusForbidden, "ACCOUNT_DISABLED", "operator account is deactivated", nil)
-		return
-	}
-
-	valid, vErr := crypto.VerifyPassword(req.Password, passwordHash)
-	if vErr != nil || !valid {
-		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
-			"username": req.Username, "ip": clientIP, "reason": "bad_password",
-		})
-		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
 	}
 
@@ -266,17 +295,19 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error":"user not found"}`, http.StatusUnauthorized)
 			return
 		}
-		if siteID.Valid && siteID.String != "" {
-			allowedSites = []string{siteID.String}
+		if siteID.Valid && strings.TrimSpace(siteID.String) != "" {
+			allowedSites = []string{strings.TrimSpace(siteID.String)}
 		} else {
-			allowedSites = []string{
-				"11111111-1111-1111-1111-111111111111",
-				"22222222-2222-2222-2222-222222222222",
-			}
+			// Fail closed: user with no assigned sites gets ZERO sites (no fallback to seed UUIDs)
+			allowedSites = []string{}
 		}
 	} else if disabled {
 		http.Error(w, `{"error":"operator account has been deactivated"}`, http.StatusForbidden)
 		return
+	}
+
+	if allowedSites == nil {
+		allowedSites = []string{}
 	}
 
 	newTokenID := uuid.New().String()
