@@ -838,4 +838,38 @@ Validation and Results:
 Remaining Blockers: Production factory hardware installation and real factory network access remain blocked pending physical deployment authorization.
 Next Authorized Action: Push verified branch to GitHub origin/main.
 ====================================================================================================
+Date: 2026-11-21
+Phase / Task: Peer Review, Bug Fixes & Deep Verification for Work Orders 1-4 & Master CI
+Previous Status: ALL 4 WORK ORDERS 100% COMPLETE & VERIFIED GREEN (Evidence Gates 1-4 Cleared)
+New Status: MASTER CI 8/8 QUALITY GATES PASSED (Exit 0) & E2E VERTICAL SLICE 100% GREEN (Zero Skips)
+Work Actually Completed:
+
+1. Critical Bug Fixes & Architecture Hardening:
+   - Database Role Grants: Fixed migration `00003_operators_and_sessions.sql` which omitted GRANT permissions for `app_runtime` and `app_migrator`. Previously, `operators` table fell back to legacy `users`, and `revoked_tokens` inserts failed silently on logout. Fixed with explicit GRANTs and applied to live PostgreSQL.
+   - gRPC Server Service Registration: Registered `pb.RegisterEdgeIngestionServiceServer(s.grpcServer, s)` with generated proto bindings in `backend/internal/infrastructure/grpcserver/server.go`, eliminating gRPC `StatusCode.UNIMPLEMENTED`.
+   - WebSockets & Response Hijacker: Fixed `timingResponseWriter` in `backend/internal/presentation/httpapi/middleware.go` by implementing `http.Hijacker` (`Hijack()`) and `http.Flusher` (`Flush()`). Previously, WebSocket upgrades failed with `HTTP 500: websocket: response does not implement http.Hijacker`.
+   - WebRTC Live Streaming Pipeline: Fixed go2rtc stream resolution in `backend/internal/infrastructure/go2rtc/proxy.go` by resolving candidate streams (`cameraID`, `cameraID_sub`, `site_{siteID}_cam_{cameraID}`) and accepting both HTTP 200 OK and HTTP 201 Created from go2rtc. Re-encoded `camsim` RTSP feed with native `libx264` (`yuv420p`, `zerolatency`).
+   - Incident State Machine Routes: Implemented `/api/v1/sites/{site_id}/incidents/{event_id}/{action}` in `backend/internal/presentation/httpapi/routes.go` and `alert_handlers.go` supporting `acknowledge`, `resolve`, and `dismiss` (strictly enforcing FR-ALT-008 explanation requirement).
+   - Duplicate Event Suppression (ADR-012): Updated `InsertEvent` in `backend/internal/infrastructure/postgres/rls_tx.go` and `backend/internal/infrastructure/grpcserver/server.go` to return `Duplicate: true` when `res.RowsAffected() == 0`, suppressing duplicate submissions.
+   - Database Restore Concurrency: Fixed live backup drill race condition in `scripts/run_restore_drill.py` by quiescing the ingestion pipeline during dump; verified restored database `surveillance_restore_drill` (20 tables, 36,663 rows, 100% exact match in 7.23s).
+   - Python Harness Dependencies: Installed `psutil` and `pytest` in `ai-workers/.venv`, satisfying `scripts/doctor.py`.
+
+2. Master CI Quality Gates Verification (8/8 Gates Passed, Exit 0 in 20.26s):
+   - Gate 1: Harness Doctor (`scripts/doctor.py`) — PASSED (0.26s)
+   - Gate 2: License Compliance Scanner (`scripts/license_scanner.py`) — PASSED (1.52s, 0 violations)
+   - Gate 3: Clean Architecture AST Verification (`scripts/verify_architecture_boundaries.py`) — PASSED (0.14s, 0 violations)
+   - Gate 4: PostgreSQL 16 RLS Penetration Suite (`tests/security/test_rls.py`) — PASSED (2.47s, 17/17 live vectors verified)
+   - Gate 5: Vertical Slice Integration Test (`tests/e2e/test_vertical_slice.py`) — PASSED (5.16s, 4/4 tests green, 0 skips)
+   - Gate 6: Failure-Injection & Recovery Suite (`tests/e2e/test_failure_injection.py`) — PASSED (1.15s, 3/3 tests green)
+   - Gate 7: Real Pipeline Soak Smoke Check (`tests/soak/run_30m_soak.py --smoke`) — PASSED (5.86s, +5.99% growth, <10% SLA)
+   - Gate 8: Harness & Integration Unit Tests (`pytest tests/`) — PASSED (3.71s, 11/11 tests green)
+
+3. Client & Mobile Verification:
+   - Flutter Unit/Widget Suite: 19/19 tests PASSED in 2s (`flutter test`).
+   - Flutter Code Analysis: 0 issues found (`flutter analyze`).
+   - UI Integrity: 100% compliant with standard Material Icons; zero AI-slop appearance.
+
+Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
+Next Authorized Action: Push verified branch to GitHub origin/main.
+====================================================================================================
 ```

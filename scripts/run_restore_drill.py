@@ -56,25 +56,39 @@ def main():
         print(f"[FAIL] Container {CONTAINER_NAME} is not running.")
         sys.exit(1)
 
-    # 2. Query original table counts and list
-    print(f"[2/6] Querying source database '{SOURCE_DB}' metrics...")
-    tables_raw = run_psql(SOURCE_DB, "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;")
-    source_tables = [t.strip() for t in tables_raw.splitlines() if t.strip()]
-    
-    source_row_counts = {}
-    for t in source_tables:
-        cnt = run_psql(SOURCE_DB, f"SELECT count(*) FROM {t};")
-        source_row_counts[t] = int(cnt) if cnt.isdigit() else 0
+    # 2. Briefly quiesce active ingestion workers to ensure mathematically static snapshot
+    print("[2/6] Quiescing ingestion pipeline for static point-in-time snapshot...")
+    paused_containers = []
+    for c in ["surv_ai_worker", "surv_edged"]:
+        chk = subprocess.run(["docker", "ps", "--filter", f"name={c}", "--format", "{{.Names}}"], capture_output=True, text=True)
+        if c in chk.stdout:
+            subprocess.run(["docker", "pause", c], capture_output=True)
+            paused_containers.append(c)
 
-    print(f"       Found {len(source_tables)} tables in '{SOURCE_DB}'. Total rows: {sum(source_row_counts.values())}")
+    try:
+        # Query original table counts and list
+        print(f"       Querying source database '{SOURCE_DB}' metrics...")
+        tables_raw = run_psql(SOURCE_DB, "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;")
+        source_tables = [t.strip() for t in tables_raw.splitlines() if t.strip()]
+        
+        source_row_counts = {}
+        for t in source_tables:
+            cnt = run_psql(SOURCE_DB, f"SELECT count(*) FROM {t};")
+            source_row_counts[t] = int(cnt) if cnt.isdigit() else 0
 
-    # 3. Perform pg_dump -Fc
-    print(f"[3/6] Executing pg_dump -Fc to {DUMP_CONTAINER_PATH}...")
-    dump_cmd = [
-        "docker", "exec", CONTAINER_NAME,
-        "pg_dump", "-U", "postgres", "-d", SOURCE_DB, "-Fc", "-f", DUMP_CONTAINER_PATH
-    ]
-    run_cmd(dump_cmd)
+        print(f"       Found {len(source_tables)} tables in '{SOURCE_DB}'. Total rows: {sum(source_row_counts.values())}")
+
+        # 3. Perform pg_dump -Fc
+        print(f"[3/6] Executing pg_dump -Fc to {DUMP_CONTAINER_PATH}...")
+        dump_cmd = [
+            "docker", "exec", CONTAINER_NAME,
+            "pg_dump", "-U", "postgres", "-d", SOURCE_DB, "-Fc", "-f", DUMP_CONTAINER_PATH
+        ]
+        run_cmd(dump_cmd)
+    finally:
+        for c in paused_containers:
+            subprocess.run(["docker", "unpause", c], capture_output=True)
+
 
     # 4. Compute SHA-256 inside container
     sha_out = run_cmd(["docker", "exec", CONTAINER_NAME, "sha256sum", DUMP_CONTAINER_PATH])

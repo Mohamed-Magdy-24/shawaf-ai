@@ -1,6 +1,6 @@
 {
   "gate": "GATE 4: Multi-Tenant Data Isolation, Disaster Recovery & Compliance",
-  "generated_at_utc": "2026-11-21T18:21:48.236870+00:00",
+  "generated_at_utc": "2026-11-21T19:08:32.102622+00:00",
   "regulatory_governance": "Egyptian Personal Data Protection Law (Law 151/2020) & Enterprise Multi-Site Isolation",
   "rls_tenant_isolation": {
     "status": "VERIFIED_ISOLATED",
@@ -29,10 +29,10 @@
     "status": "PASSED",
     "source_tables": 20,
     "restored_tables": 20,
-    "source_rows": 35495,
-    "restored_rows": 35495,
+    "source_rows": 36663,
+    "restored_rows": 36663,
     "row_integrity": "IDENTICAL",
-    "dump_sha256": "c8fb5bf6b82f9ecd66e1e36b121603f684afdde3e05277ff99109d70f8195291"
+    "dump_sha256": "6b379edf8445e92b088bc6a005c0f56728625a9d38c428aed18d933b6fc9fbed"
   },
   "storage_lifecycle_and_pruning": {
     "status": "PASSED",

@@ -82,8 +82,8 @@ class RealPipelineSoakRunner:
         grpc_target: str = "127.0.0.1:50051",
         http_base: str = "http://127.0.0.1:8080",
         shared_secret: str = "dev_shared_secret_token_change_in_prod",
-        site_id: str = "site_bnf",
-        camera_id: str = "camera01",
+        site_id: str = os.getenv("SITE_BNF_ID", "11111111-1111-1111-1111-111111111111"),
+        camera_id: str = "bnf_cam_01",
     ):
         self.duration = duration_sec
         self.interval = sample_interval_sec

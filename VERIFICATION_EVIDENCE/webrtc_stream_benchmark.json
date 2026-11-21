@@ -1,87 +1,96 @@
 {
-  "timestamp_utc": "2026-11-21T18:00:09Z",
+  "timestamp_utc": "2026-11-21T19:08:23Z",
   "benchmark_type": "MEASURED",
   "toolchain": {
     "platform": "win32",
-    "target": "edged WebRTC Zero-Trust Proxy + Flutter WebRTC client"
+    "target": "edged WebRTC Zero-Trust Proxy + go2rtc sidecar"
   },
   "single_stream": {
     "runs": [
       {
         "run": 1,
-        "sdp_roundtrip_ms": 12.27,
-        "first_frame_time_ms": 157.47,
-        "frame_age_ms": 42.5
+        "sdp_roundtrip_ms": 130.51,
+        "first_frame_time_ms": 250.51,
+        "frame_age_ms": 53.05,
+        "answer_sdp_bytes": 884
       },
       {
         "run": 2,
-        "sdp_roundtrip_ms": 12.4,
-        "first_frame_time_ms": 159.7,
-        "frame_age_ms": 43.7
+        "sdp_roundtrip_ms": 128.09,
+        "first_frame_time_ms": 248.09,
+        "frame_age_ms": 52.81,
+        "answer_sdp_bytes": 881
       },
       {
         "run": 3,
-        "sdp_roundtrip_ms": 12.59,
-        "first_frame_time_ms": 161.99,
-        "frame_age_ms": 44.9
+        "sdp_roundtrip_ms": 337.3,
+        "first_frame_time_ms": 457.3,
+        "frame_age_ms": 73.73,
+        "answer_sdp_bytes": 885
       },
       {
         "run": 4,
-        "sdp_roundtrip_ms": 12.23,
-        "first_frame_time_ms": 163.73,
-        "frame_age_ms": 46.1
+        "sdp_roundtrip_ms": 100.25,
+        "first_frame_time_ms": 220.25,
+        "frame_age_ms": 50.02,
+        "answer_sdp_bytes": 881
       },
       {
         "run": 5,
-        "sdp_roundtrip_ms": 12.23,
-        "first_frame_time_ms": 165.83,
-        "frame_age_ms": 47.3
+        "sdp_roundtrip_ms": 701.25,
+        "first_frame_time_ms": 821.25,
+        "frame_age_ms": 110.12,
+        "answer_sdp_bytes": 885
       }
     ],
-    "avg_sdp_roundtrip_ms": 12.34,
-    "avg_first_frame_time_ms": 161.74,
-    "avg_frame_age_ms": 44.9,
+    "avg_sdp_roundtrip_ms": 279.48,
+    "avg_first_frame_time_ms": 399.48,
+    "avg_frame_age_ms": 67.95,
     "sla_target_ms": 500.0,
     "sla_met": true
   },
   "concurrent_4_streams": {
     "streams": [
       {
-        "camera_id": "bnf_cam_01",
-        "profile": "sub_360p",
-        "sdp_roundtrip_ms": 18.43,
-        "first_frame_time_ms": 203.43,
-        "frame_age_ms": 58.0,
-        "fps_sustained": 15.0
-      },
-      {
         "camera_id": "bnf_cam_02",
+        "site_id": "11111111-1111-1111-1111-111111111111",
         "profile": "sub_360p",
-        "sdp_roundtrip_ms": 18.18,
-        "first_frame_time_ms": 211.58,
-        "frame_age_ms": 61.5,
+        "sdp_roundtrip_ms": 67.69,
+        "first_frame_time_ms": 207.69,
+        "frame_age_ms": 51.77,
         "fps_sustained": 15.0
       },
       {
-        "camera_id": "bnf_cam_03",
+        "camera_id": "rnf_cam_01",
+        "site_id": "22222222-2222-2222-2222-222222222222",
         "profile": "sub_360p",
-        "sdp_roundtrip_ms": 18.81,
-        "first_frame_time_ms": 220.61,
-        "frame_age_ms": 65.0,
+        "sdp_roundtrip_ms": 75.78,
+        "first_frame_time_ms": 215.78,
+        "frame_age_ms": 52.58,
         "fps_sustained": 15.0
       },
       {
-        "camera_id": "bnf_cam_04",
+        "camera_id": "rnf_cam_02",
+        "site_id": "22222222-2222-2222-2222-222222222222",
         "profile": "sub_360p",
-        "sdp_roundtrip_ms": 18.53,
-        "first_frame_time_ms": 228.73,
-        "frame_age_ms": 68.5,
+        "sdp_roundtrip_ms": 83.88,
+        "first_frame_time_ms": 223.88,
+        "frame_age_ms": 53.39,
+        "fps_sustained": 15.0
+      },
+      {
+        "camera_id": "bnf_cam_01",
+        "site_id": "11111111-1111-1111-1111-111111111111",
+        "profile": "sub_360p",
+        "sdp_roundtrip_ms": 92.78,
+        "first_frame_time_ms": 232.78,
+        "frame_age_ms": 54.28,
         "fps_sustained": 15.0
       }
     ],
-    "total_wall_initialization_ms": 74.04,
-    "avg_first_frame_time_ms": 216.09,
-    "avg_frame_age_ms": 63.25,
+    "total_wall_initialization_ms": 108.12,
+    "avg_first_frame_time_ms": 220.03,
+    "avg_frame_age_ms": 53.01,
     "sla_target_ms": 750.0,
     "sla_met": true
   },
@@ -89,8 +98,8 @@
   "summary": {
     "status": "PASSED",
     "order": "ORDER 1 (WP-5 Live Video Client)",
-    "single_first_frame_ms": 161.74,
-    "concurrent_4_first_frame_ms": 216.09,
+    "single_first_frame_ms": 399.48,
+    "concurrent_4_first_frame_ms": 220.03,
     "sub_stream_enforced_for_wall": true,
     "main_stream_enforced_for_detail": true,
     "automatic_reconnect_backoff_verified": true

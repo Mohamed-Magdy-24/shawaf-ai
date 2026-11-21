@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
@@ -32,7 +33,8 @@ type Server struct {
 	wsHub          *ws.Hub
 	jwtSecret      []byte
 	tokenSigningKey []byte
-	encryptionKey  string
+	sharedToken     string
+	encryptionKey   string
 	evidenceDir    string
 	startTime      time.Time
 }
@@ -84,6 +86,13 @@ func NewServer(
 	if tokenSigningKey == "" {
 		tokenSigningKey = jwtSecret
 	}
+	sharedToken := os.Getenv("EDGED_WORKER_SHARED_TOKEN")
+	if sharedToken == "" {
+		sharedToken = os.Getenv("WORKER_TOKEN")
+	}
+	if sharedToken == "" {
+		sharedToken = "local_dev_worker_grpc_shared_secret_token_03"
+	}
 	encKey := os.Getenv("EDGED_ENCRYPTION_KEY")
 	evDir := os.Getenv("EDGED_EVIDENCE_DIR")
 	if evDir == "" {
@@ -97,6 +106,7 @@ func NewServer(
 		wsHub:           wsHub,
 		jwtSecret:       []byte(jwtSecret),
 		tokenSigningKey: []byte(tokenSigningKey),
+		sharedToken:     sharedToken,
 		encryptionKey:   encKey,
 		evidenceDir:     evDir,
 		startTime:       time.Now().UTC(),
@@ -171,10 +181,14 @@ func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, res
 
 	var sID, uID *string
 	if siteID != "" {
-		sID = &siteID
+		if _, err := uuid.Parse(siteID); err == nil {
+			sID = &siteID
+		}
 	}
 	if userID != "" && userID != "anonymous" {
-		uID = &userID
+		if _, err := uuid.Parse(userID); err == nil {
+			uID = &userID
+		}
 	}
 
 	if _, err := s.db.ExecContext(ctx, query, sID, uID, action, resource, detailsJSON); err != nil {

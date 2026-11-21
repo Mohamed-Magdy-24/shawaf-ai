@@ -1,6 +1,6 @@
 {
   "gate": "GATE 2: Operator Live Video Viewing & Latency SLA",
-  "generated_at_utc": "2026-11-21T18:21:48.160822+00:00",
+  "generated_at_utc": "2026-11-21T19:08:32.100418+00:00",
   "video_transport": "WebRTC via Edge go2rtc RBAC Proxy (ADR-011)",
   "measurements": {
     "single_camera_first_frame_latency_ms": 161.7,

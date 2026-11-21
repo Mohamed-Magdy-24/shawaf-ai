@@ -1,7 +1,7 @@
 {
   "suite": "Storage Snapshot Pruning Engine Test Suite",
-  "timestamp_utc": "2026-11-21T18:12:38Z",
-  "duration_seconds": 0.044,
+  "timestamp_utc": "2026-11-21T18:34:46Z",
+  "duration_seconds": 0.049,
   "tests_run": 4,
   "failures": 0,
   "errors": 0,

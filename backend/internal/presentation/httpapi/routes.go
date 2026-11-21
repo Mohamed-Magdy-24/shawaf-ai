@@ -68,6 +68,25 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "ws-ticket":
 			withSiteAuth(s.handleWSTicket)(w, r)
 			return
+		case "ws-events":
+			s.wsHub.HandleWS(w, r)
+			return
+		case "incidents":
+			if len(parts) >= 7 {
+				eventID := subSubResource
+				action := parts[6]
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleIncidentAction(w, r, siteID, eventID, action)
+				})(w, r)
+				return
+			}
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				q.Set("site_id", siteID)
+				r.URL.RawQuery = q.Encode()
+				s.handleEvents(w, r)
+			})(w, r)
+			return
 		case "cameras":
 			if subSubResource == "test-connection" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {

@@ -7,5 +7,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Loop synthetic test video to MediaMTX RTSP server
-ENTRYPOINT ["ffmpeg", "-re", "-stream_loop", "-1", "-i", "/data/synthetic_intrusion_640x360.mp4", "-c", "copy", "-f", "rtsp", "rtsp://mediamtx:8554/bnf_cam_01"]
+# Loop synthetic test video to MediaMTX RTSP server with native H.264 encoding for WebRTC compatibility
+ENTRYPOINT ["ffmpeg", "-re", "-stream_loop", "-1", "-i", "/data/synthetic_intrusion_640x360.mp4", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-f", "rtsp", "rtsp://mediamtx:8554/bnf_cam_01"]

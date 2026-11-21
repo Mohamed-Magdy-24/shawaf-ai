@@ -35,3 +35,8 @@ ON CONFLICT (username) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     allowed_sites = EXCLUDED.allowed_sites,
     role = EXCLUDED.role;
+
+-- 4. Role Permissions (Least-Privilege app_runtime access for auth & session lifecycle)
+GRANT SELECT, INSERT, UPDATE, DELETE ON operators, revoked_tokens TO app_runtime;
+GRANT ALL ON operators, revoked_tokens TO app_migrator;
+

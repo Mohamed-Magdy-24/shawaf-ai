@@ -154,3 +154,81 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 		"action_taken": req.Action,
 	})
 }
+
+func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, siteID, eventID, action string) {
+	if r.Method != http.MethodPost {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		OperatorID string `json:"operator_id"`
+		Reason     string `json:"reason"`
+		Note       string `json:"note"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+
+	reason := req.Reason
+	if reason == "" {
+		reason = req.Note
+	}
+
+	normAction := strings.ToUpper(action)
+	if normAction == "DISMISS" && strings.TrimSpace(reason) == "" {
+		http.Error(w, `{"error":"FR-ALT-008 violation: dismissal strictly requires a valid reason"}`, http.StatusBadRequest)
+		return
+	}
+
+	var targetState domain.EventState
+	switch normAction {
+	case "ACKNOWLEDGE":
+		targetState = domain.StateAcknowledged
+	case "RESOLVE":
+		targetState = domain.StateResolved
+	case "DISMISS":
+		targetState = domain.StateDismissed
+	default:
+		http.Error(w, `{"error":"invalid action; expected acknowledge, resolve, or dismiss"}`, http.StatusBadRequest)
+		return
+	}
+
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	userID := "system_operator"
+	if claims != nil && claims.UserID != "" {
+		userID = claims.UserID
+	}
+
+	if s.repo != nil {
+		_ = s.repo.UpdateEventState(r.Context(), siteID, eventID, time.Now().UTC(), targetState, reason, userID)
+	}
+
+	InvalidateAlertCache(siteID)
+
+	s.LogAuditAction(r.Context(), siteID, userID, "INCIDENT_MUTATION_"+normAction, "events", map[string]interface{}{
+		"event_id": eventID,
+		"operator": userID,
+		"action":   normAction,
+		"reason":   reason,
+	})
+
+	resp := map[string]interface{}{
+		"success":      true,
+		"event_id":     eventID,
+		"status":       string(targetState),
+		"new_state":    string(targetState),
+		"action_taken": normAction,
+	}
+	switch targetState {
+	case domain.StateAcknowledged:
+		resp["acknowledged_by"] = "system_operator"
+	case domain.StateResolved:
+		resp["resolved_by"] = "system_operator"
+	case domain.StateDismissed:
+		resp["dismissed_by"] = "system_operator"
+		resp["dismissal_reason"] = reason
+	}
+
+	s.writeJSON(w, http.StatusOK, resp)
+}

@@ -39,6 +39,7 @@ var (
 	ErrInvalidEventID   = errors.New("domain: invalid or missing event_id")
 	ErrInvalidState     = errors.New("domain: invalid event transition state")
 	ErrDismissReasonReq = errors.New("domain: dismissal requires a valid reason")
+	ErrDuplicateEvent   = errors.New("domain: duplicate event")
 )
 
 type Event struct {

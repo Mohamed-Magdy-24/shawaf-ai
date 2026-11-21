@@ -3,6 +3,7 @@ package grpcserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/grpcserver/pb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -17,6 +19,7 @@ import (
 
 // IngestionServer implements the edge ingestion gRPC server
 type IngestionServer struct {
+	pb.UnimplementedEdgeIngestionServiceServer
 	ingestionSvc *application.IngestionService
 	grpcServer   *grpc.Server
 	listenAddr   string
@@ -35,120 +38,82 @@ func NewIngestionServer(listenAddr string, ingestionSvc *application.IngestionSe
 	}
 }
 
-// Raw gRPC request representation matching proto/surveillance/v1/events.proto
-type WireSubmitEventRequest struct {
-	SchemaVersion   string  `json:"schema_version"`
-	EventID         string  `json:"event_id"`
-	SiteID          string  `json:"site_id"`
-	CameraID        string  `json:"camera_id"`
-	ZoneID          string  `json:"zone_id"`
-	EventType       string  `json:"event_type"`
-	Severity        string  `json:"severity"`
-	OccurredAtUtcMs int64   `json:"occurred_at_utc_ms"`
-	ReceivedAtUtcMs int64   `json:"received_at_utc_ms"`
-	ModelID         string  `json:"model_id"`
-	ModelVersion    string  `json:"model_version"`
-	RuleID          string  `json:"rule_id"`
-	RuleVersion     string  `json:"rule_version"`
-	Confidence      float32 `json:"confidence"`
-	SnapshotRelPath string  `json:"snapshot_rel_path"`
-	SubjectStatus   string  `json:"subject_status"`
-}
-
-type WireSubmitEventResponse struct {
-	Accepted      bool   `json:"accepted"`
-	Duplicate     bool   `json:"duplicate"`
-	StatusMessage string `json:"status_message"`
-}
-
-type WireCameraStreamHealth struct {
-	CameraID       string  `json:"camera_id"`
-	Online         bool    `json:"online"`
-	FPSDecoded     float64 `json:"fps_decoded"`
-	DroppedFrames  uint64  `json:"dropped_frames"`
-	LastFrameUtcMs int64   `json:"last_frame_utc_ms"`
-}
-
-type WireHeartbeatRequest struct {
-	WorkerID       string                   `json:"worker_id"`
-	SiteID         string                   `json:"site_id"`
-	TimestampUtcMs int64                    `json:"timestamp_utc_ms"`
-	CameraStreams  []WireCameraStreamHealth `json:"camera_streams"`
-}
-
-type WireHeartbeatResponse struct {
-	OK bool `json:"ok"`
-}
-
-// ProcessSubmitEvent handles structured event ingestion from edge AI workers
-func (s *IngestionServer) ProcessSubmitEvent(ctx context.Context, req *WireSubmitEventRequest) (*WireSubmitEventResponse, error) {
-	if req.SiteID == "" || req.CameraID == "" {
+// SubmitEvent handles structured event ingestion from edge AI workers
+func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRequest) (*pb.SubmitEventResponse, error) {
+	if req.GetSiteId() == "" || req.GetCameraId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "site_id and camera_id required")
 	}
 
-	occurredAt := time.UnixMilli(req.OccurredAtUtcMs).UTC()
-	if req.OccurredAtUtcMs == 0 {
+	occurredAt := time.UnixMilli(req.GetOccurredAtUtcMs()).UTC()
+	if req.GetOccurredAtUtcMs() == 0 {
 		occurredAt = time.Now().UTC()
 	}
 
 	metaMap := map[string]interface{}{
-		"model_id":          req.ModelID,
-		"model_version":     req.ModelVersion,
-		"rule_id":           req.RuleID,
-		"rule_version":      req.RuleVersion,
-		"snapshot_rel_path": req.SnapshotRelPath,
-		"subject_status":    req.SubjectStatus,
+		"model_id":          req.GetModelId(),
+		"model_version":     req.GetModelVersion(),
+		"rule_id":           req.GetRuleId(),
+		"rule_version":      req.GetRuleVersion(),
+		"snapshot_rel_path": req.GetSnapshotRelPath(),
+		"subject_status":    req.GetSubjectStatus(),
 	}
 	metaBytes, _ := json.Marshal(metaMap)
 
 	appReq := &application.SubmitEventRequest{
-		EventID:         req.EventID,
-		SiteID:          req.SiteID,
-		CameraID:        req.CameraID,
-		ZoneID:          req.ZoneID,
-		EventType:       req.EventType,
-		Severity:        domain.Severity(req.Severity),
-		Confidence:      req.Confidence,
+		EventID:         req.GetEventId(),
+		SiteID:          req.GetSiteId(),
+		CameraID:        req.GetCameraId(),
+		ZoneID:          req.GetZoneId(),
+		EventType:       req.GetEventType(),
+		Severity:        domain.Severity(req.GetSeverity()),
+		Confidence:      req.GetConfidence(),
 		OccurredAt:      occurredAt,
-		ModelID:         req.ModelID,
-		ModelVersion:    req.ModelVersion,
-		RuleID:          req.RuleID,
-		RuleVersion:     req.RuleVersion,
-		SnapshotRelPath: req.SnapshotRelPath,
-		SubjectStatus:   req.SubjectStatus,
+		ModelID:         req.GetModelId(),
+		ModelVersion:    req.GetModelVersion(),
+		RuleID:          req.GetRuleId(),
+		RuleVersion:     req.GetRuleVersion(),
+		SnapshotRelPath: req.GetSnapshotRelPath(),
+		SubjectStatus:   req.GetSubjectStatus(),
 		Payload:         metaBytes,
 	}
 
 	_, err := s.ingestionSvc.SubmitEvent(ctx, appReq)
 	if err != nil {
+		if errors.Is(err, domain.ErrDuplicateEvent) {
+			return &pb.SubmitEventResponse{
+				Accepted:      false,
+				Duplicate:     true,
+				StatusMessage: "Duplicate event suppressed",
+			}, nil
+		}
 		log.Printf("[gRPC Server] Ingestion rejected: %v", err)
-		return &WireSubmitEventResponse{
+		return &pb.SubmitEventResponse{
 			Accepted:      false,
 			Duplicate:     false,
 			StatusMessage: err.Error(),
 		}, nil
 	}
 
-	return &WireSubmitEventResponse{
+	return &pb.SubmitEventResponse{
 		Accepted:      true,
 		Duplicate:     false,
 		StatusMessage: "Accepted",
 	}, nil
 }
 
-// ProcessHeartbeat updates camera health records from worker stream monitoring
-func (s *IngestionServer) ProcessHeartbeat(ctx context.Context, req *WireHeartbeatRequest) (*WireHeartbeatResponse, error) {
-	for _, stream := range req.CameraStreams {
+// SendHeartbeat updates camera health records from worker stream monitoring
+func (s *IngestionServer) SendHeartbeat(ctx context.Context, req *pb.HeartbeatRequest) (*pb.HeartbeatResponse, error) {
+	for _, stream := range req.GetCameraStreams() {
 		_ = s.ingestionSvc.RecordHeartbeat(
 			ctx,
-			req.SiteID,
-			stream.CameraID,
-			stream.FPSDecoded,
-			int64(stream.DroppedFrames),
+			req.GetSiteId(),
+			stream.GetCameraId(),
+			stream.GetFpsDecoded(),
+			int64(stream.GetDroppedFrames()),
 			0.0,
 		)
 	}
-	return &WireHeartbeatResponse{OK: true}, nil
+	return &pb.HeartbeatResponse{Ok: true}, nil
 }
 
 // Start begins listening on the configured TCP address
@@ -159,7 +124,8 @@ func (s *IngestionServer) Start() error {
 	}
 
 	s.grpcServer = grpc.NewServer()
-	log.Printf("[gRPC Server] Listening on %s", s.listenAddr)
+	pb.RegisterEdgeIngestionServiceServer(s.grpcServer, s)
+	log.Printf("[gRPC Server] Registered EdgeIngestionService and listening on %s", s.listenAddr)
 
 	go func() {
 		if err := s.grpcServer.Serve(lis); err != nil && err != grpc.ErrServerStopped {

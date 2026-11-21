@@ -81,13 +81,16 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 			ON CONFLICT (event_id, site_id, occurred_at) DO NOTHING`
 
-		_, err := tx.ExecContext(ctx, eventQuery,
+		res, err := tx.ExecContext(ctx, eventQuery,
 			event.EventID, event.SiteID, event.CameraID, event.ZoneID, event.EventType, string(event.Severity),
 			event.OccurredAt, event.ReceivedAt, event.ModelID, event.ModelVersion, event.RuleID, event.RuleVersion,
 			event.Confidence, event.SnapshotRelPath, event.SubjectStatus, event.EmployeeID, event.EmployeeName, string(event.State),
 		)
 		if err != nil {
 			return fmt.Errorf("insert event: %w", err)
+		}
+		if rows, _ := res.RowsAffected(); rows == 0 {
+			return domain.ErrDuplicateEvent
 		}
 
 		// 1b. Update real-time presence if subject is identified

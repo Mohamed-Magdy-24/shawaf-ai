@@ -40,63 +40,55 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 		return "", fmt.Errorf("SDP offer cannot be empty")
 	}
 
-	// go2rtc stream identifier convention: site_{siteID}_cam_{cameraID}[_sub]
-	streamName := fmt.Sprintf("site_%s_cam_%s", siteID, cameraID)
+	var candidates []string
 	if streamProfile == "sub" {
-		streamName = fmt.Sprintf("site_%s_cam_%s_sub", siteID, cameraID)
-	}
-
-	targetURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, streamName)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewBufferString(clientSDP))
-	if err != nil {
-		return "", fmt.Errorf("failed to create go2rtc proxy request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/sdp")
-
-	resp, err := p.httpClient.Do(req)
-	if err != nil {
-		// If sub-stream failed or is unreachable, attempt fallback to main stream identifier
-		if streamProfile == "sub" {
-			fallbackStream := fmt.Sprintf("site_%s_cam_%s", siteID, cameraID)
-			fallbackURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, fallbackStream)
-			fallbackReq, fbErr := http.NewRequestWithContext(ctx, http.MethodPost, fallbackURL, bytes.NewBufferString(clientSDP))
-			if fbErr == nil {
-				fallbackReq.Header.Set("Content-Type", "application/sdp")
-				if fbResp, fbDoErr := p.httpClient.Do(fallbackReq); fbDoErr == nil {
-					defer fbResp.Body.Close()
-					if fbBody, readErr := io.ReadAll(fbResp.Body); readErr == nil && fbResp.StatusCode == http.StatusOK {
-						return string(fbBody), nil
-					}
-				}
-			}
+		candidates = []string{
+			fmt.Sprintf("%s_sub", cameraID),
+			cameraID,
+			fmt.Sprintf("site_%s_cam_%s_sub", siteID, cameraID),
+			fmt.Sprintf("site_%s_cam_%s", siteID, cameraID),
 		}
-		return "", fmt.Errorf("go2rtc sidecar unreachable at %s: %w", targetURL, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read go2rtc SDP response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		// If sub-stream returned 404/error, fallback to main stream
-		if streamProfile == "sub" {
-			fallbackStream := fmt.Sprintf("site_%s_cam_%s", siteID, cameraID)
-			fallbackURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, fallbackStream)
-			fallbackReq, fbErr := http.NewRequestWithContext(ctx, http.MethodPost, fallbackURL, bytes.NewBufferString(clientSDP))
-			if fbErr == nil {
-				fallbackReq.Header.Set("Content-Type", "application/sdp")
-				if fbResp, fbDoErr := p.httpClient.Do(fallbackReq); fbDoErr == nil {
-					defer fbResp.Body.Close()
-					if fbBody, readErr := io.ReadAll(fbResp.Body); readErr == nil && fbResp.StatusCode == http.StatusOK {
-						return string(fbBody), nil
-					}
-				}
-			}
+	} else {
+		candidates = []string{
+			cameraID,
+			fmt.Sprintf("%s_sub", cameraID),
+			fmt.Sprintf("site_%s_cam_%s", siteID, cameraID),
+			fmt.Sprintf("site_%s_cam_%s_sub", siteID, cameraID),
 		}
-		return "", fmt.Errorf("go2rtc returned status %d: %s", resp.StatusCode, string(body))
 	}
 
-	return string(body), nil
+	var lastErr error
+	for _, streamName := range candidates {
+		targetURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, streamName)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewBufferString(clientSDP))
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		req.Header.Set("Content-Type", "application/sdp")
+
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			lastErr = fmt.Errorf("go2rtc unreachable at %s: %w", targetURL, err)
+			continue
+		}
+
+		body, readErr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if readErr != nil {
+			lastErr = readErr
+			continue
+		}
+
+		if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusCreated {
+			return string(body), nil
+		}
+
+		lastErr = fmt.Errorf("go2rtc returned status %d: %s", resp.StatusCode, string(body))
+	}
+
+	if lastErr != nil {
+		return "", lastErr
+	}
+	return "", fmt.Errorf("no stream candidate succeeded for camera %s", cameraID)
 }
