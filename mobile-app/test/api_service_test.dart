@@ -323,5 +323,62 @@ void main() {
       expect(await storage.getRefreshToken(), isNull);
       expect(authRepo.currentToken, isNull);
     });
+
+    test('AuthRepositoryImpl: restoreSession populates apiClient and returns saved token', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = TokenStorage(prefs);
+      await storage.saveTokens(accessToken: 'saved_access_token_123', refreshToken: 'saved_refresh_token_456');
+
+      final apiClient = ApiClient(tokenStorage: storage);
+      final authRepo = AuthRepositoryImpl(apiClient: apiClient, tokenStorage: storage);
+
+      expect(authRepo.currentToken, isNull);
+      final restored = await authRepo.restoreSession();
+
+      expect(restored, 'saved_access_token_123');
+      expect(authRepo.currentToken, 'saved_access_token_123');
+      expect(apiClient.authToken, 'saved_access_token_123');
+      expect(apiClient.refreshToken, 'saved_refresh_token_456');
+    });
+
+    test('ApiClient: refreshAuthToken persists new token into tokenStorage and multiplexes concurrent refreshes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = TokenStorage(prefs);
+      await storage.saveTokens(accessToken: 'initial_tok', refreshToken: 'valid_refresh_tok');
+
+      int refreshCount = 0;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/refresh') {
+          refreshCount++;
+          // Simulated network delay
+          await Future.delayed(const Duration(milliseconds: 50));
+          return http.Response(
+            jsonEncode({'token': 'multiplexed_refreshed_token'}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final apiClient = ApiClient(httpClient: mockClient, tokenStorage: storage);
+      apiClient.setRefreshToken('valid_refresh_tok');
+
+      // Launch 3 concurrent refresh calls simultaneously
+      final results = await Future.wait([
+        apiClient.refreshAuthToken(),
+        apiClient.refreshAuthToken(),
+        apiClient.refreshAuthToken(),
+      ]);
+
+      expect(results, [true, true, true]);
+      // Multiplexing verification: exactly ONE HTTP refresh call was made
+      expect(refreshCount, 1);
+      expect(apiClient.authToken, 'multiplexed_refreshed_token');
+      // Storage verification: TokenStorage was updated with refreshed token
+      expect(await storage.getAccessToken(), 'multiplexed_refreshed_token');
+    });
   });
 }

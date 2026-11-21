@@ -67,6 +67,13 @@ func (s *Server) SetEvidenceDir(dir string) {
 	}
 }
 
+// SetTokenSigningKey sets the dedicated operator token signing key
+func (s *Server) SetTokenSigningKey(key string) {
+	if key != "" {
+		s.tokenSigningKey = []byte(key)
+	}
+}
+
 // NewServer initializes the HTTP API Server
 func NewServer(
 	db *sql.DB,
@@ -84,7 +91,7 @@ func NewServer(
 		tokenSigningKey = os.Getenv("TOKEN_SIGNING_KEY")
 	}
 	if tokenSigningKey == "" {
-		tokenSigningKey = jwtSecret
+		tokenSigningKey = "local_dev_operator_token_signing_key_32bytes_min_04"
 	}
 	sharedToken := os.Getenv("EDGED_WORKER_SHARED_TOKEN")
 	if sharedToken == "" {

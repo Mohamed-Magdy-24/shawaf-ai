@@ -13,6 +13,7 @@ type Config struct {
 	GRPCAddr               string
 	Go2RTCInternalURL      string
 	JWTSecret              string
+	TokenSigningKey        string
 	WorkerSharedToken      string
 	EncryptionKey          string
 	EvidenceDir            string
@@ -42,6 +43,8 @@ func Load() (*Config, error) {
 		jwtSecret = "local_dev_jwt_hmac_secret_32bytes_min_0001"
 	}
 
+	tokenSigningKey := getEnvFirst([]string{"EDGED_TOKEN_SIGNING_KEY", "TOKEN_SIGNING_KEY"}, "local_dev_operator_token_signing_key_32bytes_min_04")
+
 	workerToken := getEnvFirst([]string{"EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN"}, "")
 	if workerToken == "" {
 		workerToken = "local_dev_worker_grpc_shared_secret_token_03"
@@ -65,6 +68,7 @@ func Load() (*Config, error) {
 		GRPCAddr:               grpcAddr,
 		Go2RTCInternalURL:      go2rtcURL,
 		JWTSecret:              jwtSecret,
+		TokenSigningKey:        tokenSigningKey,
 		WorkerSharedToken:      workerToken,
 		EncryptionKey:          encKey,
 		EvidenceDir:            evidenceDir,

@@ -62,13 +62,26 @@ def run_rtsp_pipeline_benchmark(duration_sec: int = 15) -> Dict[str, Any]:
     grpc_client = EdgeIngestionClient("127.0.0.1:50051", "dev_shared_secret_token_change_in_prod")
 
     # 2. Connect to authenticated WebSocket
+    op_token = "dev_shared_secret_token_change_in_prod"
+    try:
+        login_req = urllib.request.Request(
+            "http://127.0.0.1:8080/api/v1/auth/login",
+            data=json.dumps({"username": "sec_mgr_bnf", "password": "AdminPassword123!"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(login_req, timeout=5.0) as lresp:
+            ldata = json.loads(lresp.read().decode())
+            op_token = ldata.get("token") or ldata.get("data", {}).get("token") or op_token
+    except Exception:
+        pass
+
     ticket_url = "http://127.0.0.1:8080/api/v1/sites/site_bnf/ws-ticket"
     req = urllib.request.Request(
         ticket_url,
         data=json.dumps({"user_id": "benchmark_collector"}).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            "Authorization": "Bearer dev_shared_secret_token_change_in_prod"
+            "Authorization": f"Bearer {op_token}"
         }
     )
     with urllib.request.urlopen(req, timeout=5.0) as resp:

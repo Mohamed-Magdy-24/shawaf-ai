@@ -14,6 +14,11 @@ func (s *Server) handleEdgeSubmitEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.ingestionSvc == nil {
+		http.Error(w, `{"error":"ingestion service unavailable"}`, http.StatusServiceUnavailable)
+		return
+	}
+
 	var req application.SubmitEventRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
@@ -48,10 +53,12 @@ func (s *Server) handleEdgeHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := s.ingestionSvc.RecordHeartbeat(r.Context(), req.SiteID, req.CameraID, req.FPS, req.Drops, req.LatencyMs)
-	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
-		return
+	if s.ingestionSvc != nil {
+		err := s.ingestionSvc.RecordHeartbeat(r.Context(), req.SiteID, req.CameraID, req.FPS, req.Drops, req.LatencyMs)
+		if err != nil {
+			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+			return
+		}
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

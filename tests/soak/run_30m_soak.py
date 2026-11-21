@@ -165,13 +165,27 @@ class RealPipelineSoakRunner:
         ws_client = None
         if SimpleWebSocketClient:
             try:
+                op_token = self.shared_secret
+                try:
+                    login_url = f"{self.http_base}/api/v1/auth/login"
+                    login_req = urllib.request.Request(
+                        login_url,
+                        data=json.dumps({"username": "sec_mgr_bnf", "password": "AdminPassword123!"}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"}
+                    )
+                    with urllib.request.urlopen(login_req, timeout=3.0) as lresp:
+                        ldata = json.loads(lresp.read().decode("utf-8"))
+                        op_token = ldata.get("token") or ldata.get("data", {}).get("token") or op_token
+                except Exception:
+                    pass
+
                 ticket_url = f"{self.http_base}/api/v1/sites/{self.site_id}/ws-ticket"
                 req = urllib.request.Request(
                     ticket_url,
                     data=json.dumps({"user_id": "soak_test_runner"}).encode("utf-8"),
                     headers={
                         "Content-Type": "application/json",
-                        "Authorization": f"Bearer {self.shared_secret}"
+                        "Authorization": f"Bearer {op_token}"
                     }
                 )
                 with urllib.request.urlopen(req, timeout=3.0) as resp:

@@ -18,6 +18,25 @@ class AuthRepositoryImpl implements IAuthRepository {
   String? get currentToken => _apiClient.authToken;
 
   @override
+  Future<String?> restoreSession() async {
+    if (_tokenStorage == null) return null;
+    final accessToken = await _tokenStorage?.getAccessToken();
+    final refreshToken = await _tokenStorage?.getRefreshToken();
+
+    if (accessToken != null && accessToken.isNotEmpty) {
+      _apiClient.setAuthToken(accessToken);
+      _apiClient.setRefreshToken(refreshToken);
+      if (GetIt.instance.isRegistered<ApiService>()) {
+        final api = GetIt.instance<ApiService>();
+        api.setAuthToken(accessToken);
+        api.setRefreshToken(refreshToken);
+      }
+      return accessToken;
+    }
+    return null;
+  }
+
+  @override
   Future<Map<String, dynamic>> login(String username, String password) async {
     final response = await _apiClient.post('/api/v1/auth/login', body: {
       'username': username,

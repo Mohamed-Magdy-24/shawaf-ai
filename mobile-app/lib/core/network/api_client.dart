@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../errors/exceptions.dart';
+import '../storage/token_storage.dart';
 
 abstract class IApiClient {
   void setAuthToken(String? token);
@@ -20,14 +21,18 @@ abstract class IApiClient {
 class ApiClient implements IApiClient {
   final String baseUrl;
   final http.Client _httpClient;
+  final ITokenStorage? _tokenStorage;
   String? _authToken;
   String? _refreshToken;
+  Completer<bool>? _refreshCompleter;
 
   ApiClient({
     String? baseUrl,
     http.Client? httpClient,
+    ITokenStorage? tokenStorage,
   })  : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
-        _httpClient = httpClient ?? http.Client();
+        _httpClient = httpClient ?? http.Client(),
+        _tokenStorage = tokenStorage;
 
   @override
   void setAuthToken(String? token) {
@@ -48,6 +53,13 @@ class ApiClient implements IApiClient {
   @override
   Future<bool> refreshAuthToken() async {
     if (_refreshToken == null || _refreshToken!.isEmpty) return false;
+    if (_refreshCompleter != null) {
+      return _refreshCompleter!.future;
+    }
+
+    final completer = Completer<bool>();
+    _refreshCompleter = completer;
+
     try {
       final uri = _buildUri('/api/v1/auth/refresh');
       final response = await _httpClient
@@ -64,11 +76,21 @@ class ApiClient implements IApiClient {
             : null;
         if (newToken != null && newToken.isNotEmpty) {
           _authToken = newToken;
+          if (_tokenStorage != null) {
+            await _tokenStorage?.saveTokens(accessToken: newToken, refreshToken: _refreshToken);
+          }
+          completer.complete(true);
           return true;
         }
       }
-    } catch (_) {}
-    return false;
+      completer.complete(false);
+      return false;
+    } catch (_) {
+      completer.complete(false);
+      return false;
+    } finally {
+      _refreshCompleter = null;
+    }
   }
 
   Map<String, String> _buildHeaders() {

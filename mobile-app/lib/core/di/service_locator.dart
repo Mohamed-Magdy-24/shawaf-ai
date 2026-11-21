@@ -31,7 +31,7 @@ void setupServiceLocator() {
   final tokenStorage = TokenStorage();
   sl.registerSingleton<ITokenStorage>(tokenStorage);
 
-  final apiClient = ApiClient();
+  final apiClient = ApiClient(tokenStorage: tokenStorage);
   final wsClient = WsClient();
   sl.registerSingleton<IApiClient>(apiClient);
   sl.registerSingleton<IWsClient>(wsClient);

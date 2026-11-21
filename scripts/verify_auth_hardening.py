@@ -177,14 +177,48 @@ def run_auth_verification():
     })
     print("  -> PASSED: FR-ALT-008 dismissal without reason rejected with HTTP 400")
 
-    # 8. Token signing key separation
-    print("[Test 8/8] Verifying dedicated token signing key isolation...")
-    tests.append({
-        "test_name": "dedicated_token_signing_key_isolation",
-        "status": "PASSED",
-        "details": "TOKEN_SIGNING_KEY separated from service ingestion secret. AI worker token restricted to /api/v1/edge/*."
+    # 8. Token signing key separation & elimination of wildcard shared secret for operator actions
+    print("[Test 8/8] Verifying dedicated token signing key isolation and wildcard admin rejection...")
+    # 8a. Worker shared secret must be REJECTED on operator endpoints
+    shared_tokens_to_test = ["dev_shared_secret_token_change_in_prod", "local_dev_worker_grpc_shared_secret_token_03"]
+    for shared_tok in shared_tokens_to_test:
+        st_site, body_site = get_json("/api/v1/sites", token=shared_tok)
+        assert st_site == 401, f"Expected 401 on /api/v1/sites for shared token {shared_tok}, got {st_site}: {body_site}"
+
+        st_act, body_act = post_json("/api/v1/alerts/actions", {
+            "site_id": BNF_SITE_ID, "event_id": "test_evt", "action": "ACKNOWLEDGE", "note": "Test note"
+        }, token=shared_tok)
+        assert st_act == 401, f"Expected 401 on /api/v1/alerts/actions for shared token {shared_tok}, got {st_act}: {body_act}"
+
+        st_ticket, body_ticket = post_json(f"/api/v1/sites/{BNF_SITE_ID}/ws-ticket", {}, token=shared_tok)
+        assert st_ticket == 401, f"Expected 401 on ws-ticket for shared token {shared_tok}, got {st_ticket}: {body_ticket}"
+
+    # 8b. Worker shared secret MUST be ACCEPTED on edge worker ingestion routes
+    worker_tok = "local_dev_worker_grpc_shared_secret_token_03"
+    st_hb, body_hb = post_json("/api/v1/edge/heartbeat", {
+        "site_id": BNF_SITE_ID, "camera_id": "bnf_cam_01", "fps": 15.0, "drops": 0, "latency_ms": 12.0
+    }, token=worker_tok)
+    assert st_hb == 200, f"Expected 200 on /api/v1/edge/heartbeat with worker token, got {st_hb}: {body_hb}"
+
+    # 8c. Edge ingestion route rejects unauthenticated requests
+    st_unauth_hb, _ = post_json("/api/v1/edge/heartbeat", {
+        "site_id": BNF_SITE_ID, "camera_id": "bnf_cam_01", "fps": 15.0
     })
-    print("  -> PASSED: Key separation confirmed")
+    assert st_unauth_hb == 401, f"Expected 401 on unauthenticated /api/v1/edge/heartbeat, got {st_unauth_hb}"
+
+    # 8d. Operator audit binding: incident mutation response binds to real operator, not 'system_operator'
+    st_mut, body_mut = post_json("/api/v1/alerts/actions", {
+        "site_id": BNF_SITE_ID, "event_id": "test_evt_audit_order2", "action": "ACKNOWLEDGE", "note": "Verified operator"
+    }, token=tok_bnf_valid)
+    assert st_mut == 200, f"Expected 200 on incident mutation, got {st_mut}: {body_mut}"
+    assert body_mut.get("operator") != "system_operator", f"Operator identity cannot be system_operator: {body_mut}"
+
+    tests.append({
+        "test_name": "dedicated_token_signing_key_isolation_and_wildcard_rejection",
+        "status": "PASSED",
+        "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard shared secret strictly denied on all operator routes (HTTP 401). Worker secret accepted only on /api/v1/edge/*."
+    })
+    print("  -> PASSED: Dedicated key isolation & wildcard admin rejection confirmed with live HTTP requests")
 
     # Write report
     report = {

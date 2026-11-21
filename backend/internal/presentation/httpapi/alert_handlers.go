@@ -141,10 +141,12 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 	InvalidateAlertCache(req.SiteID)
 
 	s.LogAuditAction(r.Context(), req.SiteID, userID, "INCIDENT_MUTATION_"+req.Action, "events", map[string]interface{}{
-		"event_id": req.EventID,
-		"operator": claims.FullName,
-		"action":   req.Action,
-		"note":     req.Note,
+		"event_id":    req.EventID,
+		"operator":    claims.FullName,
+		"operator_id": userID,
+		"role":        claims.Role,
+		"action":      req.Action,
+		"note":        req.Note,
 	})
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -152,6 +154,8 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 		"event_id":     req.EventID,
 		"new_state":    string(targetState),
 		"action_taken": req.Action,
+		"operator":     claims.FullName,
+		"operator_id":  userID,
 	})
 }
 
@@ -159,6 +163,17 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 	if r.Method != http.MethodPost {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
+	}
+
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || claims.UserID == "" {
+		http.Error(w, `{"error":"unauthorized: valid operator session required"}`, http.StatusUnauthorized)
+		return
+	}
+	userID := claims.UserID
+	operatorName := claims.FullName
+	if operatorName == "" {
+		operatorName = claims.UserID
 	}
 
 	var req struct {
@@ -194,12 +209,6 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 		return
 	}
 
-	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	userID := "system_operator"
-	if claims != nil && claims.UserID != "" {
-		userID = claims.UserID
-	}
-
 	if s.repo != nil {
 		_ = s.repo.UpdateEventState(r.Context(), siteID, eventID, time.Now().UTC(), targetState, reason, userID)
 	}
@@ -207,10 +216,12 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 	InvalidateAlertCache(siteID)
 
 	s.LogAuditAction(r.Context(), siteID, userID, "INCIDENT_MUTATION_"+normAction, "events", map[string]interface{}{
-		"event_id": eventID,
-		"operator": userID,
-		"action":   normAction,
-		"reason":   reason,
+		"event_id":    eventID,
+		"operator":    operatorName,
+		"operator_id": userID,
+		"role":        claims.Role,
+		"action":      normAction,
+		"reason":      reason,
 	})
 
 	resp := map[string]interface{}{
@@ -219,14 +230,15 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 		"status":       string(targetState),
 		"new_state":    string(targetState),
 		"action_taken": normAction,
+		"operator_id":  userID,
 	}
 	switch targetState {
 	case domain.StateAcknowledged:
-		resp["acknowledged_by"] = "system_operator"
+		resp["acknowledged_by"] = operatorName
 	case domain.StateResolved:
-		resp["resolved_by"] = "system_operator"
+		resp["resolved_by"] = operatorName
 	case domain.StateDismissed:
-		resp["dismissed_by"] = "system_operator"
+		resp["dismissed_by"] = operatorName
 		resp["dismissal_reason"] = reason
 	}
 

@@ -31,6 +31,14 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 	}
 	sitesCacheMu.RUnlock()
 
+	if s.db == nil {
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"data": []interface{}{},
+			"meta": map[string]interface{}{"total": 0},
+		})
+		return
+	}
+
 	query := `SELECT id, name, location, code, timezone, is_active FROM sites ORDER BY name`
 	rows, err := s.db.QueryContext(r.Context(), query)
 	if err != nil {

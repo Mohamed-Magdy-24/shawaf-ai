@@ -537,3 +537,173 @@ func TestHandleLogout_Revocation(t *testing.T) {
 		t.Fatalf("expected success true, got %v", resp)
 	}
 }
+
+func TestAuthMiddleware_SharedSecretWildcardDenied(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server.SetTokenSigningKey("dedicated_signing_key_32bytes_001")
+	mux := http.NewServeMux()
+	server.RegisterRoutes(mux)
+
+	blockedTokens := []string{
+		"dev_shared_secret_token_change_in_prod",
+		"local_dev_worker_grpc_shared_secret_token_03",
+	}
+
+	for _, token := range blockedTokens {
+		// Test 1: GET /api/v1/sites
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/sites, got %d", token, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "shared service secret not permitted for operator actions") {
+			t.Fatalf("expected specific rejection message for %q, got: %s", token, rec.Body.String())
+		}
+
+		// Test 2: POST /api/v1/alerts/actions
+		reqAction := httptest.NewRequest(http.MethodPost, "/api/v1/alerts/actions", strings.NewReader(`{"action":"ACKNOWLEDGE"}`))
+		reqAction.Header.Set("Authorization", "Bearer "+token)
+		recAction := httptest.NewRecorder()
+		mux.ServeHTTP(recAction, reqAction)
+
+		if recAction.Code != http.StatusUnauthorized {
+			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/alerts/actions, got %d", token, recAction.Code)
+		}
+
+		// Test 3: POST /api/v1/ws-ticket
+		reqTicket := httptest.NewRequest(http.MethodPost, "/api/v1/ws-ticket", strings.NewReader(`{}`))
+		reqTicket.Header.Set("Authorization", "Bearer "+token)
+		recTicket := httptest.NewRecorder()
+		mux.ServeHTTP(recTicket, reqTicket)
+
+		if recTicket.Code != http.StatusUnauthorized {
+			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/ws-ticket, got %d", token, recTicket.Code)
+		}
+	}
+}
+
+func TestWorkerAuthMiddleware(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	mux := http.NewServeMux()
+	server.RegisterRoutes(mux)
+
+	// 1. Missing Authorization header -> 401
+	reqUnauth := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{}`))
+	recUnauth := httptest.NewRecorder()
+	mux.ServeHTTP(recUnauth, reqUnauth)
+	if recUnauth.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 on unauthenticated worker heartbeat, got %d", recUnauth.Code)
+	}
+
+	// 2. Invalid worker token -> 401
+	reqBad := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{}`))
+	reqBad.Header.Set("Authorization", "Bearer invalid_worker_token_xyz")
+	recBad := httptest.NewRecorder()
+	mux.ServeHTTP(recBad, reqBad)
+	if recBad.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 on invalid worker token, got %d", recBad.Code)
+	}
+
+	// 3. Valid worker token -> passes auth middleware (fails downstream on payload if empty or succeeds)
+	reqValid := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
+	reqValid.Header.Set("Authorization", "Bearer local_dev_worker_grpc_shared_secret_token_03")
+	recValid := httptest.NewRecorder()
+	mux.ServeHTTP(recValid, reqValid)
+	if recValid.Code == http.StatusUnauthorized {
+		t.Fatalf("expected worker auth to pass with valid token, got HTTP 401: %s", recValid.Body.String())
+	}
+}
+
+func TestTokenSigningKey_Isolation(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "service_secret_key_32bytes_0001")
+	server.SetTokenSigningKey("dedicated_operator_token_key_32b")
+	mux := http.NewServeMux()
+	server.RegisterRoutes(mux)
+
+	// Sign a token using the wrong key (e.g. service_secret_key)
+	claims := &UserClaims{
+		UserID:   "operator_01",
+		FullName: "Test Operator",
+		Role:     "factory_operator",
+		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+		TokenType: "access",
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        "token_isolation_test_01",
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Hour)),
+		},
+	}
+	wrongToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("service_secret_key_32bytes_0001"))
+	if err != nil {
+		t.Fatalf("failed to sign token: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
+	req.Header.Set("Authorization", "Bearer "+wrongToken)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 on token signed with wrong key, got %d", rec.Code)
+	}
+
+	// Sign a token with dedicated operator key -> passes auth middleware
+	correctToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("dedicated_operator_token_key_32b"))
+	if err != nil {
+		t.Fatalf("failed to sign token: %v", err)
+	}
+
+	reqCorrect := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
+	reqCorrect.Header.Set("Authorization", "Bearer "+correctToken)
+	recCorrect := httptest.NewRecorder()
+	mux.ServeHTTP(recCorrect, reqCorrect)
+
+	if recCorrect.Code == http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 200/non-401 with dedicated token key, got %d: %s", recCorrect.Code, recCorrect.Body.String())
+	}
+}
+
+func TestIncidentMutation_OperatorAuditBinding(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	claims := &UserClaims{
+		UserID:   "op_uuid_9999",
+		FullName: "Ahmad Safety Lead",
+		Role:     "security_manager",
+		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+	}
+
+	// 1. handleIncidentAction binds operator identity and does NOT hardcode "system_operator"
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/acknowledge", strings.NewReader(`{}`))
+	ctx := context.WithValue(req.Context(), "user_claims", claims)
+	req = req.WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	server.handleIncidentAction(rec, req, "11111111-1111-1111-1111-111111111111", "evt_99", "ACKNOWLEDGE")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+
+	if resp["acknowledged_by"] != "Ahmad Safety Lead" {
+		t.Fatalf("expected acknowledged_by 'Ahmad Safety Lead', got %v", resp["acknowledged_by"])
+	}
+	if resp["operator_id"] != "op_uuid_9999" {
+		t.Fatalf("expected operator_id 'op_uuid_9999', got %v", resp["operator_id"])
+	}
+
+	// 2. handleIncidentAction rejects calls with no claims (or missing UserID) with 401
+	reqUnauth := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/acknowledge", strings.NewReader(`{}`))
+	recUnauth := httptest.NewRecorder()
+	server.handleIncidentAction(recUnauth, reqUnauth, "11111111-1111-1111-1111-111111111111", "evt_99", "ACKNOWLEDGE")
+	if recUnauth.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 on unauthenticated incident action, got %d", recUnauth.Code)
+	}
+}

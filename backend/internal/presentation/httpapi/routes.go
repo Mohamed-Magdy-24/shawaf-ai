@@ -34,9 +34,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/sites/", s.handleSiteSubRoutes)
 	mux.HandleFunc("/api/v1/ws", s.wsHub.HandleWS)
 
-	// Edge Worker Ingestion (HTTP Gateway fallback)
-	mux.HandleFunc("/api/v1/edge/events", s.handleEdgeSubmitEvent)
-	mux.HandleFunc("/api/v1/edge/heartbeat", s.handleEdgeHeartbeat)
+	// Edge Worker Ingestion (HTTP Gateway fallback, authenticated via worker shared secret)
+	mux.HandleFunc("/api/v1/edge/events", s.workerAuthMiddleware(s.handleEdgeSubmitEvent))
+	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
 
 func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {

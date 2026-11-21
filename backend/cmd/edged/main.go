@@ -88,6 +88,7 @@ func main() {
 
 	// 9. HTTP REST & WebSocket Server (with Hexagonal Integration Ports)
 	apiServer := httpapi.NewServer(db, pgRepo, ingestionSvc, go2rtcProxy, wsHub, cfg.JWTSecret)
+	apiServer.SetTokenSigningKey(cfg.TokenSigningKey)
 	apiServer.SetEncryptionKey(cfg.EncryptionKey)
 	apiServer.SetEvidenceDir(cfg.EvidenceDir)
 	apiServer.SetPorts(pgRepo, streamGateway, identityAdapter, identityAdapter)

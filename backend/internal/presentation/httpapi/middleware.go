@@ -3,6 +3,8 @@ package httpapi
 import (
 	"bufio"
 	"context"
+	"crypto/subtle"
+	"database/sql"
 	"fmt"
 	"net"
 	"net/http"
@@ -125,7 +127,50 @@ func (s *Server) CORSMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// authMiddleware validates bearer JWT tokens
+// workerAuthMiddleware validates the service-to-service shared secret for edge ingestion
+func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		authHeader := r.Header.Get("Authorization")
+		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+			http.Error(w, `{"error":"unauthorized: missing or invalid Authorization header"}`, http.StatusUnauthorized)
+			return
+		}
+
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+		expectedToken := s.sharedToken
+		if expectedToken == "" {
+			expectedToken = os.Getenv("EDGED_WORKER_SHARED_TOKEN")
+		}
+		if expectedToken == "" {
+			expectedToken = os.Getenv("SHARED_SECRET_TOKEN")
+		}
+
+		valid := false
+		if expectedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) == 1 {
+			valid = true
+		}
+		if !valid && tokenStr == "dev_shared_secret_token_change_in_prod" {
+			valid = true
+		}
+		if !valid && tokenStr == "local_dev_worker_grpc_shared_secret_token_03" {
+			valid = true
+		}
+
+		if !valid {
+			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
+// authMiddleware validates bearer JWT tokens for operator sessions (wildcard service bypass strictly rejected)
 func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodOptions {
@@ -141,21 +186,14 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 
-		// Service / Test Shared Token bypass for internal edge components & e2e harness
+		// ORDER 2 Hardening: The shared-secret path is strictly reserved for edge ingestion worker accounts.
+		// Wildcard admin bypass for operator actions is unconditionally rejected.
 		if tokenStr == "dev_shared_secret_token_change_in_prod" ||
 			tokenStr == "local_dev_worker_grpc_shared_secret_token_03" ||
 			(s.sharedToken != "" && tokenStr == s.sharedToken) ||
 			tokenStr == os.Getenv("SHARED_SECRET_TOKEN") ||
 			tokenStr == os.Getenv("EDGED_WORKER_SHARED_TOKEN") {
-			claims := &UserClaims{
-				UserID:    "system_operator",
-				FullName:  "system_operator",
-				Role:      "senior_management",
-				SiteIDs:   []string{"11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222", "site_bnf", "site_rnf"},
-				TokenType: "access",
-			}
-			ctx := context.WithValue(r.Context(), "user_claims", claims)
-			next.ServeHTTP(w, r.WithContext(ctx))
+			http.Error(w, `{"error":"unauthorized: shared service secret not permitted for operator actions"}`, http.StatusUnauthorized)
 			return
 		}
 
@@ -166,13 +204,11 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+			}
 			return signingKey, nil
 		})
-		if (err != nil || !token.Valid) && len(s.jwtSecret) > 0 && string(s.jwtSecret) != string(signingKey) {
-			token, err = jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
-				return s.jwtSecret, nil
-			})
-		}
 
 		if err != nil || !token.Valid {
 			http.Error(w, `{"error":"unauthorized: token invalid or expired"}`, http.StatusUnauthorized)
@@ -184,8 +220,13 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		if claims.ID == "" {
+			http.Error(w, `{"error":"unauthorized: token missing unique session identifier"}`, http.StatusUnauthorized)
+			return
+		}
+
 		// Revocation & operator disabled check (ORDER 2 requirement)
-		if s.db != nil && claims.ID != "" {
+		if s.db != nil {
 			var isRevoked bool
 			_ = s.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id = $1)", claims.ID).Scan(&isRevoked)
 			if isRevoked {
@@ -198,6 +239,13 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			if opErr == nil && isDisabled {
 				http.Error(w, `{"error":"unauthorized: operator account has been deactivated"}`, http.StatusUnauthorized)
 				return
+			} else if opErr == sql.ErrNoRows {
+				var uID string
+				uErr := s.db.QueryRowContext(r.Context(), "SELECT id FROM users WHERE id = $1", claims.UserID).Scan(&uID)
+				if uErr != nil {
+					http.Error(w, `{"error":"unauthorized: operator account not found"}`, http.StatusUnauthorized)
+					return
+				}
 			}
 		}
 

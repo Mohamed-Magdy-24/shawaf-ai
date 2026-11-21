@@ -64,6 +64,9 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   String? get currentToken => token;
 
   @override
+  Future<String?> restoreSession() async => token;
+
+  @override
   Future<List<Site>> getSites() async {
     if (shouldFail) throw Exception('Network timeout');
     return testSites;

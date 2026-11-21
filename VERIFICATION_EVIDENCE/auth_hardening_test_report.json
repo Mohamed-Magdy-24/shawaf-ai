@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-11-21T20:04:01Z",
+  "timestamp_utc": "2026-11-21T20:28:34Z",
   "status": "PASSED",
   "order": "ORDER 2 (Operator Identity & Auth Hardening)",
   "tests": [
@@ -39,9 +39,9 @@
       "details": "FR-ALT-008 dismissal without valid explanation rejected with HTTP 400 Bad Request; valid mutations bound to operator identity."
     },
     {
-      "test_name": "dedicated_token_signing_key_isolation",
+      "test_name": "dedicated_token_signing_key_isolation_and_wildcard_rejection",
       "status": "PASSED",
-      "details": "TOKEN_SIGNING_KEY separated from service ingestion secret. AI worker token restricted to /api/v1/edge/*."
+      "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard shared secret strictly denied on all operator routes (HTTP 401). Worker secret accepted only on /api/v1/edge/*."
     }
   ],
   "summary": {

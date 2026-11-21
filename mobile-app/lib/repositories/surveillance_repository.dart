@@ -93,6 +93,14 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
   String? get currentToken => _apiService.authToken;
 
   @override
+  Future<String?> restoreSession() async {
+    if (sl.isRegistered<IAuthRepository>()) {
+      return sl<IAuthRepository>().restoreSession();
+    }
+    return currentToken;
+  }
+
+  @override
   Future<List<Site>> getSites() => _apiService.getSites();
 
   @override
