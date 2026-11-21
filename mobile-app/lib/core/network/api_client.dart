@@ -8,6 +8,9 @@ import '../errors/exceptions.dart';
 abstract class IApiClient {
   void setAuthToken(String? token);
   String? get authToken;
+  void setRefreshToken(String? token);
+  String? get refreshToken;
+  Future<bool> refreshAuthToken();
   Future<dynamic> get(String endpoint, {Map<String, String>? queryParams});
   Future<dynamic> post(String endpoint, {dynamic body});
   Future<dynamic> put(String endpoint, {dynamic body});
@@ -18,6 +21,7 @@ class ApiClient implements IApiClient {
   final String baseUrl;
   final http.Client _httpClient;
   String? _authToken;
+  String? _refreshToken;
 
   ApiClient({
     String? baseUrl,
@@ -32,6 +36,40 @@ class ApiClient implements IApiClient {
 
   @override
   String? get authToken => _authToken;
+
+  @override
+  void setRefreshToken(String? token) {
+    _refreshToken = token;
+  }
+
+  @override
+  String? get refreshToken => _refreshToken;
+
+  @override
+  Future<bool> refreshAuthToken() async {
+    if (_refreshToken == null || _refreshToken!.isEmpty) return false;
+    try {
+      final uri = _buildUri('/api/v1/auth/refresh');
+      final response = await _httpClient
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: jsonEncode({'refresh_token': _refreshToken}),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        final newToken = decoded is Map<String, dynamic>
+            ? (decoded['token'] as String? ?? (decoded['data'] != null ? decoded['data']['token'] as String? : null))
+            : null;
+        if (newToken != null && newToken.isNotEmpty) {
+          _authToken = newToken;
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
 
   Map<String, String> _buildHeaders() {
     final headers = <String, String>{
@@ -59,9 +97,17 @@ class ApiClient implements IApiClient {
       {Map<String, String>? queryParams}) async {
     try {
       final uri = _buildUri(endpoint, queryParams);
-      final response = await _httpClient
+      var response = await _httpClient
           .get(uri, headers: _buildHeaders())
           .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .get(uri, headers: _buildHeaders())
+              .timeout(const Duration(seconds: 8));
+        }
+      }
       return _processResponse(response);
     } on SocketException catch (e) {
       throw NetworkException(
@@ -78,9 +124,17 @@ class ApiClient implements IApiClient {
       final uri = _buildUri(endpoint);
       final encodedBody =
           body is String ? body : (body != null ? jsonEncode(body) : null);
-      final response = await _httpClient
+      var response = await _httpClient
           .post(uri, headers: _buildHeaders(), body: encodedBody)
           .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .post(uri, headers: _buildHeaders(), body: encodedBody)
+              .timeout(const Duration(seconds: 10));
+        }
+      }
       return _processResponse(response);
     } on SocketException catch (e) {
       throw NetworkException(
@@ -97,9 +151,17 @@ class ApiClient implements IApiClient {
       final uri = _buildUri(endpoint);
       final encodedBody =
           body is String ? body : (body != null ? jsonEncode(body) : null);
-      final response = await _httpClient
+      var response = await _httpClient
           .put(uri, headers: _buildHeaders(), body: encodedBody)
           .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .put(uri, headers: _buildHeaders(), body: encodedBody)
+              .timeout(const Duration(seconds: 8));
+        }
+      }
       return _processResponse(response);
     } on SocketException catch (e) {
       throw NetworkException(
@@ -114,9 +176,17 @@ class ApiClient implements IApiClient {
   Future<dynamic> delete(String endpoint) async {
     try {
       final uri = _buildUri(endpoint);
-      final response = await _httpClient
+      var response = await _httpClient
           .delete(uri, headers: _buildHeaders())
           .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .delete(uri, headers: _buildHeaders())
+              .timeout(const Duration(seconds: 8));
+        }
+      }
       return _processResponse(response);
     } on SocketException catch (e) {
       throw NetworkException(

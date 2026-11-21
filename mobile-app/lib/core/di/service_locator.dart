@@ -20,13 +20,17 @@ import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
+import '../storage/token_storage.dart';
 
 final sl = GetIt.instance;
 
 void setupServiceLocator() {
   if (sl.isRegistered<IApiClient>()) return;
 
-  // 1. Core Network & Clients
+  // 1. Core Network, Storage & Clients
+  final tokenStorage = TokenStorage();
+  sl.registerSingleton<ITokenStorage>(tokenStorage);
+
   final apiClient = ApiClient();
   final wsClient = WsClient();
   sl.registerSingleton<IApiClient>(apiClient);
@@ -37,7 +41,7 @@ void setupServiceLocator() {
   sl.registerSingleton<ApiService>(apiService);
 
   // 2. Repositories
-  final authRepo = AuthRepositoryImpl(apiClient: sl<IApiClient>());
+  final authRepo = AuthRepositoryImpl(apiClient: sl<IApiClient>(), tokenStorage: sl<ITokenStorage>());
   final siteRepo = SiteRepositoryImpl(apiClient: sl<IApiClient>());
   final alertRepo = AlertRepositoryImpl(apiClient: sl<IApiClient>(), wsClient: sl<IWsClient>());
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());

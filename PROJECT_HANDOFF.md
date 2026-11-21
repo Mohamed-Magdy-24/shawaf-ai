@@ -899,4 +899,38 @@ Work Actually Completed:
 Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
 Next Authorized Action: Commit, push to `origin/main`, stop and wait for owner review per Standing Rule 1.
 ====================================================================================================
+Date: 2026-11-21
+Phase / Task: ORDER 2 - Operator Accounts and Production Authentication Hardening
+Previous Status: ORDER 1 (WP-5) DEEPLY VERIFIED GREEN & RESILIENT (27/27 Flutter Tests, 8/8 Master CI Gates Green)
+New Status: ORDER 2 100% COMPLETE & VERIFIED GREEN (8/8 Auth Hardening Suite, 33/33 Flutter Tests, 8/8 Master CI Gates Green)
+Work Actually Completed:
+
+1. Database Migrations & Enterprise Schema Hardening:
+   - Migration `00003_operators_and_sessions.sql`: Validated and verified table structures for `operators` (id UUID, username, password_hash with Argon2id, display_name, role, allowed_sites TEXT[], disabled BOOLEAN, timestamps) and `revoked_tokens` (token_id VARCHAR, operator_id UUID, revoked_at, expires_at).
+   - Least-Privilege Grants: Verified explicit `GRANT SELECT, INSERT, UPDATE, DELETE ON operators, revoked_tokens TO app_runtime` and `GRANT ALL ON operators, revoked_tokens TO app_migrator`.
+   - Seed Accounts: Initialized default site-scoped operators (`admin_corp`, `sec_mgr_bnf`, `sec_mgr_rnf`, `op_bnf_01`, `op_rnf_01`) using high-memory Argon2id (`m=65536, t=3, p=4`).
+
+2. Production Authentication Endpoints & Key Separation:
+   - Dedicated `TOKEN_SIGNING_KEY`: Decoupled `EDGED_TOKEN_SIGNING_KEY` / `TOKEN_SIGNING_KEY` from service-to-service secrets (`EDGED_WORKER_SHARED_TOKEN` / `SHARED_SECRET_TOKEN`).
+   - Operator Login (`POST /api/v1/auth/login`): Issues HMAC-SHA256 signed access tokens with <= 12h validity (`12 * time.Hour`), populated with authenticated operator identity (`UserID`, `FullName`, `Role`, `SiteIDs`). Includes companion 7-day refresh tokens.
+   - User Enumeration Defense: Implemented constant-time verification against dummy Argon2id hash for non-existent operators, returning identical HTTP 401 "invalid credentials" to prevent username enumeration oracles.
+   - Anti-Brute-Force Rate Limiting: Rate-limited login endpoint to 5 attempts / burst 10 per IP address via concurrent token-bucket rate limiter.
+   - Session Revocation (`POST /api/v1/auth/logout`): Persists invalidated JWT jti into `revoked_tokens` table; `authMiddleware` checks revocation and operator deactivation (`disabled=true`) on every incoming request.
+   - Immutable Audit Binding (FR-ALT-008): All incident mutations (`handleAlertAction`, `handleIncidentAction`) and WebSocket ticket generations (`handleWSTicket`) strictly bind actions to real authenticated operator identity with structured audit logs. Rejects empty dismissal reasons with HTTP 400.
+
+3. Flutter Client Hardening:
+   - Platform Token Storage: Implemented `TokenStorage` (and `ITokenStorage` interface) in `mobile-app/lib/core/storage/token_storage.dart` leveraging persistent platform storage to safely persist and retrieve access and refresh tokens across app restarts.
+   - Auto-Refresh on Expiry: Configured `ApiClient` and `ApiService` to capture `refresh_token`, detect HTTP 401 token expiry on protected routes, exchange refresh tokens via `POST /api/v1/auth/refresh`, and automatically retry in-flight API requests.
+   - Instant Session Revocation on Logout: Updated `AuthRepositoryImpl.logout()` and `ApiService.logout()` to issue `POST /api/v1/auth/logout` to the backend to invalidate the server session before clearing local storage.
+   - Test Coverage: Added comprehensive test suite for `TokenStorage`, `ApiService` auth/refresh/logout, and `ApiClient` 401 auto-retry in `mobile-app/test/api_service_test.dart`. Expanded total passing Flutter tests from 27 to 33.
+
+4. Live Verification & Quality Gates (100% Green):
+   - Auth Hardening Suite: `scripts/verify_auth_hardening.py` ran 8/8 live tests against running services (100% PASSED). Evidence recorded in `VERIFICATION_EVIDENCE/auth_hardening_test_report.json`.
+   - Flutter Test Suite: 33/33 tests PASSED in 1.8s (`flutter test`).
+   - Flutter Code Analysis: 0 issues found (`flutter analyze`).
+   - Master CI Quality Gates: `scripts/run_ci.py` passed all 8 gates in 12.85s (Harness Doctor, License Scanner, Architecture AST, PostgreSQL RLS, Vertical Slice, Failure Injection, Soak Smoke, Unit Tests).
+
+Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
+Next Authorized Action: Commit, push to `origin/main`, stop and wait for owner review per Standing Rule 1.
+====================================================================================================
 ```

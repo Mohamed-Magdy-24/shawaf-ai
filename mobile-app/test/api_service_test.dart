@@ -2,10 +2,16 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shawaf_ai_mobile/core/network/api_client.dart';
+import 'package:shawaf_ai_mobile/core/storage/token_storage.dart';
+import 'package:shawaf_ai_mobile/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/services/api_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('ApiService & FR-ALT-008 Workflow Validation', () {
     late ApiService apiService;
 
@@ -145,6 +151,177 @@ void main() {
         ),
         throwsA(predicate((e) => e.toString().contains('D-011: Forbidden'))),
       );
+    });
+  });
+
+  group('ORDER 2: Operator Identity, Token Storage, Refresh & Logout Tests', () {
+    test('TokenStorage persists and clears access and refresh tokens', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = TokenStorage(prefs);
+
+      expect(await storage.getAccessToken(), isNull);
+      expect(await storage.getRefreshToken(), isNull);
+
+      await storage.saveTokens(
+        accessToken: 'access_token_123',
+        refreshToken: 'refresh_token_456',
+      );
+
+      expect(await storage.getAccessToken(), 'access_token_123');
+      expect(await storage.getRefreshToken(), 'refresh_token_456');
+
+      await storage.clearTokens();
+      expect(await storage.getAccessToken(), isNull);
+      expect(await storage.getRefreshToken(), isNull);
+    });
+
+    test('ApiService: login captures both access and refresh tokens', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/auth/login');
+        return http.Response(
+          jsonEncode({
+            'token': 'mock_access_jwt',
+            'refresh_token': 'mock_refresh_jwt',
+            'role': 'security_manager',
+            'user_id': 'op_test_1',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(client: mockClient);
+      final resp = await service.login('sec_mgr_bnf', 'AdminPassword123!');
+
+      expect(resp['token'], 'mock_access_jwt');
+      expect(service.authToken, 'mock_access_jwt');
+      expect(service.refreshToken, 'mock_refresh_jwt');
+    });
+
+    test('ApiService: refreshAuthToken calls refresh endpoint and updates authToken', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/auth/refresh');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['refresh_token'], 'valid_refresh_token');
+        return http.Response(
+          jsonEncode({
+            'token': 'new_rotated_access_jwt',
+            'expires_in': 43200,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(client: mockClient);
+      service.setRefreshToken('valid_refresh_token');
+
+      final newToken = await service.refreshAuthToken();
+      expect(newToken, 'new_rotated_access_jwt');
+      expect(service.authToken, 'new_rotated_access_jwt');
+    });
+
+    test('ApiService: logout sends POST /api/v1/auth/logout and clears in-memory tokens', () async {
+      bool logoutCalled = false;
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/logout') {
+          logoutCalled = true;
+          expect(request.headers['Authorization'], 'Bearer current_token_xyz');
+          return http.Response(
+            jsonEncode({'success': true, 'message': 'revoked'}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final service = ApiService(client: mockClient);
+      service.setAuthToken('current_token_xyz');
+      service.setRefreshToken('refresh_xyz');
+
+      await service.logout();
+      expect(logoutCalled, isTrue);
+      expect(service.authToken, isNull);
+      expect(service.refreshToken, isNull);
+    });
+
+    test('ApiClient: automatically attempts token refresh on HTTP 401 and retries request', () async {
+      int sitesCalls = 0;
+      bool refreshCalled = false;
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/sites') {
+          sitesCalls++;
+          if (sitesCalls == 1) {
+            // First attempt: token expired
+            return http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+          }
+          // Second attempt: retried with new token
+          expect(request.headers['Authorization'], 'Bearer refreshed_token_abc');
+          return http.Response(
+            jsonEncode({'sites': [{'id': '11111111-1111-1111-1111-111111111111', 'code': 'BNF', 'name': 'BNF', 'timezone': 'Africa/Cairo', 'is_active': true}]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        } else if (request.url.path == '/api/v1/auth/refresh') {
+          refreshCalled = true;
+          return http.Response(
+            jsonEncode({'token': 'refreshed_token_abc'}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final apiClient = ApiClient(httpClient: mockClient);
+      apiClient.setAuthToken('expired_token_xyz');
+      apiClient.setRefreshToken('valid_refresh_token_123');
+
+      final result = await apiClient.get('/api/v1/sites');
+      expect(refreshCalled, isTrue);
+      expect(sitesCalls, 2);
+      expect(apiClient.authToken, 'refreshed_token_abc');
+      expect(result, isList);
+    });
+
+    test('AuthRepositoryImpl: login writes to tokenStorage and logout clears it', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final storage = TokenStorage(prefs);
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/login') {
+          return http.Response(
+            jsonEncode({
+              'token': 'tok_repo_test',
+              'refresh_token': 'ref_repo_test',
+              'role': 'security_manager',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        } else if (request.url.path == '/api/v1/auth/logout') {
+          return http.Response(jsonEncode({'success': true}), 200);
+        }
+        return http.Response('not found', 404);
+      });
+
+      final apiClient = ApiClient(httpClient: mockClient);
+      final authRepo = AuthRepositoryImpl(apiClient: apiClient, tokenStorage: storage);
+
+      final res = await authRepo.login('sec_mgr_bnf', 'AdminPassword123!');
+      expect(res['token'], 'tok_repo_test');
+      expect(await storage.getAccessToken(), 'tok_repo_test');
+      expect(await storage.getRefreshToken(), 'ref_repo_test');
+      expect(authRepo.currentToken, 'tok_repo_test');
+
+      authRepo.logout();
+      expect(await storage.getAccessToken(), isNull);
+      expect(await storage.getRefreshToken(), isNull);
+      expect(authRepo.currentToken, isNull);
     });
   });
 }

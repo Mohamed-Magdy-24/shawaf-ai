@@ -12,6 +12,8 @@ class ApiService {
 
   String? _authToken;
   String? get authToken => _authToken;
+  String? _refreshToken;
+  String? get refreshToken => _refreshToken;
 
   ApiService({
     String? baseUrl,
@@ -23,6 +25,10 @@ class ApiService {
 
   void setAuthToken(String? token) {
     _authToken = token;
+  }
+
+  void setRefreshToken(String? token) {
+    _refreshToken = token;
   }
 
   Map<String, String> _headers([Map<String, String>? extra]) {
@@ -51,12 +57,49 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _authToken = data['token'] as String?;
+      _authToken = data['token'] as String? ?? (data['data'] != null ? data['data']['token'] as String? : null);
+      _refreshToken = data['refresh_token'] as String? ?? (data['data'] != null ? data['data']['refresh_token'] as String? : null);
       return data;
     } else {
       throw Exception(
           'Authentication failed (HTTP ${response.statusCode}): ${response.body}');
     }
+  }
+
+  Future<void> logout() async {
+    if (_authToken != null && _authToken!.isNotEmpty) {
+      try {
+        final uri = Uri.parse('$baseUrl/api/v1/auth/logout');
+        await _client
+            .post(uri, headers: _headers())
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
+    _authToken = null;
+    _refreshToken = null;
+  }
+
+  Future<String?> refreshAuthToken() async {
+    if (_refreshToken == null || _refreshToken!.isEmpty) return null;
+    try {
+      final uri = Uri.parse('$baseUrl/api/v1/auth/refresh');
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refresh_token': _refreshToken}),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final newToken = data['token'] as String? ?? (data['data'] != null ? data['data']['token'] as String? : null);
+        if (newToken != null && newToken.isNotEmpty) {
+          _authToken = newToken;
+          return newToken;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<List<Site>> getSites() async {

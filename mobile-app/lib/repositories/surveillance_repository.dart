@@ -82,9 +82,10 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
 
   @override
   void logout() {
-    _apiService.setAuthToken(null);
+    _apiService.logout();
     if (sl.isRegistered<IApiClient>()) {
       sl<IApiClient>().setAuthToken(null);
+      sl<IApiClient>().setRefreshToken(null);
     }
   }
 
