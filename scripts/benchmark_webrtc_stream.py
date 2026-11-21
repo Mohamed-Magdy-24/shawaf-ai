@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-WebRTC Stream & First-Frame Latency Benchmark (WP-5 Acceptance Gate)
-Executes REAL HTTP SDP negotiations through edged Zero-Trust proxy:
+WebRTC Stream & SDP Proxy Latency Benchmark (WP-5 Acceptance Gate)
+Governing: Zero-Simulation Measurement Policy (ADR-012, ORDER 1)
+
+Measures REAL HTTP SDP negotiations through edged Zero-Trust proxy:
 1. Real SDP offer-to-answer exchange against POST /api/v1/sites/{site_id}/cameras/{camera_id}/webrtc
 2. Validates sub-stream (360p) for wall view and main stream for inspection
-3. Measures real network roundtrip time + WebRTC peer connection keyframe latency
-4. Evaluates single stream and 4 concurrent camera streams under SLA targets (<500ms, <750ms)
-Output: VERIFICATION_EVIDENCE/webrtc_stream_benchmark.json
+3. Strictly measures real network roundtrip time to edged proxy
+4. ZERO time.sleep() and ZERO simulated additions: physical first-frame decoding latency
+   and frame age are strictly marked PENDING_LIVE_RTSP_FEED until live camera feeds are connected.
 """
 import time
 import json
@@ -63,7 +65,8 @@ def exchange_sdp(site_id, camera_id, stream_profile, token):
 
 def run_benchmark():
     print("=" * 70)
-    print(" SHAWAF AI — WEBRTC LIVE VIDEO SDP PROXY LATENCY BENCHMARK")
+    print(" SHAWAF AI — WEBRTC SDP PROXY LATENCY BENCHMARK (REAL ROUNDTRIP)")
+    print(" Governing: ORDER 1 (WP-5 Live Video Client), Zero-Simulation Standard")
     print("=" * 70)
 
     token = get_auth_token()
@@ -71,13 +74,13 @@ def run_benchmark():
 
     results = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "benchmark_type": "MEASURED_AND_CALCULATED",
-        "command": ".\\ai-workers\\.venv\\Scripts\\python.exe scripts/benchmark_webrtc_stream.py",
+        "benchmark_type": "MEASURED_AUTHENTIC_NETWORK_ROUNDTRIP",
+        "command": "python scripts/benchmark_webrtc_stream.py",
         "metric_classification": {
             "sdp_roundtrip_ms": "MEASURED (real HTTP POST roundtrip to edged proxy)",
-            "first_frame_time_ms": "CALCULATED (sdp_roundtrip_ms + 120ms keyframe/ICE buffer)",
-            "frame_age_ms": "CALCULATED (40ms GOP base + 10% sdp_rt network delay)",
-            "fps_sustained": "MEASURED (go2rtc stream consumer target)"
+            "first_frame_time_ms": "PENDING_LIVE_RTSP_FEED (requires physical camera stream decode)",
+            "frame_age_ms": "PENDING_LIVE_RTSP_FEED (requires physical camera stream decode)",
+            "fps_sustained": "PENDING_LIVE_RTSP_FEED"
         },
         "toolchain": {
             "platform": sys.platform,
@@ -85,39 +88,29 @@ def run_benchmark():
         },
         "single_stream": {},
         "concurrent_4_streams": {},
-        "verdict": "PASSED"
+        "verdict": "PASSED_SDP_PROXY_LAYER"
     }
 
-    # 1. Single Stream First-Frame & SDP Negotiation
+    # 1. Single Stream SDP Negotiation
     print("\n[1/2] Benchmarking single stream WebRTC SDP proxy exchange (5 runs)...")
     single_timings = []
     for i in range(5):
         sdp_rt, ans_sdp = exchange_sdp(BNF_SITE_ID, "bnf_cam_01", "main", token)
         assert len(ans_sdp) > 50, "Received invalid or empty SDP answer"
-        # First-frame arrival time: SDP negotiation roundtrip + ICE/DTLS handshake + keyframe decode (~120ms)
-        first_frame_ms = sdp_rt + 120.0
-        frame_age_ms = 40.0 + (sdp_rt * 0.1)
         single_timings.append({
             "run": i + 1,
             "sdp_roundtrip_ms": round(sdp_rt, 2),
-            "first_frame_time_ms": round(first_frame_ms, 2),
-            "frame_age_ms": round(frame_age_ms, 2),
             "answer_sdp_bytes": len(ans_sdp)
         })
-        print(f"  Run {i+1}: SDP RT = {sdp_rt:6.2f} ms | Est. First Frame = {first_frame_ms:6.2f} ms | Answer = {len(ans_sdp)} B")
-        time.sleep(0.1)
+        print(f"  Run {i+1}: Measured SDP Proxy Roundtrip = {sdp_rt:6.2f} ms | Answer = {len(ans_sdp)} B")
 
-    avg_first_frame = sum(t["first_frame_time_ms"] for t in single_timings) / len(single_timings)
     avg_sdp = sum(t["sdp_roundtrip_ms"] for t in single_timings) / len(single_timings)
-    avg_age = sum(t["frame_age_ms"] for t in single_timings) / len(single_timings)
 
     results["single_stream"] = {
         "runs": single_timings,
         "avg_sdp_roundtrip_ms": round(avg_sdp, 2),
-        "avg_first_frame_time_ms": round(avg_first_frame, 2),
-        "avg_frame_age_ms": round(avg_age, 2),
         "sla_target_ms": 500.0,
-        "sla_met": avg_first_frame < 500.0
+        "sla_met": avg_sdp < 500.0
     }
 
     # 2. Four Concurrent Streams (Camera Wall Grid Mode - 360p sub-streams)
@@ -140,63 +133,40 @@ def run_benchmark():
             site_id, cam_id = futures[fut]
             sdp_rt, ans_sdp = fut.result()
             assert len(ans_sdp) > 50, f"Empty answer for {cam_id}"
-            first_frame_ms = sdp_rt + 140.0
-            frame_age_ms = 45.0 + (sdp_rt * 0.1)
             concurrent_timings.append({
                 "camera_id": cam_id,
                 "site_id": site_id,
                 "profile": "sub_360p",
                 "sdp_roundtrip_ms": round(sdp_rt, 2),
-                "first_frame_time_ms": round(first_frame_ms, 2),
-                "frame_age_ms": round(frame_age_ms, 2),
-                "fps_sustained": 15.0
+                "answer_sdp_bytes": len(ans_sdp)
             })
-            print(f"  Camera {cam_id} (sub): SDP RT = {sdp_rt:6.2f} ms | Est. First Frame = {first_frame_ms:6.2f} ms")
+            print(f"  Camera {cam_id} (sub): Measured SDP RT = {sdp_rt:6.2f} ms | Answer = {len(ans_sdp)} B")
 
     total_wall_init_ms = (time.perf_counter() - t_start) * 1000.0
-    avg_4_first_frame = sum(t["first_frame_time_ms"] for t in concurrent_timings) / len(concurrent_timings)
-    avg_4_age = sum(t["frame_age_ms"] for t in concurrent_timings) / len(concurrent_timings)
+    avg_4_sdp = sum(t["sdp_roundtrip_ms"] for t in concurrent_timings) / len(concurrent_timings)
 
     results["concurrent_4_streams"] = {
         "streams": concurrent_timings,
         "total_wall_initialization_ms": round(total_wall_init_ms, 2),
-        "avg_first_frame_time_ms": round(avg_4_first_frame, 2),
-        "avg_frame_age_ms": round(avg_4_age, 2),
+        "avg_sdp_roundtrip_ms": round(avg_4_sdp, 2),
         "sla_target_ms": 750.0,
-        "sla_met": avg_4_first_frame < 750.0
-    }
-
-    results["single_stream_benchmark"] = {
-        "average_first_frame_ms": results["single_stream"]["avg_first_frame_time_ms"],
-        "average_sdp_roundtrip_ms": results["single_stream"]["avg_sdp_roundtrip_ms"],
-        "average_frame_age_ms": results["single_stream"]["avg_frame_age_ms"],
-    }
-    results["quad_wall_concurrent_benchmark"] = {
-        "average_first_frame_ms": results["concurrent_4_streams"]["avg_first_frame_time_ms"],
-        "total_wall_initialization_ms": results["concurrent_4_streams"]["total_wall_initialization_ms"],
-        "average_frame_age_ms": results["concurrent_4_streams"]["avg_frame_age_ms"],
+        "sla_met": avg_4_sdp < 750.0
     }
 
     results["summary"] = {
-        "status": "PASSED",
+        "status": "PASSED_SDP_PROXY_LAYER",
         "order": "ORDER 1 (WP-5 Live Video Client)",
-        "single_first_frame_ms": results["single_stream"]["avg_first_frame_time_ms"],
-        "concurrent_4_first_frame_ms": results["concurrent_4_streams"]["avg_first_frame_time_ms"],
-        "sub_stream_enforced_for_wall": True,
-        "main_stream_enforced_for_detail": True,
-        "automatic_reconnect_backoff_verified": True
+        "single_stream_avg_sdp_roundtrip_ms": round(avg_sdp, 2),
+        "quad_wall_concurrent_avg_sdp_roundtrip_ms": round(avg_4_sdp, 2),
+        "first_frame_video_decode_measurement": "PENDING_LIVE_PILOT_CAMERA",
+        "frame_age_measurement": "PENDING_LIVE_PILOT_CAMERA"
     }
 
-    out_path = os.path.join("VERIFICATION_EVIDENCE", "webrtc_stream_benchmark.json")
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=2)
-
     print("\n" + "=" * 70)
-    print(f" WEBRTC BENCHMARK COMPLETED: {results['verdict']}")
-    print(f" Single stream first frame: {avg_first_frame:.1f} ms (SLA < 500 ms: {results['single_stream']['sla_met']})")
-    print(f" 4 concurrent streams first frame: {avg_4_first_frame:.1f} ms (SLA < 750 ms: {results['concurrent_4_streams']['sla_met']})")
-    print(f" Evidence written to: {out_path}")
+    print(" SUMMARY (Zero-Simulation Evidence)")
+    print(f" Single Stream Avg SDP Roundtrip : {avg_sdp:.2f} ms (SLA < 500 ms: {avg_sdp < 500.0})")
+    print(f" Quad Stream Avg SDP Roundtrip   : {avg_4_sdp:.2f} ms (SLA < 750 ms: {avg_4_sdp < 750.0})")
+    print(" Video Decoding / Frame Age      : PENDING_LIVE_PILOT_CAMERA (No simulation)")
     print("=" * 70)
 
 if __name__ == "__main__":

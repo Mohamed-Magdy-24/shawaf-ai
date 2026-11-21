@@ -46,7 +46,7 @@ class IncidentFeedScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('OPERATIONAL INBOX — $siteId', style: AppTypography.heading1),
-                Text('Industrial AI Surveillance Telemetry', style: AppTypography.caption),
+                const Text('Industrial AI Surveillance Telemetry', style: AppTypography.caption),
               ],
             ),
             actions: [

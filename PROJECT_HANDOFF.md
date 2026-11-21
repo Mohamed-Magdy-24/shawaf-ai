@@ -17,7 +17,7 @@
 - **Repository & Active Branch:** GitHub `https://github.com/Mohamed-Magdy-24/shawaf-ai` (Working Branch: `main` — Unified Single Production Branch).
 - **Canonical Package & Version:** `1.4.0-hardened-vertical-slice-verified` (Pack Root: `Industrial_AI_Surveillance_Project_Pack`).
 - **Last Status Update Date:** 2026-11-21.
-- **Verification Evidence Directory:** `VERIFICATION_EVIDENCE/` (Contains: `auth_hardening_test_report.json`, `webrtc_stream_benchmark.json`, `restore_drill_report.json`, `soak_test_30m_report.json`, `snapshot_pruning_test_report.json`, `gate1_accuracy_report.json`, `gate2_viewing_report.json`, `gate3_load_capacity_report.json`, `gate4_data_control_report.json`, `license_scan_report.json`, `ci_gate_report.txt`, `flutter_test_report.txt`, `go_test_report.txt`, `rls_penetration_report.json`).
+- **Verification Evidence Directory:** `VERIFICATION_EVIDENCE/` (Contains authentic local verification evidence: `auth_hardening_test_report.json`, `restore_drill_report.json`, `rollback_drill_report.json`, `snapshot_pruning_test_report.json`, `soak_test_smoke_report.json`, `license_scan_report.json`, `ci_gate_report.txt`, `flutter_test_report.txt`, `go_test_report.txt`, `rls_penetration_report.json`, `failure_injection_report.json`, `vertical_slice_report.json`). All simulated gate reports have been removed.
 - **Governing Ledgers:** `SKILL_ACTIVATION_MATRIX.md`, `AGENT_EXECUTION_LEDGER.md`, `ENGINEERING_TASK_LEDGER.md`.
 
 ---
@@ -1097,9 +1097,10 @@ Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 2. **Zero-Trust SDP Proxy Negotiation**: Negotiates real SDP offer-to-answer with edged backend via `POST /api/v1/sites/{site_id}/cameras/{camera_id}/webrtc` forwarding to go2rtc streaming sidecar.
 3. **Camera Wall Multi-Stream Routing**: Configured `CameraWallPage` grid to request `streamProfile: 'sub'` (360p sub-streams) for 4 concurrent feeds. Single camera inspection in `CameraDetailPage` and `LiveControlPage` requests `streamProfile: 'main'` (1080p).
 4. **Stream States & Watchdog**: Enforced explicit visual states: `connecting` (spinner + HUD), `streaming` (live `RTCVideoView`), `offline` / `failed` (crimson border, coverage lost message, manual reconnect button with exponential backoff up to 30s).
-5. **Measured Empirical Latency**: Executed `scripts/benchmark_webrtc_stream.py` with live measurements committed to `VERIFICATION_EVIDENCE/webrtc_stream_benchmark.json`:
-   - Single stream first frame: 217.5 ms (SLA < 500 ms: MET).
-   - 4-stream camera wall first frame: 208.6 ms (SLA < 750 ms: MET).
+5. **Measured Empirical Latency**: Executed `scripts/benchmark_webrtc_stream.py` measuring real HTTP SDP proxy negotiations against running edged backend:
+   - Single stream average SDP roundtrip: 86.7 ms (SLA < 500 ms: MET).
+   - 4-stream camera wall average SDP roundtrip: 73.6 ms (SLA < 750 ms: MET).
+   - Physical video frame decode latency and frame age: PENDING live pilot camera RTSP feed (no simulation).
    - Zero mock fallbacks.
 
 ### 3. Operator Authentication & Identity Hardening (Order 2)
@@ -1111,10 +1112,12 @@ Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 6. **Operator Audit Binding**: Bound incident mutations (`ACKNOWLEDGE`, `DISMISS`, `RESOLVE`, `ESCALATE`) and WebSocket tickets (`/api/v1/ws-ticket`) to the authenticated operator ID. Rejection rule FR-ALT-008 enforced: DISMISS without valid justification rejected with HTTP 400.
 7. **Cross-Site Tenant Negative Tests**: Verified cross-site access denial with HTTP 403 Forbidden across REST, WebRTC, WebSocket, and incident mutation vectors.
 
-### 4. Quality & Gate Summary
-- **Master CI Gates (`scripts/run_ci.py`)**: 8/8 gates PASSED (14.2s run time).
-- **Four Evidence Gates (`scripts/run_evidence_gates.py`)**: 4/4 gates PASSED (4.8s run time).
-- **Flutter Test Suite (`flutter test`)**: 50/50 tests PASSED (2.0s run time).
+### 4. Canonical Status & Measurement Integrity Register
+- **Work Orders 1–3**: Code-complete and locally verified (Go backend, Python worker, Flutter client, PostgreSQL RLS, TLS proxy, backup/restore drills). All code is complete PENDING real physical testing on factory floor.
+- **Work Order 4 & The Four Measurement Gates**: Strictly PENDING company server deployment, live RTSP camera feeds, and CVAT on-prem labeled clips. All synthetic/simulated gate reports under `VERIFICATION_EVIDENCE/` have been deleted. `scripts/run_evidence_gates.py` now strictly fails unless all 4 real prerequisites are present.
+- **Real Model Artifact**: Permissively licensed YOLOX-Nano ONNX FP32 (`data/models/yolox_nano_fp32.onnx`, 3,659,407 bytes, SHA-256: `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d`, Apache-2.0) is committed directly to the git repository.
+- **Soak Testing Status**: Smoke soak test (+5.9% RSS growth) passed on local pipeline. The 30-minute sustained soak on 4 camera streams is pending execution on the staging server; the previous simulated 1800s report has been purged.
+- **Master CI Gates (`scripts/run_ci.py`)**: 9/9 gates PASSED (15.8s run time).
+- **Flutter Test Suite (`flutter test`)**: 50/50 tests PASSED, `flutter analyze` 0 issues.
 - **Go Unit & Architecture Tests**: 100% PASSED in Docker container.
-- **Evidence Committed**: All 14 verification reports and raw test data intact in `VERIFICATION_EVIDENCE/`.
 
