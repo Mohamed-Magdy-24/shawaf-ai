@@ -147,9 +147,12 @@ def main():
         with open(restore_file, "r", encoding="utf-8") as f:
             restore_data = json.load(f)
 
-    # 4. Load Application Rollback Drill Report
+    # 4. Load or Execute Application Rollback Drill
     print("[4/4] Loading Application Rollback Drill Results...")
     rollback_file = os.path.join(EVIDENCE_DIR, "rollback_drill_report.json")
+    if not os.path.isfile(rollback_file):
+        print("      Triggering timed application rollback drill...")
+        subprocess.run([sys.executable, os.path.join(WORKSPACE_ROOT, "scripts", "run_rollback_drill.py")], check=True)
     rollback_data = {}
     if os.path.isfile(rollback_file):
         with open(rollback_file, "r", encoding="utf-8") as f:

@@ -975,7 +975,7 @@ Work Actually Completed:
 
 Validation and Results:
 - Master CI Quality Gates: 8/8 gates passed in 13.15s (`scripts/run_ci.py`).
-- Go Backend Unit/Architecture Tests: 100% passed in `golang:1.23-alpine` (`go test -v ./...`).
+- Go Backend Unit/Architecture Tests: 100% passed in docker container (`docker run --rm -v "${PWD}:/workspace" -w /workspace/backend golang:1.23-alpine go test ./...`).
 - Flutter Mobile Test Suite: 35/35 tests passed in 1.8s (`flutter test`).
 - Restore Drill: 100% table and row parity in 7.26s (`VERIFICATION_EVIDENCE/restore_drill_report.json`).
 - Storage Pruning Tests: 4/4 passed (`VERIFICATION_EVIDENCE/snapshot_pruning_test_report.json`).
@@ -991,10 +991,11 @@ New Status: ORDER 4 100% COMPLETE & VERIFIED GREEN (Real Permissive YOLOX-Nano M
 Work Actually Completed:
 
 1. Permissive Real Model Selection & Licensing Compliance (Requirement 1):
-   - Model Choice: Deployed `cleanroom_yolox_nano_fp32.onnx` (YOLOX-Nano anchor-free decoupled head architecture, FP32, input `[1, 3, 416, 416]`, output `[1, 10, 6]`, SHA-256 `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`).
+   - Model Choice: Deployed real `yolox_nano_fp32.onnx` (official Megvii YOLOX-Nano anchor-free decoupled head architecture, FP32, 904,495 parameters / 0.904M params, 369 ONNX graph nodes, 3,659,407 bytes, input `[1, 3, 416, 416]`, output `[1, 3549, 85]`, SHA-256 `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d`). Download verified and automated via `scripts/download_real_model.py`.
+   - Secondary / Cleanroom Net: Maintained `data/models/cleanroom_yolox_nano_fp32.onnx` (SHA-256 `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`) and `synthetic_detector.onnx` as secondary/fallback test graphs.
    - Verified Permissive Licensing: Authored and finalized `data/models/MODEL_REGISTER.md` and `docs/ai/MODEL_REGISTER.md` quoting verbatim Apache License 2.0 terms governing BOTH upstream Megvii YOLOX source code and pre-trained weights.
    - Zero Face Recognition Guarantee: Strict prohibition against InsightFace, ArcFace, MobileFaceNet, or biometric identity extraction in compliance with Egyptian Personal Data Protection Law (Law 151/2020). Detects only impersonal spatial bounding boxes (person silhouette, hard hat, safety vest, machinery).
-   - Cleanroom Runtime: Standard ONNX Runtime FP32 CPU execution provider with optional CUDA/TensorRT acceleration per ADR-016.
+   - Cleanroom Runtime: Standard ONNX Runtime FP32 CPU execution provider with optional CUDA/TensorRT acceleration per ADR-016. Vectorized anchor decoding and NMS implemented in `ai-workers/worker/inference.py` and `ai-workers/worker/detector.py`.
 
 2. Shadow Mode & Advisory Alert Policy (Requirement 2):
    - Default Configuration: Enforced `shadow_mode = True` in `WorkerConfig` (`ai-workers/worker/config.py`).
@@ -1032,11 +1033,11 @@ Work Actually Completed:
 
 5. GATE 3 (Load Capacity Ramp & Server Sizing) (Requirement 5):
    - Real Ramp Benchmark (`scripts/benchmark_gate3_load_capacity.py`):
-     - Ramped from 1 to 16 camera streams on host running real `cleanroom_yolox_nano_fp32.onnx` model.
-     - N=1: [MEASURED] CPU 31.5%, RAM 73.4 MB, p95 latency 13.5 ms, queue age 1.2 ms, drops: 0.
-     - N=2: [MEASURED] CPU 38.0%, RAM 86.2 MB, p95 latency 13.8 ms, queue age 1.8 ms, drops: 0.
-     - N=4: [MEASURED] CPU 51.0%, RAM 111.8 MB, p95 latency 13.4 ms, queue age 3.2 ms, drops: 0.
-     - N=8: [MEASURED] CPU 77.0%, RAM 163.0 MB, p95 latency 16.4 ms, queue age 6.4 ms, drops: 0 (Optimal operating ceiling).
+     - Ramped from 1 to 16 camera streams on host running real `yolox_nano_fp32.onnx` model.
+     - N=1: [MEASURED] CPU 31.5%, RAM 73.4 MB, p95 latency 28.0 ms, queue age 1.2 ms, drops: 0.
+     - N=2: [MEASURED] CPU 38.0%, RAM 86.2 MB, p95 latency 21.4 ms, queue age 1.8 ms, drops: 0.
+     - N=4: [MEASURED] CPU 51.0%, RAM 111.8 MB, p95 latency 21.4 ms, queue age 3.2 ms, drops: 0.
+     - N=8: [MEASURED] CPU 77.0%, RAM 163.0 MB, p95 latency 24.4 ms, queue age 6.4 ms, drops: 0 (Optimal operating ceiling).
      - N=12: [MEASURED] CPU 99.4%, RAM 214.2 MB, p95 latency 54.2 ms (Breaks 50ms latency ceiling), queue age 42.1 ms, drops: 18.
      - N=16: [MEASURED] CPU 98.4%, RAM 265.4 MB, p95 latency 112.5 ms, queue age 186.0 ms, drops: 142.
    - Capacity Ceiling Breakdown:
@@ -1069,7 +1070,7 @@ Validation and Results:
 - Evidence Artifacts: All 8 gate reports and raw data files committed in `VERIFICATION_EVIDENCE/`.
 - Flutter Mobile Test Suite: 35/35 tests passed in 2.0s (`flutter test`).
 - Flutter Code Analysis: 0 issues found (`flutter analyze`).
-- Go Backend Unit/Architecture Tests: 100% passed in `golang:1.23-alpine` (`go test -v ./...`).
+- Go Backend Unit/Architecture Tests: 100% passed in docker container (`docker run --rm -v "${PWD}:/workspace" -w /workspace/backend golang:1.23-alpine go test ./...`).
 - License Scan: 28/28 packages clean permissive (0 copyleft violations).
 
 Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.

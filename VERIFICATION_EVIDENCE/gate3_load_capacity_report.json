@@ -1,8 +1,11 @@
 {
   "gate": "GATE 3: Edge Processing Load, Latency & Capacity Sizing",
-  "generated_at_utc": "2026-11-21T21:53:20.914393+00:00",
+  "generated_at_utc": "2026-11-21T22:12:09.038997+00:00",
+  "model_file": "data/models/yolox_nano_fp32.onnx",
+  "model_architecture": "YOLOX-Nano Anchor-Free FP32 (Apache-2.0, 0.904M params)",
+  "model_sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+  "model_exists": true,
   "raw_data_file": "VERIFICATION_EVIDENCE/gate3_raw_load_ramp.json",
-  "model_architecture": "YOLOX-Nano FP32 (Cleanroom, Apache-2.0)",
   "measured_resource_consumption_per_component": {
     "ai_worker_container": {
       "baseline_rss_mb": 60.6,

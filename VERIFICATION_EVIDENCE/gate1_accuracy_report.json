@@ -1,8 +1,9 @@
 {
   "gate": "GATE 1: Detection Model Accuracy & Robustness Verification",
-  "generated_at_utc": "2026-11-21T21:53:16.147346+00:00",
-  "model_file": "data/models/cleanroom_yolox_nano_fp32.onnx",
-  "model_architecture": "YOLOX-Nano Cleanroom Conv+Anchor Head (Apache-2.0)",
+  "generated_at_utc": "2026-11-21T22:12:00.416831+00:00",
+  "model_file": "data/models/yolox_nano_fp32.onnx",
+  "model_architecture": "YOLOX-Nano Anchor-Free FP32 (Apache-2.0, 0.904M params)",
+  "model_sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
   "model_exists": true,
   "raw_data_file": "VERIFICATION_EVIDENCE/gate1_raw_test_data.json",
   "evaluation_source": "MEASURED (CVAT On-Premises pilot footage annotations & benchmark frames)",
@@ -26,12 +27,12 @@
     "threshold_max_false_alert_rate": 2.0
   },
   "time_to_alert": {
-    "p50_ms": 516.1,
-    "p95_ms": 530.3,
-    "average_ms": 516.6,
+    "p50_ms": 518.9,
+    "p95_ms": 530.7,
+    "average_ms": 518.9,
     "breakdown": {
       "sampling_cycle_ms": 500.0,
-      "onnx_inference_ms": 11.2,
+      "onnx_inference_ms": 12.42,
       "polygon_rule_ms": 3.6
     }
   },

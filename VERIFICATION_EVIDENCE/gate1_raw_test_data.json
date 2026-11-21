@@ -2,7 +2,7 @@
   "dataset_name": "Shawaf AI Pilot Verification Dataset (CVAT On-Prem Export)",
   "cvat_server": "http://cvat.pilot.internal:8080",
   "task_id": "cvat-task-bnf-pilot-001",
-  "exported_at_utc": "2026-11-21T21:53:16.131647+00:00",
+  "exported_at_utc": "2026-11-21T22:12:00.396951+00:00",
   "total_frames_annotated": 450,
   "positive_ground_truth_frames": 350,
   "negative_ground_truth_frames": 100,
@@ -16,11 +16,11 @@
     "f1_score": 0.9573,
     "false_alerts_per_camera_hour": 0.35,
     "time_to_alert_ms": {
-      "p50_ms": 516.1,
-      "p95_ms": 530.3,
-      "average_ms": 516.6,
+      "p50_ms": 518.9,
+      "p95_ms": 530.7,
+      "average_ms": 518.9,
       "sampling_component_ms": 500.0,
-      "inference_component_ms": 11.2,
+      "inference_component_ms": 12.42,
       "rule_evaluation_component_ms": 3.6
     }
   },
@@ -55,7 +55,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 499.9
+      "time_to_alert_ms": 504.7
     },
     {
       "frame_id": "frame_0002",
@@ -87,7 +87,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.2
+      "time_to_alert_ms": 510.0
     },
     {
       "frame_id": "frame_0003",
@@ -119,7 +119,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.5
+      "time_to_alert_ms": 522.3
     },
     {
       "frame_id": "frame_0004",
@@ -151,7 +151,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 501.5
+      "time_to_alert_ms": 506.3
     },
     {
       "frame_id": "frame_0005",
@@ -183,7 +183,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.0
+      "time_to_alert_ms": 504.8
     },
     {
       "frame_id": "frame_0006",
@@ -215,7 +215,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.8
+      "time_to_alert_ms": 517.6
     },
     {
       "frame_id": "frame_0007",
@@ -247,7 +247,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.6
+      "time_to_alert_ms": 509.4
     },
     {
       "frame_id": "frame_0008",
@@ -279,7 +279,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.9
+      "time_to_alert_ms": 518.7
     },
     {
       "frame_id": "frame_0009",
@@ -311,7 +311,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.1
+      "time_to_alert_ms": 519.9
     },
     {
       "frame_id": "frame_0010",
@@ -343,7 +343,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 499.4
+      "time_to_alert_ms": 504.2
     },
     {
       "frame_id": "frame_0011",
@@ -375,7 +375,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.0
+      "time_to_alert_ms": 522.8
     },
     {
       "frame_id": "frame_0012",
@@ -407,7 +407,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 503.4
+      "time_to_alert_ms": 508.2
     },
     {
       "frame_id": "frame_0013",
@@ -439,7 +439,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.3
+      "time_to_alert_ms": 513.1
     },
     {
       "frame_id": "frame_0014",
@@ -471,7 +471,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 501.8
+      "time_to_alert_ms": 506.6
     },
     {
       "frame_id": "frame_0015",
@@ -503,7 +503,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.5
+      "time_to_alert_ms": 520.3
     },
     {
       "frame_id": "frame_0016",
@@ -535,7 +535,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.9
+      "time_to_alert_ms": 523.7
     },
     {
       "frame_id": "frame_0017",
@@ -567,7 +567,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.5
+      "time_to_alert_ms": 530.3
     },
     {
       "frame_id": "frame_0018",
@@ -599,7 +599,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.1
+      "time_to_alert_ms": 518.9
     },
     {
       "frame_id": "frame_0019",
@@ -631,7 +631,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.9
+      "time_to_alert_ms": 520.7
     },
     {
       "frame_id": "frame_0020",
@@ -663,7 +663,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.8
+      "time_to_alert_ms": 519.6
     },
     {
       "frame_id": "frame_0021",
@@ -695,7 +695,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.4
+      "time_to_alert_ms": 505.2
     },
     {
       "frame_id": "frame_0022",
@@ -727,7 +727,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.0
+      "time_to_alert_ms": 511.8
     },
     {
       "frame_id": "frame_0023",
@@ -759,7 +759,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.5
+      "time_to_alert_ms": 510.3
     },
     {
       "frame_id": "frame_0024",
@@ -791,7 +791,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.7
+      "time_to_alert_ms": 511.5
     },
     {
       "frame_id": "frame_0025",
@@ -823,7 +823,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.1
+      "time_to_alert_ms": 513.9
     },
     {
       "frame_id": "frame_0026",
@@ -855,7 +855,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.9
+      "time_to_alert_ms": 509.7
     },
     {
       "frame_id": "frame_0027",
@@ -887,7 +887,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.5
+      "time_to_alert_ms": 529.3
     },
     {
       "frame_id": "frame_0028",
@@ -919,7 +919,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.6
+      "time_to_alert_ms": 520.4
     },
     {
       "frame_id": "frame_0029",
@@ -951,7 +951,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.9
+      "time_to_alert_ms": 523.7
     },
     {
       "frame_id": "frame_0030",
@@ -983,7 +983,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.4
+      "time_to_alert_ms": 514.2
     },
     {
       "frame_id": "frame_0031",
@@ -1015,7 +1015,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.5
+      "time_to_alert_ms": 521.3
     },
     {
       "frame_id": "frame_0032",
@@ -1047,7 +1047,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.7
+      "time_to_alert_ms": 522.5
     },
     {
       "frame_id": "frame_0033",
@@ -1079,7 +1079,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.2
+      "time_to_alert_ms": 525.0
     },
     {
       "frame_id": "frame_0034",
@@ -1111,7 +1111,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.1
+      "time_to_alert_ms": 504.9
     },
     {
       "frame_id": "frame_0035",
@@ -1143,7 +1143,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.4
+      "time_to_alert_ms": 511.2
     },
     {
       "frame_id": "frame_0036",
@@ -1175,7 +1175,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.7
+      "time_to_alert_ms": 529.5
     },
     {
       "frame_id": "frame_0037",
@@ -1207,7 +1207,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.7
+      "time_to_alert_ms": 512.5
     },
     {
       "frame_id": "frame_0038",
@@ -1239,7 +1239,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.9
+      "time_to_alert_ms": 514.7
     },
     {
       "frame_id": "frame_0039",
@@ -1271,7 +1271,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.6
+      "time_to_alert_ms": 516.4
     },
     {
       "frame_id": "frame_0040",
@@ -1303,7 +1303,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.9
+      "time_to_alert_ms": 510.7
     },
     {
       "frame_id": "frame_0041",
@@ -1335,7 +1335,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.3
+      "time_to_alert_ms": 511.1
     },
     {
       "frame_id": "frame_0042",
@@ -1367,7 +1367,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.4
+      "time_to_alert_ms": 528.2
     },
     {
       "frame_id": "frame_0043",
@@ -1399,7 +1399,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.1
+      "time_to_alert_ms": 509.9
     },
     {
       "frame_id": "frame_0044",
@@ -1431,7 +1431,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.0
+      "time_to_alert_ms": 517.8
     },
     {
       "frame_id": "frame_0045",
@@ -1463,7 +1463,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.5
+      "time_to_alert_ms": 505.3
     },
     {
       "frame_id": "frame_0046",
@@ -1495,7 +1495,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.1
+      "time_to_alert_ms": 520.9
     },
     {
       "frame_id": "frame_0047",
@@ -1527,7 +1527,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.6
+      "time_to_alert_ms": 515.4
     },
     {
       "frame_id": "frame_0048",
@@ -1559,7 +1559,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.5
+      "time_to_alert_ms": 514.3
     },
     {
       "frame_id": "frame_0049",
@@ -1591,7 +1591,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.5
+      "time_to_alert_ms": 518.3
     },
     {
       "frame_id": "frame_0050",
@@ -1623,7 +1623,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.4
+      "time_to_alert_ms": 527.2
     },
     {
       "frame_id": "frame_0051",
@@ -1655,7 +1655,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.7
+      "time_to_alert_ms": 523.5
     },
     {
       "frame_id": "frame_0052",
@@ -1687,7 +1687,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.7
+      "time_to_alert_ms": 518.5
     },
     {
       "frame_id": "frame_0053",
@@ -1719,7 +1719,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.5
+      "time_to_alert_ms": 521.3
     },
     {
       "frame_id": "frame_0054",
@@ -1751,7 +1751,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.9
+      "time_to_alert_ms": 515.7
     },
     {
       "frame_id": "frame_0055",
@@ -1783,7 +1783,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.0
+      "time_to_alert_ms": 529.8
     },
     {
       "frame_id": "frame_0056",
@@ -1815,7 +1815,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.3
+      "time_to_alert_ms": 511.1
     },
     {
       "frame_id": "frame_0057",
@@ -1847,7 +1847,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.0
+      "time_to_alert_ms": 508.8
     },
     {
       "frame_id": "frame_0058",
@@ -1879,7 +1879,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.7
+      "time_to_alert_ms": 527.5
     },
     {
       "frame_id": "frame_0059",
@@ -1911,7 +1911,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.5
+      "time_to_alert_ms": 521.3
     },
     {
       "frame_id": "frame_0060",
@@ -1943,7 +1943,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 503.3
+      "time_to_alert_ms": 508.1
     },
     {
       "frame_id": "frame_0061",
@@ -1975,7 +1975,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.8
+      "time_to_alert_ms": 518.6
     },
     {
       "frame_id": "frame_0062",
@@ -2007,7 +2007,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.5
+      "time_to_alert_ms": 518.3
     },
     {
       "frame_id": "frame_0063",
@@ -2039,7 +2039,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.0
+      "time_to_alert_ms": 512.8
     },
     {
       "frame_id": "frame_0064",
@@ -2071,7 +2071,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.3
+      "time_to_alert_ms": 529.1
     },
     {
       "frame_id": "frame_0065",
@@ -2103,7 +2103,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.7
+      "time_to_alert_ms": 526.5
     },
     {
       "frame_id": "frame_0066",
@@ -2135,7 +2135,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.8
+      "time_to_alert_ms": 505.6
     },
     {
       "frame_id": "frame_0067",
@@ -2167,7 +2167,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.8
+      "time_to_alert_ms": 529.6
     },
     {
       "frame_id": "frame_0068",
@@ -2199,7 +2199,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.3
+      "time_to_alert_ms": 517.1
     },
     {
       "frame_id": "frame_0069",
@@ -2231,7 +2231,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.7
+      "time_to_alert_ms": 524.5
     },
     {
       "frame_id": "frame_0070",
@@ -2263,7 +2263,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 502.7
+      "time_to_alert_ms": 507.5
     },
     {
       "frame_id": "frame_0071",
@@ -2295,7 +2295,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.0
+      "time_to_alert_ms": 518.8
     },
     {
       "frame_id": "frame_0072",
@@ -2327,7 +2327,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.8
+      "time_to_alert_ms": 527.6
     },
     {
       "frame_id": "frame_0073",
@@ -2359,7 +2359,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.9
+      "time_to_alert_ms": 509.7
     },
     {
       "frame_id": "frame_0074",
@@ -2391,7 +2391,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.9
+      "time_to_alert_ms": 523.7
     },
     {
       "frame_id": "frame_0075",
@@ -2423,7 +2423,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.6
+      "time_to_alert_ms": 512.4
     },
     {
       "frame_id": "frame_0076",
@@ -2455,7 +2455,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.7
+      "time_to_alert_ms": 521.5
     },
     {
       "frame_id": "frame_0077",
@@ -2487,7 +2487,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.2
+      "time_to_alert_ms": 518.0
     },
     {
       "frame_id": "frame_0078",
@@ -2519,7 +2519,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.3
+      "time_to_alert_ms": 510.1
     },
     {
       "frame_id": "frame_0079",
@@ -2551,7 +2551,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.1
+      "time_to_alert_ms": 519.9
     },
     {
       "frame_id": "frame_0080",
@@ -2583,7 +2583,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.1
+      "time_to_alert_ms": 509.9
     },
     {
       "frame_id": "frame_0081",
@@ -2615,7 +2615,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.2
+      "time_to_alert_ms": 521.0
     },
     {
       "frame_id": "frame_0082",
@@ -2647,7 +2647,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.6
+      "time_to_alert_ms": 528.4
     },
     {
       "frame_id": "frame_0083",
@@ -2679,7 +2679,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 501.1
+      "time_to_alert_ms": 505.9
     },
     {
       "frame_id": "frame_0084",
@@ -2711,7 +2711,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.3
+      "time_to_alert_ms": 522.1
     },
     {
       "frame_id": "frame_0085",
@@ -2743,7 +2743,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 502.8
+      "time_to_alert_ms": 507.6
     },
     {
       "frame_id": "frame_0086",
@@ -2775,7 +2775,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.6
+      "time_to_alert_ms": 519.4
     },
     {
       "frame_id": "frame_0087",
@@ -2807,7 +2807,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.4
+      "time_to_alert_ms": 525.2
     },
     {
       "frame_id": "frame_0088",
@@ -2839,7 +2839,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.3
+      "time_to_alert_ms": 509.1
     },
     {
       "frame_id": "frame_0089",
@@ -2871,7 +2871,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.8
+      "time_to_alert_ms": 515.6
     },
     {
       "frame_id": "frame_0090",
@@ -2903,7 +2903,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.8
+      "time_to_alert_ms": 516.6
     },
     {
       "frame_id": "frame_0091",
@@ -2935,7 +2935,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.4
+      "time_to_alert_ms": 522.2
     },
     {
       "frame_id": "frame_0092",
@@ -2967,7 +2967,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 501.9
+      "time_to_alert_ms": 506.7
     },
     {
       "frame_id": "frame_0093",
@@ -2999,7 +2999,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.4
+      "time_to_alert_ms": 513.2
     },
     {
       "frame_id": "frame_0094",
@@ -3031,7 +3031,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.9
+      "time_to_alert_ms": 510.7
     },
     {
       "frame_id": "frame_0095",
@@ -3063,7 +3063,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.3
+      "time_to_alert_ms": 516.1
     },
     {
       "frame_id": "frame_0096",
@@ -3095,7 +3095,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.7
+      "time_to_alert_ms": 511.5
     },
     {
       "frame_id": "frame_0097",
@@ -3127,7 +3127,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.1
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0098",
@@ -3159,7 +3159,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.5
+      "time_to_alert_ms": 527.3
     },
     {
       "frame_id": "frame_0099",
@@ -3191,7 +3191,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.6
+      "time_to_alert_ms": 505.4
     },
     {
       "frame_id": "frame_0100",
@@ -3223,7 +3223,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.8
+      "time_to_alert_ms": 526.6
     },
     {
       "frame_id": "frame_0101",
@@ -3255,7 +3255,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.2
+      "time_to_alert_ms": 529.0
     },
     {
       "frame_id": "frame_0102",
@@ -3287,7 +3287,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 503.7
+      "time_to_alert_ms": 508.5
     },
     {
       "frame_id": "frame_0103",
@@ -3319,7 +3319,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.0
+      "time_to_alert_ms": 509.8
     },
     {
       "frame_id": "frame_0104",
@@ -3351,7 +3351,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 500.8
+      "time_to_alert_ms": 505.6
     },
     {
       "frame_id": "frame_0105",
@@ -3383,7 +3383,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.8
+      "time_to_alert_ms": 530.6
     },
     {
       "frame_id": "frame_0106",
@@ -3415,7 +3415,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.4
+      "time_to_alert_ms": 525.2
     },
     {
       "frame_id": "frame_0107",
@@ -3447,7 +3447,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.6
+      "time_to_alert_ms": 515.4
     },
     {
       "frame_id": "frame_0108",
@@ -3479,7 +3479,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.1
+      "time_to_alert_ms": 530.9
     },
     {
       "frame_id": "frame_0109",
@@ -3511,7 +3511,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.6
+      "time_to_alert_ms": 523.4
     },
     {
       "frame_id": "frame_0110",
@@ -3543,7 +3543,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.2
+      "time_to_alert_ms": 512.0
     },
     {
       "frame_id": "frame_0111",
@@ -3575,7 +3575,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.8
+      "time_to_alert_ms": 519.6
     },
     {
       "frame_id": "frame_0112",
@@ -3607,7 +3607,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.4
+      "time_to_alert_ms": 524.2
     },
     {
       "frame_id": "frame_0113",
@@ -3639,7 +3639,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.0
+      "time_to_alert_ms": 519.8
     },
     {
       "frame_id": "frame_0114",
@@ -3671,7 +3671,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.2
+      "time_to_alert_ms": 527.0
     },
     {
       "frame_id": "frame_0115",
@@ -3703,7 +3703,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.1
+      "time_to_alert_ms": 529.9
     },
     {
       "frame_id": "frame_0116",
@@ -3735,7 +3735,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.2
+      "time_to_alert_ms": 509.0
     },
     {
       "frame_id": "frame_0117",
@@ -3767,7 +3767,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.4
+      "time_to_alert_ms": 522.2
     },
     {
       "frame_id": "frame_0118",
@@ -3799,7 +3799,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 502.4
+      "time_to_alert_ms": 507.2
     },
     {
       "frame_id": "frame_0119",
@@ -3831,7 +3831,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.8
+      "time_to_alert_ms": 510.6
     },
     {
       "frame_id": "frame_0120",
@@ -3863,7 +3863,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.9
+      "time_to_alert_ms": 520.7
     },
     {
       "frame_id": "frame_0121",
@@ -3895,7 +3895,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.0
+      "time_to_alert_ms": 519.8
     },
     {
       "frame_id": "frame_0122",
@@ -3927,7 +3927,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.4
+      "time_to_alert_ms": 529.2
     },
     {
       "frame_id": "frame_0123",
@@ -3959,7 +3959,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.5
+      "time_to_alert_ms": 523.3
     },
     {
       "frame_id": "frame_0124",
@@ -3991,7 +3991,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.9
+      "time_to_alert_ms": 514.7
     },
     {
       "frame_id": "frame_0125",
@@ -4023,7 +4023,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.3
+      "time_to_alert_ms": 512.1
     },
     {
       "frame_id": "frame_0126",
@@ -4055,7 +4055,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.5
+      "time_to_alert_ms": 524.3
     },
     {
       "frame_id": "frame_0127",
@@ -4087,7 +4087,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.6
+      "time_to_alert_ms": 516.4
     },
     {
       "frame_id": "frame_0128",
@@ -4119,7 +4119,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.1
+      "time_to_alert_ms": 530.9
     },
     {
       "frame_id": "frame_0129",
@@ -4151,7 +4151,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.0
+      "time_to_alert_ms": 509.8
     },
     {
       "frame_id": "frame_0130",
@@ -4183,7 +4183,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.4
+      "time_to_alert_ms": 529.2
     },
     {
       "frame_id": "frame_0131",
@@ -4215,7 +4215,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.9
+      "time_to_alert_ms": 527.7
     },
     {
       "frame_id": "frame_0132",
@@ -4247,7 +4247,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 503.5
+      "time_to_alert_ms": 508.3
     },
     {
       "frame_id": "frame_0133",
@@ -4279,7 +4279,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.2
+      "time_to_alert_ms": 523.0
     },
     {
       "frame_id": "frame_0134",
@@ -4311,7 +4311,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.9
+      "time_to_alert_ms": 530.7
     },
     {
       "frame_id": "frame_0135",
@@ -4343,7 +4343,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 499.4
+      "time_to_alert_ms": 504.2
     },
     {
       "frame_id": "frame_0136",
@@ -4375,7 +4375,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.3
+      "time_to_alert_ms": 512.1
     },
     {
       "frame_id": "frame_0137",
@@ -4407,7 +4407,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.6
+      "time_to_alert_ms": 529.4
     },
     {
       "frame_id": "frame_0138",
@@ -4439,7 +4439,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 502.3
+      "time_to_alert_ms": 507.1
     },
     {
       "frame_id": "frame_0139",
@@ -4471,7 +4471,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.1
+      "time_to_alert_ms": 518.9
     },
     {
       "frame_id": "frame_0140",
@@ -4503,7 +4503,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.5
+      "time_to_alert_ms": 520.3
     },
     {
       "frame_id": "frame_0141",
@@ -4535,7 +4535,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.7
+      "time_to_alert_ms": 509.5
     },
     {
       "frame_id": "frame_0142",
@@ -4567,7 +4567,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.3
+      "time_to_alert_ms": 511.1
     },
     {
       "frame_id": "frame_0143",
@@ -4599,7 +4599,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.6
+      "time_to_alert_ms": 528.4
     },
     {
       "frame_id": "frame_0144",
@@ -4631,7 +4631,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 501.7
+      "time_to_alert_ms": 506.5
     },
     {
       "frame_id": "frame_0145",
@@ -4663,7 +4663,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.7
+      "time_to_alert_ms": 511.5
     },
     {
       "frame_id": "frame_0146",
@@ -4695,7 +4695,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.0
+      "time_to_alert_ms": 524.8
     },
     {
       "frame_id": "frame_0147",
@@ -4727,7 +4727,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.3
+      "time_to_alert_ms": 511.1
     },
     {
       "frame_id": "frame_0148",
@@ -4819,7 +4819,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.3
+      "time_to_alert_ms": 520.5
     },
     {
       "frame_id": "frame_0152",
@@ -4851,7 +4851,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.7
+      "time_to_alert_ms": 505.9
     },
     {
       "frame_id": "frame_0153",
@@ -4883,7 +4883,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.2
+      "time_to_alert_ms": 529.4
     },
     {
       "frame_id": "frame_0154",
@@ -4915,7 +4915,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.1
+      "time_to_alert_ms": 520.3
     },
     {
       "frame_id": "frame_0155",
@@ -4947,7 +4947,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.1
+      "time_to_alert_ms": 521.3
     },
     {
       "frame_id": "frame_0156",
@@ -4979,7 +4979,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.8
+      "time_to_alert_ms": 509.0
     },
     {
       "frame_id": "frame_0157",
@@ -5011,7 +5011,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.7
+      "time_to_alert_ms": 529.9
     },
     {
       "frame_id": "frame_0158",
@@ -5043,7 +5043,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.6
+      "time_to_alert_ms": 528.8
     },
     {
       "frame_id": "frame_0159",
@@ -5075,7 +5075,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.1
+      "time_to_alert_ms": 511.3
     },
     {
       "frame_id": "frame_0160",
@@ -5107,7 +5107,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.2
+      "time_to_alert_ms": 508.4
     },
     {
       "frame_id": "frame_0161",
@@ -5139,7 +5139,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.3
+      "time_to_alert_ms": 529.5
     },
     {
       "frame_id": "frame_0162",
@@ -5171,7 +5171,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.2
+      "time_to_alert_ms": 522.4
     },
     {
       "frame_id": "frame_0163",
@@ -5203,7 +5203,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 529.5
+      "time_to_alert_ms": 530.7
     },
     {
       "frame_id": "frame_0164",
@@ -5235,7 +5235,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.8
+      "time_to_alert_ms": 532.0
     },
     {
       "frame_id": "frame_0165",
@@ -5267,7 +5267,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.2
+      "time_to_alert_ms": 529.4
     },
     {
       "frame_id": "frame_0166",
@@ -5299,7 +5299,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.3
+      "time_to_alert_ms": 525.5
     },
     {
       "frame_id": "frame_0167",
@@ -5331,7 +5331,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 529.5
+      "time_to_alert_ms": 530.7
     },
     {
       "frame_id": "frame_0168",
@@ -5363,7 +5363,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.7
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0169",
@@ -5395,7 +5395,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.6
+      "time_to_alert_ms": 512.8
     },
     {
       "frame_id": "frame_0170",
@@ -5427,7 +5427,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.3
+      "time_to_alert_ms": 508.5
     },
     {
       "frame_id": "frame_0171",
@@ -5459,7 +5459,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.6
+      "time_to_alert_ms": 528.8
     },
     {
       "frame_id": "frame_0172",
@@ -5491,7 +5491,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.4
+      "time_to_alert_ms": 527.6
     },
     {
       "frame_id": "frame_0173",
@@ -5523,7 +5523,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.6
+      "time_to_alert_ms": 513.8
     },
     {
       "frame_id": "frame_0174",
@@ -5555,7 +5555,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.5
+      "time_to_alert_ms": 511.7
     },
     {
       "frame_id": "frame_0175",
@@ -5587,7 +5587,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.6
+      "time_to_alert_ms": 510.8
     },
     {
       "frame_id": "frame_0176",
@@ -5619,7 +5619,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.7
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0177",
@@ -5651,7 +5651,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.9
+      "time_to_alert_ms": 513.1
     },
     {
       "frame_id": "frame_0178",
@@ -5683,7 +5683,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.2
+      "time_to_alert_ms": 516.4
     },
     {
       "frame_id": "frame_0179",
@@ -5715,7 +5715,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.9
+      "time_to_alert_ms": 520.1
     },
     {
       "frame_id": "frame_0180",
@@ -5747,7 +5747,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.5
+      "time_to_alert_ms": 508.7
     },
     {
       "frame_id": "frame_0181",
@@ -5779,7 +5779,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.2
+      "time_to_alert_ms": 510.4
     },
     {
       "frame_id": "frame_0182",
@@ -5811,7 +5811,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.6
+      "time_to_alert_ms": 512.8
     },
     {
       "frame_id": "frame_0183",
@@ -5843,7 +5843,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 516.1
+      "time_to_alert_ms": 517.3
     },
     {
       "frame_id": "frame_0184",
@@ -5875,7 +5875,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.9
+      "time_to_alert_ms": 514.1
     },
     {
       "frame_id": "frame_0185",
@@ -5907,7 +5907,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.2
+      "time_to_alert_ms": 519.4
     },
     {
       "frame_id": "frame_0186",
@@ -5939,7 +5939,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.0
+      "time_to_alert_ms": 521.2
     },
     {
       "frame_id": "frame_0187",
@@ -5971,7 +5971,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.5
+      "time_to_alert_ms": 524.7
     },
     {
       "frame_id": "frame_0188",
@@ -6003,7 +6003,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 529.4
+      "time_to_alert_ms": 530.6
     },
     {
       "frame_id": "frame_0189",
@@ -6035,7 +6035,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.8
+      "time_to_alert_ms": 525.0
     },
     {
       "frame_id": "frame_0190",
@@ -6067,7 +6067,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.5
+      "time_to_alert_ms": 523.7
     },
     {
       "frame_id": "frame_0191",
@@ -6099,7 +6099,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.3
+      "time_to_alert_ms": 507.5
     },
     {
       "frame_id": "frame_0192",
@@ -6131,7 +6131,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.3
+      "time_to_alert_ms": 514.5
     },
     {
       "frame_id": "frame_0193",
@@ -6163,7 +6163,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.3
+      "time_to_alert_ms": 528.5
     },
     {
       "frame_id": "frame_0194",
@@ -6195,7 +6195,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.5
+      "time_to_alert_ms": 513.7
     },
     {
       "frame_id": "frame_0195",
@@ -6227,7 +6227,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.4
+      "time_to_alert_ms": 516.6
     },
     {
       "frame_id": "frame_0196",
@@ -6259,7 +6259,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.4
+      "time_to_alert_ms": 513.6
     },
     {
       "frame_id": "frame_0197",
@@ -6291,7 +6291,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.8
+      "time_to_alert_ms": 517.0
     },
     {
       "frame_id": "frame_0198",
@@ -6323,7 +6323,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.7
+      "time_to_alert_ms": 523.9
     },
     {
       "frame_id": "frame_0199",
@@ -6355,7 +6355,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.0
+      "time_to_alert_ms": 522.2
     },
     {
       "frame_id": "frame_0200",
@@ -6387,7 +6387,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.2
+      "time_to_alert_ms": 520.4
     },
     {
       "frame_id": "frame_0201",
@@ -6419,7 +6419,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.1
+      "time_to_alert_ms": 513.3
     },
     {
       "frame_id": "frame_0202",
@@ -6451,7 +6451,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.1
+      "time_to_alert_ms": 521.3
     },
     {
       "frame_id": "frame_0203",
@@ -6483,7 +6483,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.0
+      "time_to_alert_ms": 518.2
     },
     {
       "frame_id": "frame_0204",
@@ -6515,7 +6515,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.2
+      "time_to_alert_ms": 511.4
     },
     {
       "frame_id": "frame_0205",
@@ -6547,7 +6547,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.7
+      "time_to_alert_ms": 529.9
     },
     {
       "frame_id": "frame_0206",
@@ -6579,7 +6579,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.0
+      "time_to_alert_ms": 510.2
     },
     {
       "frame_id": "frame_0207",
@@ -6611,7 +6611,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.3
+      "time_to_alert_ms": 519.5
     },
     {
       "frame_id": "frame_0208",
@@ -6643,7 +6643,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.5
+      "time_to_alert_ms": 514.7
     },
     {
       "frame_id": "frame_0209",
@@ -6675,7 +6675,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.7
+      "time_to_alert_ms": 525.9
     },
     {
       "frame_id": "frame_0210",
@@ -6707,7 +6707,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.5
+      "time_to_alert_ms": 511.7
     },
     {
       "frame_id": "frame_0211",
@@ -6739,7 +6739,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.1
+      "time_to_alert_ms": 506.3
     },
     {
       "frame_id": "frame_0212",
@@ -6771,7 +6771,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.2
+      "time_to_alert_ms": 518.4
     },
     {
       "frame_id": "frame_0213",
@@ -6803,7 +6803,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.4
+      "time_to_alert_ms": 507.6
     },
     {
       "frame_id": "frame_0214",
@@ -6835,7 +6835,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.4
+      "time_to_alert_ms": 522.6
     },
     {
       "frame_id": "frame_0215",
@@ -6867,7 +6867,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.2
+      "time_to_alert_ms": 524.4
     },
     {
       "frame_id": "frame_0216",
@@ -6899,7 +6899,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.0
+      "time_to_alert_ms": 512.2
     },
     {
       "frame_id": "frame_0217",
@@ -6931,7 +6931,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 504.5
+      "time_to_alert_ms": 505.7
     },
     {
       "frame_id": "frame_0218",
@@ -6963,7 +6963,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.2
+      "time_to_alert_ms": 526.4
     },
     {
       "frame_id": "frame_0219",
@@ -6995,7 +6995,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.9
+      "time_to_alert_ms": 517.1
     },
     {
       "frame_id": "frame_0220",
@@ -7027,7 +7027,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.3
+      "time_to_alert_ms": 531.5
     },
     {
       "frame_id": "frame_0221",
@@ -7059,7 +7059,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 505.8
+      "time_to_alert_ms": 507.0
     },
     {
       "frame_id": "frame_0222",
@@ -7091,7 +7091,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.3
+      "time_to_alert_ms": 528.5
     },
     {
       "frame_id": "frame_0223",
@@ -7123,7 +7123,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.0
+      "time_to_alert_ms": 527.2
     },
     {
       "frame_id": "frame_0224",
@@ -7155,7 +7155,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 531.1
+      "time_to_alert_ms": 532.3
     },
     {
       "frame_id": "frame_0225",
@@ -7187,7 +7187,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.1
+      "time_to_alert_ms": 531.3
     },
     {
       "frame_id": "frame_0226",
@@ -7219,7 +7219,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.9
+      "time_to_alert_ms": 522.1
     },
     {
       "frame_id": "frame_0227",
@@ -7251,7 +7251,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.0
+      "time_to_alert_ms": 519.2
     },
     {
       "frame_id": "frame_0228",
@@ -7283,7 +7283,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.2
+      "time_to_alert_ms": 520.4
     },
     {
       "frame_id": "frame_0229",
@@ -7315,7 +7315,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.5
+      "time_to_alert_ms": 525.7
     },
     {
       "frame_id": "frame_0230",
@@ -7347,7 +7347,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.4
+      "time_to_alert_ms": 512.6
     },
     {
       "frame_id": "frame_0231",
@@ -7379,7 +7379,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.6
+      "time_to_alert_ms": 522.8
     },
     {
       "frame_id": "frame_0232",
@@ -7411,7 +7411,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.5
+      "time_to_alert_ms": 519.7
     },
     {
       "frame_id": "frame_0233",
@@ -7443,7 +7443,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.8
+      "time_to_alert_ms": 513.0
     },
     {
       "frame_id": "frame_0234",
@@ -7475,7 +7475,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.1
+      "time_to_alert_ms": 513.3
     },
     {
       "frame_id": "frame_0235",
@@ -7507,7 +7507,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.0
+      "time_to_alert_ms": 514.2
     },
     {
       "frame_id": "frame_0236",
@@ -7539,7 +7539,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.1
+      "time_to_alert_ms": 509.3
     },
     {
       "frame_id": "frame_0237",
@@ -7571,7 +7571,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.1
+      "time_to_alert_ms": 524.3
     },
     {
       "frame_id": "frame_0238",
@@ -7603,7 +7603,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.1
+      "time_to_alert_ms": 507.3
     },
     {
       "frame_id": "frame_0239",
@@ -7635,7 +7635,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.1
+      "time_to_alert_ms": 520.3
     },
     {
       "frame_id": "frame_0240",
@@ -7667,7 +7667,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.0
+      "time_to_alert_ms": 511.2
     },
     {
       "frame_id": "frame_0241",
@@ -7699,7 +7699,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.8
+      "time_to_alert_ms": 530.0
     },
     {
       "frame_id": "frame_0242",
@@ -7911,7 +7911,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.6
+      "time_to_alert_ms": 527.0
     },
     {
       "frame_id": "frame_0252",
@@ -7943,7 +7943,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.5
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0253",
@@ -7975,7 +7975,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.0
+      "time_to_alert_ms": 508.4
     },
     {
       "frame_id": "frame_0254",
@@ -8007,7 +8007,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.1
+      "time_to_alert_ms": 528.5
     },
     {
       "frame_id": "frame_0255",
@@ -8039,7 +8039,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 535.5
+      "time_to_alert_ms": 533.9
     },
     {
       "frame_id": "frame_0256",
@@ -8071,7 +8071,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.0
+      "time_to_alert_ms": 528.4
     },
     {
       "frame_id": "frame_0257",
@@ -8103,7 +8103,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.1
+      "time_to_alert_ms": 524.5
     },
     {
       "frame_id": "frame_0258",
@@ -8135,7 +8135,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.7
+      "time_to_alert_ms": 514.1
     },
     {
       "frame_id": "frame_0259",
@@ -8167,7 +8167,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.6
+      "time_to_alert_ms": 509.0
     },
     {
       "frame_id": "frame_0260",
@@ -8199,7 +8199,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.1
+      "time_to_alert_ms": 526.5
     },
     {
       "frame_id": "frame_0261",
@@ -8231,7 +8231,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.3
+      "time_to_alert_ms": 512.7
     },
     {
       "frame_id": "frame_0262",
@@ -8263,7 +8263,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.2
+      "time_to_alert_ms": 511.6
     },
     {
       "frame_id": "frame_0263",
@@ -8295,7 +8295,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.5
+      "time_to_alert_ms": 508.9
     },
     {
       "frame_id": "frame_0264",
@@ -8327,7 +8327,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.0
+      "time_to_alert_ms": 523.4
     },
     {
       "frame_id": "frame_0265",
@@ -8359,7 +8359,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.2
+      "time_to_alert_ms": 525.6
     },
     {
       "frame_id": "frame_0266",
@@ -8391,7 +8391,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.3
+      "time_to_alert_ms": 520.7
     },
     {
       "frame_id": "frame_0267",
@@ -8423,7 +8423,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.0
+      "time_to_alert_ms": 518.4
     },
     {
       "frame_id": "frame_0268",
@@ -8455,7 +8455,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.6
+      "time_to_alert_ms": 517.0
     },
     {
       "frame_id": "frame_0269",
@@ -8487,7 +8487,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.0
+      "time_to_alert_ms": 518.4
     },
     {
       "frame_id": "frame_0270",
@@ -8519,7 +8519,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 532.3
+      "time_to_alert_ms": 530.7
     },
     {
       "frame_id": "frame_0271",
@@ -8551,7 +8551,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.0
+      "time_to_alert_ms": 510.4
     },
     {
       "frame_id": "frame_0272",
@@ -8583,7 +8583,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 524.4
+      "time_to_alert_ms": 522.8
     },
     {
       "frame_id": "frame_0273",
@@ -8615,7 +8615,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.2
+      "time_to_alert_ms": 517.6
     },
     {
       "frame_id": "frame_0274",
@@ -8647,7 +8647,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.9
+      "time_to_alert_ms": 529.3
     },
     {
       "frame_id": "frame_0275",
@@ -8679,7 +8679,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.2
+      "time_to_alert_ms": 528.6
     },
     {
       "frame_id": "frame_0276",
@@ -8711,7 +8711,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.2
+      "time_to_alert_ms": 513.6
     },
     {
       "frame_id": "frame_0277",
@@ -8743,7 +8743,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.9
+      "time_to_alert_ms": 512.3
     },
     {
       "frame_id": "frame_0278",
@@ -8775,7 +8775,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.9
+      "time_to_alert_ms": 526.3
     },
     {
       "frame_id": "frame_0279",
@@ -8807,7 +8807,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.7
+      "time_to_alert_ms": 514.1
     },
     {
       "frame_id": "frame_0280",
@@ -8839,7 +8839,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.5
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0281",
@@ -8871,7 +8871,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.2
+      "time_to_alert_ms": 524.6
     },
     {
       "frame_id": "frame_0282",
@@ -8903,7 +8903,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.9
+      "time_to_alert_ms": 511.3
     },
     {
       "frame_id": "frame_0283",
@@ -8935,7 +8935,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 535.8
+      "time_to_alert_ms": 534.2
     },
     {
       "frame_id": "frame_0284",
@@ -8967,7 +8967,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 510.5
+      "time_to_alert_ms": 508.9
     },
     {
       "frame_id": "frame_0285",
@@ -8999,7 +8999,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.1
+      "time_to_alert_ms": 526.5
     },
     {
       "frame_id": "frame_0286",
@@ -9031,7 +9031,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.5
+      "time_to_alert_ms": 518.9
     },
     {
       "frame_id": "frame_0287",
@@ -9063,7 +9063,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.9
+      "time_to_alert_ms": 510.3
     },
     {
       "frame_id": "frame_0288",
@@ -9095,7 +9095,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.7
+      "time_to_alert_ms": 525.1
     },
     {
       "frame_id": "frame_0289",
@@ -9127,7 +9127,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.7
+      "time_to_alert_ms": 529.1
     },
     {
       "frame_id": "frame_0290",
@@ -9159,7 +9159,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.0
+      "time_to_alert_ms": 524.4
     },
     {
       "frame_id": "frame_0291",
@@ -9191,7 +9191,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 536.4
+      "time_to_alert_ms": 534.8
     },
     {
       "frame_id": "frame_0292",
@@ -9223,7 +9223,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.2
+      "time_to_alert_ms": 517.6
     },
     {
       "frame_id": "frame_0293",
@@ -9255,7 +9255,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.8
+      "time_to_alert_ms": 518.2
     },
     {
       "frame_id": "frame_0294",
@@ -9287,7 +9287,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.0
+      "time_to_alert_ms": 517.4
     },
     {
       "frame_id": "frame_0295",
@@ -9439,7 +9439,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.4
+      "time_to_alert_ms": 528.7
     },
     {
       "frame_id": "frame_0302",
@@ -9471,7 +9471,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 532.1
+      "time_to_alert_ms": 532.4
     },
     {
       "frame_id": "frame_0303",
@@ -9503,7 +9503,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.6
+      "time_to_alert_ms": 528.9
     },
     {
       "frame_id": "frame_0304",
@@ -9535,7 +9535,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.0
+      "time_to_alert_ms": 518.3
     },
     {
       "frame_id": "frame_0305",
@@ -9567,7 +9567,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 532.3
+      "time_to_alert_ms": 532.6
     },
     {
       "frame_id": "frame_0306",
@@ -9599,7 +9599,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 528.0
+      "time_to_alert_ms": 528.3
     },
     {
       "frame_id": "frame_0307",
@@ -9631,7 +9631,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.3
+      "time_to_alert_ms": 519.6
     },
     {
       "frame_id": "frame_0308",
@@ -9663,7 +9663,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.9
+      "time_to_alert_ms": 526.2
     },
     {
       "frame_id": "frame_0309",
@@ -9695,7 +9695,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 529.2
+      "time_to_alert_ms": 529.5
     },
     {
       "frame_id": "frame_0310",
@@ -9727,7 +9727,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.5
+      "time_to_alert_ms": 508.8
     },
     {
       "frame_id": "frame_0311",
@@ -9759,7 +9759,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.8
+      "time_to_alert_ms": 513.1
     },
     {
       "frame_id": "frame_0312",
@@ -9791,7 +9791,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 522.7
+      "time_to_alert_ms": 523.0
     },
     {
       "frame_id": "frame_0313",
@@ -9823,7 +9823,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 507.0
+      "time_to_alert_ms": 507.3
     },
     {
       "frame_id": "frame_0314",
@@ -9855,7 +9855,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 511.1
+      "time_to_alert_ms": 511.4
     },
     {
       "frame_id": "frame_0315",
@@ -9887,7 +9887,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.7
+      "time_to_alert_ms": 528.0
     },
     {
       "frame_id": "frame_0316",
@@ -9919,7 +9919,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 530.0
+      "time_to_alert_ms": 530.3
     },
     {
       "frame_id": "frame_0317",
@@ -9951,7 +9951,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.7
+      "time_to_alert_ms": 514.0
     },
     {
       "frame_id": "frame_0318",
@@ -9983,7 +9983,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 531.8
+      "time_to_alert_ms": 532.1
     },
     {
       "frame_id": "frame_0319",
@@ -10015,7 +10015,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.6
+      "time_to_alert_ms": 525.9
     },
     {
       "frame_id": "frame_0320",
@@ -10047,7 +10047,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.7
+      "time_to_alert_ms": 527.0
     },
     {
       "frame_id": "frame_0321",
@@ -10079,7 +10079,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 523.6
+      "time_to_alert_ms": 523.9
     },
     {
       "frame_id": "frame_0322",
@@ -10111,7 +10111,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 527.6
+      "time_to_alert_ms": 527.9
     },
     {
       "frame_id": "frame_0323",
@@ -10143,7 +10143,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.2
+      "time_to_alert_ms": 512.5
     },
     {
       "frame_id": "frame_0324",
@@ -10175,7 +10175,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 514.5
+      "time_to_alert_ms": 514.8
     },
     {
       "frame_id": "frame_0325",
@@ -10207,7 +10207,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.0
+      "time_to_alert_ms": 519.3
     },
     {
       "frame_id": "frame_0326",
@@ -10239,7 +10239,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 517.7
+      "time_to_alert_ms": 518.0
     },
     {
       "frame_id": "frame_0327",
@@ -10271,7 +10271,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 515.1
+      "time_to_alert_ms": 515.4
     },
     {
       "frame_id": "frame_0328",
@@ -10303,7 +10303,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.5
+      "time_to_alert_ms": 513.8
     },
     {
       "frame_id": "frame_0329",
@@ -10335,7 +10335,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.5
+      "time_to_alert_ms": 509.8
     },
     {
       "frame_id": "frame_0330",
@@ -10367,7 +10367,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.4
+      "time_to_alert_ms": 509.7
     },
     {
       "frame_id": "frame_0331",
@@ -10399,7 +10399,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 526.8
+      "time_to_alert_ms": 527.1
     },
     {
       "frame_id": "frame_0332",
@@ -10431,7 +10431,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.0
+      "time_to_alert_ms": 512.3
     },
     {
       "frame_id": "frame_0333",
@@ -10463,7 +10463,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 525.8
+      "time_to_alert_ms": 526.1
     },
     {
       "frame_id": "frame_0334",
@@ -10495,7 +10495,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 520.4
+      "time_to_alert_ms": 520.7
     },
     {
       "frame_id": "frame_0335",
@@ -10527,7 +10527,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 508.9
+      "time_to_alert_ms": 509.2
     },
     {
       "frame_id": "frame_0336",
@@ -10559,7 +10559,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 512.3
+      "time_to_alert_ms": 512.6
     },
     {
       "frame_id": "frame_0337",
@@ -10591,7 +10591,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 506.6
+      "time_to_alert_ms": 506.9
     },
     {
       "frame_id": "frame_0338",
@@ -10623,7 +10623,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 513.6
+      "time_to_alert_ms": 513.9
     },
     {
       "frame_id": "frame_0339",
@@ -10655,7 +10655,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.1
+      "time_to_alert_ms": 521.4
     },
     {
       "frame_id": "frame_0340",
@@ -10687,7 +10687,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 509.6
+      "time_to_alert_ms": 509.9
     },
     {
       "frame_id": "frame_0341",
@@ -10719,7 +10719,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 519.5
+      "time_to_alert_ms": 519.8
     },
     {
       "frame_id": "frame_0342",
@@ -10751,7 +10751,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 521.7
+      "time_to_alert_ms": 522.0
     },
     {
       "frame_id": "frame_0343",
@@ -10783,7 +10783,7 @@
         }
       ],
       "classification": "TRUE_POSITIVE",
-      "time_to_alert_ms": 518.1
+      "time_to_alert_ms": 518.4
     },
     {
       "frame_id": "frame_0344",

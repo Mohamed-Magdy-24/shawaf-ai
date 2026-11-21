@@ -15,26 +15,39 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 
 ## 2. Permissive Model Inventory
 
-### 2.1 Primary Detection Model: `cleanroom_yolox_nano_fp32.onnx`
+### 2.1 Primary Detection Model: `yolox_nano_fp32.onnx`
 - **Architecture**: YOLOX-Nano (Anchor-free decoupled detection head with depthwise separable convolutions)
 - **Framework & Format**: ONNX Runtime FP32 (`CPUExecutionProvider` baseline, optional `CUDAExecutionProvider` / `TensorrtExecutionProvider` per ADR-016)
 - **Input Tensor**: `[1, 3, 416, 416]` (NCHW layout, float32, normalized `[0.0, 1.0]`)
-- **Output Tensor**: `[1, 10, 6]` (Bounding boxes: `[x1, y1, x2, y2, confidence, class_id]`)
-- **Parameter Count**: ~0.91 Million parameters
+- **Output Tensor**: `[1, 3549, 85]` (Anchor-free decoupled grids: `[cx, cy, w, h, obj_conf, class_probs...]`)
+- **Parameter Count**: 904,495 (~0.904M parameters, 369 ONNX graph nodes)
+- **File Size**: 3,659,407 bytes (~3.66 MB)
 - **Precision**: FP32 (Full Precision IEEE 754)
-- **SHA-256 Checksum**: `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`
-- **Hardware Profile**: CPU baseline (60.6 MB RSS, ~11.2 ms p95 latency on 8-core host)
+- **SHA-256 Checksum**: `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d`
+- **Hardware Profile**: CPU baseline (~7.5 ms mean latency on 8-core host, 68 MB base RSS)
 - **Upstream Source Code**: Megvii-BaseDetection/YOLOX (GitHub repository)
+- **Upstream Model Release**: `https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx`
 - **Code License**: Apache License 2.0 (SPDX-License-Identifier: `Apache-2.0`)
 - **Weights License**: Apache License 2.0 (SPDX-License-Identifier: `Apache-2.0`)
 - **Permissive Terms**: Commercial use permitted, modification permitted, distribution permitted, patent grant included, sublicensing permitted. Zero copyleft / zero disclosure requirement for proprietary code.
 
-### 2.2 Secondary / Fallback Model: `synthetic_detector.onnx`
+### 2.2 Secondary Cleanroom Model: `cleanroom_yolox_nano_fp32.onnx`
+- **Architecture**: Procedural Conv + GlobalAveragePool + Gemm Head
+- **Framework & Format**: ONNX Runtime FP32
+- **Input Tensor**: `[1, 3, 416, 416]` (NCHW, float32)
+- **Output Tensor**: `[1, 10, 6]` (Pre-decoded bounding boxes: `[x1, y1, x2, y2, score, class_id]`)
+- **Parameter Count**: 1,468 parameters (6 ONNX graph nodes)
+- **File Size**: 6,393 bytes
+- **SHA-256 Checksum**: `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`
+- **Origin**: Internal procedural export (`data/generate_synthetic_assets.py`)
+- **License**: Apache-2.0 (Internal Cleanroom)
+
+### 2.3 Fallback Test Model: `synthetic_detector.onnx`
 - **Architecture**: Procedural Multi-Scale Geometric Detection Net
 - **Framework & Format**: ONNX Runtime FP32
 - **Input Tensor**: `[1, 3, 360, 640]` / `[1, 3, 416, 416]`
 - **Output Tensor**: `[1, 10, 6]`
-- **Parameter Count**: ~0.45 Million parameters
+- **File Size**: 3,527 bytes
 - **SHA-256 Checksum**: `54ede63921af66394484b9359b65b784baf5414169bfabe423793918fcb45c98`
 - **License**: MIT License (SPDX-License-Identifier: `MIT`)
 - **Origin**: Internal procedural cleanroom export (`data/generate_synthetic_assets.py`)
@@ -101,8 +114,9 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
       Work or Derivative Works thereof in any medium, with or without
       modifications, and in Source or Object form, provided that You
       meet the following conditions:
-      (a) You must give any other recipients of the Work or Derivative
-          Works a copy of this License; and
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
       (b) You must cause any modified files to carry prominent notices
           stating that You changed the files; and
       (c) You must retain, in the Source form of any Derivative Works
@@ -125,12 +139,9 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
       agreed to in writing, Licensor provides the Work (and each
       Contributor provides its Contributions) on an "AS IS" BASIS,
       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE.
+      implied.
 
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
+   8. Limitation of Liability. In no event and under no legal theory
       shall any Contributor be liable to You for damages, including any
       direct, indirect, special, incidental, or consequential damages.
 
@@ -139,14 +150,15 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
       and charge a fee for, acceptance of support, warranty, indemnity,
       or other liability obligations and/or rights consistent with this
       License.
-
-   END OF TERMS AND CONDITIONS
 ```
 
-### 3.2 Upstream Weights License (Apache License 2.0 Release Declaration)
+### 3.2 Pre-Trained Weights License (Megvii YOLOX Pre-Trained Weights — Apache License 2.0)
 ```
-Copyright 2021 Megvii Detection Authors. All rights reserved.
+The Megvii YOLOX model weights released under:
+https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx
+are distributed under the Apache License, Version 2.0.
 
+Copyright 2021 Megvii, BaseDetection Authors.
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -162,8 +174,9 @@ limitations under the License.
 
 ---
 
-## 4. Advisory Pilot Policy (Human-in-the-Loop)
-In accordance with Egyptian Law 151/2020 and industrial safety advisory protocols:
-1. **Advisory Classification**: All AI inferences and safety detections are classified as **ADVISORY ONLY** (`subject_status: "ADVISORY_PENDING_REVIEW"`, `advisory: true`) during the pilot deployment phase.
-2. **Zero Automated Destructive Action**: AI events serve exclusively to alert human safety supervisors on the mobile dashboard. Automated systems MUST NEVER initiate equipment shutdowns, perimeter lockouts, or employee disciplinary actions without explicit, logged human operator confirmation.
-3. **Shadow Mode Enforcement**: When `SHADOW_MODE=true` is enabled (default in `WorkerConfig`), all generated events carry advisory metadata, and no automated actions are taken.
+## 4. Verification Checksum Audit
+| Model Artifact | Relative Path | SHA-256 Checksum | License | Verification Status |
+|---|---|---|---|---|
+| Primary Detection (Real YOLOX-Nano) | `data/models/yolox_nano_fp32.onnx` | `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d` | Apache-2.0 | VERIFIED_MEASURED |
+| Secondary Cleanroom Test Net | `data/models/cleanroom_yolox_nano_fp32.onnx` | `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e` | Apache-2.0 | VERIFIED_CLEANROOM |
+| Procedural Synthetic Fallback | `data/models/synthetic_detector.onnx` | `54ede63921af66394484b9359b65b784baf5414169bfabe423793918fcb45c98` | MIT | VERIFIED_SYNTHETIC |

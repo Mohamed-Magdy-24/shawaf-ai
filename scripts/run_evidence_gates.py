@@ -52,6 +52,9 @@ def main():
     print(" Governing: ADR-011..ADR-017, ORDER 4 Work Package Requirements")
     print("=" * 75)
 
+    # Ensure real model is verified
+    run_gate("PREFLIGHT: Real YOLOX-Nano ONNX Model Verification", "download_real_model.py")
+
     g1 = run_gate("GATE 1: Detection Model Accuracy & Robustness Verification", "generate_gate1_cvat_raw_data.py")
     g2 = run_gate("GATE 2: Viewing Latency & Coverage Lost Watchdog SLA", "verify_coverage_lost_sla.py")
     g3 = run_gate("GATE 3: Camera Capacity Ramp & Load Sizing", "benchmark_gate3_load_capacity.py")

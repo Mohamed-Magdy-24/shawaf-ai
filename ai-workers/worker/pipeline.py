@@ -108,13 +108,15 @@ class CameraPipeline:
                 event_id = None
                 rel_path = generate_relative_snapshot_path(self.config.site_id, "placeholder")
                 # Temp event_id to generate final path
+                active_model_id = Path(self.config.model_path).stem if self.config.model_path else "yolox_nano_fp32"
                 temp_req = create_intrusion_event_request(
                     site_id=self.config.site_id,
                     camera_id=self.camera_id,
                     zone_id=self.zone_id,
                     intruders=intruders,
                     snapshot_rel_path="",
-                    occurred_at_ms=timestamp_ms
+                    occurred_at_ms=timestamp_ms,
+                    model_id=active_model_id
                 )
                 event_id = temp_req.event_id
                 rel_path = generate_relative_snapshot_path(self.config.site_id, event_id)
@@ -136,7 +138,8 @@ class CameraPipeline:
                     snapshot_rel_path=rel_path,
                     occurred_at_ms=timestamp_ms,
                     event_id=event_id,
-                    advisory=self.config.shadow_mode
+                    advisory=self.config.shadow_mode,
+                    model_id=active_model_id
                 )
 
                 if self.grpc_client:
@@ -155,13 +158,15 @@ class CameraPipeline:
 
             violations = self.ppe_compliance.evaluate(cached_detections, now_mono)
             for v in violations:
+                active_model_id = Path(self.config.model_path).stem if self.config.model_path else "yolox_nano_fp32"
                 temp_req = create_ppe_violation_event_request(
                     site_id=self.config.site_id,
                     camera_id=self.camera_id,
                     zone_id=self.zone_id,
                     violation=v,
                     snapshot_rel_path="",
-                    occurred_at_ms=timestamp_ms
+                    occurred_at_ms=timestamp_ms,
+                    model_id=active_model_id
                 )
                 event_id = temp_req.event_id
                 rel_path = generate_relative_snapshot_path(self.config.site_id, event_id)
@@ -183,7 +188,8 @@ class CameraPipeline:
                     snapshot_rel_path=rel_path,
                     occurred_at_ms=timestamp_ms,
                     event_id=event_id,
-                    advisory=self.config.shadow_mode
+                    advisory=self.config.shadow_mode,
+                    model_id=active_model_id
                 )
 
                 if self.grpc_client:

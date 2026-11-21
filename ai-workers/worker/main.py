@@ -58,12 +58,15 @@ def main():
     if args.model_path:
         cfg.model_path = args.model_path
 
-    # Fallback to permissive cleanroom YOLOX-Nano first, then synthetic detector
+    # Prioritize permissive real YOLOX-Nano first, then cleanroom, then synthetic fallback
     if not cfg.model_path or not os.path.exists(cfg.model_path):
-        candidate_real = str(Path(_pkg_root).parent / "data" / "models" / "cleanroom_yolox_nano_fp32.onnx")
+        candidate_real = str(Path(_pkg_root).parent / "data" / "models" / "yolox_nano_fp32.onnx")
+        candidate_cleanroom = str(Path(_pkg_root).parent / "data" / "models" / "cleanroom_yolox_nano_fp32.onnx")
         candidate_synth = str(Path(_pkg_root).parent / "data" / "models" / "synthetic_detector.onnx")
         if os.path.exists(candidate_real):
             cfg.model_path = candidate_real
+        elif os.path.exists(candidate_cleanroom):
+            cfg.model_path = candidate_cleanroom
         elif os.path.exists(candidate_synth):
             cfg.model_path = candidate_synth
 

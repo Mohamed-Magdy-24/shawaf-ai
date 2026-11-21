@@ -93,6 +93,10 @@ class ONNXDetector:
 
             self.input_name = self.session.get_inputs()[0].name
             self.output_names = [out.name for out in self.session.get_outputs()]
+            inp_shape = self.session.get_inputs()[0].shape
+            if len(inp_shape) == 4 and isinstance(inp_shape[2], int) and isinstance(inp_shape[3], int):
+                self.input_height = inp_shape[2]
+                self.input_width = inp_shape[3]
         except Exception as e:
             logger.error("Failed to initialize ONNX session for %s: %s", self.model_path, e)
             raise
@@ -161,57 +165,92 @@ class ONNXDetector:
         confidences = []
         class_ids = []
 
-        for row in out:
-            if len(row) < 5:
-                continue
+        is_yolox = False
+        # Vectorized decoding for YOLOX anchor-free grid outputs [3549, 85]
+        if out.shape[1] > 6:
+            grids = []
+            strides_list = []
+            for s in [8, 16, 32]:
+                gw = self.input_width // s
+                gh = self.input_height // s
+                gx, gy = np.meshgrid(np.arange(gw), np.arange(gh))
+                grid = np.stack((gx, gy), axis=2).reshape(-1, 2)
+                grids.append(grid)
+                strides_list.append(np.full((grid.shape[0], 1), s))
+            grid_matrix = np.concatenate(grids, axis=0)
+            stride_matrix = np.concatenate(strides_list, axis=0)
 
-            # Case A: Format [x1, y1, x2, y2, conf, class_id]
-            if len(row) == 6:
-                x1, y1, x2, y2, conf, cls_id = row
-                if conf < self.conf_threshold:
+            if len(grid_matrix) == out.shape[0]:
+                is_yolox = True
+                xy = (out[:, :2] + grid_matrix) * stride_matrix
+                wh = np.exp(out[:, 2:4]) * stride_matrix
+                x1 = xy[:, 0] - wh[:, 0] / 2.0
+                y1 = xy[:, 1] - wh[:, 1] / 2.0
+                x2 = xy[:, 0] + wh[:, 0] / 2.0
+                y2 = xy[:, 1] + wh[:, 1] / 2.0
+
+                obj_conf = out[:, 4:5]
+                class_scores = out[:, 5:] * obj_conf
+                cls_ids = np.argmax(class_scores, axis=1)
+                confs = np.max(class_scores, axis=1)
+
+                mask = confs >= self.conf_threshold
+                x1_m = x1[mask]
+                y1_m = y1[mask]
+                x2_m = x2[mask]
+                y2_m = y2[mask]
+                confs_m = confs[mask]
+                cls_ids_m = cls_ids[mask]
+
+                for bx1, by1, bx2, by2, cnf, cid in zip(x1_m, y1_m, x2_m, y2_m, confs_m, cls_ids_m):
+                    orig_bx1 = max(0.0, min(orig_w, (bx1 - pad_x) / ratio))
+                    orig_by1 = max(0.0, min(orig_h, (by1 - pad_y) / ratio))
+                    orig_bx2 = max(0.0, min(orig_w, (bx2 - pad_x) / ratio))
+                    orig_by2 = max(0.0, min(orig_h, (by2 - pad_y) / ratio))
+                    bw = orig_bx2 - orig_bx1
+                    bh = orig_by2 - orig_by1
+                    if bw > 1 and bh > 1:
+                        boxes.append([int(orig_bx1), int(orig_by1), int(bw), int(bh)])
+                        confidences.append(float(cnf))
+                        class_ids.append(int(cid))
+
+        if not is_yolox:
+            for row in out:
+                if len(row) < 5:
                     continue
-                cls_id = int(cls_id)
-            else:
-                # Case B: Format [cx, cy, w, h, obj_conf, class_probs...] or [cx, cy, w, h, class_probs...]
-                cx, cy, w, h = row[0:4]
-                if len(row) > 4:
+                if len(row) == 6:
+                    x1, y1, x2, y2, conf, cls_id = row[:6]
+                    if conf < self.conf_threshold:
+                        continue
+                    cls_id = int(cls_id)
+                else:
+                    cx, cy, w, h = row[0:4]
                     scores = row[4:]
-                    # Check if there's separate obj_conf
                     if len(scores) > len(self.labels):
                         obj_conf = scores[0]
                         class_probs = scores[1:]
                         score_arr = obj_conf * class_probs
                     else:
                         score_arr = scores
-
                     cls_id = int(np.argmax(score_arr))
                     conf = float(score_arr[cls_id])
-                else:
-                    conf = 0.0
-                    cls_id = 0
+                    if conf < self.conf_threshold:
+                        continue
+                    x1 = cx - w / 2.0
+                    y1 = cy - h / 2.0
+                    x2 = cx + w / 2.0
+                    y2 = cy + h / 2.0
 
-                if conf < self.conf_threshold:
-                    continue
-
-                x1 = cx - w / 2.0
-                y1 = cy - h / 2.0
-                x2 = cx + w / 2.0
-                y2 = cy + h / 2.0
-
-            # Unpad and scale back to original frame
-            box_x1 = max(0.0, min(orig_w, (x1 - pad_x) / ratio))
-            box_y1 = max(0.0, min(orig_h, (y1 - pad_y) / ratio))
-            box_x2 = max(0.0, min(orig_w, (x2 - pad_x) / ratio))
-            box_y2 = max(0.0, min(orig_h, (y2 - pad_y) / ratio))
-
-            bw = box_x2 - box_x1
-            bh = box_y2 - box_y1
-            if bw <= 1 or bh <= 1:
-                continue
-
-            boxes.append([int(box_x1), int(box_y1), int(bw), int(bh)])
-            confidences.append(float(conf))
-            class_ids.append(cls_id)
+                orig_bx1 = max(0.0, min(orig_w, (x1 - pad_x) / ratio))
+                orig_by1 = max(0.0, min(orig_h, (y1 - pad_y) / ratio))
+                orig_bx2 = max(0.0, min(orig_w, (x2 - pad_x) / ratio))
+                orig_by2 = max(0.0, min(orig_h, (y2 - pad_y) / ratio))
+                bw = orig_bx2 - orig_bx1
+                bh = orig_by2 - orig_by1
+                if bw > 1 and bh > 1:
+                    boxes.append([int(orig_bx1), int(orig_by1), int(bw), int(bh)])
+                    confidences.append(float(conf))
+                    class_ids.append(int(cls_id))
 
         if not boxes:
             return detections

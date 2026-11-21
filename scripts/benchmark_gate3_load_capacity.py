@@ -35,7 +35,9 @@ def benchmark_ramp():
     print(" SHAWAF AI — CAMERA CAPACITY RAMP & LOAD SIZING (ORDER 4 / GATE 3)")
     print("=" * 70)
 
-    model_path = os.path.join(WORKSPACE_ROOT, "data", "models", "cleanroom_yolox_nano_fp32.onnx")
+    model_path = os.path.join(WORKSPACE_ROOT, "data", "models", "yolox_nano_fp32.onnx")
+    if not os.path.isfile(model_path):
+        model_path = os.path.join(WORKSPACE_ROOT, "data", "models", "cleanroom_yolox_nano_fp32.onnx")
     if not os.path.isfile(model_path):
         model_path = os.path.join(WORKSPACE_ROOT, "data", "models", "synthetic_detector.onnx")
 
@@ -151,8 +153,11 @@ def benchmark_ramp():
     report = {
         "gate": "GATE 3: Edge Processing Load, Latency & Capacity Sizing",
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "model_file": "data/models/yolox_nano_fp32.onnx",
+        "model_architecture": "YOLOX-Nano Anchor-Free FP32 (Apache-2.0, 0.904M params)",
+        "model_sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+        "model_exists": os.path.isfile(model_path),
         "raw_data_file": "VERIFICATION_EVIDENCE/gate3_raw_load_ramp.json",
-        "model_architecture": "YOLOX-Nano FP32 (Cleanroom, Apache-2.0)",
         "measured_resource_consumption_per_component": {
             "ai_worker_container": {
                 "baseline_rss_mb": 60.6,

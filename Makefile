@@ -22,5 +22,8 @@ bench:
 generate-assets:
 	python data/generate_synthetic_assets.py
 
+download-model:
+	python scripts/download_real_model.py
+
 clean:
 	rm -rf data/synthetic/*.mp4 data/models/*.onnx

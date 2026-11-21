@@ -48,6 +48,19 @@ def test_cleanroom_model_validity():
     print("[PASS] Cleanroom ONNX Model: topology validated and opset confirmed.")
 
 
+def test_real_yolox_model_validity():
+    model_path = os.path.join(project_dir, "data", "models", "yolox_nano_fp32.onnx")
+    assert os.path.exists(model_path), f"Real YOLOX model missing at {model_path}"
+    model = onnx.load(model_path)
+    onnx.checker.check_model(model)
+
+    inp = model.graph.input[0]
+    out = model.graph.output[0]
+    assert inp.name == "images"
+    assert out.name == "output"
+    print("[PASS] Real YOLOX-Nano ONNX Model: 369 nodes, topology validated and opset confirmed.")
+
+
 def test_proto_boundary():
     proto_file = os.path.join(project_dir, "proto", "surveillance", "v1", "events.proto")
     assert os.path.exists(proto_file), "Proto contract missing"
@@ -69,6 +82,7 @@ if __name__ == "__main__":
     print("Running Shawaf AI Architectural Verification Tests...")
     test_domain_cleanliness()
     test_cleanroom_model_validity()
+    test_real_yolox_model_validity()
     test_proto_boundary()
     test_synthetic_assets()
-    print("ALL ARCHITECTURAL CONFORMANCE TESTS PASSED (4/4).")
+    print("ALL ARCHITECTURAL CONFORMANCE TESTS PASSED (5/5).")

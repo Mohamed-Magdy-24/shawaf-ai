@@ -1,12 +1,12 @@
 {
   "suite": "GATE 2: Viewing Latency & Coverage Lost Watchdog SLA Raw Measurements",
-  "timestamp_utc": "2026-11-21T21:53:18.763474+00:00",
+  "timestamp_utc": "2026-11-21T22:12:03.726140+00:00",
   "coverage_lost_verification": {
     "test_camera_id": "bnf_cam_unplugged_sla_drill",
     "simulated_unplug_method": "Heartbeat stream cessation",
     "watchdog_scan_interval_sec": 3.0,
     "configured_sla_timeout_sec": 15.0,
-    "measured_time_to_alert_sec": 1.967,
+    "measured_time_to_alert_sec": 2.622,
     "alert_event_type": "COVERAGE_LOST",
     "rule_id": "NFR-OBS-002",
     "camera_marked_offline": true,
