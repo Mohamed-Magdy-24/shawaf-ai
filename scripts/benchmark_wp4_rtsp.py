@@ -58,7 +58,7 @@ def run_rtsp_pipeline_benchmark(duration_sec: int = 15) -> Dict[str, Any]:
     mem_start = process.memory_info().rss / (1024 * 1024)
     cpu_samples = []
 
-    dev_token = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", "local_dev_worker_grpc_shared_secret_token_03"))
+    dev_token = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", ""))
     # 1. Connect to edged gRPC
     grpc_client = EdgeIngestionClient("127.0.0.1:50051", dev_token)
 

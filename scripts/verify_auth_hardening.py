@@ -179,22 +179,21 @@ def run_auth_verification():
 
     # 8. Token signing key separation & elimination of wildcard shared secret for operator actions
     print("[Test 8/8] Verifying dedicated token signing key isolation and wildcard admin rejection...")
-    # 8a. Worker shared secret must be REJECTED on operator endpoints
-    shared_tokens_to_test = ["dev_shared_secret_token_change_in_prod", "local_dev_worker_grpc_shared_secret_token_03"]
-    for shared_tok in shared_tokens_to_test:
-        st_site, body_site = get_json("/api/v1/sites", token=shared_tok)
-        assert st_site == 401, f"Expected 401 on /api/v1/sites for shared token {shared_tok}, got {st_site}: {body_site}"
+    # 8a. Worker shared secret must be REJECTED with HTTP 403 Forbidden on operator endpoints
+    service_tok = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "service_edge_worker_ingestion_key_01")))
+    st_site, body_site = get_json("/api/v1/sites", token=service_tok)
+    assert st_site == 403, f"Expected 403 on /api/v1/sites for service token, got {st_site}: {body_site}"
 
-        st_act, body_act = post_json("/api/v1/alerts/actions", {
-            "site_id": BNF_SITE_ID, "event_id": "test_evt", "action": "ACKNOWLEDGE", "note": "Test note"
-        }, token=shared_tok)
-        assert st_act == 401, f"Expected 401 on /api/v1/alerts/actions for shared token {shared_tok}, got {st_act}: {body_act}"
+    st_act, body_act = post_json("/api/v1/alerts/actions", {
+        "site_id": BNF_SITE_ID, "event_id": "test_evt", "action": "ACKNOWLEDGE", "note": "Test note"
+    }, token=service_tok)
+    assert st_act == 403, f"Expected 403 on /api/v1/alerts/actions for service token, got {st_act}: {body_act}"
 
-        st_ticket, body_ticket = post_json(f"/api/v1/sites/{BNF_SITE_ID}/ws-ticket", {}, token=shared_tok)
-        assert st_ticket == 401, f"Expected 401 on ws-ticket for shared token {shared_tok}, got {st_ticket}: {body_ticket}"
+    st_ticket, body_ticket = post_json(f"/api/v1/sites/{BNF_SITE_ID}/ws-ticket", {}, token=service_tok)
+    assert st_ticket == 403, f"Expected 403 on ws-ticket for service token, got {st_ticket}: {body_ticket}"
 
     # 8b. Worker shared secret MUST be ACCEPTED on edge worker ingestion routes
-    worker_tok = "local_dev_worker_grpc_shared_secret_token_03"
+    worker_tok = service_tok
     st_hb, body_hb = post_json("/api/v1/edge/heartbeat", {
         "site_id": BNF_SITE_ID, "camera_id": "bnf_cam_01", "fps": 15.0, "drops": 0, "latency_ms": 12.0
     }, token=worker_tok)
@@ -216,9 +215,9 @@ def run_auth_verification():
     tests.append({
         "test_name": "dedicated_token_signing_key_isolation_and_wildcard_rejection",
         "status": "PASSED",
-        "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard shared secret strictly denied on all operator routes (HTTP 401). Worker secret accepted only on /api/v1/edge/*."
+        "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard service secret strictly denied on all operator routes (HTTP 403 Forbidden). Worker secret accepted only on /api/v1/edge/*."
     })
-    print("  -> PASSED: Dedicated key isolation & wildcard admin rejection confirmed with live HTTP requests")
+    print("  -> PASSED: Dedicated key isolation & wildcard admin rejection (HTTP 403) confirmed with live HTTP requests")
 
     # Write report
     report = {

@@ -29,37 +29,40 @@ class CameraWallPage extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('Camera Wall Grid', style: AppTypography.titleLarge),
-                            AppSpacing.hGap8,
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.elevated,
-                                borderRadius: AppSpacing.roundedXs,
-                                border: Border.all(color: AppColors.borderline),
-                              ),
-                              child: Text(
-                                siteCode,
-                                style: AppTypography.tabularMonoSmall.copyWith(
-                                  color: AppColors.ink,
-                                  fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text('Camera Wall Grid', style: AppTypography.titleLarge),
+                              AppSpacing.hGap8,
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.elevated,
+                                  borderRadius: AppSpacing.roundedXs,
+                                  border: Border.all(color: AppColors.borderline),
+                                ),
+                                child: Text(
+                                  siteCode,
+                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        AppSpacing.vGap4,
-                        const Text(
-                          'Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.',
-                          style: AppTypography.bodySmall,
-                        ),
-                      ],
+                            ],
+                          ),
+                          AppSpacing.vGap4,
+                          const Text(
+                            'Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
+                    AppSpacing.hGap12,
                     Row(
                       children: [
                         Container(

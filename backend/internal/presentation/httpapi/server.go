@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,23 +21,24 @@ import (
 
 // Server coordinates HTTP REST endpoints, security middleware, and WebSocket upgrade
 type Server struct {
-	db             *sql.DB
-	repo           domain.EventRepository
-	cameraPort     ports.CameraRegistryPort
-	nvrPort        ports.NVRRegistryPort
-	employeePort   ports.EmployeeRegistryPort
-	streamGateway  ports.StreamGatewayPort
-	identityReader ports.AttendanceEmployeeReader
-	photoFetcher   ports.BiometricPhotoFetcher
-	ingestionSvc   *application.IngestionService
-	go2rtcProxy    *go2rtc.Proxy
-	wsHub          *ws.Hub
-	jwtSecret      []byte
-	tokenSigningKey []byte
-	sharedToken     string
-	encryptionKey   string
-	evidenceDir    string
-	startTime      time.Time
+	db                *sql.DB
+	repo              domain.EventRepository
+	cameraPort        ports.CameraRegistryPort
+	nvrPort           ports.NVRRegistryPort
+	employeePort      ports.EmployeeRegistryPort
+	streamGateway     ports.StreamGatewayPort
+	identityReader    ports.AttendanceEmployeeReader
+	photoFetcher      ports.BiometricPhotoFetcher
+	ingestionSvc      *application.IngestionService
+	go2rtcProxy       *go2rtc.Proxy
+	wsHub             *ws.Hub
+	jwtSecret         []byte
+	tokenSigningKey   []byte
+	sharedToken       string
+	encryptionKey     string
+	evidenceDir       string
+	startTime         time.Time
+	auditFailureCount uint64
 }
 
 // SetPorts binds hexagonal ports for cameras, video gateway, and governance identity adapters
@@ -103,9 +105,6 @@ func NewServer(
 	sharedToken := os.Getenv("EDGED_WORKER_SHARED_TOKEN")
 	if sharedToken == "" {
 		sharedToken = os.Getenv("WORKER_TOKEN")
-	}
-	if sharedToken == "" {
-		sharedToken = "local_dev_worker_grpc_shared_secret_token_03"
 	}
 	encKey := os.Getenv("EDGED_ENCRYPTION_KEY")
 	evDir := os.Getenv("EDGED_EVIDENCE_DIR")
@@ -183,15 +182,18 @@ func (s *Server) writeError(w http.ResponseWriter, status int, code, message str
 	})
 }
 
+
+// AuditFailureCount returns the count of failed audit log records
+func (s *Server) AuditFailureCount() uint64 {
+	return atomic.LoadUint64(&s.auditFailureCount)
+}
+
 // LogAuditAction records administrative operations into the immutable platform audit_logs table
 func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, resource string, details map[string]interface{}) {
 	if s.db == nil {
 		return
 	}
 	detailsJSON, _ := json.Marshal(details)
-	query := `
-		INSERT INTO audit_logs (site_id, user_id, action, resource, details_json, created_at)
-		VALUES ($1, $2, $3, $4, $5, NOW())`
 
 	var sID, uID *string
 	if siteID != "" {
@@ -199,13 +201,44 @@ func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, res
 			sID = &siteID
 		}
 	}
+
+	actorType := "user"
+	actorLabel := userID
+
 	if userID != "" && userID != "anonymous" {
 		if _, err := uuid.Parse(userID); err == nil {
 			uID = &userID
+		} else {
+			actorType = "system"
+			actorLabel = userID
+		}
+	} else if userID == "" || userID == "anonymous" {
+		actorType = "anonymous"
+		actorLabel = "anonymous"
+	}
+
+	if details != nil {
+		if op, ok := details["operator"].(string); ok && op != "" {
+			actorLabel = op
+		} else if op, ok := details["actor_label"].(string); ok && op != "" {
+			actorLabel = op
 		}
 	}
 
-	if _, err := s.db.ExecContext(ctx, query, sID, uID, action, resource, detailsJSON); err != nil {
-		log.Printf("[Audit] Warning: Failed to record audit log: %v", err)
+	// Try inserting with actor_type and actor_label columns
+	query := `
+		INSERT INTO audit_logs (site_id, user_id, actor_type, actor_label, action, resource, details_json, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`
+
+	if _, err := s.db.ExecContext(ctx, query, sID, uID, actorType, actorLabel, action, resource, detailsJSON); err != nil {
+		// Fallback for schemas without the new columns
+		fallbackQuery := `
+			INSERT INTO audit_logs (site_id, user_id, action, resource, details_json, created_at)
+			VALUES ($1, $2, $3, $4, $5, NOW())`
+		if _, fallbackErr := s.db.ExecContext(ctx, fallbackQuery, sID, uID, action, resource, detailsJSON); fallbackErr != nil {
+			atomic.AddUint64(&s.auditFailureCount, 1)
+			log.Printf("[SECURITY_ALERT] [AUDIT_FAILURE] Critical: Failed to record platform audit log (total failures: %d): %v",
+				atomic.LoadUint64(&s.auditFailureCount), fallbackErr)
+		}
 	}
 }

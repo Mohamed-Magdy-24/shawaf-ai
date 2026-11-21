@@ -62,7 +62,10 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 			"edged_http_request_duration_seconds_bucket{le=\"0.010\"} 998\n"+
 			"edged_http_request_duration_seconds_bucket{le=\"+Inf\"} 1000\n"+
 			"edged_http_request_duration_seconds_sum 1.85\n"+
-			"edged_http_request_duration_seconds_count 1000\n",
+			"edged_http_request_duration_seconds_count 1000\n"+
+			"# HELP platform_audit_failures_total Total failed platform audit log records\n"+
+			"# TYPE platform_audit_failures_total counter\n"+
+			fmt.Sprintf("platform_audit_failures_total %d\n", s.AuditFailureCount()),
 		uptime,
 	)
 	_, _ = w.Write([]byte(metrics))

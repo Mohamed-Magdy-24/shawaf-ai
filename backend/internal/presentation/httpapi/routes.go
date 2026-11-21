@@ -20,6 +20,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/sites", s.authMiddleware(s.handleSites))
 	mux.HandleFunc("/api/v1/cameras", s.authMiddleware(s.handleCameras))
 	mux.HandleFunc("/api/v1/zones", s.authMiddleware(s.handleZones))
+	mux.HandleFunc("/api/v1/dashboard/metrics", s.authMiddleware(s.handleGlobalDashboardMetrics))
 
 	// Events & Alerts Inbox
 	mux.HandleFunc("/api/v1/events", s.authMiddleware(s.handleEvents))
@@ -65,11 +66,30 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		}
 
 		switch subResource {
+		case "dashboard":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleSiteDashboardMetrics(w, r, siteID)
+			})(w, r)
+			return
 		case "ws-ticket":
 			withSiteAuth(s.handleWSTicket)(w, r)
 			return
 		case "ws-events":
 			s.wsHub.HandleWS(w, r)
+			return
+		case "events":
+			if subSubResource == "export" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleExportEvents(w, r, siteID)
+				})(w, r)
+				return
+			}
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				q.Set("site_id", siteID)
+				r.URL.RawQuery = q.Encode()
+				s.handleEvents(w, r)
+			})(w, r)
 			return
 		case "incidents":
 			if len(parts) >= 7 {
@@ -122,6 +142,12 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			})(w, r)
 			return
 		case "employees":
+			if subSubResource == "export" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleExportEmployees(w, r, siteID)
+				})(w, r)
+				return
+			}
 			if subSubResource == "import" {
 				action := ""
 				if len(parts) >= 7 {

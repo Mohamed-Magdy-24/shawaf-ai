@@ -31,7 +31,7 @@ try:
             default_factory=lambda: _get_env_or_file(
                 ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
                 ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
-                "local_dev_worker_grpc_shared_secret_token_03"
+                ""
             )
         )
         snapshot_base_dir: str = Field(
@@ -77,7 +77,7 @@ except ImportError:
             self.shared_secret_token = shared_secret_token if shared_secret_token is not None else _get_env_or_file(
                 ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
                 ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
-                "local_dev_worker_grpc_shared_secret_token_03"
+                ""
             )
             self.snapshot_base_dir = snapshot_base_dir if snapshot_base_dir is not None else os.getenv("SNAPSHOT_BASE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "snapshots"))
             self.sample_rate_fps = float(sample_rate_fps) if sample_rate_fps is not None else float(os.getenv("SAMPLE_RATE_FPS", "2.0"))

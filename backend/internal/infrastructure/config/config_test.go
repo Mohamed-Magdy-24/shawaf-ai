@@ -25,8 +25,8 @@ func TestConfig_Defaults(t *testing.T) {
 	if cfg.TokenSigningKey != "local_dev_operator_token_signing_key_32bytes_min_04" {
 		t.Errorf("unexpected TokenSigningKey: %s", cfg.TokenSigningKey)
 	}
-	if cfg.WorkerSharedToken != "local_dev_worker_grpc_shared_secret_token_03" {
-		t.Errorf("unexpected WorkerSharedToken: %s", cfg.WorkerSharedToken)
+	if cfg.WorkerSharedToken != "" {
+		t.Errorf("expected empty default WorkerSharedToken, got %s", cfg.WorkerSharedToken)
 	}
 	if cfg.EncryptionKey != "local_dev_master_aes256_key_32chars01" {
 		t.Errorf("unexpected EncryptionKey: %s", cfg.EncryptionKey)

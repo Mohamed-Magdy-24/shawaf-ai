@@ -5,7 +5,7 @@
 Per Security Architecture requirements and CTO Review recommendations:
 1. **Zero Secret Sharing Across Boundaries**: The operator token signing key (`TOKEN_SIGNING_KEY`) MUST NOT be shared with the worker gRPC ingestion token (`EDGED_WORKER_SHARED_TOKEN`).
 2. **Database Role Password Isolation**: The `app_runtime` database role has strict DML permissions only. `app_migrator` (DDL) and `postgres` (Superuser) MUST have distinct, high-entropy secrets.
-3. **Burned Credentials Disclaimer**: All default credentials appearing in `.env.example`, historical commits, or test fixtures (e.g. `dev_shared_secret_token_change_in_prod`) are classified as **BURNED** and strictly forbidden from production environments.
+3. **Burned Credentials Disclaimer**: All default credentials appearing in `.env.example`, historical commits, or test fixtures are classified as **BURNED** and strictly forbidden from production environments.
 
 ---
 

@@ -62,7 +62,7 @@ func Load() (*Config, error) {
 	workerToken := getEnvOrFile(
 		[]string{"EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN"},
 		[]string{"EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE"},
-		"local_dev_worker_grpc_shared_secret_token_03",
+		"",
 	)
 
 	encKey := getEnvOrFile(

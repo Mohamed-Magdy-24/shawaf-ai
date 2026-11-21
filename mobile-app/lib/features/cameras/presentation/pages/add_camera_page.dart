@@ -150,15 +150,17 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             color: AppColors.cobalt, size: 20),
                       ),
                       AppSpacing.hGap12,
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Network Camera Configuration',
-                              style: AppTypography.titleMedium),
-                          Text(
-                              'All inputs start empty. Encrypted at rest via AES-256-GCM.',
-                              style: AppTypography.bodySmall),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Network Camera Configuration',
+                                style: AppTypography.titleMedium),
+                            Text(
+                                'All inputs start empty. Encrypted at rest via AES-256-GCM.',
+                                style: AppTypography.bodySmall),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -333,17 +335,20 @@ class _AddCameraPageState extends State<AddCameraPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Multi-Stage Diagnostic Probe',
-                      style: AppTypography.titleSmall),
-                  Text(
-                      'Verifies DNS, TCP 554, RTSP handshake, SDP and frame decoding.',
-                      style: AppTypography.tabularMonoSmall
-                          .copyWith(fontSize: 10, color: AppColors.muted)),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Multi-Stage Diagnostic Probe',
+                        style: AppTypography.titleSmall),
+                    Text(
+                        'Verifies DNS, TCP 554, RTSP handshake, SDP and frame decoding.',
+                        style: AppTypography.tabularMonoSmall
+                            .copyWith(fontSize: 10, color: AppColors.muted)),
+                  ],
+                ),
               ),
+              AppSpacing.hGap12,
               AppButton(
                 label: _isProbing ? 'PROBING...' : 'TEST CONNECTION',
                 isLoading: _isProbing,

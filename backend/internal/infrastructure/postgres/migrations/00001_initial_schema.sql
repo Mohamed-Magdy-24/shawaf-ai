@@ -179,6 +179,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGSERIAL PRIMARY KEY,
     site_id UUID REFERENCES sites(id) ON DELETE SET NULL,
     user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    actor_type VARCHAR(50) DEFAULT 'user',
+    actor_label VARCHAR(100),
     action VARCHAR(100) NOT NULL,
     resource VARCHAR(100) NOT NULL,
     details_json JSONB,

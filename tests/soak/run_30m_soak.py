@@ -92,7 +92,7 @@ class RealPipelineSoakRunner:
         self.target_pids = target_pids if target_pids else [os.getpid()]
         self.grpc_target = grpc_target
         self.http_base = http_base
-        self.shared_secret = shared_secret if shared_secret is not None else os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "local_dev_worker_grpc_shared_secret_token_03")))
+        self.shared_secret = shared_secret if shared_secret is not None else os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "")))
         self.site_id = site_id
         self.camera_id = camera_id
 

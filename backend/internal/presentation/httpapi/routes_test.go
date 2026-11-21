@@ -538,55 +538,66 @@ func TestHandleLogout_Revocation(t *testing.T) {
 	}
 }
 
-func TestAuthMiddleware_SharedSecretWildcardDenied(t *testing.T) {
+func TestAuthMiddleware_ServiceTokenDeniedWith403OnOperatorAndAdminRoutes(t *testing.T) {
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	server.SetTokenSigningKey("dedicated_signing_key_32bytes_001")
+	configuredServiceToken := "scoped_service_worker_token_order3_secure"
+	server.SetWorkerSharedToken(configuredServiceToken)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
-	blockedTokens := []string{
-		"dev_shared_secret_token_change_in_prod",
-		"local_dev_worker_grpc_shared_secret_token_03",
+	operatorAndAdminEndpoints := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{"SitesList", http.MethodGet, "/api/v1/sites", ""},
+		{"CamerasList", http.MethodGet, "/api/v1/cameras", ""},
+		{"ZonesList", http.MethodGet, "/api/v1/zones", ""},
+		{"EventsList", http.MethodGet, "/api/v1/events", ""},
+		{"AlertsInbox", http.MethodGet, "/api/v1/alerts/inbox", ""},
+		{"AlertAction", http.MethodPost, "/api/v1/alerts/actions", `{"action":"ACKNOWLEDGE"}`},
+		{"WSTicket", http.MethodPost, "/api/v1/ws-ticket", `{}`},
+		{"SiteCameraWebRTC", http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/cam_1/webrtc", `{"sdp":"test"}`},
+		{"SiteIncidentAcknowledge", http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/acknowledge", `{}`},
+		{"SiteIncidentDismiss", http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/dismiss", `{"reason":"test"}`},
 	}
 
-	for _, token := range blockedTokens {
-		// Test 1: GET /api/v1/sites
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
-		req.Header.Set("Authorization", "Bearer "+token)
+	for _, ep := range operatorAndAdminEndpoints {
+		var req *http.Request
+		if ep.body != "" {
+			req = httptest.NewRequest(ep.method, ep.path, strings.NewReader(ep.body))
+		} else {
+			req = httptest.NewRequest(ep.method, ep.path, nil)
+		}
+		req.Header.Set("Authorization", "Bearer "+configuredServiceToken)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/sites, got %d", token, rec.Code)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("[%s] expected HTTP 403 Forbidden for service token on %s %s, got %d (body: %s)",
+				ep.name, ep.method, ep.path, rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "shared service secret not permitted for operator actions") {
-			t.Fatalf("expected specific rejection message for %q, got: %s", token, rec.Body.String())
+		if !strings.Contains(rec.Body.String(), "forbidden: service token not permitted for operator or admin actions") {
+			t.Fatalf("[%s] expected forbidden error message on %s, got: %s", ep.name, ep.path, rec.Body.String())
 		}
+	}
 
-		// Test 2: POST /api/v1/alerts/actions
-		reqAction := httptest.NewRequest(http.MethodPost, "/api/v1/alerts/actions", strings.NewReader(`{"action":"ACKNOWLEDGE"}`))
-		reqAction.Header.Set("Authorization", "Bearer "+token)
-		recAction := httptest.NewRecorder()
-		mux.ServeHTTP(recAction, reqAction)
-
-		if recAction.Code != http.StatusUnauthorized {
-			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/alerts/actions, got %d", token, recAction.Code)
-		}
-
-		// Test 3: POST /api/v1/ws-ticket
-		reqTicket := httptest.NewRequest(http.MethodPost, "/api/v1/ws-ticket", strings.NewReader(`{}`))
-		reqTicket.Header.Set("Authorization", "Bearer "+token)
-		recTicket := httptest.NewRecorder()
-		mux.ServeHTTP(recTicket, reqTicket)
-
-		if recTicket.Code != http.StatusUnauthorized {
-			t.Fatalf("expected HTTP 401 on shared token %q accessing /api/v1/ws-ticket, got %d", token, recTicket.Code)
-		}
+	// But service token MUST be accepted on worker ingestion route
+	reqWorker := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
+	reqWorker.Header.Set("Authorization", "Bearer "+configuredServiceToken)
+	recWorker := httptest.NewRecorder()
+	mux.ServeHTTP(recWorker, reqWorker)
+	if recWorker.Code == http.StatusForbidden || recWorker.Code == http.StatusUnauthorized {
+		t.Fatalf("expected service token to be accepted on edge ingestion route, got %d: %s", recWorker.Code, recWorker.Body.String())
 	}
 }
 
 func TestWorkerAuthMiddleware(t *testing.T) {
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	configuredWorkerToken := "production_vault_worker_secret_9999"
+	server.SetWorkerSharedToken(configuredWorkerToken)
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
 
@@ -607,46 +618,13 @@ func TestWorkerAuthMiddleware(t *testing.T) {
 		t.Fatalf("expected HTTP 401 on invalid worker token, got %d", recBad.Code)
 	}
 
-	// 3. Valid worker token -> passes auth middleware (fails downstream on payload if empty or succeeds)
+	// 3. Valid configured worker token -> passes auth middleware
 	reqValid := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
-	reqValid.Header.Set("Authorization", "Bearer local_dev_worker_grpc_shared_secret_token_03")
+	reqValid.Header.Set("Authorization", "Bearer "+configuredWorkerToken)
 	recValid := httptest.NewRecorder()
 	mux.ServeHTTP(recValid, reqValid)
 	if recValid.Code == http.StatusUnauthorized {
 		t.Fatalf("expected worker auth to pass with valid token, got HTTP 401: %s", recValid.Body.String())
-	}
-
-	// 4. Custom worker token configured: strictly enforce zero hardcoded fallbacks
-	serverCustom := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
-	serverCustom.SetWorkerSharedToken("production_vault_worker_secret_9999")
-	muxCustom := http.NewServeMux()
-	serverCustom.RegisterRoutes(muxCustom)
-
-	// Attempt access with burned dev token -> must fail 401
-	reqBurned := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
-	reqBurned.Header.Set("Authorization", "Bearer dev_shared_secret_token_change_in_prod")
-	recBurned := httptest.NewRecorder()
-	muxCustom.ServeHTTP(recBurned, reqBurned)
-	if recBurned.Code != http.StatusUnauthorized {
-		t.Fatalf("expected HTTP 401 when using burned token against customized server, got %d", recBurned.Code)
-	}
-
-	// Attempt access with default dev token -> must fail 401
-	reqDevDefault := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
-	reqDevDefault.Header.Set("Authorization", "Bearer local_dev_worker_grpc_shared_secret_token_03")
-	recDevDefault := httptest.NewRecorder()
-	muxCustom.ServeHTTP(recDevDefault, reqDevDefault)
-	if recDevDefault.Code != http.StatusUnauthorized {
-		t.Fatalf("expected HTTP 401 when using default dev token against customized server, got %d", recDevDefault.Code)
-	}
-
-	// Attempt access with configured custom token -> must succeed (non-401)
-	reqCustomSuccess := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
-	reqCustomSuccess.Header.Set("Authorization", "Bearer production_vault_worker_secret_9999")
-	recCustomSuccess := httptest.NewRecorder()
-	muxCustom.ServeHTTP(recCustomSuccess, reqCustomSuccess)
-	if recCustomSuccess.Code == http.StatusUnauthorized {
-		t.Fatalf("expected HTTP 200/non-401 with valid customized worker token, got 401: %s", recCustomSuccess.Body.String())
 	}
 }
 
@@ -851,5 +829,95 @@ func TestRateLimiterMiddleware_XForwardedFor(t *testing.T) {
 	}
 	if capturedIP != "203.0.113.195" {
 		t.Fatalf("expected captured IP 203.0.113.195 from X-Forwarded-For, got %s", capturedIP)
+	}
+}
+
+func TestAuditLogging_SystemAndOperatorActors(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	if server.AuditFailureCount() != 0 {
+		t.Fatalf("expected initial audit failure count 0, got %d", server.AuditFailureCount())
+	}
+
+	// 1. Audit call without DB should safely no-op without panic or failure count
+	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", "system", "SYSTEM_STARTUP", "engine", map[string]interface{}{
+		"subsystem": "video_ingestion",
+	})
+	if server.AuditFailureCount() != 0 {
+		t.Fatalf("expected 0 audit failures on nil db, got %d", server.AuditFailureCount())
+	}
+
+	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "INCIDENT_MUTATION_ACKNOWLEDGE", "events", map[string]interface{}{
+		"operator": "Ahmad Safety Lead",
+		"reason":   "Cleared alarm",
+	})
+	if server.AuditFailureCount() != 0 {
+		t.Fatalf("expected 0 audit failures for real operator on nil db, got %d", server.AuditFailureCount())
+	}
+}
+
+func TestDashboardMetrics_And_Exports(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	mock := &fullMockRepo{
+		mockCameraRepo: mockCameraRepo{
+			registered: []*ports.Camera{
+				{CameraID: "bnf_cam_01", SiteID: "11111111-1111-1111-1111-111111111111", Name: "BNF Cam 1", RTSPURL: "rtsp://mediamtx:8554/bnf_cam_01"},
+			},
+		},
+		employees: []*ports.Employee{
+			{EmployeeID: "EMP-001", SiteID: "11111111-1111-1111-1111-111111111111", FullName: "Ahmed", Department: "OPERATIONS", IsActive: true},
+		},
+	}
+	server.SetPorts(mock, nil, nil, nil)
+
+	// 1. Site Dashboard Metrics
+	reqSiteMetrics := httptest.NewRequest(http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/dashboard/metrics", nil)
+	recSiteMetrics := httptest.NewRecorder()
+	server.handleSiteDashboardMetrics(recSiteMetrics, reqSiteMetrics, "11111111-1111-1111-1111-111111111111")
+	if recSiteMetrics.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for site dashboard metrics, got %d", recSiteMetrics.Code)
+	}
+
+	var siteMetricsResp map[string]interface{}
+	if err := json.Unmarshal(recSiteMetrics.Body.Bytes(), &siteMetricsResp); err != nil {
+		t.Fatalf("failed to decode site metrics json: %v", err)
+	}
+	if siteMetricsResp["site_id"] != "11111111-1111-1111-1111-111111111111" {
+		t.Fatalf("expected site_id in response, got %v", siteMetricsResp["site_id"])
+	}
+
+	// 2. Global Dashboard Metrics
+	reqGlobalMetrics := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/metrics", nil)
+	recGlobalMetrics := httptest.NewRecorder()
+	server.handleGlobalDashboardMetrics(recGlobalMetrics, reqGlobalMetrics)
+	if recGlobalMetrics.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for global dashboard metrics, got %d", recGlobalMetrics.Code)
+	}
+
+	// 3. Export Events CSV
+	reqExportEvt := httptest.NewRequest(http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/events/export", nil)
+	recExportEvt := httptest.NewRecorder()
+	server.handleExportEvents(recExportEvt, reqExportEvt, "11111111-1111-1111-1111-111111111111")
+	if recExportEvt.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for events export, got %d", recExportEvt.Code)
+	}
+	if ct := recExportEvt.Header().Get("Content-Type"); !bytes.Contains([]byte(ct), []byte("text/csv")) {
+		t.Fatalf("expected Content-Type text/csv, got %s", ct)
+	}
+	if !bytes.Contains(recExportEvt.Body.Bytes(), []byte("event_type,severity,state")) {
+		t.Fatalf("expected CSV header columns, got %s", recExportEvt.Body.String())
+	}
+
+	// 4. Export Employees CSV
+	reqExportEmp := httptest.NewRequest(http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/employees/export", nil)
+	recExportEmp := httptest.NewRecorder()
+	server.handleExportEmployees(recExportEmp, reqExportEmp, "11111111-1111-1111-1111-111111111111")
+	if recExportEmp.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for employees export, got %d", recExportEmp.Code)
+	}
+	if ct := recExportEmp.Header().Get("Content-Type"); !bytes.Contains([]byte(ct), []byte("text/csv")) {
+		t.Fatalf("expected Content-Type text/csv, got %s", ct)
+	}
+	if !bytes.Contains(recExportEmp.Body.Bytes(), []byte("employee_id,site_id,full_name")) {
+		t.Fatalf("expected CSV header columns, got %s", recExportEmp.Body.String())
 	}
 }

@@ -328,36 +328,42 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.canvas.withValues(alpha: 0.85),
-                          borderRadius: AppSpacing.roundedXs,
-                          border: Border.all(color: AppColors.borderline),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: _getStatusColor(),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.canvas.withValues(alpha: 0.85),
+                            borderRadius: AppSpacing.roundedXs,
+                            border: Border.all(color: AppColors.borderline),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _getStatusColor(),
+                                ),
                               ),
-                            ),
-                            AppSpacing.hGap6,
-                            Text(
-                              '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "360p SUB" : "1080p MAIN"}',
-                              style: AppTypography.tabularMonoSmall.copyWith(
-                                color: AppColors.ink,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 9,
+                              AppSpacing.hGap6,
+                              Flexible(
+                                child: Text(
+                                  '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "360p SUB" : "1080p MAIN"}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 9,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
+                      AppSpacing.hGap8,
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(

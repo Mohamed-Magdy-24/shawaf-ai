@@ -96,7 +96,14 @@ class EmployeeDetailPage extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-          Text(value, style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink)),
+          AppSpacing.hGap12,
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink),
+            ),
+          ),
         ],
       ),
     );

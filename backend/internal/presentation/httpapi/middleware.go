@@ -152,11 +152,8 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		if expectedToken == "" {
 			expectedToken = os.Getenv("SHARED_SECRET_TOKEN")
 		}
-		if expectedToken == "" {
-			expectedToken = "local_dev_worker_grpc_shared_secret_token_03"
-		}
 
-		if subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) != 1 {
+		if expectedToken == "" || subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) != 1 {
 			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
 			return
 		}
@@ -181,15 +178,23 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 
-		// ORDER 2 Hardening: The shared-secret path is strictly reserved for edge ingestion worker accounts.
-		// Wildcard admin bypass for operator actions is unconditionally rejected.
-		if tokenStr == "dev_shared_secret_token_change_in_prod" ||
-			tokenStr == "local_dev_worker_grpc_shared_secret_token_03" ||
-			(s.sharedToken != "" && tokenStr == s.sharedToken) ||
-			tokenStr == os.Getenv("SHARED_SECRET_TOKEN") ||
-			tokenStr == os.Getenv("WORKER_TOKEN") ||
-			tokenStr == os.Getenv("EDGED_WORKER_SHARED_TOKEN") {
-			http.Error(w, `{"error":"unauthorized: shared service secret not permitted for operator actions"}`, http.StatusUnauthorized)
+		// ORDER 2 / ORDER 3 Security Hardening: The service token comes from config only and is scoped
+		// strictly to edge ingestion routes (workerAuthMiddleware). Any attempt to present the service token
+		// to operator or admin routes is strictly denied with HTTP 403 Forbidden.
+		isServiceToken := false
+		if s.sharedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(s.sharedToken)) == 1 {
+			isServiceToken = true
+		}
+		if !isServiceToken {
+			for _, envKey := range []string{"EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
+				if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
+					isServiceToken = true
+					break
+				}
+			}
+		}
+		if isServiceToken {
+			http.Error(w, `{"error":"forbidden: service token not permitted for operator or admin actions"}`, http.StatusForbidden)
 			return
 		}
 
