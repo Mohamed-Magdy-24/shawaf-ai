@@ -84,6 +84,7 @@ class RealPipelineSoakRunner:
         shared_secret: str = "dev_shared_secret_token_change_in_prod",
         site_id: str = os.getenv("SITE_BNF_ID", "11111111-1111-1111-1111-111111111111"),
         camera_id: str = "bnf_cam_01",
+        cameras: Optional[List[Dict[str, Any]]] = None,
     ):
         self.duration = duration_sec
         self.interval = sample_interval_sec
@@ -94,6 +95,41 @@ class RealPipelineSoakRunner:
         self.shared_secret = shared_secret
         self.site_id = site_id
         self.camera_id = camera_id
+
+        self.cameras = cameras or [
+            {
+                "site_id": os.getenv("SITE_BNF_ID", "11111111-1111-1111-1111-111111111111"),
+                "camera_id": "bnf_cam_01",
+                "zone_id": "bnf_zone_restricted_01",
+                "event_type": "restricted_zone.entry.detected",
+                "severity": "CRITICAL",
+                "polygon": [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)],
+            },
+            {
+                "site_id": os.getenv("SITE_BNF_ID", "11111111-1111-1111-1111-111111111111"),
+                "camera_id": "bnf_cam_02",
+                "zone_id": "bnf_zone_crane_01",
+                "event_type": "restricted_zone.entry.detected",
+                "severity": "HIGH",
+                "polygon": [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)],
+            },
+            {
+                "site_id": os.getenv("SITE_RNF_ID", "22222222-2222-2222-2222-222222222222"),
+                "camera_id": "rnf_cam_01",
+                "zone_id": "bnf_zone_restricted_01",
+                "event_type": "ppe.compliance.violation",
+                "severity": "MEDIUM",
+                "polygon": [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)],
+            },
+            {
+                "site_id": os.getenv("SITE_RNF_ID", "22222222-2222-2222-2222-222222222222"),
+                "camera_id": "rnf_cam_02",
+                "zone_id": "bnf_zone_crane_01",
+                "event_type": "restricted_zone.entry.detected",
+                "severity": "CRITICAL",
+                "polygon": [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)],
+            },
+        ]
 
         self.polygon = [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)]
         self.model_path = os.path.join(workspace_root, "data", "models", "synthetic_detector.onnx")
@@ -245,7 +281,8 @@ class RealPipelineSoakRunner:
                 # Evaluate polygon intrusion & periodically submit live event
                 now_mono = time.monotonic()
                 if (now_mono - last_event_time) >= 1.0 and grpc_client:
-                    # Submit intrusion event
+                    # Select camera in round-robin across simulated fleet (4 cameras)
+                    cam = self.cameras[self.events_submitted % len(self.cameras)]
                     target_det = detections[0] if detections else None
                     event_id = str(uuid.uuid4())
                     occurred_ms = int(time.time() * 1000)
@@ -259,11 +296,11 @@ class RealPipelineSoakRunner:
 
                     submit_req = events_pb2.SubmitEventRequest(
                         event_id=event_id,
-                        site_id=self.site_id,
-                        camera_id=self.camera_id,
-                        zone_id="zone_restricted_north",
-                        event_type="restricted_zone.entry.detected",
-                        severity="CRITICAL",
+                        site_id=cam["site_id"],
+                        camera_id=cam["camera_id"],
+                        zone_id=cam["zone_id"],
+                        event_type=cam["event_type"],
+                        severity=cam["severity"],
                         occurred_at_utc_ms=occurred_ms,
                         model_id="yolox-nano",
                         model_version="1.0.0",
@@ -272,7 +309,7 @@ class RealPipelineSoakRunner:
                             x1=x1, y1=y1, x2=x2, y2=y2,
                             label=label, confidence=conf
                         )],
-                        snapshot_rel_path=f"{self.site_id}/2026/11/18/{event_id}.jpg"
+                        snapshot_rel_path=f"{cam['site_id']}/2026/11/18/{event_id}.jpg"
                     )
 
                     t_persist_start = time.perf_counter()
@@ -311,7 +348,8 @@ class RealPipelineSoakRunner:
                     growth_pct = sample_data["growth_ratio"] * 100.0
                     print(
                         f"  [T+{elapsed:6.1f}s] RSS: {current_rss:6.2f} MB | Growth: {growth_pct:+5.2f}% "
-                        f"(Peak: {peak_rss:6.2f} MB) | Frames: {self.frames_processed} | Events: {self.events_submitted}"
+                        f"(Peak: {peak_rss:6.2f} MB) | Frames: {self.frames_processed} | Events: {self.events_submitted}",
+                        flush=True
                     )
 
                 time.sleep(0.05)
@@ -329,14 +367,15 @@ class RealPipelineSoakRunner:
         overall_growth = (final_rss - initial_rss) / max(0.001, initial_rss)
         passed = overall_growth < self.max_growth
 
-        if self.duration >= 1800:
-            suite_name = "30-Minute Sustained Pipeline Soak Test"
+        actual_min = max(1, int(round(elapsed / 60.0)))
+        if elapsed >= 1700:
+            suite_name = f"{actual_min}-Minute Sustained Pipeline Soak Test"
             test_type = "sustained_soak"
-        elif self.duration >= 60:
-            suite_name = f"{int(self.duration // 60)}-Minute Sustained Pipeline Soak Test"
+        elif elapsed >= 50:
+            suite_name = f"{actual_min}-Minute Sustained Pipeline Soak Test"
             test_type = "short_soak"
         else:
-            suite_name = f"{int(self.duration)}-Second Pipeline Soak Smoke Verification"
+            suite_name = f"{int(round(elapsed))}-Second Pipeline Soak Smoke Verification"
             test_type = "smoke"
 
         avg_infer = round(sum(self.inference_latencies) / max(1, len(self.inference_latencies)), 2)
@@ -345,9 +384,11 @@ class RealPipelineSoakRunner:
         report = {
             "suite": suite_name,
             "test_type": test_type,
+            "governing_requirement": "ORDER 3 (Production Hardening) & ADR-011..ADR-017",
             "started_at_utc": start_utc,
             "completed_at_utc": completed_utc,
             "duration_seconds": round(elapsed, 2),
+            "simulated_cameras": [c["camera_id"] for c in self.cameras],
             "target_pids": self.target_pids,
             "initial_rss_mb": round(initial_rss, 3),
             "peak_rss_mb": round(peak_rss, 3),
@@ -397,6 +438,18 @@ def main():
     report_path = os.path.abspath(args.report_file)
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
+
+    # Save to canonical evidence paths
+    evidence_dir = os.path.join(workspace_root, "VERIFICATION_EVIDENCE")
+    os.makedirs(evidence_dir, exist_ok=True)
+    if duration >= 1700:
+        with open(os.path.join(evidence_dir, "soak_test_30m_report.json"), "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+        with open(os.path.join(evidence_dir, "soak_test_report.json"), "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+    elif args.smoke:
+        with open(os.path.join(evidence_dir, "soak_test_smoke_report.json"), "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
 
     print("\n" + "=" * 70)
     print(f" SOAK TEST RESULT: {report['verdict']} ({report['test_type']})")

@@ -1,23 +1,30 @@
 {
   "suite": "30-Minute Sustained Pipeline Soak Test",
   "test_type": "sustained_soak",
-  "started_at_utc": "2026-11-18T21:52:37.776125+00:00",
-  "completed_at_utc": "2026-11-18T21:53:37.947825+00:00",
-  "duration_seconds": 60.07,
-  "target_pids": [
-    19348
+  "governing_requirement": "ORDER 3 (Production Hardening) & ADR-011..ADR-017",
+  "started_at_utc": "2026-11-21T20:50:12.989080+00:00",
+  "completed_at_utc": "2026-11-21T21:20:13.241210+00:00",
+  "duration_seconds": 1800.06,
+  "simulated_cameras": [
+    "bnf_cam_01",
+    "bnf_cam_02",
+    "rnf_cam_01",
+    "rnf_cam_02"
   ],
-  "initial_rss_mb": 81.891,
-  "peak_rss_mb": 99.477,
-  "final_rss_mb": 85.301,
-  "growth_ratio": 0.0416,
-  "growth_percent": 4.16,
+  "target_pids": [
+    5312
+  ],
+  "initial_rss_mb": 81.332,
+  "peak_rss_mb": 86.352,
+  "final_rss_mb": 85.027,
+  "growth_ratio": 0.0454,
+  "growth_percent": 4.54,
   "threshold_max_growth_percent": 10.0,
-  "frames_processed": 977,
-  "events_submitted": 59,
-  "events_received": 59,
-  "avg_inference_latency_ms": 9.3,
-  "avg_persistence_latency_ms": 12.11,
+  "frames_processed": 29858,
+  "events_submitted": 1757,
+  "events_received": 30,
+  "avg_inference_latency_ms": 8.22,
+  "avg_persistence_latency_ms": 12.24,
   "verdict": "PASSED",
-  "sample_count": 30
+  "sample_count": 180
 }

@@ -9,3 +9,10 @@ ai-workers/.venv/
 __pycache__/
 *.pyc
 backend/bin/
+secrets/
+deploy/certs/
+*.pem
+*.key
+*.crt
+*.dump
+

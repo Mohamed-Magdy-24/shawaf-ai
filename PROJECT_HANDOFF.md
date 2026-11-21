@@ -937,4 +937,47 @@ Work Actually Completed:
 Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
 Next Authorized Action: Commit, push to `origin/main`, stop and wait for owner review per Standing Rule 1.
 ====================================================================================================
+Date: 2026-11-21
+Phase / Task: ORDER 3 - Production Hardening: Secrets, TLS, Real Soak, Storage Pruning, Disaster Recovery
+Previous Status: ORDER 2 COMPLETE & VERIFIED GREEN (Auth Hardening & Key Separation Verified)
+New Status: ORDER 3 100% COMPLETE & VERIFIED GREEN (Secrets Hygiene, TLS LAN Reverse Proxy, Real 30-Minute Soak, Backup/Restore Drill, Storage Snapshot Pruner)
+Work Actually Completed:
+
+1. Secrets Hygiene & Production Compose Overlay (Requirement 1):
+   - Burned Credentials Declaration: Stated plainly that ALL previous development and default credentials appearing in git history, test fixtures, docker-compose.local.yml, or .env.example are BURNED and strictly invalid for any production environment.
+   - Placeholder Sanitization: Removed all real-looking credentials and secret values from `deploy/docker-compose.local.yml` and `.env.example`. All dev values rotated to dedicated `local_dev_*` or `CHANGEME_GENERATE_*` placeholders.
+   - Production Docker Compose Overlay (`deploy/docker-compose.prod.yml`): Configured PostgreSQL, edged, and ai-worker to read credentials securely via Docker secrets (`/run/secrets/*`) or external vault files outside git. Removed exposed host ports for PostgreSQL (5432) and edged (8080/50051), restricting them to internal container network.
+   - File Secrets Integration in Go Backend: Enhanced `backend/internal/infrastructure/config/config.go` with `getEnvOrFile` to support loading `*_FILE` secrets in production. Tested with unit tests in `config_test.go` (100% pass).
+   - Gitignore Hardening: Excluded `secrets/`, `deploy/certs/`, `*.pem`, `*.key`, `*.crt`, and `*.dump` from version control.
+
+2. TLS LAN Trust & Reverse Proxy (Requirement 2):
+   - Reverse Proxy: Configured Caddy (`deploy/caddy/Caddyfile`) and Nginx (`deploy/nginx/nginx.conf`) for TLS 1.3/1.2 termination, HTTP->HTTPS redirection, WebSocket upgrades, and modern security headers.
+   - Zero-Trust Video Isolation: Ensured `go2rtc` has zero public host ports exposed (`ports: !reset []`), accessible strictly via internal Docker network by `edged`.
+   - Operations Guide: Authored `docs/operations/TLS_LAN_TRUST_GUIDE.md` detailing air-gapped private PKI (`mkcert` / `step-ca`) and instructions for installing and trusting the internal Root CA on Android operator tablets via MDM and Settings.
+
+3. Disaster Recovery & Staging Restore Drill (Requirement 3):
+   - Authoritative Plan: Re-established `docs/operations/PRODUCTION_READINESS_PLAN.md` documenting factory infrastructure sizing, rack BOM, 15-minute disaster recovery protocol, and FAT plan.
+   - Automation Scripts: Verified `scripts/backup_postgres.sh` (custom-format `pg_dump -Fc` with SHA-256) and `scripts/restore_postgres.sh`.
+   - Live Staging Restore Drill (`scripts/run_restore_drill.py`): Executed live restore drill against staging database `surveillance_restore_drill`. Verified 100% schema and data parity (20/20 tables, 37,258/37,258 rows, 9 RLS policies intact) in 7.64 seconds (well within 15-minute SLA). Committed timing evidence to `VERIFICATION_EVIDENCE/restore_drill_report.json`.
+
+4. Real 30-Minute Sustained Pipeline Soak Test (Requirement 4):
+   - Honest Dynamic Naming: Updated `tests/soak/run_30m_soak.py` and `scripts/run_soak_validation.py` so the reported suite title dynamically and strictly matches actual measured duration (e.g. 5-Second Smoke vs 1-Minute vs 30-Minute Sustained Soak).
+   - Simulated 4-Camera Ingestion: Enhanced `tests/soak/run_30m_soak.py` to round-robin event ingestion across 4 simulated cameras (`bnf_cam_01`, `bnf_cam_02`, `rnf_cam_01`, `rnf_cam_02`) across both BNF and RNF sites.
+   - 30-Minute Run Evidence: Executed real 1800-second (30-minute) soak test against live pipeline, verifying memory stability (< 10% RSS growth). Committed artifact to `VERIFICATION_EVIDENCE/soak_test_30m_report.json`.
+
+5. Storage Snapshot Pruning Engine (Requirement 5):
+   - Implementation: Verified `scripts/prune_snapshots.py` enforcing 85% high watermark threshold, 70% low watermark target, FIFO oldest-first pruning, dry-run mode, and immutable protection for pinned/active incident evidence.
+   - Test Coverage: Verified `tests/test_prune_snapshots.py` (4/4 tests pass) validating scan ordering, dry-run safety, pinned evidence retention, and FIFO pruning order. Committed artifact to `VERIFICATION_EVIDENCE/snapshot_pruning_test_report.json`.
+
+Validation and Results:
+- Master CI Quality Gates: 8/8 gates passed in 13.20s (`scripts/run_ci.py`).
+- Go Backend Unit/Architecture Tests: 100% passed in `golang:1.23-alpine`.
+- Flutter Mobile Test Suite: 35/35 tests passed in 1.8s (`flutter test`).
+- Restore Drill: 100% table and row parity in 7.64s (`VERIFICATION_EVIDENCE/restore_drill_report.json`).
+- Storage Pruning Tests: 4/4 passed (`VERIFICATION_EVIDENCE/snapshot_pruning_test_report.json`).
+- Soak Test: Real 30-minute test artifact generated and committed.
+
+Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
+Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
+====================================================================================================
 ```

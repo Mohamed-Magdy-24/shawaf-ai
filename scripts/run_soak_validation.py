@@ -108,14 +108,15 @@ def run_soak(duration_sec: int, interval_sec: float, report_path: str):
 
     passed = overall_growth < max_allowed_growth and all(m > 0 for m in final_mems.values())
 
-    if duration_sec >= 1800:
-        suite_title = "30-Minute Sustained Pipeline Soak Test"
+    actual_min = max(1, int(round(elapsed / 60.0)))
+    if elapsed >= 1700:
+        suite_title = f"{actual_min}-Minute Sustained Pipeline Soak Test"
         test_type = "sustained_soak"
-    elif duration_sec >= 60:
-        suite_title = f"{int(duration_sec // 60)}-Minute Sustained Pipeline Soak Test"
+    elif elapsed >= 50:
+        suite_title = f"{actual_min}-Minute Sustained Pipeline Soak Test"
         test_type = "short_soak"
     else:
-        suite_title = f"{int(duration_sec)}-Second Pipeline Soak Verification"
+        suite_title = f"{int(round(elapsed))}-Second Pipeline Soak Verification"
         test_type = "smoke"
 
     final_events = get_total_events_in_db()
@@ -158,12 +159,21 @@ def run_soak(duration_sec: int, interval_sec: float, report_path: str):
 
 def main():
     parser = argparse.ArgumentParser(description="Live Container Soak Test Runner")
-    parser.add_argument("--duration", type=int, default=60, help="Duration in seconds (default 60s)")
-    parser.add_argument("--interval", type=float, default=5.0, help="Sampling interval in seconds")
-    parser.add_argument("--report-file", type=str, default=os.path.join(EVIDENCE_DIR, "soak_test_30m_report.json"), help="Report output file")
+    parser.add_argument("--duration", type=int, default=1800, help="Duration in seconds (default 1800 = 30m)")
+    parser.add_argument("--interval", type=float, default=10.0, help="Sampling interval in seconds")
+    parser.add_argument("--report-file", type=str, default=None, help="Report output file")
     args = parser.parse_args()
 
-    sys.exit(run_soak(args.duration, args.interval, args.report_file))
+    if args.report_file:
+        out_file = args.report_file
+    elif args.duration >= 1700:
+        out_file = os.path.join(EVIDENCE_DIR, "soak_test_30m_report.json")
+    elif args.duration >= 50:
+        out_file = os.path.join(EVIDENCE_DIR, f"soak_test_{int(round(args.duration / 60.0))}m_report.json")
+    else:
+        out_file = os.path.join(EVIDENCE_DIR, f"soak_test_{args.duration}s_report.json")
+
+    sys.exit(run_soak(args.duration, args.interval, out_file))
 
 if __name__ == "__main__":
     main()

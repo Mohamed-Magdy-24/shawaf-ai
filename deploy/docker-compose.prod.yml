@@ -35,11 +35,25 @@ services:
       TOKEN_SIGNING_KEY_FILE: /run/secrets/token_signing_key
       EDGED_JWT_SECRET_FILE: /run/secrets/edged_jwt_secret
       EDGED_ENCRYPTION_KEY_FILE: /run/secrets/edged_encryption_key
+      EDGED_WORKER_SHARED_TOKEN_FILE: /run/secrets/worker_shared_token
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_runtime_password
     secrets:
       - token_signing_key
       - edged_jwt_secret
       - edged_encryption_key
+      - worker_shared_token
+      - postgres_runtime_password
     ports: !reset [] # Traversed strictly via reverse proxy
+
+  ai-worker:
+    restart: always
+    mem_limit: 4g
+    cpus: 4.0
+    environment:
+      EDGED_WORKER_SHARED_TOKEN_FILE: /run/secrets/worker_shared_token
+      WORKER_TOKEN_FILE: /run/secrets/worker_shared_token
+    secrets:
+      - worker_shared_token
 
   # TLS Reverse Proxy (Factory LAN)
   proxy:
@@ -73,6 +87,8 @@ secrets:
     file: ../secrets/edged_jwt_secret.txt
   edged_encryption_key:
     file: ../secrets/edged_encryption_key.txt
+  worker_shared_token:
+    file: ../secrets/worker_shared_token.txt
 
 volumes:
   caddy_data:
