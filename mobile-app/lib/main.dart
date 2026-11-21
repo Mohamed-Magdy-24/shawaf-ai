@@ -5,6 +5,7 @@ import 'core/di/service_locator.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/sites/presentation/cubit/site_cubit.dart';
 import 'features/alerts/presentation/cubit/alert_inbox_cubit.dart';
+import 'features/cameras/domain/repositories/camera_repository.dart';
 import 'features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'features/employees/presentation/cubit/employee_cubit.dart';
@@ -83,7 +84,9 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
           BlocProvider<AlertInboxCubit>(
               create: (_) => AlertInboxCubit(repository: _repo)),
           BlocProvider<CameraStreamCubit>(
-              create: (_) => CameraStreamCubit(repository: _repo)),
+              create: (_) => sl.isRegistered<ICameraRepository>()
+                  ? CameraStreamCubit(repository: sl<ICameraRepository>())
+                  : CameraStreamCubit(repository: _repo)),
           BlocProvider<CameraManagementCubit>(
               create: (_) => CameraManagementCubit(repository: _repo)),
           BlocProvider<EmployeeCubit>(

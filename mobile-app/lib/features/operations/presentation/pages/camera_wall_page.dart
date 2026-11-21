@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -94,7 +95,7 @@ class CameraWallPage extends StatelessWidget {
 
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final cols = constraints.maxWidth > 800 ? 2 : 1;
+                        final cols = constraints.maxWidth >= 600 ? 2 : 1;
                         return GridView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -112,15 +113,26 @@ class CameraWallPage extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(cam.name, style: AppTypography.titleSmall),
-                                      Text(
-                                        'CH ${index + 1} · 15 FPS',
-                                        style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),
-                                      ),
-                                    ],
+                                  InkWell(
+                                    onTap: () => context.push('/cameras/${cam.id}', extra: cam),
+                                    borderRadius: AppSpacing.roundedXs,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(cam.name, style: AppTypography.titleSmall),
+                                            AppSpacing.hGap6,
+                                            const Icon(Icons.open_in_new, size: 12, color: AppColors.muted),
+                                          ],
+                                        ),
+                                        Text(
+                                          'CH ${index + 1} · 15 FPS',
+                                          style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                   AppSpacing.vGap8,
                                   Expanded(
@@ -129,6 +141,7 @@ class CameraWallPage extends StatelessWidget {
                                       streamProfile: 'sub',
                                       showBoundingBoxes: true,
                                       showTelemetryHud: true,
+                                      onToggleFullscreen: () => context.push('/cameras/${cam.id}', extra: cam),
                                     ),
                                   ),
                                 ],

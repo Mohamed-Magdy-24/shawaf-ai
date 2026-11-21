@@ -156,7 +156,7 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
 
   @override
   Future<Map<String, dynamic>> requestWebRTCSdp(String siteId, String cameraId, String offerSdp, {String streamProfile = 'main'}) =>
-      _apiService.requestWebRTCSdp(siteId, cameraId, offerSdp);
+      _apiService.requestWebRTCSdp(siteId, cameraId, offerSdp, streamProfile: streamProfile);
 
   @override
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) =>

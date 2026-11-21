@@ -197,21 +197,50 @@ class ApiService {
     }
   }
 
-  /// D-011: WebRTC SDP proxy exchange through edged RBAC.
+  /// D-011: WebRTC SDP proxy exchange through edged Zero-Trust proxy (ADR-012).
+  /// Targets RESTful POST /api/v1/sites/{site_id}/cameras/{camera_id}/webrtc with fallback to /api/v1/webrtc/sdp.
   Future<Map<String, dynamic>> requestWebRTCSdp(
-      String siteId, String cameraId, String offerSdp) async {
-    final uri = Uri.parse('$baseUrl/api/v1/webrtc/sdp');
+      String siteId, String cameraId, String offerSdp,
+      {String streamProfile = 'main'}) async {
+    // 1. Primary site-scoped proxy endpoint
+    try {
+      final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/cameras/$cameraId/webrtc');
+      final response = await _client
+          .post(
+            uri,
+            headers: _headers(),
+            body: jsonEncode({
+              'sdp': offerSdp,
+              'stream': streamProfile,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      } else if (response.statusCode == 403) {
+        throw Exception(
+            'D-011: Forbidden - Role unauthorized to access camera WebRTC live feed');
+      }
+    } catch (e) {
+      if (e.toString().contains('Forbidden')) rethrow;
+      // Fall through to legacy endpoint fallback
+    }
+
+    // 2. Legacy root proxy endpoint fallback
+    final fallbackUri = Uri.parse('$baseUrl/api/v1/webrtc/sdp');
     final response = await _client
         .post(
-          uri,
+          fallbackUri,
           headers: _headers(),
           body: jsonEncode({
             'site_id': siteId,
             'camera_id': cameraId,
             'sdp': offerSdp,
+            'stream': streamProfile,
           }),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;

@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../models/models.dart';
+import '../../../cameras/domain/repositories/camera_repository.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'bounding_box_painter.dart';
 
@@ -38,6 +40,7 @@ class WebRtcViewport extends StatefulWidget {
 
 class _WebRtcViewportState extends State<WebRtcViewport> {
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
+  bool _isRendererInitialized = false;
   RTCPeerConnection? _peerConnection;
   StreamViewState _viewState = StreamViewState.connecting;
   String? _errorMessage;
@@ -46,6 +49,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   Timer? _clockTimer;
   DateTime _currentUtc = DateTime.now().toUtc();
   int _reconnectAttempts = 0;
+  int _connectionSessionId = 0;
   static const int _maxBackoffSeconds = 30;
 
   @override
@@ -74,7 +78,11 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   bool _isCoverageLost(Camera camera) {
     if (!camera.isActive) return true;
     final status = camera.healthStatus.toUpperCase();
-    return status == 'OFFLINE' || status == 'COVERAGE_LOST' || status == 'DISCONNECTED';
+    return status == 'OFFLINE' ||
+        status == 'COVERAGE_LOST' ||
+        status == 'DISCONNECTED' ||
+        status == 'STALE' ||
+        status == 'UNREACHABLE';
   }
 
   void _startClock() {
@@ -85,8 +93,17 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     });
   }
 
+  Future<void> _ensureRendererInitialized() async {
+    if (!_isRendererInitialized) {
+      await _renderer.initialize();
+      _isRendererInitialized = true;
+    }
+  }
+
   Future<void> _initializeWebRTC() async {
     if (!mounted) return;
+
+    final sessionId = ++_connectionSessionId;
 
     if (_isCoverageLost(widget.camera)) {
       _handleStreamInterruption('STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
@@ -99,7 +116,12 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     });
 
     try {
-      await _renderer.initialize();
+      await _ensureRendererInitialized();
+      if (!mounted || sessionId != _connectionSessionId) return;
+
+      // Clean up previous peer connection if any
+      await _cleanUpConnection();
+      if (!mounted || sessionId != _connectionSessionId) return;
 
       // Configure zero-trust peer connection
       final configuration = {
@@ -118,16 +140,32 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       };
 
       _peerConnection = await createPeerConnection(configuration, constraints);
+      if (!mounted || sessionId != _connectionSessionId) {
+        await _cleanUpConnection();
+        return;
+      }
 
       _peerConnection?.onTrack = (RTCTrackEvent event) {
-        if (event.track.kind == 'video' && event.streams.isNotEmpty) {
-          if (mounted) {
+        if (event.track.kind == 'video') {
+          if (mounted && sessionId == _connectionSessionId) {
             setState(() {
-              _renderer.srcObject = event.streams[0];
+              if (event.streams.isNotEmpty) {
+                _renderer.srcObject = event.streams[0];
+              }
               _viewState = StreamViewState.streaming;
               _reconnectAttempts = 0;
             });
           }
+        }
+      };
+
+      _peerConnection?.onAddStream = (MediaStream stream) {
+        if (mounted && sessionId == _connectionSessionId) {
+          setState(() {
+            _renderer.srcObject = stream;
+            _viewState = StreamViewState.streaming;
+            _reconnectAttempts = 0;
+          });
         }
       };
 
@@ -138,27 +176,50 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         }
       };
 
+      _peerConnection?.onIceConnectionState = (RTCIceConnectionState state) {
+        if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
+            state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+          _handleStreamInterruption('WebRTC ICE Connection $state');
+        }
+      };
+
       // Create offer for video receive-only
       final offer = await _peerConnection!.createOffer(constraints);
       await _peerConnection!.setLocalDescription(offer);
 
-      if (!mounted) return;
+      if (!mounted || sessionId != _connectionSessionId) return;
 
       // SDP negotiation through edged Zero-Trust proxy endpoint
-      final cubit = context.read<CameraStreamCubit>();
-      final sdpResp = await cubit.negotiateWebRTCSdp(
-        widget.camera.siteId,
-        widget.camera.id,
-        offer.sdp ?? '',
-        streamProfile: widget.streamProfile,
-      );
+      Map<String, dynamic> sdpResp;
+      try {
+        final cubit = context.read<CameraStreamCubit>();
+        sdpResp = await cubit.negotiateWebRTCSdp(
+          widget.camera.siteId,
+          widget.camera.id,
+          offer.sdp ?? '',
+          streamProfile: widget.streamProfile,
+        );
+      } catch (_) {
+        if (sl.isRegistered<ICameraRepository>()) {
+          sdpResp = await sl<ICameraRepository>().requestWebRTCSdp(
+            widget.camera.siteId,
+            widget.camera.id,
+            offer.sdp ?? '',
+            streamProfile: widget.streamProfile,
+          );
+        } else {
+          rethrow;
+        }
+      }
+
+      if (!mounted || sessionId != _connectionSessionId) return;
 
       final answerSdp = sdpResp['sdp'] as String?;
       if (answerSdp != null && answerSdp.isNotEmpty) {
         await _peerConnection?.setRemoteDescription(
           RTCSessionDescription(answerSdp, 'answer'),
         );
-        if (mounted) {
+        if (mounted && sessionId == _connectionSessionId) {
           setState(() {
             _viewState = StreamViewState.streaming;
           });
@@ -171,6 +232,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         // In local test environments or without hardware acceleration
         debugPrint('[WebRtcViewport] Video pipeline notice: $e');
       }
+      await _cleanUpConnection();
       _handleStreamInterruption(e.toString().replaceAll('Exception: ', ''));
     }
   }
@@ -202,6 +264,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   Future<void> _cleanUpConnection() async {
     try {
+      _renderer.srcObject = null;
       await _peerConnection?.close();
       await _peerConnection?.dispose();
     } catch (_) {}
@@ -212,10 +275,14 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   void dispose() {
     _clockTimer?.cancel();
     _reconnectTimer?.cancel();
+    _connectionSessionId++;
     _cleanUpConnection();
-    try {
-      _renderer.dispose();
-    } catch (_) {}
+    if (_isRendererInitialized) {
+      try {
+        _renderer.dispose();
+      } catch (_) {}
+      _isRendererInitialized = false;
+    }
     super.dispose();
   }
 

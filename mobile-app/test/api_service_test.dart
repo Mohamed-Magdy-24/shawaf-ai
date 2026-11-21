@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/services/api_service.dart';
 
@@ -90,6 +93,58 @@ void main() {
       final acknowledged = evt.copyWith(state: 'ACKNOWLEDGED');
       expect(acknowledged.state, 'ACKNOWLEDGED');
       expect(acknowledged.id, evt.id);
+    });
+
+    test('D-011: requestWebRTCSdp targets site-scoped proxy endpoint with streamProfile', () async {
+      String? capturedPath;
+      Map<String, dynamic>? capturedBody;
+
+      final mockClient = MockClient((request) async {
+        capturedPath = request.url.path;
+        capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'sdp': 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\ns=Live\r\n',
+            'stream': capturedBody?['stream'],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(client: mockClient);
+      final resp = await service.requestWebRTCSdp(
+        '11111111-1111-1111-1111-111111111111',
+        'bnf_cam_01',
+        'v=0\r\no=- 456 2 IN IP4 127.0.0.1\r\n',
+        streamProfile: 'sub',
+      );
+
+      expect(capturedPath, '/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/bnf_cam_01/webrtc');
+      expect(capturedBody?['stream'], 'sub');
+      expect(resp['sdp'], contains('v=0'));
+      expect(resp['stream'], 'sub');
+    });
+
+    test('D-011: requestWebRTCSdp throws Forbidden exception on HTTP 403', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'error': 'forbidden: D-011 role policy denies live video access'}),
+          403,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(client: mockClient);
+      expect(
+        () => service.requestWebRTCSdp(
+          '11111111-1111-1111-1111-111111111111',
+          'bnf_cam_01',
+          'v=0...',
+          streamProfile: 'main',
+        ),
+        throwsA(predicate((e) => e.toString().contains('D-011: Forbidden'))),
+      );
     });
   });
 }

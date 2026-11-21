@@ -8,6 +8,8 @@ import 'package:shawaf_ai_mobile/features/video/presentation/widgets/bounding_bo
 import 'package:shawaf_ai_mobile/models/models.dart';
 
 class MockCameraRepository implements ICameraRepository {
+  String? lastNegotiatedProfile;
+
   @override
   Future<List<Camera>> getCameras(String siteId) async => [];
 
@@ -40,8 +42,10 @@ class MockCameraRepository implements ICameraRepository {
     String cameraId,
     String offerSdp, {
     String streamProfile = 'main',
-  }) async =>
-      {'sdp': 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=Live\r\nt=0 0\r\n'};
+  }) async {
+    lastNegotiatedProfile = streamProfile;
+    return {'sdp': 'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=Live\r\nt=0 0\r\n', 'stream': streamProfile};
+  }
 
   @override
   Future<Map<String, dynamic>> testCameraConnection(
@@ -224,5 +228,141 @@ void main() {
     await tester.tap(reconnectBtn);
     await tester.pump();
     expect(find.byType(WebRtcViewport), findsOneWidget);
+  });
+
+  testWidgets('WebRtcViewport dynamically transitions to offline on coverage loss', (tester) async {
+    const activeCam = Camera(
+      id: 'bnf_cam_01',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Loading Bay',
+      fpsTarget: 15,
+      isActive: true,
+      healthStatus: 'HEALTHY',
+      currentFPS: 15.0,
+    );
+
+    const staleCam = Camera(
+      id: 'bnf_cam_01',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Loading Bay',
+      fpsTarget: 15,
+      isActive: true,
+      healthStatus: 'STALE',
+      currentFPS: 0.0,
+    );
+
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: activeCam,
+              streamProfile: 'sub',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
+
+    // Dynamic widget update to STALE / coverage lost
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: staleCam,
+              streamProfile: 'sub',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
+    expect(find.textContaining('Heartbeat missed'), findsOneWidget);
+  });
+
+  testWidgets('WebRtcViewport dynamically recovers when coverage is restored', (tester) async {
+    const offlineCam = Camera(
+      id: 'bnf_cam_01',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Loading Bay',
+      fpsTarget: 15,
+      isActive: false,
+      healthStatus: 'DISCONNECTED',
+      currentFPS: 0.0,
+    );
+
+    const recoveredCam = Camera(
+      id: 'bnf_cam_01',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Loading Bay',
+      fpsTarget: 15,
+      isActive: true,
+      healthStatus: 'STREAMING',
+      currentFPS: 15.0,
+    );
+
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: offlineCam,
+              streamProfile: 'sub',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
+
+    // Dynamic recovery update
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: recoveredCam,
+              streamProfile: 'sub',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
+    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsNothing);
+  });
+
+  test('CameraStreamCubit negotiateWebRTCSdp forwards streamProfile correctly', () async {
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    final res = await cubit.negotiateWebRTCSdp(
+      '11111111-1111-1111-1111-111111111111',
+      'bnf_cam_01',
+      'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\n',
+      streamProfile: 'sub',
+    );
+
+    expect(mockRepo.lastNegotiatedProfile, 'sub');
+    expect(res['stream'], 'sub');
   });
 }
