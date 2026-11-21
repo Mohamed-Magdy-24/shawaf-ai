@@ -1,12 +1,19 @@
 {
   "gate": "GATE 4: Multi-Tenant Data Isolation, Disaster Recovery & Compliance",
-  "generated_at_utc": "2026-11-21T19:43:07.856203+00:00",
+  "generated_at_utc": "2026-11-21T21:53:21.230054+00:00",
+  "raw_data_file": "VERIFICATION_EVIDENCE/gate4_raw_data_control.json",
   "regulatory_governance": "Egyptian Personal Data Protection Law (Law 151/2020) & Enterprise Multi-Site Isolation",
   "rls_tenant_isolation": {
     "status": "VERIFIED_ISOLATED",
-    "penetration_tests_run": 8,
+    "penetration_tests_run": 12,
     "cross_site_leakages_detected": 0,
     "cross_site_negative_authorization_verdict": "PASSED (HTTP 403 Tenant Boundary Rejection)",
+    "negative_test_vectors": [
+      "BNF token requests RNF cameras (/api/v1/sites/{RNF}/cameras)",
+      "BNF token requests WebRTC SDP for RNF camera",
+      "BNF token mutates RNF incident state",
+      "BNF token requests WebSocket ticket for RNF site"
+    ],
     "rls_enforced_tables": [
       "employee_embeddings",
       "nvrs",
@@ -27,12 +34,21 @@
   },
   "disaster_recovery_drill": {
     "status": "PASSED",
+    "duration_seconds": 7.26,
+    "sla_seconds": 900.0,
     "source_tables": 20,
     "restored_tables": 20,
-    "source_rows": 36663,
-    "restored_rows": 36663,
+    "source_rows": 42679,
+    "restored_rows": 42679,
     "row_integrity": "IDENTICAL",
-    "dump_sha256": "6b379edf8445e92b088bc6a005c0f56728625a9d38c428aed18d933b6fc9fbed"
+    "dump_sha256": "02b2a8626fc9d9205e62ed2965269b8c26ea3d0642bc97993457b36c050e4258"
+  },
+  "application_rollback_drill": {
+    "status": "PASSED",
+    "duration_seconds": 0.115,
+    "sla_seconds": 60.0,
+    "canary_table_eliminated": true,
+    "data_loss_detected": false
   },
   "storage_lifecycle_and_pruning": {
     "status": "PASSED",

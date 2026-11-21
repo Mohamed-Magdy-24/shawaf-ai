@@ -44,6 +44,7 @@ def main():
     parser.add_argument("--camera-id", default="cam-01", help="Camera ID")
     parser.add_argument("--zone-id", default="zone-restricted-01", help="Zone ID")
     parser.add_argument("--polygon", default="100,100;300,100;300,300;100,300", help="Restricted polygon")
+    parser.add_argument("--cameras-config", default=None, help="Path to JSON file or JSON string defining multiple cameras for multi-stream supervision")
 
     args = parser.parse_args()
 
@@ -57,10 +58,13 @@ def main():
     if args.model_path:
         cfg.model_path = args.model_path
 
-    # Fallback to local synthetic detector if model path not set or missing
+    # Fallback to permissive cleanroom YOLOX-Nano first, then synthetic detector
     if not cfg.model_path or not os.path.exists(cfg.model_path):
+        candidate_real = str(Path(_pkg_root).parent / "data" / "models" / "cleanroom_yolox_nano_fp32.onnx")
         candidate_synth = str(Path(_pkg_root).parent / "data" / "models" / "synthetic_detector.onnx")
-        if os.path.exists(candidate_synth):
+        if os.path.exists(candidate_real):
+            cfg.model_path = candidate_real
+        elif os.path.exists(candidate_synth):
             cfg.model_path = candidate_synth
 
     logger.info("==================================================")
@@ -68,6 +72,7 @@ def main():
     logger.info(" Site ID: %s | Target gRPC: %s", cfg.site_id, cfg.edged_grpc_target)
     logger.info(" Sampling: Intrusion=%.1f FPS | PPE=%.1f FPS", cfg.sample_rate_fps, cfg.ppe_sample_rate_fps)
     logger.info(" Model Path: %s", cfg.model_path)
+    logger.info(" Shadow Mode: %s", cfg.shadow_mode)
     logger.info("==================================================")
 
     # Initialize ONNX detector (ADR-016: Zero PyTorch)
@@ -88,16 +93,53 @@ def main():
 
     supervisor = AIWorkerSupervisor(config=cfg, detector=detector, grpc_client=grpc_client)
 
-    # Register camera pipeline if RTSP URL provided
-    rtsp_url = args.rtsp_url or os.getenv("CAMERA_RTSP_URL")
-    if rtsp_url:
-        poly = parse_polygon(args.polygon)
-        supervisor.add_camera_pipeline(
-            camera_id=args.camera_id,
-            rtsp_url=rtsp_url,
-            zone_id=args.zone_id,
-            polygon=poly
-        )
+    # Multi-camera worker supervisor: register multiple streams to avoid process-per-camera overhead
+    cameras_added = 0
+    cameras_json_raw = args.cameras_config or os.getenv("CAMERAS_CONFIG") or os.getenv("CAMERAS_JSON")
+    if cameras_json_raw:
+        import json
+        cams_data = None
+        if os.path.isfile(cameras_json_raw):
+            try:
+                with open(cameras_json_raw, "r", encoding="utf-8") as f:
+                    cams_data = json.load(f)
+            except Exception as e:
+                logger.error("Failed to parse cameras config file %s: %s", cameras_json_raw, e)
+        else:
+            try:
+                cams_data = json.loads(cameras_json_raw)
+            except Exception as e:
+                logger.error("Failed to parse cameras JSON string: %s", e)
+
+        if isinstance(cams_data, list):
+            for c in cams_data:
+                cid = c.get("camera_id") or c.get("id")
+                curl = c.get("rtsp_url") or c.get("url")
+                czone = c.get("zone_id", "zone-default")
+                cpoly_str = c.get("polygon", args.polygon)
+                if cid and curl:
+                    poly = parse_polygon(cpoly_str) if isinstance(cpoly_str, str) else [tuple(pt) for pt in cpoly_str]
+                    supervisor.add_camera_pipeline(
+                        camera_id=cid,
+                        rtsp_url=curl,
+                        zone_id=czone,
+                        polygon=poly
+                    )
+                    cameras_added += 1
+                    logger.info("Added multi-stream camera pipeline: %s (%s)", cid, scrub_credentials(curl))
+
+    # Single-camera fallback registration if no multi-stream config provided
+    if cameras_added == 0:
+        rtsp_url = args.rtsp_url or os.getenv("CAMERA_RTSP_URL")
+        if rtsp_url:
+            poly = parse_polygon(args.polygon)
+            supervisor.add_camera_pipeline(
+                camera_id=args.camera_id,
+                rtsp_url=rtsp_url,
+                zone_id=args.zone_id,
+                polygon=poly
+            )
+            cameras_added += 1
 
     # Graceful shutdown handling
     def shutdown_signal(sig, frame):

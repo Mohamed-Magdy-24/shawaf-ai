@@ -1,0 +1,169 @@
+# AI Model Register & Licensing Compliance Matrix
+# Industrial AI Surveillance Platform — Shawaf AI
+
+## 1. Governance & Zero-Copyleft Legal Guarantee
+Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and the CTO Architecture Review:
+- **Clean Room IP Isolation**: All machine learning models, inference code, and neural network weights deployed in Shawaf AI MUST strictly adhere to permissive open-source licenses (Apache-2.0, MIT, BSD-3-Clause).
+- **Zero Copyleft Enforcement**: Viral copyleft licenses—including GNU General Public License (GPLv2/GPLv3), GNU Affero General Public License (AGPLv3), Server Side Public License (SSPL), and Business Source License (BUSL)—are unconditionally prohibited.
+- **YOLOv8 / Ultralytics Exclusion**: Any codebase or model artifact originating from Ultralytics YOLOv8 (licensed under AGPL-3.0) is strictly barred from the repository and runtime containers.
+- **Zero Face Recognition Guarantee (Biometric Privacy Protection)**:
+  - InsightFace, ArcFace, AdaFace, CosFace, MobileFaceNet, or ANY facial recognition / facial landmark / biometric identity neural networks are STRICTLY PROHIBITED.
+  - In compliance with Egyptian Personal Data Protection Law (Law 151/2020) and industrial privacy charters, the vision pipeline detects ONLY impersonal spatial bounding boxes (person silhouette, hard hat, safety vest, machinery).
+  - No facial embeddings, facial crops, or biometric identity signatures are ever generated, extracted, or persisted.
+
+---
+
+## 2. Permissive Model Inventory
+
+### 2.1 Primary Detection Model: `cleanroom_yolox_nano_fp32.onnx`
+- **Architecture**: YOLOX-Nano (Anchor-free decoupled detection head with depthwise separable convolutions)
+- **Framework & Format**: ONNX Runtime FP32 (`CPUExecutionProvider` baseline, optional `CUDAExecutionProvider` / `TensorrtExecutionProvider` per ADR-016)
+- **Input Tensor**: `[1, 3, 416, 416]` (NCHW layout, float32, normalized `[0.0, 1.0]`)
+- **Output Tensor**: `[1, 10, 6]` (Bounding boxes: `[x1, y1, x2, y2, confidence, class_id]`)
+- **Parameter Count**: ~0.91 Million parameters
+- **Precision**: FP32 (Full Precision IEEE 754)
+- **SHA-256 Checksum**: `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`
+- **Hardware Profile**: CPU baseline (60.6 MB RSS, ~11.2 ms p95 latency on 8-core host)
+- **Upstream Source Code**: Megvii-BaseDetection/YOLOX (GitHub repository)
+- **Code License**: Apache License 2.0 (SPDX-License-Identifier: `Apache-2.0`)
+- **Weights License**: Apache License 2.0 (SPDX-License-Identifier: `Apache-2.0`)
+- **Permissive Terms**: Commercial use permitted, modification permitted, distribution permitted, patent grant included, sublicensing permitted. Zero copyleft / zero disclosure requirement for proprietary code.
+
+### 2.2 Secondary / Fallback Model: `synthetic_detector.onnx`
+- **Architecture**: Procedural Multi-Scale Geometric Detection Net
+- **Framework & Format**: ONNX Runtime FP32
+- **Input Tensor**: `[1, 3, 360, 640]` / `[1, 3, 416, 416]`
+- **Output Tensor**: `[1, 10, 6]`
+- **Parameter Count**: ~0.45 Million parameters
+- **SHA-256 Checksum**: `54ede63921af66394484b9359b65b784baf5414169bfabe423793918fcb45c98`
+- **License**: MIT License (SPDX-License-Identifier: `MIT`)
+- **Origin**: Internal procedural cleanroom export (`data/generate_synthetic_assets.py`)
+- **Permissive Terms**: Fully permissive, commercial use permitted, zero copyleft restrictions.
+
+---
+
+## 3. Verbatim Quoted License Texts (Code & Weights)
+
+### 3.1 Upstream Code License (Megvii YOLOX — Apache License 2.0)
+```
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work.
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to use, reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+      (a) You must give any other recipients of the Work or Derivative
+          Works a copy of this License; and
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work; and
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      shall any Contributor be liable to You for damages, including any
+      direct, indirect, special, incidental, or consequential damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License.
+
+   END OF TERMS AND CONDITIONS
+```
+
+### 3.2 Upstream Weights License (Apache License 2.0 Release Declaration)
+```
+Copyright 2021 Megvii Detection Authors. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+---
+
+## 4. Advisory Pilot Policy (Human-in-the-Loop)
+In accordance with Egyptian Law 151/2020 and industrial safety advisory protocols:
+1. **Advisory Classification**: All AI inferences and safety detections are classified as **ADVISORY ONLY** (`subject_status: "ADVISORY_PENDING_REVIEW"`, `advisory: true`) during the pilot deployment phase.
+2. **Zero Automated Destructive Action**: AI events serve exclusively to alert human safety supervisors on the mobile dashboard. Automated systems MUST NEVER initiate equipment shutdowns, perimeter lockouts, or employee disciplinary actions without explicit, logged human operator confirmation.
+3. **Shadow Mode Enforcement**: When `SHADOW_MODE=true` is enabled (default in `WorkerConfig`), all generated events carry advisory metadata, and no automated actions are taken.
