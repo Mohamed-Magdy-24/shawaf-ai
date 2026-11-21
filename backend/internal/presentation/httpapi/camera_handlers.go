@@ -367,6 +367,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+
 	var req struct {
 		SiteID   string `json:"site_id"`
 		CameraID string `json:"camera_id"`
@@ -425,6 +426,13 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 		http.Error(w, `{"error":"forbidden: D-011 role policy denies live video access to factory_operator"}`, http.StatusForbidden)
 		return
 	}
+
+	// Authorize operator access to target siteID
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
+	}
+
 
 	var req struct {
 		SDP    string `json:"sdp"`

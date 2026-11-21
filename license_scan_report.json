@@ -1,0 +1,124 @@
+{
+  "status": "PASSED",
+  "total_dependencies_audited": 18,
+  "disallowed_categories": [
+    "GPL",
+    "AGPL",
+    "SSPL",
+    "BUSL",
+    "NON-COMMERCIAL",
+    "CC-BY-NC"
+  ],
+  "violations_count": 0,
+  "violations": [],
+  "audited_packages": [
+    {
+      "ecosystem": "Python",
+      "package": "onnxruntime",
+      "declared": "onnxruntime==1.20.1",
+      "license": "MIT"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "numpy",
+      "declared": "numpy>=1.24.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "grpcio",
+      "declared": "grpcio>=1.60.0",
+      "license": "Apache-2.0"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "protobuf",
+      "declared": "protobuf>=4.25.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "requests",
+      "declared": "requests>=2.31.0",
+      "license": "Apache-2.0"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "pyyaml",
+      "declared": "pyyaml>=6.0.1",
+      "license": "MIT"
+    },
+    {
+      "ecosystem": "Python",
+      "package": "opencv-python-headless",
+      "declared": "opencv-python-headless",
+      "license": "Apache-2.0"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/golang-jwt/jwt/v5",
+      "declared": "github.com/golang-jwt/jwt/v5 v5.2.1",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/google/uuid",
+      "declared": "github.com/google/uuid v1.6.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/gorilla/websocket",
+      "declared": "github.com/gorilla/websocket v1.5.3",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/lib/pq",
+      "declared": "github.com/lib/pq v1.10.9",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "google.golang.org/grpc",
+      "declared": "google.golang.org/grpc v1.67.1",
+      "license": "Apache-2.0"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "golang.org/x/crypto",
+      "declared": "golang.org/x/crypto v0.28.0 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "golang.org/x/net",
+      "declared": "golang.org/x/net v0.28.0 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "golang.org/x/sys",
+      "declared": "golang.org/x/sys v0.26.0 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "golang.org/x/text",
+      "declared": "golang.org/x/text v0.19.0 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "google.golang.org/genproto/googleapis/rpc",
+      "declared": "google.golang.org/genproto/googleapis/rpc v0.0.0-20240814211410-ddb44dafa142 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "google.golang.org/protobuf",
+      "declared": "google.golang.org/protobuf v1.35.1 // indirect",
+      "license": "BSD-3-Clause"
+    }
+  ]
+}
