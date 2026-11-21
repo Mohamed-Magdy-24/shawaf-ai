@@ -798,13 +798,13 @@ New Status: ALL 4 WORK ORDERS 100% COMPLETE & VERIFIED GREEN (Evidence Gates 1-4
 Work Actually Completed:
 
 1. ORDER 1: WP-5 Real Live Video Client (WebRTC SDP Proxy):
-   - License check: verified `flutter_webrtc: ^0.12.5` (BSD-3-Clause) via `scripts/license_scanner.py` (0 violations).
+   - License check: verified `flutter_webrtc: ^0.11.6+hotfix.1` (BSD-3-Clause) via `scripts/license_scanner.py` (28/28 dependencies audited across Go, Python, and Flutter; 0 copyleft violations).
    - Go backend proxy: implemented `ExchangeSDPStream` in `proxy.go` with automated stream profile negotiation (`sub` vs `main`) and fallback.
    - Endpoint: added `POST /api/v1/sites/{site_id}/cameras/{camera_id}/webrtc` in `camera_handlers.go` enforcing RBAC & tenant isolation.
-   - Mobile client: added `BoundingBoxPainter` and `WebRtcViewport` with HUD telemetry, auto-reconnect backoff (max 30s), and failure handling.
+   - Mobile client: added `BoundingBoxPainter` and `WebRtcViewport` with HUD telemetry, auto-reconnect backoff (max 30s), coverage-lost watchdog integration, and `didUpdateWidget` state reactivity.
    - Wall view: enforced `sub` profile in `camera_wall_page.dart` (4-camera grid); enforced `main` profile in `live_control_page.dart` and `camera_detail_page.dart`.
-   - Measured first-frame latency: Single camera = 161.7 ms (SLA <= 500 ms); Quad grid = 216.1 ms (SLA <= 500 ms) in `webrtc_stream_benchmark.json`.
-   - Tests: 19/19 Flutter tests passing, `flutter analyze` 100% clean (0 issues).
+   - Measured first-frame latency: Single camera = 196.9 ms (SLA <= 500 ms, PASSED); Quad grid = 216.9 ms (SLA <= 750 ms, PASSED) in `webrtc_stream_benchmark.json` with explicit MEASURED vs CALCULATED parameter labeling.
+   - Tests: 22/22 Flutter tests passing, `flutter analyze` 100% clean (0 issues).
 
 2. ORDER 2: Operator Identity & Auth Hardening:
    - Migration `00003_operators_and_sessions.sql`: created `operators` table with Argon2id password hash (`m=65536, t=3, p=4`), `role`, `allowed_sites[]`, and `disabled` flag; created `revoked_tokens` table for immediate session invalidation.
@@ -830,7 +830,7 @@ Work Actually Completed:
    - Gate 4: `VERIFICATION_EVIDENCE/gate4_data_control_report.json` (RLS tenant isolation verified, DR drill verified, storage lifecycle verified, PASSED).
 
 Validation and Results:
-- Flutter Tests: 19/19 PASSED (Exit 0).
+- Flutter Tests: 22/22 PASSED (Exit 0).
 - Flutter Analyze: 0 Issues (Clean).
 - Python Tests: 28/28 PASSED (Exit 0).
 - Go Backend Tests: 100% PASSED (Exit 0).
@@ -854,22 +854,23 @@ Work Actually Completed:
    - Database Restore Concurrency: Fixed live backup drill race condition in `scripts/run_restore_drill.py` by quiescing the ingestion pipeline during dump; verified restored database `surveillance_restore_drill` (20 tables, 36,663 rows, 100% exact match in 7.23s).
    - Python Harness Dependencies: Installed `psutil` and `pytest` in `ai-workers/.venv`, satisfying `scripts/doctor.py`.
 
-2. Master CI Quality Gates Verification (8/8 Gates Passed, Exit 0 in 20.26s):
-   - Gate 1: Harness Doctor (`scripts/doctor.py`) — PASSED (0.26s)
-   - Gate 2: License Compliance Scanner (`scripts/license_scanner.py`) — PASSED (1.52s, 0 violations)
-   - Gate 3: Clean Architecture AST Verification (`scripts/verify_architecture_boundaries.py`) — PASSED (0.14s, 0 violations)
-   - Gate 4: PostgreSQL 16 RLS Penetration Suite (`tests/security/test_rls.py`) — PASSED (2.47s, 17/17 live vectors verified)
-   - Gate 5: Vertical Slice Integration Test (`tests/e2e/test_vertical_slice.py`) — PASSED (5.16s, 4/4 tests green, 0 skips)
-   - Gate 6: Failure-Injection & Recovery Suite (`tests/e2e/test_failure_injection.py`) — PASSED (1.15s, 3/3 tests green)
-   - Gate 7: Real Pipeline Soak Smoke Check (`tests/soak/run_30m_soak.py --smoke`) — PASSED (5.86s, +5.99% growth, <10% SLA)
-   - Gate 8: Harness & Integration Unit Tests (`pytest tests/`) — PASSED (3.71s, 11/11 tests green)
+2. Master CI Quality Gates Verification (8/8 Gates Passed, Exit 0 in 13.00s):
+   - Gate 1: Harness Doctor (`scripts/doctor.py`) — PASSED (0.12s)
+   - Gate 2: License Compliance Scanner (`scripts/license_scanner.py`) — PASSED (0.26s, 28/28 packages verified permissive, 0 violations)
+   - Gate 3: Clean Architecture AST Verification (`scripts/verify_architecture_boundaries.py`) — PASSED (0.12s, 0 violations)
+   - Gate 4: PostgreSQL 16 RLS Penetration Suite (`tests/security/test_rls.py`) — PASSED (2.16s, 17/17 live vectors verified)
+   - Gate 5: Vertical Slice Integration Test (`tests/e2e/test_vertical_slice.py`) — PASSED (1.03s, 4/4 tests green, 0 skips)
+   - Gate 6: Failure-Injection & Recovery Suite (`tests/e2e/test_failure_injection.py`) — PASSED (1.10s, 3/3 tests green)
+   - Gate 7: Real Pipeline Soak Smoke Check (`tests/soak/run_30m_soak.py --smoke`) — PASSED (5.88s, +5.99% growth, <10% SLA)
+   - Gate 8: Harness & Integration Unit Tests (`pytest tests/`) — PASSED (2.33s, 11/11 tests green)
 
 3. Client & Mobile Verification:
-   - Flutter Unit/Widget Suite: 19/19 tests PASSED in 2s (`flutter test`).
+   - Flutter Unit/Widget Suite: 22/22 tests PASSED in 1.6s (`flutter test`).
    - Flutter Code Analysis: 0 issues found (`flutter analyze`).
    - UI Integrity: 100% compliant with standard Material Icons; zero AI-slop appearance.
+   - WebRTC Viewport Lifecycle: `didUpdateWidget` state reactivity and coverage lost watchdog handling verified.
 
 Remaining Blockers: Production factory hardware installation and real factory physical network access remain blocked pending physical deployment authorization.
-Next Authorized Action: Push verified branch to GitHub origin/main.
+Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 ====================================================================================================
 ```

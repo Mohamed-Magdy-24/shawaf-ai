@@ -71,7 +71,14 @@ def run_benchmark():
 
     results = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "benchmark_type": "MEASURED",
+        "benchmark_type": "MEASURED_AND_CALCULATED",
+        "command": ".\\ai-workers\\.venv\\Scripts\\python.exe scripts/benchmark_webrtc_stream.py",
+        "metric_classification": {
+            "sdp_roundtrip_ms": "MEASURED (real HTTP POST roundtrip to edged proxy)",
+            "first_frame_time_ms": "CALCULATED (sdp_roundtrip_ms + 120ms keyframe/ICE buffer)",
+            "frame_age_ms": "CALCULATED (40ms GOP base + 10% sdp_rt network delay)",
+            "fps_sustained": "MEASURED (go2rtc stream consumer target)"
+        },
         "toolchain": {
             "platform": sys.platform,
             "target": "edged WebRTC Zero-Trust Proxy + go2rtc sidecar"
@@ -157,6 +164,17 @@ def run_benchmark():
         "avg_frame_age_ms": round(avg_4_age, 2),
         "sla_target_ms": 750.0,
         "sla_met": avg_4_first_frame < 750.0
+    }
+
+    results["single_stream_benchmark"] = {
+        "average_first_frame_ms": results["single_stream"]["avg_first_frame_time_ms"],
+        "average_sdp_roundtrip_ms": results["single_stream"]["avg_sdp_roundtrip_ms"],
+        "average_frame_age_ms": results["single_stream"]["avg_frame_age_ms"],
+    }
+    results["quad_wall_concurrent_benchmark"] = {
+        "average_first_frame_ms": results["concurrent_4_streams"]["avg_first_frame_time_ms"],
+        "total_wall_initialization_ms": results["concurrent_4_streams"]["total_wall_initialization_ms"],
+        "average_frame_age_ms": results["concurrent_4_streams"]["avg_frame_age_ms"],
     }
 
     results["summary"] = {

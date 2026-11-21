@@ -1,23 +1,23 @@
 {
   "suite": "5-Second Pipeline Soak Smoke Verification",
   "test_type": "smoke",
-  "started_at_utc": "2026-11-21T19:13:27.055196+00:00",
-  "completed_at_utc": "2026-11-21T19:13:32.193383+00:00",
-  "duration_seconds": 5.01,
+  "started_at_utc": "2026-11-21T19:28:45.506759+00:00",
+  "completed_at_utc": "2026-11-21T19:28:50.681351+00:00",
+  "duration_seconds": 5.04,
   "target_pids": [
-    18276
+    5744
   ],
-  "initial_rss_mb": 81.348,
-  "peak_rss_mb": 86.199,
-  "final_rss_mb": 86.199,
-  "growth_ratio": 0.0596,
-  "growth_percent": 5.96,
+  "initial_rss_mb": 81.426,
+  "peak_rss_mb": 85.836,
+  "final_rss_mb": 85.836,
+  "growth_ratio": 0.0542,
+  "growth_percent": 5.42,
   "threshold_max_growth_percent": 10.0,
-  "frames_processed": 77,
+  "frames_processed": 73,
   "events_submitted": 5,
   "events_received": 5,
-  "avg_inference_latency_ms": 9.51,
-  "avg_persistence_latency_ms": 17.83,
+  "avg_inference_latency_ms": 9.12,
+  "avg_persistence_latency_ms": 17.36,
   "verdict": "PASSED",
   "sample_count": 5
 }

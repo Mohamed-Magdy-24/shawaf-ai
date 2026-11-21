@@ -1,6 +1,6 @@
 {
   "gate": "GATE 1: Detection Model Accuracy & Robustness Verification",
-  "generated_at_utc": "2026-11-21T19:08:32.093975+00:00",
+  "generated_at_utc": "2026-11-21T19:27:01.832815+00:00",
   "model_file": "data/models/cleanroom_yolox_nano_fp32.onnx",
   "model_architecture": "YOLOX-Nano Cleanroom Conv+Anchor Head",
   "model_exists": true,

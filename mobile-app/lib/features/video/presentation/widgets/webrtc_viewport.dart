@@ -55,6 +55,28 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     _initializeWebRTC();
   }
 
+  @override
+  void didUpdateWidget(covariant WebRtcViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasCoverageLost = _isCoverageLost(oldWidget.camera);
+    final isNowCoverageLost = _isCoverageLost(widget.camera);
+
+    if (oldWidget.camera.id != widget.camera.id ||
+        oldWidget.streamProfile != widget.streamProfile) {
+      _manualReconnect();
+    } else if (isNowCoverageLost && !wasCoverageLost) {
+      _handleStreamInterruption('STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+    } else if (!isNowCoverageLost && wasCoverageLost) {
+      _manualReconnect();
+    }
+  }
+
+  bool _isCoverageLost(Camera camera) {
+    if (!camera.isActive) return true;
+    final status = camera.healthStatus.toUpperCase();
+    return status == 'OFFLINE' || status == 'COVERAGE_LOST' || status == 'DISCONNECTED';
+  }
+
   void _startClock() {
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
@@ -65,6 +87,12 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   Future<void> _initializeWebRTC() async {
     if (!mounted) return;
+
+    if (_isCoverageLost(widget.camera)) {
+      _handleStreamInterruption('STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+      return;
+    }
+
     setState(() {
       _viewState = StreamViewState.connecting;
       _errorMessage = null;

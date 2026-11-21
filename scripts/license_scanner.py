@@ -146,10 +146,11 @@ class LicenseScanner:
                 in_deps = False
                 for line in f:
                     stripped = line.strip()
-                    if stripped.startswith("dependencies:"):
+                    is_top_level = not line.startswith(" ") and not line.startswith("\t")
+                    if is_top_level and stripped.startswith("dependencies:"):
                         in_deps = True
                         continue
-                    if in_deps and (stripped.startswith("dev_dependencies:") or stripped.startswith("flutter:")):
+                    if in_deps and is_top_level and (stripped.startswith("dev_dependencies:") or stripped.startswith("flutter:")):
                         in_deps = False
                         continue
                     if in_deps and ":" in stripped and not stripped.startswith("#"):

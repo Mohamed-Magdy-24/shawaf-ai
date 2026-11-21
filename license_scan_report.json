@@ -1,6 +1,6 @@
 {
   "status": "PASSED",
-  "total_dependencies_audited": 18,
+  "total_dependencies_audited": 28,
   "disallowed_categories": [
     "GPL",
     "AGPL",
@@ -119,6 +119,66 @@
       "package": "google.golang.org/protobuf",
       "declared": "google.golang.org/protobuf v1.35.1 // indirect",
       "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "flutter_bloc",
+      "declared": "flutter_bloc: ^8.1.3",
+      "license": "MIT"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "equatable",
+      "declared": "equatable: ^2.0.5",
+      "license": "MIT"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "http",
+      "declared": "http: ^1.2.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "web_socket_channel",
+      "declared": "web_socket_channel: ^2.4.1",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "intl",
+      "declared": "intl: ^0.19.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "shared_preferences",
+      "declared": "shared_preferences: ^2.2.2",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "get_it",
+      "declared": "get_it: ^9.3.0",
+      "license": "MIT"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "go_router",
+      "declared": "go_router: ^17.5.0",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "flutter_webrtc",
+      "declared": "flutter_webrtc: ^0.11.6+hotfix.1",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "ecosystem": "Flutter",
+      "package": "file_picker",
+      "declared": "file_picker: ^8.0.7",
+      "license": "MIT"
     }
   ]
 }

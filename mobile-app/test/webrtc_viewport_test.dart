@@ -129,4 +129,100 @@ void main() {
 
     expect(find.byType(CustomPaint), findsWidgets);
   });
+
+  testWidgets('WebRtcViewport renders offline state on coverage lost camera', (tester) async {
+    const offlineCam = Camera(
+      id: 'bnf_cam_02',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Perimeter North',
+      fpsTarget: 15,
+      isActive: false,
+      healthStatus: 'COVERAGE_LOST',
+      currentFPS: 0.0,
+    );
+
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: offlineCam,
+              streamProfile: 'sub',
+              showTelemetryHud: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+
+    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
+    expect(find.textContaining('Heartbeat missed'), findsOneWidget);
+    expect(find.text('RECONNECT NOW'), findsOneWidget);
+  });
+
+  testWidgets('WebRtcViewport displays 1080p MAIN in inspection view profile', (tester) async {
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: testCam,
+              streamProfile: 'main',
+              showTelemetryHud: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('1080p MAIN'), findsOneWidget);
+  });
+
+  testWidgets('WebRtcViewport manual reconnect button triggers re-init attempt', (tester) async {
+    const offlineCam = Camera(
+      id: 'bnf_cam_02',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      name: 'BNF Perimeter North',
+      fpsTarget: 15,
+      isActive: false,
+      healthStatus: 'OFFLINE',
+      currentFPS: 0.0,
+    );
+
+    final mockRepo = MockCameraRepository();
+    final cubit = CameraStreamCubit(repository: mockRepo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<CameraStreamCubit>.value(
+            value: cubit,
+            child: const WebRtcViewport(
+              camera: offlineCam,
+              streamProfile: 'sub',
+              showTelemetryHud: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    final reconnectBtn = find.text('RECONNECT NOW');
+    expect(reconnectBtn, findsOneWidget);
+
+    await tester.tap(reconnectBtn);
+    await tester.pump();
+    expect(find.byType(WebRtcViewport), findsOneWidget);
+  });
 }
