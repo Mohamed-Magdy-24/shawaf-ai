@@ -74,6 +74,13 @@ func (s *Server) SetTokenSigningKey(key string) {
 	}
 }
 
+// SetWorkerSharedToken configures the authorized secret token for edge AI worker ingestion
+func (s *Server) SetWorkerSharedToken(token string) {
+	if token != "" {
+		s.sharedToken = token
+	}
+}
+
 // NewServer initializes the HTTP API Server
 func NewServer(
 	db *sql.DB,

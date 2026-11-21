@@ -72,7 +72,7 @@ class TestEndToEndVerticalSlice(unittest.TestCase):
         self.polygon = [(100.0, 100.0), (450.0, 100.0), (450.0, 400.0), (100.0, 400.0)]
         self.grpc_target = os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051")
         self.http_base = os.getenv("EDGED_HTTP_URL", "http://127.0.0.1:8080")
-        self.shared_secret = os.getenv("SHARED_SECRET_TOKEN", "dev_shared_secret_token_change_in_prod")
+        self.shared_secret = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "local_dev_worker_grpc_shared_secret_token_03")))
         self.model_path = os.path.join(workspace_root, "data", "models", "synthetic_detector.onnx")
 
     def get_operator_token(self, username="sec_mgr_bnf", password="AdminPassword123!"):

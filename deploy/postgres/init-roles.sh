@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Read passwords from Docker secret files if provided (ORDER 3 production overlay)
+if [ -n "${POSTGRES_MIGRATOR_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_MIGRATOR_PASSWORD_FILE}" ]; then
+  POSTGRES_MIGRATOR_PASSWORD="$(cat "${POSTGRES_MIGRATOR_PASSWORD_FILE}")"
+fi
+
+if [ -n "${POSTGRES_RUNTIME_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_RUNTIME_PASSWORD_FILE}" ]; then
+  POSTGRES_RUNTIME_PASSWORD="$(cat "${POSTGRES_RUNTIME_PASSWORD_FILE}")"
+fi
+
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
   DO \$\$
   BEGIN

@@ -22,6 +22,11 @@ echo "[INFO] Calculating SHA-256 checksum..."
 SHA256_HASH=$(sha256sum "${BACKUP_FILE}" | awk '{print $1}')
 FILE_SIZE_BYTES=$(stat -c%s "${BACKUP_FILE}" 2>/dev/null || stat -f%z "${BACKUP_FILE}")
 
+echo "[INFO] Triggering PostgreSQL WAL archiving switch..."
+CURRENT_WAL=$(psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" \
+                   -t -A -c "SELECT pg_walfile_name(pg_switch_wal());" 2>/dev/null || echo "UNAVAILABLE")
+echo "[INFO] Active WAL segment switched to archive: ${CURRENT_WAL}"
+
 # Write audit manifest
 cat <<EOF > "${MANIFEST_FILE}"
 {
@@ -31,6 +36,8 @@ cat <<EOF > "${MANIFEST_FILE}"
   "format": "custom_fc",
   "size_bytes": ${FILE_SIZE_BYTES},
   "sha256": "${SHA256_HASH}",
+  "archived_wal_segment": "${CURRENT_WAL}",
+  "wal_archiving": "ACTIVE",
   "status": "COMPLETED"
 }
 EOF

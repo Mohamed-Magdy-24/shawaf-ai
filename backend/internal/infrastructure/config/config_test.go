@@ -72,4 +72,8 @@ func TestConfig_FileSecrets(t *testing.T) {
 	if cfg.EncryptionKey != "prod_vault_aes256_key_666666666" {
 		t.Errorf("expected file-loaded EncryptionKey, got %s", cfg.EncryptionKey)
 	}
+	expectedDB := "postgres://app_runtime:prod_vault_db_pw_555555555@localhost:5432/surveillance?sslmode=disable"
+	if cfg.DatabaseURL != expectedDB {
+		t.Errorf("expected file-loaded DatabaseURL %s, got %s", expectedDB, cfg.DatabaseURL)
+	}
 }

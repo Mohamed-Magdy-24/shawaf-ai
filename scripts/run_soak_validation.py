@@ -113,7 +113,7 @@ def run_soak(duration_sec: int, interval_sec: float, report_path: str):
         suite_title = f"{actual_min}-Minute Sustained Pipeline Soak Test"
         test_type = "sustained_soak"
     elif elapsed >= 50:
-        suite_title = f"{actual_min}-Minute Sustained Pipeline Soak Test"
+        suite_title = f"{actual_min}-Minute Short Pipeline Soak Test"
         test_type = "short_soak"
     else:
         suite_title = f"{int(round(elapsed))}-Second Pipeline Soak Verification"

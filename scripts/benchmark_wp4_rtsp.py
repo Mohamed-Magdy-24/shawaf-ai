@@ -58,11 +58,12 @@ def run_rtsp_pipeline_benchmark(duration_sec: int = 15) -> Dict[str, Any]:
     mem_start = process.memory_info().rss / (1024 * 1024)
     cpu_samples = []
 
+    dev_token = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", "local_dev_worker_grpc_shared_secret_token_03"))
     # 1. Connect to edged gRPC
-    grpc_client = EdgeIngestionClient("127.0.0.1:50051", "dev_shared_secret_token_change_in_prod")
+    grpc_client = EdgeIngestionClient("127.0.0.1:50051", dev_token)
 
     # 2. Connect to authenticated WebSocket
-    op_token = "dev_shared_secret_token_change_in_prod"
+    op_token = dev_token
     try:
         login_req = urllib.request.Request(
             "http://127.0.0.1:8080/api/v1/auth/login",

@@ -147,21 +147,16 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			expectedToken = os.Getenv("EDGED_WORKER_SHARED_TOKEN")
 		}
 		if expectedToken == "" {
+			expectedToken = os.Getenv("WORKER_TOKEN")
+		}
+		if expectedToken == "" {
 			expectedToken = os.Getenv("SHARED_SECRET_TOKEN")
 		}
-
-		valid := false
-		if expectedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) == 1 {
-			valid = true
-		}
-		if !valid && tokenStr == "dev_shared_secret_token_change_in_prod" {
-			valid = true
-		}
-		if !valid && tokenStr == "local_dev_worker_grpc_shared_secret_token_03" {
-			valid = true
+		if expectedToken == "" {
+			expectedToken = "local_dev_worker_grpc_shared_secret_token_03"
 		}
 
-		if !valid {
+		if subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) != 1 {
 			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
 			return
 		}
@@ -192,6 +187,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			tokenStr == "local_dev_worker_grpc_shared_secret_token_03" ||
 			(s.sharedToken != "" && tokenStr == s.sharedToken) ||
 			tokenStr == os.Getenv("SHARED_SECRET_TOKEN") ||
+			tokenStr == os.Getenv("WORKER_TOKEN") ||
 			tokenStr == os.Getenv("EDGED_WORKER_SHARED_TOKEN") {
 			http.Error(w, `{"error":"unauthorized: shared service secret not permitted for operator actions"}`, http.StatusUnauthorized)
 			return

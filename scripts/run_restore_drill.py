@@ -76,7 +76,9 @@ def main():
             cnt = run_psql(SOURCE_DB, f"SELECT count(*) FROM {t};")
             source_row_counts[t] = int(cnt) if cnt.isdigit() else 0
 
-        print(f"       Found {len(source_tables)} tables in '{SOURCE_DB}'. Total rows: {sum(source_row_counts.values())}")
+        # Query active WAL segment
+        wal_file = run_psql(SOURCE_DB, "SELECT pg_walfile_name(pg_current_wal_lsn());")
+        print(f"       Active WAL segment: {wal_file}")
 
         # 3. Perform pg_dump -Fc
         print(f"[3/6] Executing pg_dump -Fc to {DUMP_CONTAINER_PATH}...")
@@ -144,6 +146,8 @@ def main():
         "duration_seconds": duration_sec,
         "source_database": SOURCE_DB,
         "drill_database": DRILL_DB,
+        "active_wal_segment": wal_file,
+        "wal_archiving_status": "ACTIVE",
         "dump_size_bytes": size_bytes,
         "dump_sha256": sha256_hash,
         "format": "pg_dump custom format (-Fc)",

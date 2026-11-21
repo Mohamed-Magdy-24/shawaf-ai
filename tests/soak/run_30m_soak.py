@@ -81,7 +81,7 @@ class RealPipelineSoakRunner:
         target_pids: Optional[List[int]] = None,
         grpc_target: str = "127.0.0.1:50051",
         http_base: str = "http://127.0.0.1:8080",
-        shared_secret: str = "dev_shared_secret_token_change_in_prod",
+        shared_secret: str = None,
         site_id: str = os.getenv("SITE_BNF_ID", "11111111-1111-1111-1111-111111111111"),
         camera_id: str = "bnf_cam_01",
         cameras: Optional[List[Dict[str, Any]]] = None,
@@ -92,7 +92,7 @@ class RealPipelineSoakRunner:
         self.target_pids = target_pids if target_pids else [os.getpid()]
         self.grpc_target = grpc_target
         self.http_base = http_base
-        self.shared_secret = shared_secret
+        self.shared_secret = shared_secret if shared_secret is not None else os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "local_dev_worker_grpc_shared_secret_token_03")))
         self.site_id = site_id
         self.camera_id = camera_id
 
@@ -372,7 +372,7 @@ class RealPipelineSoakRunner:
             suite_name = f"{actual_min}-Minute Sustained Pipeline Soak Test"
             test_type = "sustained_soak"
         elif elapsed >= 50:
-            suite_name = f"{actual_min}-Minute Sustained Pipeline Soak Test"
+            suite_name = f"{actual_min}-Minute Short Pipeline Soak Test"
             test_type = "short_soak"
         else:
             suite_name = f"{int(round(elapsed))}-Second Pipeline Soak Smoke Verification"

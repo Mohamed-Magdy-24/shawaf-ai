@@ -1,13 +1,39 @@
 import os
 import re
 from pathlib import Path
+
+
+def _get_env_or_file(env_keys, file_keys, default):
+    for fk in file_keys:
+        fpath = os.getenv(fk)
+        if fpath and os.path.isfile(fpath):
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    val = f.read().strip()
+                    if val:
+                        return val
+            except Exception:
+                pass
+    for ek in env_keys:
+        val = os.getenv(ek)
+        if val:
+            return val
+    return default
+
+
 try:
     from pydantic import BaseModel, Field
     class WorkerConfig(BaseModel):
         site_id: str = Field(default_factory=lambda: os.getenv("SITE_ID", "BNF"))
         worker_id: str = Field(default_factory=lambda: os.getenv("WORKER_ID", "worker-bnf-01"))
         edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051"))
-        shared_secret_token: str = Field(default_factory=lambda: os.getenv("SHARED_SECRET_TOKEN", "dev_shared_secret_token_change_in_prod"))
+        shared_secret_token: str = Field(
+            default_factory=lambda: _get_env_or_file(
+                ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
+                ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
+                "local_dev_worker_grpc_shared_secret_token_03"
+            )
+        )
         snapshot_base_dir: str = Field(
             default_factory=lambda: os.getenv(
                 "SNAPSHOT_BASE_DIR",
@@ -48,7 +74,11 @@ except ImportError:
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "BNF")
             self.worker_id = worker_id if worker_id is not None else os.getenv("WORKER_ID", "worker-bnf-01")
             self.edged_grpc_target = edged_grpc_target if edged_grpc_target is not None else os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051")
-            self.shared_secret_token = shared_secret_token if shared_secret_token is not None else os.getenv("SHARED_SECRET_TOKEN", "dev_shared_secret_token_change_in_prod")
+            self.shared_secret_token = shared_secret_token if shared_secret_token is not None else _get_env_or_file(
+                ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
+                ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
+                "local_dev_worker_grpc_shared_secret_token_03"
+            )
             self.snapshot_base_dir = snapshot_base_dir if snapshot_base_dir is not None else os.getenv("SNAPSHOT_BASE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "snapshots"))
             self.sample_rate_fps = float(sample_rate_fps) if sample_rate_fps is not None else float(os.getenv("SAMPLE_RATE_FPS", "2.0"))
             self.ppe_sample_rate_fps = float(ppe_sample_rate_fps) if ppe_sample_rate_fps is not None else float(os.getenv("PPE_SAMPLE_RATE_FPS", "0.5"))

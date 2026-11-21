@@ -49,6 +49,8 @@ func TestADR012_ZeroRawVideo(t *testing.T) {
 	candidates := []string{
 		filepath.Join("..", "..", "proto", "surveillance", "v1", "events.proto"),
 		filepath.Join("..", "proto", "surveillance", "v1", "events.proto"),
+		filepath.Join("proto", "surveillance", "v1", "events.proto"),
+		"/workspace/proto/surveillance/v1/events.proto",
 		"/app/proto/surveillance/v1/events.proto",
 		"/proto/surveillance/v1/events.proto",
 	}

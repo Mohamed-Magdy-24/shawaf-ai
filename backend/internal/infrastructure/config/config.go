@@ -31,8 +31,9 @@ func Load() (*Config, error) {
 		"local_dev_runtime_secret_change_me",
 	)
 
+	hasPasswordFile := os.Getenv("POSTGRES_RUNTIME_PASSWORD_FILE") != "" || os.Getenv("POSTGRES_PASSWORD_FILE") != ""
 	dbURL := getEnvFirst([]string{"POSTGRES_DSN", "DATABASE_URL"}, "")
-	if dbURL == "" {
+	if dbURL == "" || hasPasswordFile {
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),
 			dbPassword,

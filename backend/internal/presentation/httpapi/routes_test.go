@@ -615,6 +615,39 @@ func TestWorkerAuthMiddleware(t *testing.T) {
 	if recValid.Code == http.StatusUnauthorized {
 		t.Fatalf("expected worker auth to pass with valid token, got HTTP 401: %s", recValid.Body.String())
 	}
+
+	// 4. Custom worker token configured: strictly enforce zero hardcoded fallbacks
+	serverCustom := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	serverCustom.SetWorkerSharedToken("production_vault_worker_secret_9999")
+	muxCustom := http.NewServeMux()
+	serverCustom.RegisterRoutes(muxCustom)
+
+	// Attempt access with burned dev token -> must fail 401
+	reqBurned := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
+	reqBurned.Header.Set("Authorization", "Bearer dev_shared_secret_token_change_in_prod")
+	recBurned := httptest.NewRecorder()
+	muxCustom.ServeHTTP(recBurned, reqBurned)
+	if recBurned.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 when using burned token against customized server, got %d", recBurned.Code)
+	}
+
+	// Attempt access with default dev token -> must fail 401
+	reqDevDefault := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
+	reqDevDefault.Header.Set("Authorization", "Bearer local_dev_worker_grpc_shared_secret_token_03")
+	recDevDefault := httptest.NewRecorder()
+	muxCustom.ServeHTTP(recDevDefault, reqDevDefault)
+	if recDevDefault.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 401 when using default dev token against customized server, got %d", recDevDefault.Code)
+	}
+
+	// Attempt access with configured custom token -> must succeed (non-401)
+	reqCustomSuccess := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(`{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_1","fps":15.0}`))
+	reqCustomSuccess.Header.Set("Authorization", "Bearer production_vault_worker_secret_9999")
+	recCustomSuccess := httptest.NewRecorder()
+	muxCustom.ServeHTTP(recCustomSuccess, reqCustomSuccess)
+	if recCustomSuccess.Code == http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 200/non-401 with valid customized worker token, got 401: %s", recCustomSuccess.Body.String())
+	}
 }
 
 func TestTokenSigningKey_Isolation(t *testing.T) {
