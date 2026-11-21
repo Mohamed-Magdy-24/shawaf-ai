@@ -1,6 +1,6 @@
 {
   "suite": "GATE 4: Multi-Tenant Data Isolation, Timed DR Restore & Rollback Raw Evidence",
-  "timestamp_utc": "2026-11-21T22:31:58.730114+00:00",
+  "timestamp_utc": "2026-11-21T22:55:22.541071+00:00",
   "cross_site_negative_penetration_tests": [
     {
       "vector": "BNF token requests RNF cameras (/api/v1/sites/{RNF}/cameras)",
@@ -28,6 +28,41 @@
       "expected_http_status": 403,
       "actual_http_status": 403,
       "response_excerpt": "{\"error\":{\"code\":\"FORBIDDEN\",\"details\":{},\"message\":\"forbidden: user not authorized for site 22222222-2222-2222-2222-222",
+      "verdict": "PASSED"
+    },
+    {
+      "vector": "BNF token requests RNF alerts inbox (/api/v1/alerts/inbox?site_id={RNF})",
+      "expected_http_status": 403,
+      "actual_http_status": 403,
+      "response_excerpt": "{\"error\":{\"code\":\"FORBIDDEN\",\"details\":{},\"message\":\"forbidden: user not authorized for site 22222222-2222-2222-2222-222",
+      "verdict": "PASSED"
+    },
+    {
+      "vector": "BNF token mutates RNF alert via /api/v1/alerts/actions",
+      "expected_http_status": 403,
+      "actual_http_status": 403,
+      "response_excerpt": "{\"error\":{\"code\":\"FORBIDDEN\",\"details\":{},\"message\":\"forbidden: user not authorized for site 22222222-2222-2222-2222-222",
+      "verdict": "PASSED"
+    },
+    {
+      "vector": "BNF token requests RNF cameras via query param (/api/v1/cameras?site_id={RNF})",
+      "expected_http_status": 403,
+      "actual_http_status": 403,
+      "response_excerpt": "{\"error\":{\"code\":\"FORBIDDEN\",\"details\":{},\"message\":\"forbidden: user not authorized for site 22222222-2222-2222-2222-222",
+      "verdict": "PASSED"
+    },
+    {
+      "vector": "BNF token requests RNF zones (/api/v1/zones?site_id={RNF})",
+      "expected_http_status": 403,
+      "actual_http_status": 403,
+      "response_excerpt": "{\"error\":{\"code\":\"FORBIDDEN\",\"details\":{},\"message\":\"forbidden: user not authorized for site 22222222-2222-2222-2222-222",
+      "verdict": "PASSED"
+    },
+    {
+      "vector": "BNF token lists sites (GET /api/v1/sites excludes RNF)",
+      "expected_http_status": 200,
+      "actual_http_status": 200,
+      "response_excerpt": "{\"data\":[{\"code\":\"BNF\",\"id\":\"11111111-1111-1111-1111-111111111111\",\"is_active\":true,\"name\":\"BNF\",\"timezone\":\"Africa/Cair",
       "verdict": "PASSED"
     }
   ],

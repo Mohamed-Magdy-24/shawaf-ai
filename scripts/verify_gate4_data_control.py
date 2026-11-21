@@ -137,6 +137,90 @@ def main():
     })
     print(f"  Vector 4 (RNF WebSocket Ticket): HTTP {status4} -> {'PASSED (403 Forbidden)' if v4_pass else 'FAILED'}")
 
+    # Vector 5: BNF operator attempts to read RNF alerts inbox via direct endpoint
+    status5, body5 = http_req(
+        f"{EDGED_URL}/api/v1/alerts/inbox?site_id={RNF_SITE_ID}",
+        token=bnf_token,
+        method="GET"
+    )
+    v5_pass = (status5 == 403)
+    negative_tests.append({
+        "vector": "BNF token requests RNF alerts inbox (/api/v1/alerts/inbox?site_id={RNF})",
+        "expected_http_status": 403,
+        "actual_http_status": status5,
+        "response_excerpt": body5[:120],
+        "verdict": "PASSED" if v5_pass else "FAILED"
+    })
+    print(f"  Vector 5 (RNF Alerts Inbox): HTTP {status5} -> {'PASSED (403 Forbidden)' if v5_pass else 'FAILED'}")
+
+    # Vector 6: BNF operator attempts to mutate RNF incident via direct endpoint (/api/v1/alerts/actions)
+    status6, body6 = http_req(
+        f"{EDGED_URL}/api/v1/alerts/actions",
+        token=bnf_token,
+        method="POST",
+        payload={"site_id": RNF_SITE_ID, "event_id": "dummy_evt_rnf", "action": "ACKNOWLEDGE"}
+    )
+    v6_pass = (status6 == 403)
+    negative_tests.append({
+        "vector": "BNF token mutates RNF alert via /api/v1/alerts/actions",
+        "expected_http_status": 403,
+        "actual_http_status": status6,
+        "response_excerpt": body6[:120],
+        "verdict": "PASSED" if v6_pass else "FAILED"
+    })
+    print(f"  Vector 6 (RNF Alert Action Mutation): HTTP {status6} -> {'PASSED (403 Forbidden)' if v6_pass else 'FAILED'}")
+
+    # Vector 7: BNF operator attempts to query RNF cameras via direct endpoint (/api/v1/cameras?site_id={RNF})
+    status7, body7 = http_req(
+        f"{EDGED_URL}/api/v1/cameras?site_id={RNF_SITE_ID}",
+        token=bnf_token,
+        method="GET"
+    )
+    v7_pass = (status7 == 403)
+    negative_tests.append({
+        "vector": "BNF token requests RNF cameras via query param (/api/v1/cameras?site_id={RNF})",
+        "expected_http_status": 403,
+        "actual_http_status": status7,
+        "response_excerpt": body7[:120],
+        "verdict": "PASSED" if v7_pass else "FAILED"
+    })
+    print(f"  Vector 7 (RNF Cameras Query): HTTP {status7} -> {'PASSED (403 Forbidden)' if v7_pass else 'FAILED'}")
+
+    # Vector 8: BNF operator attempts to query RNF zones via direct endpoint (/api/v1/zones?site_id={RNF})
+    status8, body8 = http_req(
+        f"{EDGED_URL}/api/v1/zones?site_id={RNF_SITE_ID}",
+        token=bnf_token,
+        method="GET"
+    )
+    v8_pass = (status8 == 403)
+    negative_tests.append({
+        "vector": "BNF token requests RNF zones (/api/v1/zones?site_id={RNF})",
+        "expected_http_status": 403,
+        "actual_http_status": status8,
+        "response_excerpt": body8[:120],
+        "verdict": "PASSED" if v8_pass else "FAILED"
+    })
+    print(f"  Vector 8 (RNF Zones Query): HTTP {status8} -> {'PASSED (403 Forbidden)' if v8_pass else 'FAILED'}")
+
+    # Vector 9: BNF operator requests sites list (/api/v1/sites) - Must only return BNF, never RNF
+    status9, body9 = http_req(f"{EDGED_URL}/api/v1/sites", token=bnf_token, method="GET")
+    v9_pass = False
+    try:
+        sites_res = json.loads(body9)
+        sites_list = sites_res.get("data") or sites_res.get("sites") or []
+        site_ids = [s.get("id") for s in sites_list]
+        v9_pass = (status9 == 200) and (RNF_SITE_ID not in site_ids) and (BNF_SITE_ID in site_ids)
+    except Exception:
+        pass
+    negative_tests.append({
+        "vector": "BNF token lists sites (GET /api/v1/sites excludes RNF)",
+        "expected_http_status": 200,
+        "actual_http_status": status9,
+        "response_excerpt": body9[:120],
+        "verdict": "PASSED" if v9_pass else "FAILED"
+    })
+    print(f"  Vector 9 (Site Scoping /api/v1/sites): HTTP {status9} -> {'PASSED (RNF Excluded)' if v9_pass else 'FAILED'}")
+
     all_negative_passed = all(t["verdict"] == "PASSED" for t in negative_tests)
 
     # 3. Load Disaster Recovery Restore Drill Report

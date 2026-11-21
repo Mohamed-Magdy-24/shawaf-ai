@@ -31,6 +31,7 @@ GATES: List[Tuple[str, List[str]]] = [
     ("Vertical Slice Integration Test", [py_exec, "tests/e2e/test_vertical_slice.py"]),
     ("Failure-Injection & Recovery Suite", [py_exec, "tests/e2e/test_failure_injection.py"]),
     ("Real Pipeline Soak & Reliability Smoke Check", [py_exec, "tests/soak/run_30m_soak.py", "--smoke"]),
+    ("AI Worker Unit Tests", [py_exec, "-m", "pytest", "ai-workers/tests/"]),
     ("Harness & Integration Unit Tests", [py_exec, "-m", "pytest", "tests/"])
 ]
 

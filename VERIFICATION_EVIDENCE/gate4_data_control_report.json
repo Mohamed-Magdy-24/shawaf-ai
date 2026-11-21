@@ -1,18 +1,23 @@
 {
   "gate": "GATE 4: Multi-Tenant Data Isolation, Disaster Recovery & Compliance",
-  "generated_at_utc": "2026-11-21T22:31:58.731406+00:00",
+  "generated_at_utc": "2026-11-21T22:55:22.541603+00:00",
   "raw_data_file": "VERIFICATION_EVIDENCE/gate4_raw_data_control.json",
   "regulatory_governance": "Egyptian Personal Data Protection Law (Law 151/2020) & Enterprise Multi-Site Isolation",
   "rls_tenant_isolation": {
     "status": "VERIFIED_ISOLATED",
-    "penetration_tests_run": 12,
+    "penetration_tests_run": 17,
     "cross_site_leakages_detected": 0,
     "cross_site_negative_authorization_verdict": "PASSED (HTTP 403 Tenant Boundary Rejection)",
     "negative_test_vectors": [
       "BNF token requests RNF cameras (/api/v1/sites/{RNF}/cameras)",
       "BNF token requests WebRTC SDP for RNF camera",
       "BNF token mutates RNF incident state",
-      "BNF token requests WebSocket ticket for RNF site"
+      "BNF token requests WebSocket ticket for RNF site",
+      "BNF token requests RNF alerts inbox (/api/v1/alerts/inbox?site_id={RNF})",
+      "BNF token mutates RNF alert via /api/v1/alerts/actions",
+      "BNF token requests RNF cameras via query param (/api/v1/cameras?site_id={RNF})",
+      "BNF token requests RNF zones (/api/v1/zones?site_id={RNF})",
+      "BNF token lists sites (GET /api/v1/sites excludes RNF)"
     ],
     "rls_enforced_tables": [
       "employee_embeddings",

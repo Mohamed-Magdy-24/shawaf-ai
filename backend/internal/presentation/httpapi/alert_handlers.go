@@ -35,6 +35,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
+	}
+
 	events, err := s.repo.GetEvents(r.Context(), siteID, 50, 0)
 	if err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
@@ -47,6 +52,11 @@ func (s *Server) handleAlertsInbox(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
 	if siteID == "" {
 		http.Error(w, `{"error":"site_id parameter required"}`, http.StatusBadRequest)
+		return
+	}
+
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
 		return
 	}
 
@@ -127,6 +137,13 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 	}
 	userID := claims.UserID
 
+	if req.SiteID != "" {
+		if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			return
+		}
+	}
+
 	occurredAt := time.Now().UTC()
 	if req.OccurredAt != "" {
 		if t, err := time.Parse(time.RFC3339, req.OccurredAt); err == nil {
@@ -171,6 +188,13 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 		return
 	}
 	userID := claims.UserID
+
+	if siteID != "" {
+		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			return
+		}
+	}
 	operatorName := claims.FullName
 	if operatorName == "" {
 		operatorName = claims.UserID

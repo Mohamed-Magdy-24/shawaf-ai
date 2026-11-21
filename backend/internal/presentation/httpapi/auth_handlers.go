@@ -40,6 +40,9 @@ func getClientIP(r *http.Request) string {
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host
 	}
+	if parsed := net.ParseIP(ip); parsed != nil {
+		return parsed.String()
+	}
 	if strings.Contains(ip, ":") {
 		return strings.Split(ip, ":")[0]
 	}

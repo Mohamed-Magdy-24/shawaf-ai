@@ -740,3 +740,116 @@ func TestIncidentMutation_OperatorAuditBinding(t *testing.T) {
 		t.Fatalf("expected HTTP 401 on unauthenticated incident action, got %d", recUnauth.Code)
 	}
 }
+
+func TestCrossSiteDirectEndpoints_Negative(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	bnfClaims := &UserClaims{
+		UserID:   "op_bnf_01",
+		FullName: "BNF Operator",
+		Role:     "factory_operator",
+		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+	}
+
+	// 1. handleAlertAction rejects cross-site mutation (BNF operator mutates RNF site) with HTTP 403
+	payload := `{"site_id":"22222222-2222-2222-2222-222222222222","event_id":"evt_rnf_01","action":"ACKNOWLEDGE"}`
+	req1 := httptest.NewRequest(http.MethodPost, "/api/v1/alerts/actions", strings.NewReader(payload))
+	req1 = req1.WithContext(context.WithValue(req1.Context(), "user_claims", bnfClaims))
+	rec1 := httptest.NewRecorder()
+	server.handleAlertAction(rec1, req1)
+	if rec1.Code != http.StatusForbidden {
+		t.Fatalf("handleAlertAction: expected HTTP 403 on cross-site mutation, got %d", rec1.Code)
+	}
+
+	// 2. handleAlertsInbox rejects cross-site inbox read with HTTP 403
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/alerts/inbox?site_id=22222222-2222-2222-2222-222222222222", nil)
+	req2 = req2.WithContext(context.WithValue(req2.Context(), "user_claims", bnfClaims))
+	rec2 := httptest.NewRecorder()
+	server.handleAlertsInbox(rec2, req2)
+	if rec2.Code != http.StatusForbidden {
+		t.Fatalf("handleAlertsInbox: expected HTTP 403 on cross-site read, got %d", rec2.Code)
+	}
+
+	// 3. handleEvents rejects cross-site event query with HTTP 403
+	req3 := httptest.NewRequest(http.MethodGet, "/api/v1/events?site_id=22222222-2222-2222-2222-222222222222", nil)
+	req3 = req3.WithContext(context.WithValue(req3.Context(), "user_claims", bnfClaims))
+	rec3 := httptest.NewRecorder()
+	server.handleEvents(rec3, req3)
+	if rec3.Code != http.StatusForbidden {
+		t.Fatalf("handleEvents: expected HTTP 403 on cross-site query, got %d", rec3.Code)
+	}
+
+	// 4. handleCameras rejects cross-site camera query with HTTP 403
+	req4 := httptest.NewRequest(http.MethodGet, "/api/v1/cameras?site_id=22222222-2222-2222-2222-222222222222", nil)
+	req4 = req4.WithContext(context.WithValue(req4.Context(), "user_claims", bnfClaims))
+	rec4 := httptest.NewRecorder()
+	server.handleCameras(rec4, req4)
+	if rec4.Code != http.StatusForbidden {
+		t.Fatalf("handleCameras: expected HTTP 403 on cross-site query, got %d", rec4.Code)
+	}
+
+	// 5. handleZones rejects cross-site zone query with HTTP 403
+	req5 := httptest.NewRequest(http.MethodGet, "/api/v1/zones?site_id=22222222-2222-2222-2222-222222222222", nil)
+	req5 = req5.WithContext(context.WithValue(req5.Context(), "user_claims", bnfClaims))
+	rec5 := httptest.NewRecorder()
+	server.handleZones(rec5, req5)
+	if rec5.Code != http.StatusForbidden {
+		t.Fatalf("handleZones: expected HTTP 403 on cross-site query, got %d", rec5.Code)
+	}
+}
+
+func TestHandleSites_FailClosedZeroSites(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	// Operator with zero assigned sites
+	zeroSiteClaims := &UserClaims{
+		UserID:   "op_unassigned",
+		FullName: "Unassigned Operator",
+		Role:     "factory_operator",
+		SiteIDs:  []string{},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
+	req = req.WithContext(context.WithValue(req.Context(), "user_claims", zeroSiteClaims))
+	rec := httptest.NewRecorder()
+
+	server.handleSites(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d", rec.Code)
+	}
+
+	var resp map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+
+	meta, ok := resp["meta"].(map[string]interface{})
+	if !ok || int(meta["total"].(float64)) != 0 {
+		t.Fatalf("expected 0 sites for unassigned operator (fail-closed), got %v", meta)
+	}
+}
+
+func TestRateLimiterMiddleware_XForwardedFor(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	var capturedIP string
+	handler := server.RateLimiterMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		capturedIP = getClientIP(r)
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.RemoteAddr = "10.0.0.1:50000" // proxy IP
+	req.Header.Set("X-Forwarded-For", "203.0.113.195, 10.0.0.1")
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200, got %d", rec.Code)
+	}
+	if capturedIP != "203.0.113.195" {
+		t.Fatalf("expected captured IP 203.0.113.195 from X-Forwarded-For, got %s", capturedIP)
+	}
+}

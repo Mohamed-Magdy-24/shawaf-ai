@@ -20,6 +20,11 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
+	}
+
 	query := `
 		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status,
 		       COALESCE(h.online, false) AS online,

@@ -79,7 +79,7 @@ func (rl *RateLimiter) allow(ip string) bool {
 func (s *Server) RateLimiterMiddleware(next http.Handler) http.Handler {
 	limiter := NewRateLimiter(5000, 10000)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := strings.Split(r.RemoteAddr, ":")[0]
+		ip := getClientIP(r)
 		if !limiter.allow(ip) {
 			http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
 			return

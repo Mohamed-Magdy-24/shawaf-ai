@@ -20,21 +20,35 @@ var (
 )
 
 func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
-	sitesCacheMu.RLock()
-	if len(cachedSites.payload) > 0 && time.Since(cachedSites.timestamp) < 2*time.Second {
-		data := cachedSites.payload
-		sitesCacheMu.RUnlock()
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write(data)
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	isAdmin := false
+	var allowedSites map[string]bool
+	if claims != nil {
+		if claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin" {
+			isAdmin = true
+		} else {
+			allowedSites = make(map[string]bool)
+			for _, sid := range claims.SiteIDs {
+				allowedSites[sid] = true
+			}
+		}
+	}
+
+	// Fail-closed: operator with zero assigned sites gets ZERO sites
+	if claims != nil && !isAdmin && len(allowedSites) == 0 {
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"data":  []interface{}{},
+			"meta":  map[string]interface{}{"total": 0},
+			"sites": []interface{}{},
+		})
 		return
 	}
-	sitesCacheMu.RUnlock()
 
 	if s.db == nil {
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{
-			"data": []interface{}{},
-			"meta": map[string]interface{}{"total": 0},
+			"data":  []interface{}{},
+			"meta":  map[string]interface{}{"total": 0},
+			"sites": []interface{}{},
 		})
 		return
 	}
@@ -54,6 +68,9 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var id, name, loc string
 			if err := rows.Scan(&id, &name, &loc); err == nil {
+				if !isAdmin && allowedSites != nil && !allowedSites[id] {
+					continue
+				}
 				code := "BNF"
 				if strings.Contains(name, "RNF") {
 					code = "RNF"
@@ -67,19 +84,13 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 				})
 			}
 		}
+		if sites == nil {
+			sites = []map[string]interface{}{}
+		}
 		res := map[string]interface{}{
 			"data":  sites,
 			"meta":  map[string]interface{}{"total": len(sites)},
 			"sites": sites,
-		}
-		if raw, err := json.Marshal(res); err == nil {
-			sitesCacheMu.Lock()
-			cachedSites = sitesCacheEntry{payload: raw, timestamp: time.Now()}
-			sitesCacheMu.Unlock()
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusOK)
-			w.Write(raw)
-			return
 		}
 		s.writeJSON(w, http.StatusOK, res)
 		return
@@ -91,6 +102,9 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 		var id, name, loc, code, tz string
 		var active bool
 		if err := rows.Scan(&id, &name, &loc, &code, &tz, &active); err == nil {
+			if !isAdmin && allowedSites != nil && !allowedSites[id] {
+				continue
+			}
 			sites = append(sites, map[string]interface{}{
 				"id":        id,
 				"code":      code,
@@ -100,19 +114,13 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
+	if sites == nil {
+		sites = []map[string]interface{}{}
+	}
 	res := map[string]interface{}{
 		"data":  sites,
 		"meta":  map[string]interface{}{"total": len(sites)},
 		"sites": sites,
-	}
-	if raw, err := json.Marshal(res); err == nil {
-		sitesCacheMu.Lock()
-		cachedSites = sitesCacheEntry{payload: raw, timestamp: time.Now()}
-		sitesCacheMu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		w.Write(raw)
-		return
 	}
 	s.writeJSON(w, http.StatusOK, res)
 }
@@ -121,6 +129,11 @@ func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
 	if siteID == "" {
 		s.writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "site_id parameter required", nil)
+		return
+	}
+
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
 		return
 	}
 
