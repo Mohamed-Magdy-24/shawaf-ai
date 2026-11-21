@@ -1,0 +1,422 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../models/models.dart';
+import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import 'bounding_box_painter.dart';
+
+enum StreamViewState { connecting, streaming, offline, failed }
+
+class WebRtcViewport extends StatefulWidget {
+  final Camera camera;
+  final String streamProfile; // 'sub' for wall view (360p), 'main' for inspection view (1080p)
+  final List<BoundingBox> detections;
+  final bool showBoundingBoxes;
+  final bool showTelemetryHud;
+  final VoidCallback? onSnapshot;
+  final VoidCallback? onToggleFullscreen;
+
+  const WebRtcViewport({
+    super.key,
+    required this.camera,
+    this.streamProfile = 'sub',
+    this.detections = const [],
+    this.showBoundingBoxes = true,
+    this.showTelemetryHud = true,
+    this.onSnapshot,
+    this.onToggleFullscreen,
+  });
+
+  @override
+  State<WebRtcViewport> createState() => _WebRtcViewportState();
+}
+
+class _WebRtcViewportState extends State<WebRtcViewport> {
+  final RTCVideoRenderer _renderer = RTCVideoRenderer();
+  RTCPeerConnection? _peerConnection;
+  StreamViewState _viewState = StreamViewState.connecting;
+  String? _errorMessage;
+
+  Timer? _reconnectTimer;
+  Timer? _clockTimer;
+  DateTime _currentUtc = DateTime.now().toUtc();
+  int _reconnectAttempts = 0;
+  static const int _maxBackoffSeconds = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _startClock();
+    _initializeWebRTC();
+  }
+
+  void _startClock() {
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _currentUtc = DateTime.now().toUtc());
+      }
+    });
+  }
+
+  Future<void> _initializeWebRTC() async {
+    if (!mounted) return;
+    setState(() {
+      _viewState = StreamViewState.connecting;
+      _errorMessage = null;
+    });
+
+    try {
+      await _renderer.initialize();
+
+      // Configure zero-trust peer connection
+      final configuration = {
+        'iceServers': [
+          {'urls': 'stun:stun.l.google.com:19302'},
+        ],
+        'sdpSemantics': 'unified-plan',
+      };
+
+      final constraints = {
+        'mandatory': {
+          'OfferToReceiveAudio': false,
+          'OfferToReceiveVideo': true,
+        },
+        'optional': [],
+      };
+
+      _peerConnection = await createPeerConnection(configuration, constraints);
+
+      _peerConnection?.onTrack = (RTCTrackEvent event) {
+        if (event.track.kind == 'video' && event.streams.isNotEmpty) {
+          if (mounted) {
+            setState(() {
+              _renderer.srcObject = event.streams[0];
+              _viewState = StreamViewState.streaming;
+              _reconnectAttempts = 0;
+            });
+          }
+        }
+      };
+
+      _peerConnection?.onConnectionState = (RTCPeerConnectionState state) {
+        if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
+            state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+          _handleStreamInterruption('WebRTC Connection $state');
+        }
+      };
+
+      // Create offer for video receive-only
+      final offer = await _peerConnection!.createOffer(constraints);
+      await _peerConnection!.setLocalDescription(offer);
+
+      if (!mounted) return;
+
+      // SDP negotiation through edged Zero-Trust proxy endpoint
+      final cubit = context.read<CameraStreamCubit>();
+      final sdpResp = await cubit.negotiateWebRTCSdp(
+        widget.camera.siteId,
+        widget.camera.id,
+        offer.sdp ?? '',
+        streamProfile: widget.streamProfile,
+      );
+
+      final answerSdp = sdpResp['sdp'] as String?;
+      if (answerSdp != null && answerSdp.isNotEmpty) {
+        await _peerConnection?.setRemoteDescription(
+          RTCSessionDescription(answerSdp, 'answer'),
+        );
+        if (mounted) {
+          setState(() {
+            _viewState = StreamViewState.streaming;
+          });
+        }
+      } else {
+        throw Exception('Empty SDP answer from edged proxy');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        // In local test environments or without hardware acceleration
+        debugPrint('[WebRtcViewport] Video pipeline notice: $e');
+      }
+      _handleStreamInterruption(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  void _handleStreamInterruption(String reason) {
+    if (!mounted) return;
+    _reconnectAttempts++;
+    final backoffSec = (1 << _reconnectAttempts.clamp(1, 5)).clamp(1, _maxBackoffSeconds);
+
+    setState(() {
+      _viewState = StreamViewState.offline;
+      _errorMessage = reason;
+    });
+
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(Duration(seconds: backoffSec), () {
+      if (mounted && _viewState != StreamViewState.streaming) {
+        _initializeWebRTC();
+      }
+    });
+  }
+
+  Future<void> _manualReconnect() async {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    await _cleanUpConnection();
+    await _initializeWebRTC();
+  }
+
+  Future<void> _cleanUpConnection() async {
+    try {
+      await _peerConnection?.close();
+      await _peerConnection?.dispose();
+    } catch (_) {}
+    _peerConnection = null;
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    _reconnectTimer?.cancel();
+    _cleanUpConnection();
+    try {
+      _renderer.dispose();
+    } catch (_) {}
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = widget.camera;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: AppSpacing.roundedSm,
+        border: Border.all(
+          color: _viewState == StreamViewState.offline ? AppColors.crimson : AppColors.borderline,
+          width: 1.0,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: AppSpacing.roundedSm,
+        child: AspectRatio(
+          aspectRatio: 16.0 / 9.0,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. Live WebRTC Stream / Status State View
+              _buildStreamSurface(),
+
+              // 2. AI Bounding Box Detection Overlay
+              if (widget.showBoundingBoxes && widget.detections.isNotEmpty)
+                CustomPaint(
+                  painter: BoundingBoxPainter(
+                    bboxes: widget.detections,
+                    showLabels: true,
+                    showConfidence: true,
+                  ),
+                ),
+
+              // 3. Top Telemetry HUD
+              if (widget.showTelemetryHud)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  right: 8,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.canvas.withValues(alpha: 0.85),
+                          borderRadius: AppSpacing.roundedXs,
+                          border: Border.all(color: AppColors.borderline),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _getStatusColor(),
+                              ),
+                            ),
+                            AppSpacing.hGap6,
+                            Text(
+                              '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "360p SUB" : "1080p MAIN"}',
+                              style: AppTypography.tabularMonoSmall.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.canvas.withValues(alpha: 0.85),
+                          borderRadius: AppSpacing.roundedXs,
+                          border: Border.all(color: AppColors.borderline),
+                        ),
+                        child: Text(
+                          _formatUtcTime(_currentUtc),
+                          style: AppTypography.tabularMonoSmall.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 9,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // 4. Bottom HUD
+              Positioned(
+                bottom: 8,
+                left: 8,
+                right: 8,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.panel.withValues(alpha: 0.85),
+                        borderRadius: AppSpacing.roundedXs,
+                      ),
+                      child: Text(
+                        'FPS: ${camera.currentFPS > 0 ? camera.currentFPS.toStringAsFixed(1) : camera.fpsTarget} / ${camera.fpsTarget}',
+                        style: AppTypography.tabularMonoSmall.copyWith(
+                          color: AppColors.muted,
+                          fontSize: 8,
+                        ),
+                      ),
+                    ),
+                    if (widget.onToggleFullscreen != null)
+                      IconButton(
+                        icon: const Icon(Icons.fullscreen, size: 16, color: AppColors.ink),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: widget.onToggleFullscreen,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStreamSurface() {
+    switch (_viewState) {
+      case StreamViewState.streaming:
+        return RTCVideoView(
+          _renderer,
+          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+        );
+
+      case StreamViewState.connecting:
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.0,
+                  color: AppColors.cobalt,
+                ),
+              ),
+              AppSpacing.vGap12,
+              Text(
+                'CONNECTING LIVE WEBRTC STREAM...',
+                style: AppTypography.tabularMonoSmall.copyWith(
+                  color: AppColors.muted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        );
+
+      case StreamViewState.offline:
+      case StreamViewState.failed:
+        return Center(
+          child: Padding(
+            padding: AppSpacing.p16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.videocam_off_outlined, color: AppColors.crimson, size: 28),
+                AppSpacing.vGap8,
+                Text(
+                  'STREAM OFFLINE · COVERAGE LOST',
+                  style: AppTypography.tabularMonoSmall.copyWith(
+                    color: AppColors.crimson,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
+                AppSpacing.vGap4,
+                Text(
+                  _errorMessage ?? 'Camera connection lost or stream proxy unavailable.',
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.muted, fontSize: 10),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                AppSpacing.vGap12,
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.refresh, size: 12),
+                  label: const Text('RECONNECT NOW', style: TextStyle(fontSize: 10)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.cobalt,
+                    side: const BorderSide(color: AppColors.borderline),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  onPressed: _manualReconnect,
+                ),
+              ],
+            ),
+          ),
+        );
+    }
+  }
+
+  Color _getStatusColor() {
+    switch (_viewState) {
+      case StreamViewState.streaming:
+        return AppColors.emerald;
+      case StreamViewState.connecting:
+        return AppColors.amber;
+      case StreamViewState.offline:
+      case StreamViewState.failed:
+        return AppColors.crimson;
+    }
+  }
+
+  String _formatUtcTime(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    final h = dt.hour.toString().padLeft(2, '0');
+    final min = dt.minute.toString().padLeft(2, '0');
+    final s = dt.second.toString().padLeft(2, '0');
+    return '$y-$m-$d $h:$min:$s UTC';
+  }
+}

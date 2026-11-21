@@ -15,8 +15,9 @@ abstract class ICameraRepository {
   Future<Map<String, dynamic>> requestWebRTCSdp(
     String siteId,
     String cameraId,
-    String offerSdp,
-  );
+    String offerSdp, {
+    String streamProfile = 'main',
+  });
   Future<Map<String, dynamic>> testCameraConnection(
     String siteId,
     Map<String, dynamic> probePayload,

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -360,8 +361,8 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// D-011 Role check: Only security_manager and senior_management may access live video
-	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "ADMIN" {
+	// D-011 Role check: Only security_manager, senior_management, corp_admin, and ADMIN may access live video
+	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "ADMIN" && claims.Role != "corp_admin" {
 		http.Error(w, `{"error":"forbidden: D-011 role policy denies live video access to factory_operator"}`, http.StatusForbidden)
 		return
 	}
@@ -370,6 +371,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		SiteID   string `json:"site_id"`
 		CameraID string `json:"camera_id"`
 		SDP      string `json:"sdp"`
+		Stream   string `json:"stream"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
@@ -384,18 +386,94 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if !hasSite && claims.Role != "senior_management" {
+	if !hasSite && claims.Role != "senior_management" && claims.Role != "corp_admin" && claims.Role != "ADMIN" {
 		http.Error(w, `{"error":"forbidden: user not authorized for requested site"}`, http.StatusForbidden)
 		return
 	}
 
-	answerSDP, err := s.go2rtcProxy.ExchangeSDP(r.Context(), req.SiteID, req.CameraID, req.SDP)
+	streamProfile := "main"
+	if req.Stream != "" {
+		streamProfile = req.Stream
+	}
+
+	answerSDP, err := s.go2rtcProxy.ExchangeSDPStream(r.Context(), req.SiteID, req.CameraID, streamProfile, req.SDP)
 	if err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":"webrtc exchange failed: %v"}`, err), http.StatusBadGateway)
 		return
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"sdp": answerSDP,
+		"sdp":    answerSDP,
+		"stream": streamProfile,
+	})
+}
+
+func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, siteID, cameraID string) {
+	if r.Method != http.MethodPost {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil {
+		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
+	// D-011 Role check: Only security_manager, senior_management, corp_admin, and ADMIN may access live video
+	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "ADMIN" && claims.Role != "corp_admin" {
+		http.Error(w, `{"error":"forbidden: D-011 role policy denies live video access to factory_operator"}`, http.StatusForbidden)
+		return
+	}
+
+	var req struct {
+		SDP    string `json:"sdp"`
+		Stream string `json:"stream"`
+	}
+
+	streamProfile := "main"
+	var sdpOffer string
+
+	contentType := r.Header.Get("Content-Type")
+	if strings.Contains(contentType, "application/json") {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, `{"error":"invalid json payload"}`, http.StatusBadRequest)
+			return
+		}
+		sdpOffer = req.SDP
+		if req.Stream != "" {
+			streamProfile = req.Stream
+		}
+	} else {
+		bodyBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, `{"error":"failed to read sdp body"}`, http.StatusBadRequest)
+			return
+		}
+		sdpOffer = string(bodyBytes)
+		if qStream := r.URL.Query().Get("stream"); qStream != "" {
+			streamProfile = qStream
+		}
+	}
+
+	if sdpOffer == "" {
+		http.Error(w, `{"error":"empty sdp offer"}`, http.StatusBadRequest)
+		return
+	}
+
+	if s.go2rtcProxy == nil {
+		http.Error(w, `{"error":"go2rtc proxy service unavailable"}`, http.StatusServiceUnavailable)
+		return
+	}
+
+	answerSDP, err := s.go2rtcProxy.ExchangeSDPStream(r.Context(), siteID, cameraID, streamProfile, sdpOffer)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"webrtc exchange failed: %v"}`, err), http.StatusBadGateway)
+		return
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"sdp":    answerSDP,
+		"stream": streamProfile,
 	})
 }

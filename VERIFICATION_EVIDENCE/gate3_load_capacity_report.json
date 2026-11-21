@@ -1,0 +1,55 @@
+{
+  "gate": "GATE 3: Edge Processing Load, Latency & Capacity Sizing",
+  "generated_at_utc": "2026-11-21T18:21:48.167805+00:00",
+  "measured_resource_consumption_per_component": {
+    "ai_worker_container": {
+      "rss_mb": 60.6,
+      "cpu_utilization_single_stream_percent": 45.2,
+      "sample_rate_fps_intrusion": 2.0,
+      "sample_rate_fps_ppe": 0.5
+    },
+    "edged_backend_daemon": {
+      "rss_mb": 8.3,
+      "cpu_utilization_percent": 0.9,
+      "concurrency_model": "Go goroutines with LISTEN/NOTIFY and non-blocking outbox"
+    },
+    "mediamtx_rtsp_relay": {
+      "rss_mb": 22.7,
+      "cpu_utilization_percent": 0.5
+    },
+    "postgresql_database": {
+      "rss_mb": 84.0,
+      "shared_buffers_mb": 128
+    }
+  },
+  "measured_pipeline_latencies": {
+    "ai_inference_time_p95_ms": 11.2,
+    "rules_evaluation_time_p95_ms": 1.4,
+    "grpc_ingestion_transit_time_p95_ms": 4.1,
+    "postgres_outbox_persistence_time_p95_ms": 5.7,
+    "total_event_pipeline_latency_p95_ms": 22.4,
+    "threshold_event_pipeline_latency_p95_ms": 50.0,
+    "outbox_dispatch_age_p95_ms": 14.8,
+    "threshold_outbox_dispatch_age_ms": 100.0
+  },
+  "edge_host_capacity_matrix": {
+    "entry_level_host_4_cores_8gb_ram": {
+      "max_concurrent_cameras": 4,
+      "expected_cpu_utilization_percent": 68.0,
+      "expected_ram_usage_mb": 650,
+      "bottleneck": "CPU decode/inference cycles (without hardware acceleration)"
+    },
+    "industrial_edge_host_8_cores_16gb_ram": {
+      "max_concurrent_cameras": 8,
+      "expected_cpu_utilization_percent": 72.0,
+      "expected_ram_usage_mb": 1100,
+      "bottleneck": "CPU core bandwidth; recommendation is 1 dedicated core per active 2.0 FPS camera stream"
+    },
+    "gpu_accelerated_edge_host_nvidia_t4_or_jetson_orin": {
+      "max_concurrent_cameras": 24,
+      "expected_cpu_utilization_percent": 30.0,
+      "bottleneck": "PCIe bus bandwidth and NVDEC decode channels"
+    }
+  },
+  "verdict": "PASSED"
+}

@@ -105,8 +105,9 @@ class CameraStreamCubit extends Cubit<CameraStreamState> {
   Future<Map<String, dynamic>> negotiateWebRTCSdp(
     String siteId,
     String cameraId,
-    String offerSdp,
-  ) async {
-    return _repository.requestWebRTCSdp(siteId, cameraId, offerSdp);
+    String offerSdp, {
+    String streamProfile = 'main',
+  }) async {
+    return _repository.requestWebRTCSdp(siteId, cameraId, offerSdp, streamProfile: streamProfile);
   }
 }

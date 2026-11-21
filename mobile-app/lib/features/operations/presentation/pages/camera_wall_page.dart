@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
 class CameraWallPage extends StatelessWidget {
   const CameraWallPage({super.key});
@@ -123,31 +124,11 @@ class CameraWallPage extends StatelessWidget {
                                   ),
                                   AppSpacing.vGap8,
                                   Expanded(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: AppColors.canvas,
-                                        borderRadius: AppSpacing.roundedSm,
-                                        border: Border.all(color: AppColors.borderline),
-                                      ),
-                                      child: Stack(
-                                        children: [
-                                          const Center(
-                                            child: Icon(Icons.videocam_outlined, size: 36, color: AppColors.dim),
-                                          ),
-                                          Positioned(
-                                            top: 8,
-                                            left: 8,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: const BoxDecoration(
-                                                color: AppColors.panel,
-                                                borderRadius: AppSpacing.roundedXs,
-                                              ),
-                                              child: Text(cam.id, style: const TextStyle(fontSize: 9, fontFamily: 'JetBrains Mono')),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    child: WebRtcViewport(
+                                      camera: cam,
+                                      streamProfile: 'sub',
+                                      showBoundingBoxes: true,
+                                      showTelemetryHud: true,
                                     ),
                                   ),
                                 ],

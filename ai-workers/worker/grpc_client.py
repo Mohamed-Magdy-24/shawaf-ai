@@ -1,159 +1,210 @@
-"""
-Shawaf AI — Edge Ingestion Client (Genuine Protobuf gRPC + Resilient Fallback)
-Transmits structured safety events and camera stream heartbeats to edged daemon.
-Zero raw video crossing network boundary (ADR-012).
-"""
-
-import os
 import sys
-import json
+import uuid
 import time
-import urllib.request
-import urllib.error
-from typing import Dict, Any, Optional
+import logging
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 import grpc
 
-# Ensure worker/pb is importable
-pb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pb")
-if pb_dir not in sys.path:
-    sys.path.insert(0, pb_dir)
+# Ensure worker/pb is in python path
+_pb_dir = str(Path(__file__).resolve().parent / "pb")
+if _pb_dir not in sys.path:
+    sys.path.insert(0, _pb_dir)
 
-try:
-    from surveillance.v1 import events_pb2, events_pb2_grpc
-    HAS_GRPC_STUBS = True
-except ImportError:
-    HAS_GRPC_STUBS = False
+from surveillance.v1 import events_pb2, events_pb2_grpc
+from worker.inference import Detection
+from worker.ppe_detector import PPEViolation
+from worker.decoder import CameraStreamHealthData
 
+logger = logging.getLogger(__name__)
 
 class EdgeIngestionClient:
-    def __init__(
-        self,
-        grpc_target: Optional[str] = None,
-        http_base_url: Optional[str] = None,
-        shared_token: Optional[str] = None,
-        worker_id: Optional[str] = None,
-    ):
-        self.grpc_target = grpc_target or os.getenv("EDGED_GRPC_ADDR", "")
-        self.http_base_url = (http_base_url or os.getenv("EDGED_HTTP_ADDR", "")).rstrip("/")
-        self.shared_token = shared_token or os.getenv("EDGED_WORKER_SHARED_TOKEN", "")
-        self.worker_id = worker_id or os.getenv("WORKER_ID", "")
+    """
+    gRPC Client for EdgeIngestionService per ADR-012.
+    Dispatches lightweight event metadata and telemetry to Go edged daemon.
+    Zero raw frames sent across gRPC boundary.
+    """
 
+    def __init__(self, target: str, shared_secret_token: str = ""):
+        self.target = target
+        self.shared_secret_token = shared_secret_token
         self.channel: Optional[grpc.Channel] = None
         self.stub: Optional[events_pb2_grpc.EdgeIngestionServiceStub] = None
+        self._connect()
 
-        if HAS_GRPC_STUBS:
-            try:
-                self.channel = grpc.insecure_channel(self.grpc_target)
-                self.stub = events_pb2_grpc.EdgeIngestionServiceStub(self.channel)
-            except Exception as e:
-                print(f"[gRPC Client] Channel init warning: {e}")
+    def _connect(self):
+        """Establishes gRPC insecure channel with keepalive options."""
+        options = [
+            ('grpc.max_receive_message_length', 16 * 1024 * 1024),
+            ('grpc.max_send_message_length', 16 * 1024 * 1024),
+            ('grpc.keepalive_time_ms', 10000),
+            ('grpc.keepalive_timeout_ms', 5000),
+            ('grpc.keepalive_permit_without_calls', True),
+        ]
+        self.channel = grpc.insecure_channel(self.target, options=options)
+        self.stub = events_pb2_grpc.EdgeIngestionServiceStub(self.channel)
+        logger.info("Connected gRPC EdgeIngestionClient to %s", self.target)
 
-    def submit_event(self, event_data: Dict[str, Any]) -> bool:
-        """
-        Submits structured event via gRPC; falls back to HTTP REST gateway if gRPC unavailable.
-        """
-        # Try gRPC first if stubs available
-        if self.stub:
-            try:
-                metadata = (("x-worker-token", self.shared_token),)
-                occurred_ms = int(event_data.get("occurred_at_utc_ms", time.time() * 1000))
+    def _get_metadata(self) -> List[Tuple[str, str]]:
+        metadata = []
+        if self.shared_secret_token:
+            metadata.append(('authorization', f"Bearer {self.shared_secret_token}"))
+            metadata.append(('x-shared-secret', self.shared_secret_token))
+        return metadata
 
-                req = events_pb2.SubmitEventRequest(
-                    schema_version="1.0.0",
-                    event_id=event_data.get("event_id", ""),
-                    site_id=event_data.get("site_id", ""),
-                    camera_id=event_data.get("camera_id", ""),
-                    zone_id=event_data.get("zone_id", ""),
-                    event_type=event_data.get("event_type", "INTRUSION"),
-                    severity=event_data.get("severity", "CRITICAL"),
-                    occurred_at_utc_ms=occurred_ms,
-                    received_at_utc_ms=int(time.time() * 1000),
-                    model_id=event_data.get("model_id", "cleanroom_yolox_nano_fp32"),
-                    model_version=event_data.get("model_version", "v1.0"),
-                    rule_id=event_data.get("rule_id", "spatial_polygon_v1"),
-                    rule_version=event_data.get("rule_version", "v1.0"),
-                    confidence=float(event_data.get("confidence", 0.95)),
-                    snapshot_rel_path=event_data.get("snapshot_rel_path", ""),
-                    subject_status=event_data.get("subject_status", "VIOLATION"),
-                )
-                # If stubs have employee_id/employee_name attributes, set them:
-                if hasattr(req, "employee_id") and "employee_id" in event_data:
-                    req.employee_id = event_data["employee_id"]
-                if hasattr(req, "employee_name") and "employee_name" in event_data:
-                    req.employee_name = event_data["employee_name"]
-
-                resp = self.stub.SubmitEvent(req, metadata=metadata, timeout=3.0)
-                if resp.accepted:
-                    return True
-            except Exception as e:
-                # Fallback to HTTP
-                pass
-
-        # Fallback HTTP REST Gateway
-        return self._submit_http(event_data)
-
-    def send_heartbeat(self, site_id: str, camera_id: str, fps: float, drops: int, latency_ms: float) -> bool:
-        """
-        Sends stream health heartbeat via gRPC; falls back to HTTP.
-        """
-        if self.stub:
-            try:
-                metadata = (("x-worker-token", self.shared_token),)
-                stream_health = events_pb2.CameraStreamHealth(
-                    camera_id=camera_id,
-                    online=True,
-                    fps_decoded=float(fps),
-                    dropped_frames=int(drops),
-                    last_frame_utc_ms=int(time.time() * 1000),
-                )
-                req = events_pb2.HeartbeatRequest(
-                    worker_id=self.worker_id,
-                    site_id=site_id,
-                    timestamp_utc_ms=int(time.time() * 1000),
-                    camera_streams=[stream_health],
-                )
-                resp = self.stub.SendHeartbeat(req, metadata=metadata, timeout=2.0)
-                if resp.ok:
-                    return True
-            except Exception:
-                pass
-
-        # Fallback HTTP
-        return self._heartbeat_http(site_id, camera_id, fps, drops, latency_ms)
-
-    def _submit_http(self, event_data: Dict[str, Any]) -> bool:
-        url = f"{self.http_base_url}/api/v1/edge/events"
-        payload = json.dumps(event_data).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json", "x-worker-token": self.shared_token},
-            method="POST"
-        )
+    def submit_event(self, request: events_pb2.SubmitEventRequest, timeout: float = 5.0) -> events_pb2.SubmitEventResponse:
+        """Transmits an AI detection event to Go edged daemon."""
+        if not self.stub:
+            raise RuntimeError("gRPC client is not initialized.")
         try:
-            with urllib.request.urlopen(req, timeout=3.0) as resp:
-                return resp.status in (200, 201)
-        except Exception:
+            response = self.stub.SubmitEvent(
+                request,
+                metadata=self._get_metadata(),
+                timeout=timeout
+            )
+            return response
+        except grpc.RpcError as e:
+            logger.error("gRPC SubmitEvent RPC failed [%s]: %s", e.code(), e.details())
+            raise
+
+    def send_heartbeat(
+        self,
+        worker_id: str,
+        site_id: str,
+        streams: List[CameraStreamHealthData],
+        timeout: float = 3.0
+    ) -> bool:
+        """Sends periodic heartbeat with camera stream health telemetry."""
+        if not self.stub:
             return False
 
-    def _heartbeat_http(self, site_id: str, camera_id: str, fps: float, drops: int, latency_ms: float) -> bool:
-        url = f"{self.http_base_url}/api/v1/edge/heartbeat"
-        payload = json.dumps({
-            "site_id": site_id,
-            "camera_id": camera_id,
-            "fps": fps,
-            "drops": drops,
-            "latency_ms": latency_ms,
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json", "x-worker-token": self.shared_token},
-            method="POST"
+        camera_stream_msgs = []
+        for s in streams:
+            camera_stream_msgs.append(
+                events_pb2.CameraStreamHealth(
+                    camera_id=s.camera_id,
+                    online=s.online,
+                    fps_decoded=s.fps_decoded,
+                    dropped_frames=s.dropped_frames,
+                    last_frame_utc_ms=s.last_frame_utc_ms
+                )
+            )
+
+        req = events_pb2.HeartbeatRequest(
+            worker_id=worker_id,
+            site_id=site_id,
+            timestamp_utc_ms=int(time.time() * 1000),
+            camera_streams=camera_stream_msgs
         )
+
         try:
-            with urllib.request.urlopen(req, timeout=2.0) as resp:
-                return resp.status == 200
-        except Exception:
+            resp = self.stub.SendHeartbeat(
+                req,
+                metadata=self._get_metadata(),
+                timeout=timeout
+            )
+            return resp.ok
+        except grpc.RpcError as e:
+            logger.warning("Heartbeat transmission failed [%s]: %s", e.code(), e.details())
             return False
+
+    def close(self):
+        if self.channel:
+            self.channel.close()
+            self.channel = None
+            self.stub = None
+
+def build_bounding_boxes(detections: List[Detection]) -> List[events_pb2.BoundingBox]:
+    """Converts internal Detection list to protobuf BoundingBox list."""
+    bboxes = []
+    for d in detections:
+        bboxes.append(
+            events_pb2.BoundingBox(
+                x1=float(d.x1),
+                y1=float(d.y1),
+                x2=float(d.x2),
+                y2=float(d.y2),
+                label=d.label,
+                confidence=float(d.confidence),
+                track_id=int(d.track_id)
+            )
+        )
+    return bboxes
+
+def create_intrusion_event_request(
+    site_id: str,
+    camera_id: str,
+    zone_id: str,
+    intruders: List[Detection],
+    snapshot_rel_path: str,
+    occurred_at_ms: Optional[int] = None,
+    event_id: Optional[str] = None,
+    advisory: bool = False
+) -> events_pb2.SubmitEventRequest:
+    """Builds a validated SubmitEventRequest for restricted zone breach (FR-AI-001)."""
+    now_ms = occurred_at_ms or int(time.time() * 1000)
+    # Generate deterministic UUIDv5 idempotency key if not provided
+    if not event_id:
+        key_name = f"{site_id}:{camera_id}:{zone_id}:{now_ms}"
+        event_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, key_name))
+
+    max_conf = max((d.confidence for d in intruders), default=0.90)
+
+    return events_pb2.SubmitEventRequest(
+        schema_version="1.0.0",
+        event_id=event_id,
+        site_id=site_id,
+        camera_id=camera_id,
+        zone_id=zone_id,
+        event_type="restricted_zone.entry.detected",
+        severity="CRITICAL",
+        occurred_at_utc_ms=now_ms,
+        received_at_utc_ms=now_ms,
+        model_id="cleanroom_yolox_nano_fp32",
+        model_version="1.0.0",
+        rule_id="FR-AI-001",
+        rule_version="1.0.0",
+        confidence=float(max_conf),
+        bboxes=build_bounding_boxes(intruders),
+        snapshot_rel_path=snapshot_rel_path,
+        subject_status="ADVISORY_PENDING_REVIEW" if advisory else "UNKNOWN_PERSON"
+    )
+
+def create_ppe_violation_event_request(
+    site_id: str,
+    camera_id: str,
+    zone_id: str,
+    violation: PPEViolation,
+    snapshot_rel_path: str,
+    occurred_at_ms: Optional[int] = None,
+    event_id: Optional[str] = None,
+    advisory: bool = False
+) -> events_pb2.SubmitEventRequest:
+    """Builds a validated SubmitEventRequest for PPE violation (FR-AI-002)."""
+    now_ms = occurred_at_ms or int(time.time() * 1000)
+    if not event_id:
+        key_name = f"{site_id}:{camera_id}:{zone_id}:{violation.violation_type}:{now_ms}"
+        event_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, key_name))
+
+    all_dets = [violation.person] + violation.associated_equipment
+
+    return events_pb2.SubmitEventRequest(
+        schema_version="1.0.0",
+        event_id=event_id,
+        site_id=site_id,
+        camera_id=camera_id,
+        zone_id=zone_id,
+        event_type=f"safety.{violation.violation_type}",
+        severity="WARNING",
+        occurred_at_utc_ms=now_ms,
+        received_at_utc_ms=now_ms,
+        model_id="cleanroom_yolox_nano_fp32",
+        model_version="1.0.0",
+        rule_id="FR-AI-002",
+        rule_version="1.0.0",
+        confidence=float(violation.person.confidence),
+        bboxes=build_bounding_boxes(all_dets),
+        snapshot_rel_path=snapshot_rel_path,
+        subject_status="ADVISORY_PENDING_REVIEW" if advisory else "UNKNOWN_PERSON"
+    )

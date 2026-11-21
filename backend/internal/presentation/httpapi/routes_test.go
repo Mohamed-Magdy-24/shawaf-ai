@@ -462,3 +462,78 @@ func TestHandleSiteEmployees_RegisterAndPresence(t *testing.T) {
 		t.Fatalf("expected 1 presence record for EMP-001, got %v", presResp)
 	}
 }
+
+func TestHandleLogin_InvalidCredentials(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	payload := map[string]string{
+		"username": "non_existent_operator",
+		"password": "wrong_password_123",
+	}
+	body, _ := json.Marshal(payload)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+
+	server.handleLogin(rec, req)
+
+	// Since db is nil, service unavailable or 401
+	if rec.Code != http.StatusServiceUnavailable && rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected HTTP 503 or 401 on login without db, got %d", rec.Code)
+	}
+}
+
+func TestCrossSiteAccess_Negative(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	bnfOperatorClaims := &UserClaims{
+		UserID:   "op-bnf-01",
+		FullName: "BNF Operator",
+		Role:     "factory_operator",
+		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sites/22222222-2222-2222-2222-222222222222/cameras", nil)
+	ctx := context.WithValue(req.Context(), "user_claims", bnfOperatorClaims)
+	req = req.WithContext(ctx)
+
+	// AuthorizeSiteAccess should reject access to RNF site
+	err := server.AuthorizeSiteAccess(req, "22222222-2222-2222-2222-222222222222")
+	if err == nil {
+		t.Fatalf("expected error: cross-site access violation for BNF operator accessing RNF, got nil")
+	}
+
+	if !strings.Contains(err.Error(), "forbidden: user not authorized for site") {
+		t.Fatalf("unexpected error message: %v", err)
+	}
+}
+
+func TestHandleLogout_Revocation(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	claims := &UserClaims{
+		UserID:   "op-01",
+		FullName: "Active Operator",
+		Role:     "security_manager",
+		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID: "token-uuid-12345",
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	ctx := context.WithValue(req.Context(), "user_claims", claims)
+	req = req.WithContext(ctx)
+
+	rec := httptest.NewRecorder()
+	server.handleLogout(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 OK on logout, got %d", rec.Code)
+	}
+
+	var resp map[string]interface{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp["success"] != true {
+		t.Fatalf("expected success true, got %v", resp)
+	}
+}

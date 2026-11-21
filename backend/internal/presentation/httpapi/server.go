@@ -31,6 +31,7 @@ type Server struct {
 	go2rtcProxy    *go2rtc.Proxy
 	wsHub          *ws.Hub
 	jwtSecret      []byte
+	tokenSigningKey []byte
 	encryptionKey  string
 	evidenceDir    string
 	startTime      time.Time
@@ -76,21 +77,29 @@ func NewServer(
 	if jwtSecret == "" {
 		jwtSecret = os.Getenv("EDGED_JWT_SECRET")
 	}
+	tokenSigningKey := os.Getenv("EDGED_TOKEN_SIGNING_KEY")
+	if tokenSigningKey == "" {
+		tokenSigningKey = os.Getenv("TOKEN_SIGNING_KEY")
+	}
+	if tokenSigningKey == "" {
+		tokenSigningKey = jwtSecret
+	}
 	encKey := os.Getenv("EDGED_ENCRYPTION_KEY")
 	evDir := os.Getenv("EDGED_EVIDENCE_DIR")
 	if evDir == "" {
 		evDir = "/var/lib/surveillance/evidence"
 	}
 	s := &Server{
-		db:            db,
-		repo:          repo,
-		ingestionSvc:  ingestionSvc,
-		go2rtcProxy:   go2rtcProxy,
-		wsHub:         wsHub,
-		jwtSecret:     []byte(jwtSecret),
-		encryptionKey: encKey,
-		evidenceDir:   evDir,
-		startTime:     time.Now().UTC(),
+		db:              db,
+		repo:            repo,
+		ingestionSvc:    ingestionSvc,
+		go2rtcProxy:     go2rtcProxy,
+		wsHub:           wsHub,
+		jwtSecret:       []byte(jwtSecret),
+		tokenSigningKey: []byte(tokenSigningKey),
+		encryptionKey:   encKey,
+		evidenceDir:     evDir,
+		startTime:       time.Now().UTC(),
 	}
 	if cp, ok := repo.(ports.CameraRegistryPort); ok {
 		s.cameraPort = cp

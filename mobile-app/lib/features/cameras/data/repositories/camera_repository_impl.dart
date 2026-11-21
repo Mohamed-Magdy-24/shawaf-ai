@@ -63,12 +63,28 @@ class CameraRepositoryImpl implements ICameraRepository {
   Future<Map<String, dynamic>> requestWebRTCSdp(
     String siteId,
     String cameraId,
-    String offerSdp,
-  ) async {
+    String offerSdp, {
+    String streamProfile = 'main',
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        '/api/v1/sites/$siteId/cameras/$cameraId/webrtc',
+        body: {
+          'sdp': offerSdp,
+          'stream': streamProfile,
+        },
+      );
+      if (response is Map<String, dynamic>) {
+        return response;
+      }
+    } catch (_) {
+      // Graceful fallback to root webrtc sdp route
+    }
     final response = await _apiClient.post('/api/v1/webrtc/sdp', body: {
       'site_id': siteId,
       'camera_id': cameraId,
       'sdp': offerSdp,
+      'stream': streamProfile,
     });
     if (response is Map<String, dynamic>) {
       return response;

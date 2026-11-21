@@ -138,9 +138,19 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 		claims := &UserClaims{}
+		signingKey := s.tokenSigningKey
+		if len(signingKey) == 0 {
+			signingKey = s.jwtSecret
+		}
+
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
-			return s.jwtSecret, nil
+			return signingKey, nil
 		})
+		if (err != nil || !token.Valid) && len(s.jwtSecret) > 0 && string(s.jwtSecret) != string(signingKey) {
+			token, err = jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+				return s.jwtSecret, nil
+			})
+		}
 
 		if err != nil || !token.Valid {
 			http.Error(w, `{"error":"unauthorized: token invalid or expired"}`, http.StatusUnauthorized)
@@ -150,6 +160,23 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		if claims.TokenType != "access" && claims.TokenType != "" {
 			http.Error(w, `{"error":"unauthorized: access token required"}`, http.StatusUnauthorized)
 			return
+		}
+
+		// Revocation & operator disabled check (ORDER 2 requirement)
+		if s.db != nil && claims.ID != "" {
+			var isRevoked bool
+			_ = s.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id = $1)", claims.ID).Scan(&isRevoked)
+			if isRevoked {
+				http.Error(w, `{"error":"unauthorized: token has been revoked"}`, http.StatusUnauthorized)
+				return
+			}
+
+			var isDisabled bool
+			opErr := s.db.QueryRowContext(r.Context(), "SELECT disabled FROM operators WHERE id = $1", claims.UserID).Scan(&isDisabled)
+			if opErr == nil && isDisabled {
+				http.Error(w, `{"error":"unauthorized: operator account has been deactivated"}`, http.StatusUnauthorized)
+				return
+			}
 		}
 
 		ctx := context.WithValue(r.Context(), "user_claims", claims)

@@ -1,0 +1,79 @@
+# ==============================================================================
+# SHAWAF AI — PRODUCTION DOCKER COMPOSE OVERLAY (ADR-011 / ADR-015 / ORDER 3)
+# Usage:
+#   docker compose -f docker-compose.local.yml -f docker-compose.prod.yml up -d
+# ==============================================================================
+services:
+  postgres:
+    restart: always
+    mem_limit: 8g
+    cpus: 4.0
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_super_password
+      POSTGRES_MIGRATOR_PASSWORD_FILE: /run/secrets/postgres_migrator_password
+      POSTGRES_RUNTIME_PASSWORD_FILE: /run/secrets/postgres_runtime_password
+    secrets:
+      - postgres_super_password
+      - postgres_migrator_password
+      - postgres_runtime_password
+    # Database is strictly internal; no exposed host port in production
+    ports: !reset []
+
+  go2rtc:
+    restart: always
+    mem_limit: 1g
+    cpus: 2.0
+    ports: !reset [] # Internal network only
+
+  edged:
+    restart: always
+    mem_limit: 4g
+    cpus: 4.0
+    environment:
+      EDGED_HTTP_ADDR: :8080
+      EDGED_GRPC_ADDR: :50051
+      TOKEN_SIGNING_KEY_FILE: /run/secrets/token_signing_key
+      EDGED_JWT_SECRET_FILE: /run/secrets/edged_jwt_secret
+      EDGED_ENCRYPTION_KEY_FILE: /run/secrets/edged_encryption_key
+    secrets:
+      - token_signing_key
+      - edged_jwt_secret
+      - edged_encryption_key
+    ports: !reset [] # Traversed strictly via reverse proxy
+
+  # TLS Reverse Proxy (Factory LAN)
+  proxy:
+    image: caddy:2-alpine
+    container_name: surv_proxy
+    restart: always
+    mem_limit: 256m
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - ../certs:/certs:ro
+    depends_on:
+      - edged
+    networks:
+      - surv_net
+
+secrets:
+  postgres_super_password:
+    file: ../secrets/postgres_super_password.txt
+  postgres_migrator_password:
+    file: ../secrets/postgres_migrator_password.txt
+  postgres_runtime_password:
+    file: ../secrets/postgres_runtime_password.txt
+  token_signing_key:
+    file: ../secrets/token_signing_key.txt
+  edged_jwt_secret:
+    file: ../secrets/edged_jwt_secret.txt
+  edged_encryption_key:
+    file: ../secrets/edged_encryption_key.txt
+
+volumes:
+  caddy_data:
+  caddy_config:

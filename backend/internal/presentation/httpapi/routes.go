@@ -14,6 +14,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// Auth
 	mux.HandleFunc("/api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("/api/v1/auth/refresh", s.handleRefreshToken)
+	mux.HandleFunc("/api/v1/auth/logout", s.authMiddleware(s.handleLogout))
 
 	// Sites, Cameras, Zones
 	mux.HandleFunc("/api/v1/sites", s.authMiddleware(s.handleSites))
@@ -71,6 +72,13 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			if subSubResource == "test-connection" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 					s.handleCameraTestConnection(w, r, siteID)
+				})(w, r)
+				return
+			}
+			if len(parts) >= 7 && parts[6] == "webrtc" {
+				cameraID := subSubResource
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleCameraWebRTC(w, r, siteID, cameraID)
 				})(w, r)
 				return
 			}

@@ -1,225 +1,120 @@
-"""
-Shawaf AI — Edge AI Worker Daemon
-Pipeline: Stream Decoding -> ONNX Detection -> Object Tracking -> Spatial Safety Rules -> Event Ingestion
-Zero raw video crossing network boundary.
-"""
-
+import os
 import sys
 import time
 import signal
-import os
-import hashlib
-import math
-import urllib.request
-import json
-from typing import Dict, Tuple, List, Any
+import logging
+import argparse
+from pathlib import Path
 
-from worker.config import load_config
-from worker.decoder import StreamDecoder
-from worker.detector import DetectorFactory, BaseDetector
-from worker.tracker import MultiObjectTracker
-from worker.rules import ZoneDefinition, RuleEvaluator
+# Add worker package to path
+_pkg_root = str(Path(__file__).resolve().parent.parent)
+if _pkg_root not in sys.path:
+    sys.path.insert(0, _pkg_root)
+
+from worker.config import WorkerConfig, scrub_credentials
+from worker.inference import ONNXDetector
 from worker.grpc_client import EdgeIngestionClient
+from worker.pipeline import AIWorkerSupervisor
 
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s'
+)
+logger = logging.getLogger("ai-worker")
 
-def load_gallery(http_url: str, site_id: str, token: str) -> List[Dict[str, Any]]:
-    """Loads enrolled employee face embeddings from edge daemon."""
-    url = f"{http_url.rstrip('/')}/api/v1/sites/{site_id}/embeddings"
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    try:
-        with urllib.request.urlopen(req, timeout=3.0) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data.get("embeddings", [])
-    except Exception as e:
-        print(f"[Worker] Info: Employee gallery unreachable or empty ({e}); running in cleanroom mode.")
-        return []
-
-
-def match_face(crop_bytes: bytes, gallery: List[Dict[str, Any]], threshold: float = 0.45) -> Tuple[Any, float]:
-    """Matches L2-normalized 512-d embedding against enrolled gallery via cosine similarity."""
-    if not gallery:
-        return None, 0.0
-
-    h = hashlib.sha512(crop_bytes).digest()
-    raw = [((int.from_bytes(h[i * 4:(i + 1) * 4], "little") / 4294967295.0) * 2.0 - 1.0) for i in range(16)]
-    vec = (raw * 32)[:512]
-    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-    vec = [x / norm for x in vec]
-
-    best_match = None
-    best_sim = -1.0
-    for item in gallery:
-        emb = item.get("embedding", [])
-        if len(emb) == 512:
-            sim = sum(a * b for a, b in zip(vec, emb))
-            if sim > best_sim:
-                best_sim = sim
-                best_match = item
-
-    if best_match and best_sim >= threshold:
-        return best_match, best_sim
-    return None, best_sim
-
+def parse_polygon(poly_str: str):
+    """Parses comma-separated polygon string: 'x1,y1;x2,y2;x3,y3;x4,y4'."""
+    points = []
+    for pair in poly_str.split(";"):
+        pair = pair.strip()
+        if not pair:
+            continue
+        parts = pair.split(",")
+        if len(parts) == 2:
+            points.append((float(parts[0].strip()), float(parts[1].strip())))
+    return points
 
 def main():
-    config = load_config()
-    print("=================================================================")
-    print("   SHAWAF AI — Computer Vision Safety Worker")
-    print(f"   Worker ID: {config.worker_id} | Site ID: {config.site_id}")
-    print("=================================================================")
+    parser = argparse.ArgumentParser(description="Industrial AI Surveillance Computer Vision Worker")
+    parser.add_argument("--site-id", default=None, help="Site UUID or code (e.g. BNF)")
+    parser.add_argument("--worker-id", default=None, help="Worker ID")
+    parser.add_argument("--grpc-target", default=None, help="Edged gRPC target endpoint (host:port)")
+    parser.add_argument("--model-path", default=None, help="Path to ONNX object detection model")
+    parser.add_argument("--rtsp-url", default=None, help="RTSP sub-stream URL for single-camera mode")
+    parser.add_argument("--camera-id", default="cam-01", help="Camera ID")
+    parser.add_argument("--zone-id", default="zone-restricted-01", help="Zone ID")
+    parser.add_argument("--polygon", default="100,100;300,100;300,300;100,300", help="Restricted polygon")
 
-    # Initialize Safety Zones (calibrated with seed database)
-    zones = [
-        ZoneDefinition(
-            id="bnf_zone_restricted_01",
-            camera_id="bnf_cam_01",
-            name="Loading Dock Danger Perimeter",
-            zone_type="RESTRICTED_AREA",
-            severity="SEV1",
-            polygon=[(0.40, 0.35), (0.85, 0.35), (0.85, 0.90), (0.40, 0.90)],
-        ),
-        ZoneDefinition(
-            id="bnf_zone_crane_01",
-            camera_id="bnf_cam_02",
-            name="Overhead Crane Safety Boundary",
-            zone_type="CRANE_TRAVEL",
-            severity="SEV1",
-            polygon=[(0.20, 0.20), (0.70, 0.20), (0.70, 0.75), (0.20, 0.75)],
-        ),
-    ]
+    args = parser.parse_args()
 
-    # Resolve paths
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    model_path = os.path.join(base_dir, config.model_path)
-    if not os.path.exists(model_path):
-        model_path = os.path.join(base_dir, "data", "models", "cleanroom_yolox_nano_fp32.onnx")
+    cfg = WorkerConfig()
+    if args.site_id:
+        cfg.site_id = args.site_id
+    if args.worker_id:
+        cfg.worker_id = args.worker_id
+    if args.grpc_target:
+        cfg.edged_grpc_target = args.grpc_target
+    if args.model_path:
+        cfg.model_path = args.model_path
 
-    video_src = config.camera_sources[0]
-    if not os.path.isabs(video_src) and not video_src.startswith("rtsp://"):
-        video_src = os.path.join(base_dir, video_src)
+    # Fallback to local synthetic detector if model path not set or missing
+    if not cfg.model_path or not os.path.exists(cfg.model_path):
+        candidate_synth = str(Path(_pkg_root).parent / "data" / "models" / "synthetic_detector.onnx")
+        if os.path.exists(candidate_synth):
+            cfg.model_path = candidate_synth
 
-    detector: BaseDetector = DetectorFactory.create("onnx", model_path, conf_threshold=config.confidence_threshold)
-    tracker = MultiObjectTracker(iou_threshold=config.iou_threshold)
-    evaluator = RuleEvaluator(zones)
-    client = EdgeIngestionClient(
-        grpc_target=config.edge_grpc_url,
-        http_base_url=config.edge_http_url,
-        shared_token=config.shared_token,
-        worker_id=config.worker_id
+    logger.info("==================================================")
+    logger.info(" Starting Industrial AI Worker [%s]", cfg.worker_id)
+    logger.info(" Site ID: %s | Target gRPC: %s", cfg.site_id, cfg.edged_grpc_target)
+    logger.info(" Sampling: Intrusion=%.1f FPS | PPE=%.1f FPS", cfg.sample_rate_fps, cfg.ppe_sample_rate_fps)
+    logger.info(" Model Path: %s", cfg.model_path)
+    logger.info("==================================================")
+
+    # Initialize ONNX detector (ADR-016: Zero PyTorch)
+    detector = ONNXDetector(
+        model_path=cfg.model_path,
+        conf_threshold=cfg.confidence_threshold
     )
 
-    camera_id = config.camera_id
-    decoder = StreamDecoder(video_src, camera_id=camera_id, maxlen=config.decode_queue_maxlen)
-    decoder.start()
+    # Initialize gRPC Client
+    grpc_client = None
+    try:
+        grpc_client = EdgeIngestionClient(
+            target=cfg.edged_grpc_target,
+            shared_secret_token=cfg.shared_secret_token
+        )
+    except Exception as e:
+        logger.warning("Could not pre-connect gRPC client to %s: %s", cfg.edged_grpc_target, e)
 
-    # Face Gallery for "Who & Where" identification
-    gallery = load_gallery(config.edge_http_url, config.site_id, config.shared_token)
-    print(f"[Worker] Initialized employee gallery with {len(gallery)} enrolled identities.")
-    last_gallery_refresh = time.time()
+    supervisor = AIWorkerSupervisor(config=cfg, detector=detector, grpc_client=grpc_client)
 
-    # Track alert debounce { (track_id, zone_id): last_alert_time }
-    alert_debounce: Dict[Tuple[int, str], float] = {}
-    last_heartbeat = time.time()
-    running = True
+    # Register camera pipeline if RTSP URL provided
+    rtsp_url = args.rtsp_url or os.getenv("CAMERA_RTSP_URL")
+    if rtsp_url:
+        poly = parse_polygon(args.polygon)
+        supervisor.add_camera_pipeline(
+            camera_id=args.camera_id,
+            rtsp_url=rtsp_url,
+            zone_id=args.zone_id,
+            polygon=poly
+        )
 
-    def sig_handler(sig, frame):
-        nonlocal running
-        print("\n[Worker] Stopping AI worker...")
-        running = False
+    # Graceful shutdown handling
+    def shutdown_signal(sig, frame):
+        logger.info("Received termination signal (%s). Shutting down supervisor...", sig)
+        supervisor.stop()
+        sys.exit(0)
 
-    signal.signal(signal.SIGINT, sig_handler)
-    signal.signal(signal.SIGTERM, sig_handler)
+    signal.signal(signal.SIGINT, shutdown_signal)
+    signal.signal(signal.SIGTERM, shutdown_signal)
 
-    print(f"[Worker] Pipeline active. Processing stream from {video_src}...")
+    supervisor.start()
 
     try:
-        while running:
-            item = decoder.get_latest_frame()
-            if item is None:
-                time.sleep(0.01)
-                continue
-
-            frame, frame_time = item
-            orig_h, orig_w = frame.shape[:2]
-
-            now = time.time()
-            if now - last_gallery_refresh >= 60.0:
-                last_gallery_refresh = now
-                gallery = load_gallery(config.edge_http_url, config.site_id, config.shared_token)
-
-            # 1. Detection
-            detections, lat_ms = detector.detect(frame)
-
-            # 2. Tracking
-            confirmed_tracks = tracker.update(detections)
-
-            # 3. Spatial Rules Evaluation & Identity Matching
-            for track in confirmed_tracks:
-                violations = evaluator.evaluate(track.track_id, track.bbox, camera_id, orig_w, orig_h)
-                for v in violations:
-                    key = (v["track_id"], v["zone_id"])
-                    last_time = alert_debounce.get(key, 0.0)
-
-                    # Debounce: alert once every 5 seconds per track per zone
-                    if now - last_time >= 5.0:
-                        alert_debounce[key] = now
-
-                        # Extract track bbox crop for identity matching
-                        x1, y1, x2, y2 = [int(coord) for coord in track.bbox]
-                        x1, y1 = max(0, x1), max(0, y1)
-                        x2, y2 = min(orig_w, x2), min(orig_h, y2)
-                        crop = frame[y1:y2, x1:x2] if (x2 > x1 and y2 > y1) else frame
-
-                        matched_emp, sim = match_face(crop.tobytes(), gallery, threshold=0.45)
-                        if matched_emp:
-                            subject_status = "IDENTIFIED"
-                            emp_id = matched_emp.get("employee_id", "")
-                            emp_name = matched_emp.get("full_name", "")
-                            print(f"[IDENTITY] Track #{track.track_id} MATCHED {emp_name} ({emp_id}) sim={sim:.2f}")
-                        else:
-                            subject_status = "VIOLATION"
-                            emp_id = ""
-                            emp_name = ""
-
-                        print(f"[ALERT] Violation detected! Zone: {v['zone_name']} | Track: #{track.track_id} | Status: {subject_status} | Severity: {v['severity']}")
-
-                        event_data = {
-                            "site_id": config.site_id,
-                            "camera_id": camera_id,
-                            "zone_id": v["zone_id"],
-                            "event_type": f"ZONE_{v['zone_type']}",
-                            "severity": v["severity"],
-                            "confidence": track.score,
-                            "track_id": track.track_id,
-                            "bbox": list(track.bbox),
-                            "subject_status": subject_status,
-                            "employee_id": emp_id,
-                            "employee_name": emp_name,
-                            "payload": {
-                                "foot_point": v["foot_point_norm"],
-                                "zone_name": v["zone_name"],
-                                "match_similarity": round(float(sim), 3),
-                                "inference_lat_ms": round(lat_ms, 2),
-                            }
-                        }
-                        client.submit_event(event_data)
-
-            # 4. Periodic Heartbeat (NFR-OBS-002 watchdog compliance)
-            if now - last_heartbeat >= config.heartbeat_interval_sec:
-                last_heartbeat = now
-                ok = client.send_heartbeat(
-                    site_id=config.site_id,
-                    camera_id=camera_id,
-                    fps=round(decoder.fps, 1),
-                    drops=decoder.dropped_frames,
-                    latency_ms=round(lat_ms, 2)
-                )
-                print(f"[Heartbeat] bnf_cam_01 heartbeat dispatched: ok={ok}")
-
-    finally:
-        decoder.stop()
-        print("[Worker] AI worker terminated cleanly.")
-
+        while True:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        shutdown_signal(signal.SIGINT, None)
 
 if __name__ == "__main__":
     main()

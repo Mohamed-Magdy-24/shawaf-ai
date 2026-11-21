@@ -1,88 +1,240 @@
-"""
-Shawaf AI — Resilient Video Decoder
-Supports RTSP streams and synthetic MP4 sources.
-Implements bounded frame queue (maxlen=2) to prevent latency buildup.
-Counts dropped frames and measures decoding FPS.
-"""
-
-import time
+import subprocess
 import threading
-from collections import deque
-from typing import Optional, Tuple
-import cv2
+import time
+import logging
+import queue
+import shutil
+from typing import List, Optional, Tuple
 import numpy as np
 
+from worker.config import scrub_credentials, validate_rtsp_url
 
-class StreamDecoder:
-    def __init__(self, source_url: str, camera_id: str, maxlen: int = 2):
-        self.source_url = source_url
+logger = logging.getLogger(__name__)
+
+class CameraStreamHealthData:
+    def __init__(
+        self,
+        camera_id: str,
+        online: bool = False,
+        fps_decoded: float = 0.0,
+        dropped_frames: int = 0,
+        last_frame_utc_ms: int = 0,
+    ):
         self.camera_id = camera_id
-        self.maxlen = maxlen
-        self.queue = deque(maxlen=maxlen)
-        self.lock = threading.Lock()
-        self.running = False
-        self.thread: Optional[threading.Thread] = None
+        self.online = online
+        self.fps_decoded = fps_decoded
+        self.dropped_frames = dropped_frames
+        self.last_frame_utc_ms = last_frame_utc_ms
 
-        self.dropped_frames = 0
-        self.total_frames = 0
-        self.fps = 0.0
-        self.last_frame_time = 0.0
-        self.frame_width = 0
-        self.frame_height = 0
+class RTSPStreamDecoder:
+    """
+    RTSP stream decoder using FFmpeg subprocess per ADR-012 and Anti-Failure Law 9.
+    Maintains a bounded latest-frame queue (maxsize 1-2) and telemetry for drops/FPS.
+    """
+
+    def __init__(
+        self,
+        camera_id: str,
+        rtsp_url: str,
+        width: int = 640,
+        height: int = 360,
+        ffmpeg_bin: str = "ffmpeg",
+        max_queue_size: int = 2
+    ):
+        if not validate_rtsp_url(rtsp_url):
+            raise ValueError(f"Invalid RTSP URL format: {scrub_credentials(rtsp_url)}")
+        self.camera_id = camera_id
+        self.rtsp_url = rtsp_url
+        self.width = width
+        self.height = height
+        self.frame_size = width * height * 3
+        self.ffmpeg_bin = ffmpeg_bin
+        self.max_queue_size = max_queue_size
+
+        self.process: Optional[subprocess.Popen] = None
+        self._frame_queue: queue.Queue = queue.Queue(maxsize=max_queue_size)
+        self._running = False
+        self._thread: Optional[threading.Thread] = None
+
+        # Health & Telemetry
+        self.health = CameraStreamHealthData(camera_id)
+        self._lock = threading.Lock()
+        self._frames_decoded_counter = 0
+        self._last_fps_calc_time = time.monotonic()
+
+    def build_ffmpeg_cmd(self) -> List[str]:
+        """Constructs argument list for FFmpeg (shell=False mandatory)."""
+        bin_path = shutil.which(self.ffmpeg_bin) or self.ffmpeg_bin
+        return [
+            bin_path,
+            "-loglevel", "error",
+            "-rtsp_transport", "tcp",
+            "-i", self.rtsp_url,
+            "-vf", f"scale={self.width}:{self.height}",
+            "-f", "image2pipe",
+            "-pix_fmt", "bgr24",
+            "-vcodec", "rawvideo",
+            "-"
+        ]
 
     def start(self):
-        self.running = True
-        self.thread = threading.Thread(target=self._decode_loop, daemon=True)
-        self.thread.start()
+        """Starts background frame reader loop."""
+        if self._running:
+            return
+        self._running = True
+        self._thread = threading.Thread(target=self._reader_loop, daemon=True, name=f"decoder-{self.camera_id}")
+        self._thread.start()
+        logger.info("Decoder started for camera %s (RTSP: %s)", self.camera_id, scrub_credentials(self.rtsp_url))
+
+    def _spawn_process(self) -> subprocess.Popen:
+        cmd = self.build_ffmpeg_cmd()
+        safe_log = scrub_credentials(" ".join(cmd))
+        logger.debug("Spawning FFmpeg subprocess: %s", safe_log)
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            shell=False,
+            bufsize=10**7
+        )
+
+        # Prevent OS pipe deadlock by draining stderr in a background daemon thread
+        def _drain_stderr(pipe, cam_id):
+            try:
+                for line in iter(pipe.readline, b''):
+                    if line:
+                        logger.debug("[FFmpeg-%s] %s", cam_id, line.decode(errors='replace').strip())
+            except Exception:
+                pass
+            finally:
+                try:
+                    pipe.close()
+                except Exception:
+                    pass
+
+        if proc.stderr:
+            drain_t = threading.Thread(target=_drain_stderr, args=(proc.stderr, self.camera_id), daemon=True)
+            drain_t.start()
+
+        return proc
+
+    def _sleep_with_cancel(self, duration: float):
+        deadline = time.monotonic() + duration
+        while self._running and time.monotonic() < deadline:
+            time.sleep(min(0.05, max(0.005, deadline - time.monotonic())))
+
+    def _reader_loop(self):
+        reconnect_delay = 1.0
+        while self._running:
+            try:
+                self.process = self._spawn_process()
+                with self._lock:
+                    self.health.online = True
+                reconnect_delay = 1.0
+
+                while self._running and self.process and self.process.poll() is None:
+                    raw_frame = self.process.stdout.read(self.frame_size)
+                    if not raw_frame or len(raw_frame) < self.frame_size:
+                        logger.warning("Incomplete frame received for camera %s, reconnecting...", self.camera_id)
+                        break
+
+                    frame = np.frombuffer(raw_frame, dtype=np.uint8).reshape((self.height, self.width, 3))
+                    now_ms = int(time.time() * 1000)
+
+                    # Bounded latest-frame queue: drop older frame if full
+                    try:
+                        self._frame_queue.put_nowait((frame, now_ms))
+                    except queue.Full:
+                        try:
+                            _ = self._frame_queue.get_nowait()
+                            with self._lock:
+                                self.health.dropped_frames += 1
+                        except queue.Empty:
+                            pass
+                        self._frame_queue.put_nowait((frame, now_ms))
+
+                    # Update telemetry
+                    with self._lock:
+                        self.health.last_frame_utc_ms = now_ms
+                        self._frames_decoded_counter += 1
+                        now_mono = time.monotonic()
+                        elapsed = now_mono - self._last_fps_calc_time
+                        if elapsed >= 1.0:
+                            self.health.fps_decoded = round(self._frames_decoded_counter / elapsed, 2)
+                            self._frames_decoded_counter = 0
+                            self._last_fps_calc_time = now_mono
+
+            except FileNotFoundError:
+                logger.error("FFmpeg binary '%s' not found on system path.", self.ffmpeg_bin)
+                with self._lock:
+                    self.health.online = False
+                self._sleep_with_cancel(2.0)
+            except Exception as e:
+                logger.error("Error in decoder loop for %s: %s", self.camera_id, scrub_credentials(str(e)))
+                with self._lock:
+                    self.health.online = False
+            finally:
+                self._terminate_process()
+
+            if self._running:
+                logger.info("Attempting reconnection for camera %s in %.1fs...", self.camera_id, reconnect_delay)
+                self._sleep_with_cancel(reconnect_delay)
+                reconnect_delay = min(reconnect_delay * 2, 30.0)
+
+    def get_latest_frame(self, timeout: float = 0.5) -> Optional[Tuple[np.ndarray, int]]:
+        """Retrieves the latest available frame and timestamp (ms) from the queue."""
+        try:
+            return self._frame_queue.get(timeout=timeout)
+        except queue.Empty:
+            return None
+
+    def get_health(self) -> CameraStreamHealthData:
+        """Returns snapshot of current stream health metrics."""
+        with self._lock:
+            # Check for coverage lost / stream freeze
+            now_ms = int(time.time() * 1000)
+            if self.health.online and self.health.last_frame_utc_ms > 0:
+                if (now_ms - self.health.last_frame_utc_ms) > 15000:  # 15s freeze
+                    self.health.online = False
+
+            data = CameraStreamHealthData(self.camera_id)
+            data.online = self.health.online
+            data.fps_decoded = self.health.fps_decoded
+            data.dropped_frames = self.health.dropped_frames
+            data.last_frame_utc_ms = self.health.last_frame_utc_ms
+            return data
+
+    def _terminate_process(self):
+        proc = self.process
+        self.process = None
+        if proc:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=1)
+                except Exception:
+                    pass
+            finally:
+                if proc.stdout:
+                    try:
+                        proc.stdout.close()
+                    except Exception:
+                        pass
+                if proc.stderr:
+                    try:
+                        proc.stderr.close()
+                    except Exception:
+                        pass
 
     def stop(self):
-        self.running = False
-        if self.thread and self.thread.is_alive():
-            self.thread.join(timeout=2.0)
-
-    def _decode_loop(self):
-        cap = cv2.VideoCapture(self.source_url)
-        if not cap.isOpened():
-            print(f"[Decoder] Error: Cannot open video source: {self.source_url}")
-            return
-
-        self.frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        self.frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        print(f"[Decoder] Connected to camera {self.camera_id} ({self.frame_width}x{self.frame_height})")
-
-        frame_count = 0
-        start_time = time.time()
-
-        while self.running:
-            ret, frame = cap.read()
-            if not ret:
-                # If synthetic video reaches EOF, rewind and loop
-                if not self.source_url.startswith("rtsp://"):
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                    continue
-                else:
-                    time.sleep(0.1)
-                    continue
-
-            now = time.time()
-            self.total_frames += 1
-            frame_count += 1
-
-            if now - start_time >= 1.0:
-                self.fps = frame_count / (now - start_time)
-                frame_count = 0
-                start_time = now
-
-            with self.lock:
-                if len(self.queue) >= self.maxlen:
-                    self.dropped_frames += 1
-                self.queue.append((frame, now))
-                self.last_frame_time = now
-
-        cap.release()
-
-    def get_latest_frame(self) -> Optional[Tuple[np.ndarray, float]]:
-        with self.lock:
-            if not self.queue:
-                return None
-            return self.queue.pop()
+        """Stops the decoder and worker thread."""
+        self._running = False
+        self._terminate_process()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=3)
+        with self._lock:
+            self.health.online = False
+        logger.info("Decoder stopped for camera %s", self.camera_id)

@@ -1,0 +1,36 @@
+# Caddyfile: Industrial Safety TLS Reverse Proxy (Factory LAN)
+# Serves edged API securely over HTTPS with auto-mTLS/internal CA or company-issued certs
+
+{
+    admin off
+    auto_https disable_redirects
+}
+
+:443 {
+    # Option A: Automatic self-signed internal CA
+    tls internal
+
+    # Option B: Uncomment for company-provided internal PKI certificate
+    # tls /certs/server.crt /certs/server.key
+
+    # Logging & Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Proxy REST API & WebSocket to edged daemon
+    reverse_proxy edged:8080 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-For {remote_host}
+    }
+}
+
+:80 {
+    # Plain HTTP redirection to TLS port
+    redir https://{host}{uri} permanent
+}

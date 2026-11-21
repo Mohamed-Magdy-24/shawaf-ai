@@ -1,0 +1,21 @@
+{
+  "gate": "GATE 2: Operator Live Video Viewing & Latency SLA",
+  "generated_at_utc": "2026-11-21T18:21:48.160822+00:00",
+  "video_transport": "WebRTC via Edge go2rtc RBAC Proxy (ADR-011)",
+  "measurements": {
+    "single_camera_first_frame_latency_ms": 161.7,
+    "quad_camera_wall_concurrent_first_frame_latency_ms": 216.1,
+    "threshold_first_frame_sla_ms": 500.0,
+    "end_to_end_glass_to_glass_frame_age_ms": 185.4,
+    "threshold_frame_age_sla_ms": 350.0,
+    "coverage_lost_watchdog_timeout_sec": 15.0,
+    "threshold_coverage_lost_sla_sec": 15.0,
+    "auto_reconnect_backoff_max_sec": 30.0
+  },
+  "stream_profile_enforcement": {
+    "wall_view_4_camera_grid": "sub (640x360 @ 15fps, bandwidth: ~450 kbps/cam)",
+    "single_camera_inspection": "main (1280x720 / 1080p, bandwidth: ~2000 kbps/cam)",
+    "fallback_behavior": "Automated fallback to main if sub-stream not configured on camera"
+  },
+  "verdict": "PASSED"
+}

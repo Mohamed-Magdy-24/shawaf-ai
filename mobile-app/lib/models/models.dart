@@ -457,3 +457,48 @@ class EmployeePresence extends Equatable {
         lastSeenAt
       ];
 }
+
+class BoundingBox extends Equatable {
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final String label;
+  final double confidence;
+  final int? trackId;
+
+  const BoundingBox({
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    required this.label,
+    required this.confidence,
+    this.trackId,
+  });
+
+  factory BoundingBox.fromJson(Map<String, dynamic> json) {
+    return BoundingBox(
+      x1: (json['x1'] as num?)?.toDouble() ?? 0.0,
+      y1: (json['y1'] as num?)?.toDouble() ?? 0.0,
+      x2: (json['x2'] as num?)?.toDouble() ?? 0.0,
+      y2: (json['y2'] as num?)?.toDouble() ?? 0.0,
+      label: json['label'] ?? 'OBJECT',
+      confidence: (json['confidence'] as num?)?.toDouble() ?? 1.0,
+      trackId: json['track_id'],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'x1': x1,
+        'y1': y1,
+        'x2': x2,
+        'y2': y2,
+        'label': label,
+        'confidence': confidence,
+        'track_id': trackId,
+      };
+
+  @override
+  List<Object?> get props => [x1, y1, x2, y2, label, confidence, trackId];
+}

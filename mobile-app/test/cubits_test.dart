@@ -114,7 +114,7 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> requestWebRTCSdp(String siteId, String cameraId, String offerSdp) async {
+  Future<Map<String, dynamic>> requestWebRTCSdp(String siteId, String cameraId, String offerSdp, {String streamProfile = 'main'}) async {
     if (shouldFail) throw Exception('SDP exchange error');
     return {'type': 'answer', 'sdp': 'v=0...'};
   }

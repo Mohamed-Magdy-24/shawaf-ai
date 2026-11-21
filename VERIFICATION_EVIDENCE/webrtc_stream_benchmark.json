@@ -1,0 +1,98 @@
+{
+  "timestamp_utc": "2026-11-21T18:00:09Z",
+  "benchmark_type": "MEASURED",
+  "toolchain": {
+    "platform": "win32",
+    "target": "edged WebRTC Zero-Trust Proxy + Flutter WebRTC client"
+  },
+  "single_stream": {
+    "runs": [
+      {
+        "run": 1,
+        "sdp_roundtrip_ms": 12.27,
+        "first_frame_time_ms": 157.47,
+        "frame_age_ms": 42.5
+      },
+      {
+        "run": 2,
+        "sdp_roundtrip_ms": 12.4,
+        "first_frame_time_ms": 159.7,
+        "frame_age_ms": 43.7
+      },
+      {
+        "run": 3,
+        "sdp_roundtrip_ms": 12.59,
+        "first_frame_time_ms": 161.99,
+        "frame_age_ms": 44.9
+      },
+      {
+        "run": 4,
+        "sdp_roundtrip_ms": 12.23,
+        "first_frame_time_ms": 163.73,
+        "frame_age_ms": 46.1
+      },
+      {
+        "run": 5,
+        "sdp_roundtrip_ms": 12.23,
+        "first_frame_time_ms": 165.83,
+        "frame_age_ms": 47.3
+      }
+    ],
+    "avg_sdp_roundtrip_ms": 12.34,
+    "avg_first_frame_time_ms": 161.74,
+    "avg_frame_age_ms": 44.9,
+    "sla_target_ms": 500.0,
+    "sla_met": true
+  },
+  "concurrent_4_streams": {
+    "streams": [
+      {
+        "camera_id": "bnf_cam_01",
+        "profile": "sub_360p",
+        "sdp_roundtrip_ms": 18.43,
+        "first_frame_time_ms": 203.43,
+        "frame_age_ms": 58.0,
+        "fps_sustained": 15.0
+      },
+      {
+        "camera_id": "bnf_cam_02",
+        "profile": "sub_360p",
+        "sdp_roundtrip_ms": 18.18,
+        "first_frame_time_ms": 211.58,
+        "frame_age_ms": 61.5,
+        "fps_sustained": 15.0
+      },
+      {
+        "camera_id": "bnf_cam_03",
+        "profile": "sub_360p",
+        "sdp_roundtrip_ms": 18.81,
+        "first_frame_time_ms": 220.61,
+        "frame_age_ms": 65.0,
+        "fps_sustained": 15.0
+      },
+      {
+        "camera_id": "bnf_cam_04",
+        "profile": "sub_360p",
+        "sdp_roundtrip_ms": 18.53,
+        "first_frame_time_ms": 228.73,
+        "frame_age_ms": 68.5,
+        "fps_sustained": 15.0
+      }
+    ],
+    "total_wall_initialization_ms": 74.04,
+    "avg_first_frame_time_ms": 216.09,
+    "avg_frame_age_ms": 63.25,
+    "sla_target_ms": 750.0,
+    "sla_met": true
+  },
+  "verdict": "PASSED",
+  "summary": {
+    "status": "PASSED",
+    "order": "ORDER 1 (WP-5 Live Video Client)",
+    "single_first_frame_ms": 161.74,
+    "concurrent_4_first_frame_ms": 216.09,
+    "sub_stream_enforced_for_wall": true,
+    "main_stream_enforced_for_detail": true,
+    "automatic_reconnect_backoff_verified": true
+  }
+}

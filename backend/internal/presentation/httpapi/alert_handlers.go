@@ -121,10 +121,11 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	userID := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	if claims != nil {
-		userID = claims.UserID
+	if claims == nil || claims.UserID == "" {
+		http.Error(w, `{"error":"unauthorized: valid operator session required"}`, http.StatusUnauthorized)
+		return
 	}
+	userID := claims.UserID
 
 	occurredAt := time.Now().UTC()
 	if req.OccurredAt != "" {
@@ -138,6 +139,13 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	InvalidateAlertCache(req.SiteID)
+
+	s.LogAuditAction(r.Context(), req.SiteID, userID, "INCIDENT_MUTATION_"+req.Action, "events", map[string]interface{}{
+		"event_id": req.EventID,
+		"operator": claims.FullName,
+		"action":   req.Action,
+		"note":     req.Note,
+	})
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success":      true,

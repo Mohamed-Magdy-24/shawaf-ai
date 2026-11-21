@@ -6,6 +6,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../models/models.dart';
+import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
 class CameraDetailPage extends StatelessWidget {
   final Camera? camera;
@@ -65,24 +66,32 @@ class CameraDetailPage extends StatelessWidget {
                     ],
                   ),
                   AppSpacing.vGap24,
-                  Container(
-                    height: 240,
-                    decoration: BoxDecoration(
-                      color: AppColors.canvas,
-                      borderRadius: AppSpacing.roundedSm,
-                      border: Border.all(color: AppColors.borderline),
-                    ),
-                    child: const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.videocam_outlined, size: 48, color: AppColors.cobalt),
-                          AppSpacing.vGap8,
-                          Text('Low-Latency RTSP-to-WebRTC Stream Proxy', style: AppTypography.bodySmall),
-                        ],
+                  if (cam != null)
+                    WebRtcViewport(
+                      camera: cam,
+                      streamProfile: 'main',
+                      showBoundingBoxes: true,
+                      showTelemetryHud: true,
+                    )
+                  else
+                    Container(
+                      height: 240,
+                      decoration: BoxDecoration(
+                        color: AppColors.canvas,
+                        borderRadius: AppSpacing.roundedSm,
+                        border: Border.all(color: AppColors.borderline),
+                      ),
+                      child: const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.videocam_outlined, size: 48, color: AppColors.cobalt),
+                            AppSpacing.vGap8,
+                            Text('Low-Latency RTSP-to-WebRTC Stream Proxy', style: AppTypography.bodySmall),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   AppSpacing.vGap24,
                   _buildDetailRow('Site ID', cam?.siteId ?? '—'),
                   _buildDetailRow('Target FPS', '${cam?.fpsTarget ?? 15} FPS'),

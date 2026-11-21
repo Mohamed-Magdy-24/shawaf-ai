@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
 class LiveControlRoomPage extends StatelessWidget {
   const LiveControlRoomPage({super.key});
@@ -105,77 +106,11 @@ class LiveControlRoomPage extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Container(
-                                      height: 380,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.canvas,
-                                        borderRadius: AppSpacing.roundedSm,
-                                        border: Border.all(color: AppColors.borderline),
-                                      ),
-                                      child: Stack(
-                                        children: [
-                                          const Center(
-                                            child: Icon(Icons.videocam_outlined, size: 64, color: AppColors.cobalt),
-                                          ),
-                                          Positioned(
-                                            top: 12,
-                                            left: 12,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.panel,
-                                                borderRadius: AppSpacing.roundedXs,
-                                                border: Border.all(color: AppColors.borderline),
-                                              ),
-                                              child: Text(
-                                                'PRIMARY FEED · ${cameras.first.name}',
-                                                style: AppTypography.tabularMonoSmall.copyWith(
-                                                  color: AppColors.ink,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Positioned(
-                                            bottom: 12,
-                                            left: 12,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.crimson.withValues(alpha: 0.2),
-                                                borderRadius: AppSpacing.roundedXs,
-                                                border: Border.all(color: AppColors.crimson.withValues(alpha: 0.5)),
-                                              ),
-                                              child: Text(
-                                                'RESTRICTED ZONE ACTIVE',
-                                                style: AppTypography.tabularMonoSmall.copyWith(
-                                                  color: AppColors.crimson,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Positioned(
-                                            bottom: 12,
-                                            right: 12,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.emerald.withValues(alpha: 0.2),
-                                                borderRadius: AppSpacing.roundedXs,
-                                                border: Border.all(color: AppColors.emerald.withValues(alpha: 0.5)),
-                                              ),
-                                              child: Text(
-                                                'WEBRTC 15.0 FPS (0.2s)',
-                                                style: AppTypography.tabularMonoSmall.copyWith(
-                                                  color: AppColors.emerald,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    WebRtcViewport(
+                                      camera: cameras.first,
+                                      streamProfile: 'main',
+                                      showBoundingBoxes: true,
+                                      showTelemetryHud: true,
                                     ),
                                     AppSpacing.vGap16,
                                     Row(

@@ -1,0 +1,29 @@
+{
+  "suite": "PostgreSQL Disaster Recovery & Staging Restore Drill",
+  "started_at_utc": "2026-11-21T18:11:30.168764+00:00",
+  "completed_at_utc": "2026-11-21T18:11:36.808290+00:00",
+  "duration_seconds": 6.64,
+  "source_database": "surveillance",
+  "drill_database": "surveillance_restore_drill",
+  "dump_size_bytes": 1432866,
+  "dump_sha256": "c8fb5bf6b82f9ecd66e1e36b121603f684afdde3e05277ff99109d70f8195291",
+  "format": "pg_dump custom format (-Fc)",
+  "source_table_count": 20,
+  "restored_table_count": 20,
+  "source_total_rows": 35495,
+  "restored_total_rows": 35495,
+  "rls_enabled_tables": [
+    "employee_embeddings",
+    "nvrs",
+    "employee_presence",
+    "employees",
+    "events",
+    "incident_actions",
+    "cameras",
+    "camera_health",
+    "zones"
+  ],
+  "row_count_verification": "IDENTICAL",
+  "mismatches": [],
+  "verdict": "PASSED"
+}

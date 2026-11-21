@@ -18,7 +18,8 @@ services:
       - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
       - ../backend/internal/infrastructure/postgres/migrations/00001_initial_schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00002_employees_and_nvrs.sql:/docker-entrypoint-initdb.d/03-employees-nvrs.sql:ro
-      - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/04-seed.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00003_operators_and_sessions.sql:/docker-entrypoint-initdb.d/04-operators.sql:ro
+      - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPER_USER:-postgres}"]

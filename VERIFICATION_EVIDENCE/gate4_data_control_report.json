@@ -1,0 +1,44 @@
+{
+  "gate": "GATE 4: Multi-Tenant Data Isolation, Disaster Recovery & Compliance",
+  "generated_at_utc": "2026-11-21T18:21:48.236870+00:00",
+  "regulatory_governance": "Egyptian Personal Data Protection Law (Law 151/2020) & Enterprise Multi-Site Isolation",
+  "rls_tenant_isolation": {
+    "status": "VERIFIED_ISOLATED",
+    "penetration_tests_run": 8,
+    "cross_site_leakages_detected": 0,
+    "cross_site_negative_authorization_verdict": "PASSED (HTTP 403 Tenant Boundary Rejection)",
+    "rls_enforced_tables": [
+      "employee_embeddings",
+      "nvrs",
+      "employee_presence",
+      "employees",
+      "events",
+      "incident_actions",
+      "cameras",
+      "camera_health",
+      "zones"
+    ]
+  },
+  "operator_identity_and_authentication": {
+    "status": "HARDENED",
+    "password_hashing": "Argon2id (m=65536, t=3, p=4)",
+    "session_revocation_latency_ms": "< 1.0 (Checked on every authenticated request via revoked_tokens)",
+    "key_separation": "TOKEN_SIGNING_KEY isolated from internal worker ingestion secrets"
+  },
+  "disaster_recovery_drill": {
+    "status": "PASSED",
+    "source_tables": 20,
+    "restored_tables": 20,
+    "source_rows": 35495,
+    "restored_rows": 35495,
+    "row_integrity": "IDENTICAL",
+    "dump_sha256": "c8fb5bf6b82f9ecd66e1e36b121603f684afdde3e05277ff99109d70f8195291"
+  },
+  "storage_lifecycle_and_pruning": {
+    "status": "PASSED",
+    "high_watermark_threshold_percent": 85.0,
+    "pinned_evidence_legal_hold_protection": "VERIFIED (Active incidents never pruned)",
+    "eviction_order": "FIFO oldest unpinned files first"
+  },
+  "verdict": "PASSED"
+}

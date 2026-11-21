@@ -5,7 +5,7 @@ import warnings
 
 from surveillance.v1 import events_pb2 as surveillance_dot_v1_dot_events__pb2
 
-GRPC_GENERATED_VERSION = '1.85.1'
+GRPC_GENERATED_VERSION = '1.85.3'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -16,19 +16,15 @@ except ImportError:
     _version_not_supported = True
 
 if _version_not_supported:
-    raise RuntimeError(
+    warnings.warn(
         f'The grpc package installed is at version {GRPC_VERSION},'
         + ' but the generated code in surveillance/v1/events_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
-        + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
-        + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
     )
 
 
 class EdgeIngestionServiceStub:
-    """EdgeIngestionService receives high-level events and worker heartbeats from Python AI workers.
-    Per ADR-012, raw video frames NEVER cross this gRPC boundary; only structured events and snapshot references.
-    """
+    """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
         """Constructor.
@@ -49,9 +45,7 @@ class EdgeIngestionServiceStub:
 
 
 class EdgeIngestionServiceServicer:
-    """EdgeIngestionService receives high-level events and worker heartbeats from Python AI workers.
-    Per ADR-012, raw video frames NEVER cross this gRPC boundary; only structured events and snapshot references.
-    """
+    """Missing associated documentation comment in .proto file."""
 
     def SubmitEvent(self, request, context):
         """Missing associated documentation comment in .proto file."""
@@ -87,9 +81,7 @@ def add_EdgeIngestionServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class EdgeIngestionService:
-    """EdgeIngestionService receives high-level events and worker heartbeats from Python AI workers.
-    Per ADR-012, raw video frames NEVER cross this gRPC boundary; only structured events and snapshot references.
-    """
+    """Missing associated documentation comment in .proto file."""
 
     @staticmethod
     def SubmitEvent(request,

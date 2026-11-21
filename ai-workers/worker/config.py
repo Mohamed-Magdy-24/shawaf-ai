@@ -1,31 +1,85 @@
-"""
-Shawaf AI — Worker Configuration Module
-Loads environment variables with fallback defaults for local development and Docker orchestration.
-"""
-
 import os
-from dataclasses import dataclass, field
-from typing import List
+import re
+from pathlib import Path
+try:
+    from pydantic import BaseModel, Field
+    class WorkerConfig(BaseModel):
+        site_id: str = Field(default_factory=lambda: os.getenv("SITE_ID", "BNF"))
+        worker_id: str = Field(default_factory=lambda: os.getenv("WORKER_ID", "worker-bnf-01"))
+        edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051"))
+        shared_secret_token: str = Field(default_factory=lambda: os.getenv("SHARED_SECRET_TOKEN", "dev_shared_secret_token_change_in_prod"))
+        snapshot_base_dir: str = Field(
+            default_factory=lambda: os.getenv(
+                "SNAPSHOT_BASE_DIR",
+                str(Path(__file__).resolve().parents[2] / "data" / "snapshots")
+            )
+        )
+        sample_rate_fps: float = Field(default_factory=lambda: float(os.getenv("SAMPLE_RATE_FPS", "2.0")))
+        ppe_sample_rate_fps: float = Field(default_factory=lambda: float(os.getenv("PPE_SAMPLE_RATE_FPS", "0.5")))
+        heartbeat_interval_sec: float = Field(default_factory=lambda: float(os.getenv("HEARTBEAT_INTERVAL_SEC", "5.0")))
+        coverage_lost_timeout_sec: float = Field(default_factory=lambda: float(os.getenv("COVERAGE_LOST_TIMEOUT_SEC", "15.0")))
+        ffmpeg_bin: str = Field(default_factory=lambda: os.getenv("FFMPEG_BIN", "ffmpeg"))
+        cooldown_sec: float = Field(default_factory=lambda: float(os.getenv("EVENT_COOLDOWN_SEC", "5.0")))
+        confidence_threshold: float = Field(default_factory=lambda: float(os.getenv("CONFIDENCE_THRESHOLD", "0.50")))
+        model_path: str = Field(default_factory=lambda: os.getenv("MODEL_PATH", ""))
+        ppe_model_path: str = Field(default_factory=lambda: os.getenv("PPE_MODEL_PATH", ""))
+        shadow_mode: bool = Field(default_factory=lambda: os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes"))
+except ImportError:
+    class WorkerConfig:
+        def __init__(
+            self,
+            site_id: str = None,
+            worker_id: str = None,
+            edged_grpc_target: str = None,
+            shared_secret_token: str = None,
+            snapshot_base_dir: str = None,
+            sample_rate_fps: float = None,
+            ppe_sample_rate_fps: float = None,
+            heartbeat_interval_sec: float = None,
+            coverage_lost_timeout_sec: float = None,
+            ffmpeg_bin: str = None,
+            cooldown_sec: float = None,
+            confidence_threshold: float = None,
+            model_path: str = None,
+            ppe_model_path: str = None,
+            shadow_mode: bool = None,
+            **kwargs
+        ):
+            self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "BNF")
+            self.worker_id = worker_id if worker_id is not None else os.getenv("WORKER_ID", "worker-bnf-01")
+            self.edged_grpc_target = edged_grpc_target if edged_grpc_target is not None else os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051")
+            self.shared_secret_token = shared_secret_token if shared_secret_token is not None else os.getenv("SHARED_SECRET_TOKEN", "dev_shared_secret_token_change_in_prod")
+            self.snapshot_base_dir = snapshot_base_dir if snapshot_base_dir is not None else os.getenv("SNAPSHOT_BASE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "snapshots"))
+            self.sample_rate_fps = float(sample_rate_fps) if sample_rate_fps is not None else float(os.getenv("SAMPLE_RATE_FPS", "2.0"))
+            self.ppe_sample_rate_fps = float(ppe_sample_rate_fps) if ppe_sample_rate_fps is not None else float(os.getenv("PPE_SAMPLE_RATE_FPS", "0.5"))
+            self.heartbeat_interval_sec = float(heartbeat_interval_sec) if heartbeat_interval_sec is not None else float(os.getenv("HEARTBEAT_INTERVAL_SEC", "5.0"))
+            self.coverage_lost_timeout_sec = float(coverage_lost_timeout_sec) if coverage_lost_timeout_sec is not None else float(os.getenv("COVERAGE_LOST_TIMEOUT_SEC", "15.0"))
+            self.ffmpeg_bin = ffmpeg_bin if ffmpeg_bin is not None else os.getenv("FFMPEG_BIN", "ffmpeg")
+            self.cooldown_sec = float(cooldown_sec) if cooldown_sec is not None else float(os.getenv("EVENT_COOLDOWN_SEC", "5.0"))
+            self.confidence_threshold = float(confidence_threshold) if confidence_threshold is not None else float(os.getenv("CONFIDENCE_THRESHOLD", "0.50"))
+            self.model_path = model_path if model_path is not None else os.getenv("MODEL_PATH", "")
+            self.ppe_model_path = ppe_model_path if ppe_model_path is not None else os.getenv("PPE_MODEL_PATH", "")
+            if shadow_mode is not None:
+                self.shadow_mode = shadow_mode
+            else:
+                self.shadow_mode = os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes")
 
+def scrub_credentials(text: str) -> str:
+    """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""
+    if not text:
+        return text
+    def _repl(match):
+        prefix = match.group(1)
+        cred = match.group(2)
+        if ":" in cred:
+            return f"{prefix}***:***@"
+        return f"{prefix}***@"
 
-@dataclass
-class WorkerConfig:
-    site_id: str = os.getenv("SITE_ID", "11111111-1111-1111-1111-111111111111")
-    worker_id: str = os.getenv("WORKER_ID", "worker-bnf-ai-01")
-    edge_grpc_url: str = os.getenv("EDGED_GRPC_ADDR", os.getenv("EDGE_GRPC_URL", "localhost:50051"))
-    edge_http_url: str = os.getenv("EDGED_HTTP_ADDR", os.getenv("EDGE_HTTP_URL", "http://localhost:8080"))
-    shared_token: str = os.getenv("EDGED_WORKER_SHARED_TOKEN", "local_dev_worker_grpc_shared_secret_token_03")
-    camera_id: str = os.getenv("CAMERA_ID", "bnf_cam_01")
-    rtsp_base: str = os.getenv("MEDIAMTX_RTSP_BASE", "rtsp://mediamtx:8554")
-    model_path: str = os.getenv("ONNX_MODEL_PATH", os.getenv("MODEL_PATH", "data/models/cleanroom_yolox_nano_fp32.onnx"))
-    confidence_threshold: float = float(os.getenv("CONFIDENCE_THRESHOLD", "0.45"))
-    iou_threshold: float = float(os.getenv("IOU_THRESHOLD", "0.50"))
-    heartbeat_interval_sec: float = float(os.getenv("HEARTBEAT_INTERVAL_SEC", "3.0"))
-    decode_queue_maxlen: int = int(os.getenv("DECODE_QUEUE_MAXLEN", "2"))
-    camera_sources: List[str] = field(default_factory=lambda: [
-        os.getenv("CAMERA_SOURCE", f"{os.getenv('MEDIAMTX_RTSP_BASE', 'rtsp://mediamtx:8554')}/{os.getenv('CAMERA_ID', 'bnf_cam_01')}")
-    ])
+    return re.sub(r'(rtsps?://)([^/@]+)@', _repl, str(text))
 
-
-def load_config() -> WorkerConfig:
-    return WorkerConfig()
+def validate_rtsp_url(url: str) -> bool:
+    """Enforces strict allowlist validation on RTSP URLs per Anti-Failure Law 9 and ADR-012."""
+    if not url:
+        return False
+    pattern = re.compile(r'^rtsps?://[a-zA-Z0-9_\-\.:@]+(/[a-zA-Z0-9_\-\./~]*)?(\?[a-zA-Z0-9_\-\.&=]*)?$')
+    return bool(pattern.match(url))
