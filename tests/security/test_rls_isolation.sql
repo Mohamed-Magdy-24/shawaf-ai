@@ -124,3 +124,107 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
 -- 7. Permissions for outbox_dispatcher (least-privilege: outbox queue only)
 GRANT SELECT, UPDATE ON outbox TO outbox_dispatcher;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO outbox_dispatcher;
+
+-- 8. Stored Procedures for Outbox Dispatching
+CREATE OR REPLACE FUNCTION claim_pending_outbox(p_limit int, p_lock_duration interval)
+RETURNS TABLE (
+    id bigint,
+    event_id varchar(64),
+    site_id varchar(32),
+    payload bytea,
+    is_fire_priority boolean,
+    status varchar(32),
+    retry_count int,
+    created_at_utc timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_locked_until timestamptz := clock_timestamp() + p_lock_duration;
+BEGIN
+    RETURN QUERY
+    WITH claimed AS (
+        SELECT o.id
+        FROM outbox o
+        WHERE o.status = 'PENDING'
+        ORDER BY o.is_fire_priority DESC, o.id ASC
+        LIMIT p_limit
+        FOR UPDATE SKIP LOCKED
+    ),
+    updated AS (
+        UPDATE outbox o
+        SET status = 'PROCESSING', locked_until = v_locked_until
+        FROM claimed c
+        WHERE o.id = c.id
+        RETURNING o.id, o.event_id, o.site_id, o.payload, o.is_fire_priority, o.status, o.retry_count, o.created_at_utc
+    )
+    SELECT * FROM updated;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mark_outbox_published(p_id bigint)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    UPDATE outbox
+    SET status = 'PUBLISHED', locked_until = NULL
+    WHERE id = p_id;
+    RETURN FOUND;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION reap_expired_outbox_leases()
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_count bigint;
+BEGIN
+    UPDATE outbox
+    SET status = 'PENDING', locked_until = NULL, retry_count = retry_count + 1
+    WHERE status = 'PROCESSING' AND locked_until < clock_timestamp();
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN v_count;
+END;
+$$;
+
+-- Revoke execute from PUBLIC and app_runtime
+REVOKE EXECUTE ON FUNCTION claim_pending_outbox(int, interval) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION mark_outbox_published(bigint) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION reap_expired_outbox_leases() FROM PUBLIC;
+
+REVOKE EXECUTE ON FUNCTION claim_pending_outbox(int, interval) FROM app_runtime;
+REVOKE EXECUTE ON FUNCTION mark_outbox_published(bigint) FROM app_runtime;
+REVOKE EXECUTE ON FUNCTION reap_expired_outbox_leases() FROM app_runtime;
+
+-- Grant execute to outbox_dispatcher
+GRANT EXECUTE ON FUNCTION claim_pending_outbox(int, interval) TO outbox_dispatcher;
+GRANT EXECUTE ON FUNCTION mark_outbox_published(bigint) TO outbox_dispatcher;
+GRANT EXECUTE ON FUNCTION reap_expired_outbox_leases() TO outbox_dispatcher;
+
+-- 9. Seed Data for Local & CI Penetration Verification
+INSERT INTO sites (id, name, location) VALUES
+    ('site_bnf', 'Beni Suef Facility (BNF)', 'Beni Suef'),
+    ('site_rnf', 'Sadat City Facility (RNF)', 'Sadat City')
+ON CONFLICT (id) DO NOTHING;
+
+SELECT set_config('app.site_id', 'site_bnf', false);
+INSERT INTO cameras (id, site_id, name, rtsp_main_url, status)
+VALUES
+    ('bnf_cam_01', 'site_bnf', 'BNF Perimeter 01', 'rtsp://mock/bnf/01', 'ONLINE')
+ON CONFLICT (id) DO NOTHING;
+
+SELECT set_config('app.site_id', 'site_rnf', false);
+INSERT INTO cameras (id, site_id, name, rtsp_main_url, status)
+VALUES
+    ('rnf_cam_01', 'site_rnf', 'RNF Perimeter 01', 'rtsp://mock/rnf/01', 'ONLINE')
+ON CONFLICT (id) DO NOTHING;
+
+RESET app.site_id;
