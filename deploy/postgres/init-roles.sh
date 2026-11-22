@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+POSTGRES_MIGRATOR_USER="${POSTGRES_MIGRATOR_USER:-app_migrator}"
+POSTGRES_MIGRATOR_PASSWORD="${POSTGRES_MIGRATOR_PASSWORD:-migrator_secret_dev_pass}"
+POSTGRES_RUNTIME_USER="${POSTGRES_RUNTIME_USER:-app_runtime}"
+POSTGRES_RUNTIME_PASSWORD="${POSTGRES_RUNTIME_PASSWORD:-runtime_secret_dev_pass}"
+
 # Read passwords from Docker secret files if provided (ORDER 3 production overlay)
 if [ -n "${POSTGRES_MIGRATOR_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_MIGRATOR_PASSWORD_FILE}" ]; then
   POSTGRES_MIGRATOR_PASSWORD="$(cat "${POSTGRES_MIGRATOR_PASSWORD_FILE}")"
