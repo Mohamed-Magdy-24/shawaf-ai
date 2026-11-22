@@ -102,6 +102,17 @@ func TestDashboardMetrics_Endpoint_Structure(t *testing.T) {
 	if resp.CameraUptimePercentage < 0.0 || resp.CameraUptimePercentage > 100.0 {
 		t.Fatalf("invalid camera uptime percentage: %f", resp.CameraUptimePercentage)
 	}
+
+	for _, cam := range resp.ByCamera {
+		if cam.UptimePercentage < 0.0 || cam.UptimePercentage > 100.0 {
+			t.Fatalf("invalid camera uptime percentage for %s: %f", cam.CameraID, cam.UptimePercentage)
+		}
+	}
+	for _, site := range resp.BySite {
+		if site.UptimePercentage < 0.0 || site.UptimePercentage > 100.0 {
+			t.Fatalf("invalid site uptime percentage for %s: %f", site.SiteID, site.UptimePercentage)
+		}
+	}
 }
 
 func TestReportsExport_CSV_And_ExcelXLSX(t *testing.T) {
@@ -177,6 +188,7 @@ func TestReportsExport_CSV_And_ExcelXLSX(t *testing.T) {
 func TestPersonProfile_Endpoint(t *testing.T) {
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
+	// 1. Test Known Employee ID
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/persons/EMP-1042", nil)
 	rec := httptest.NewRecorder()
 
@@ -193,6 +205,28 @@ func TestPersonProfile_Endpoint(t *testing.T) {
 
 	if resp.PersonID != "EMP-1042" {
 		t.Fatalf("expected PersonID 'EMP-1042', got '%s'", resp.PersonID)
+	}
+
+	// 2. Test Unidentified Personnel Profile
+	reqUnidentified := httptest.NewRequest(http.MethodGet, "/api/v1/persons/unidentified", nil)
+	recUnidentified := httptest.NewRecorder()
+
+	server.handlePersonProfile(recUnidentified, reqUnidentified)
+
+	if recUnidentified.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for unidentified person profile, got %d", recUnidentified.Code)
+	}
+
+	var respUnidentified PersonProfileResponse
+	if err := json.Unmarshal(recUnidentified.Body.Bytes(), &respUnidentified); err != nil {
+		t.Fatalf("failed to decode unidentified person profile json: %v", err)
+	}
+
+	if respUnidentified.PersonID != "unidentified" {
+		t.Fatalf("expected PersonID 'unidentified', got '%s'", respUnidentified.PersonID)
+	}
+	if respUnidentified.FullName != "Unidentified Personnel" {
+		t.Fatalf("expected FullName 'Unidentified Personnel', got '%s'", respUnidentified.FullName)
 	}
 }
 

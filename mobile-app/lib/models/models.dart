@@ -190,6 +190,19 @@ class SurveillanceEvent extends Equatable {
 
   String? get employeeName => metadata['employee_name'] as String?;
   String? get employeeId => metadata['employee_id'] as String?;
+  String? get siteName => metadata['site_name'] as String?;
+  String? get cameraName => metadata['camera_name'] as String?;
+  String? get snapshotUrl =>
+      (metadata['snapshot_url'] as String?) ??
+      (metadata['snapshot_rel_path'] as String?);
+  String? get acknowledgedBy => metadata['acknowledged_by'] as String?;
+  String? get acknowledgedAt => metadata['acknowledged_at'] as String?;
+  String? get resolvedBy => metadata['resolved_by'] as String?;
+  String? get resolvedAt => metadata['resolved_at'] as String?;
+  String? get notes =>
+      (metadata['notes'] as String?) ??
+      (metadata['operator_notes'] as String?) ??
+      (metadata['dismissal_reason'] as String?);
 
   const SurveillanceEvent({
     required this.id,

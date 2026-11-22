@@ -27,7 +27,52 @@ class PersonProfilePage extends StatelessWidget {
     this.mostCommonViolation = 'PPE_HELMET_MISSING',
     this.sitesSeen = const ['BNF Facility', 'RNF Assembly'],
     this.camerasSeen = const ['North Gate Camera', 'Loading Dock B', 'Perimeter Fence South'],
-    this.incidents = const [
+    this.incidents = const [],
+  });
+
+  bool get isUnidentified => personId == 'unidentified' || personId.isEmpty;
+  bool get isRepeatOffender => violationsPast7Days > 3;
+
+  List<Map<String, dynamic>> get effectiveIncidents {
+    if (incidents.isNotEmpty) return incidents;
+    if (isUnidentified) {
+      return const [
+        {
+          'id': 'evt-unid-01',
+          'type': 'RESTRICTED_ZONE_INTRUSION',
+          'severity': 'SEV1',
+          'occurred_at': '2026-11-22T06:15:22Z',
+          'camera': 'Wind Turbine Sector B Access Road',
+          'site': 'Ras Ghareb Wind Farm (RNF)',
+          'status': 'ACKNOWLEDGED',
+          'notes': 'Unidentified contractor detected near turbine base; security dispatched.',
+          'updated_by': 'operator_rnf',
+        },
+        {
+          'id': 'evt-unid-02',
+          'type': 'PPE_VEST_MISSING',
+          'severity': 'SEV2',
+          'occurred_at': '2026-11-21T23:10:04Z',
+          'camera': 'Turbine 14 Nacelle Service Platform',
+          'site': 'Ras Ghareb Wind Farm (RNF)',
+          'status': 'RESOLVED',
+          'notes': 'Biometric facial match unresolved; manual verification confirmed contractor.',
+          'updated_by': 'night_guard_sayed',
+        },
+        {
+          'id': 'evt-unid-03',
+          'type': 'LOITERING_AFTER_HOURS',
+          'severity': 'SEV1',
+          'occurred_at': '2026-11-21T19:00:09Z',
+          'camera': 'Substation Bay',
+          'site': 'Benban Solar Park (BNF)',
+          'status': 'RESOLVED',
+          'notes': 'Unregistered worker escorted off-site by field marshal.',
+          'updated_by': 'safety_marshal_omar',
+        },
+      ];
+    }
+    return const [
       {
         'id': 'evt-001',
         'type': 'PPE_HELMET_MISSING',
@@ -72,10 +117,8 @@ class PersonProfilePage extends StatelessWidget {
         'notes': 'Operator logged mandatory safety briefing required.',
         'updated_by': 'op_bnf_01',
       },
-    ],
-  });
-
-  bool get isRepeatOffender => violationsPast7Days > 3;
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,14 +164,14 @@ class PersonProfilePage extends StatelessWidget {
               color: AppColors.elevated,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isRepeatOffender ? AppColors.sev1Red : AppColors.cobalt,
+                color: isRepeatOffender ? AppColors.sev1Red : (isUnidentified ? AppColors.amber : AppColors.cobalt),
                 width: 2,
               ),
             ),
             child: Icon(
-              Icons.person,
-              size: 44,
-              color: isRepeatOffender ? AppColors.sev1Red : AppColors.cobalt,
+              isUnidentified ? Icons.no_accounts : Icons.person,
+              size: 40,
+              color: isRepeatOffender ? AppColors.sev1Red : (isUnidentified ? AppColors.amber : AppColors.cobalt),
             ),
           ),
           AppSpacing.hGap16,
@@ -138,7 +181,7 @@ class PersonProfilePage extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(fullName, style: AppTypography.titleLarge),
+                    Text(isUnidentified ? 'Unidentified Personnel' : fullName, style: AppTypography.titleLarge),
                     AppSpacing.hGap12,
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -149,14 +192,19 @@ class PersonProfilePage extends StatelessWidget {
                       ),
                       child: Text(
                         personId,
-                        style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink),
+                        style: AppTypography.tabularMonoSmall.copyWith(
+                          color: isUnidentified ? AppColors.amber : AppColors.ink,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 AppSpacing.vGap4,
                 Text(
-                  'Department: $department · Employment Status: Active Enterprise Badge',
+                  isUnidentified
+                      ? 'Identity: Pending Biometric Recognition · Department: Unassigned Facility Personnel'
+                      : 'Department: $department · Employment Status: Active Enterprise Badge',
                   style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
                 ),
               ],
@@ -309,6 +357,7 @@ class PersonProfilePage extends StatelessWidget {
   }
 
   Widget _buildIncidentTimelineSection() {
+    final list = effectiveIncidents;
     return AppCard(
       padding: AppSpacing.p20,
       child: Column(
@@ -318,7 +367,7 @@ class PersonProfilePage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Verified Incident Timeline & Audit Trail', style: AppTypography.titleMedium),
-              Text('${incidents.length} recorded events', style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
+              Text('${list.length} recorded events', style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
             ],
           ),
           AppSpacing.vGap16,
@@ -327,13 +376,13 @@ class PersonProfilePage extends StatelessWidget {
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: incidents.length,
+            itemCount: list.length,
             separatorBuilder: (_, __) => const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Divider(color: AppColors.borderline),
             ),
             itemBuilder: (context, index) {
-              final inc = incidents[index];
+              final inc = list[index];
               final rawTime = inc['occurred_at'] as String;
               final parsed = DateTime.tryParse(rawTime) ?? DateTime.now();
               final timeFormatted = DateFormat('yyyy-MM-dd HH:mm:ss UTC').format(parsed.toUtc());

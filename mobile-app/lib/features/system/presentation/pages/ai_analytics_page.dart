@@ -39,14 +39,14 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             {'type': 'EQUIPMENT_CLEARANCE_VIOLATION', 'count': 6, 'percentage': 5.0},
           ],
           'by_camera': [
-            {'camera_id': 'bnf_cam_01', 'camera_name': 'BNF Loading Dock B', 'count': 38},
-            {'camera_id': 'bnf_cam_02', 'camera_name': 'BNF Perimeter North Fence', 'count': 26},
-            {'camera_id': 'rnf_cam_01', 'camera_name': 'RNF Assembly Line A', 'count': 22},
-            {'camera_id': 'rnf_cam_02', 'camera_name': 'RNF Hazardous Chemical Store', 'count': 14},
+            {'camera_id': 'bnf_cam_01', 'camera_name': 'BNF Loading Dock B', 'count': 38, 'uptime_percentage': 99.4},
+            {'camera_id': 'bnf_cam_02', 'camera_name': 'BNF Perimeter North Fence', 'count': 26, 'uptime_percentage': 98.7},
+            {'camera_id': 'rnf_cam_01', 'camera_name': 'RNF Assembly Line A', 'count': 22, 'uptime_percentage': 100.0},
+            {'camera_id': 'rnf_cam_02', 'camera_name': 'RNF Hazardous Chemical Store', 'count': 14, 'uptime_percentage': 97.2},
           ],
           'by_site': [
-            {'site_id': '11111111-1111-1111-1111-111111111111', 'site_name': 'BNF Facility', 'count': 74},
-            {'site_id': '22222222-2222-2222-2222-222222222222', 'site_name': 'RNF Facility', 'count': 46},
+            {'site_id': '11111111-1111-1111-1111-111111111111', 'site_name': 'BNF Facility', 'count': 74, 'uptime_percentage': 99.1},
+            {'site_id': '22222222-2222-2222-2222-222222222222', 'site_name': 'RNF Facility', 'count': 46, 'uptime_percentage': 98.6},
           ],
           'over_time_today': [
             {'label': '00:00', 'count': 0},
@@ -70,6 +70,22 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             {'label': 'Fri', 'count': 10},
             {'label': 'Sat', 'count': 5},
             {'label': 'Sun', 'count': 3},
+          ],
+          'over_time_30d': [
+            {'label': 'W1', 'count': 42},
+            {'label': 'W2', 'count': 56},
+            {'label': 'W3', 'count': 48},
+            {'label': 'W4', 'count': 38},
+          ],
+          'over_time_custom': [
+            {'label': '11/08', 'count': 4},
+            {'label': '11/10', 'count': 7},
+            {'label': '11/12', 'count': 5},
+            {'label': '11/14', 'count': 9},
+            {'label': '11/16', 'count': 8},
+            {'label': '11/18', 'count': 6},
+            {'label': '11/20', 'count': 11},
+            {'label': '11/22', 'count': 4},
           ],
           'repeat_offenders': [
             {
@@ -377,7 +393,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                     ),
                     AppSpacing.hGap8,
                     Row(
-                      children: ['TODAY', '7D', '30D'].map((r) {
+                      children: ['TODAY', '7D', '30D', 'CUSTOM'].map((r) {
                         final isSel = _selectedRange == r;
                         return Padding(
                           padding: const EdgeInsets.only(left: 4),
@@ -404,33 +420,41 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                 AppSpacing.vGap24,
                 SizedBox(
                   height: 180,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: _getTimeBuckets().map((b) {
-                      final label = b['label'] as String;
-                      final cnt = b['count'] as int;
-                      const maxCnt = 12;
-                      final barHeight = (cnt / maxCnt * 140).clamp(6.0, 140.0);
-
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text('$cnt', style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.muted)),
-                          AppSpacing.vGap4,
-                          Container(
-                            width: 24,
-                            height: barHeight,
-                            decoration: BoxDecoration(
-                              color: cnt > 7 ? AppColors.crimson : AppColors.cobalt,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                            ),
-                          ),
-                          AppSpacing.vGap4,
-                          Text(label, style: AppTypography.tabularMonoSmall.copyWith(fontSize: 9, color: AppColors.dim)),
-                        ],
+                  child: Builder(
+                    builder: (context) {
+                      final buckets = _getTimeBuckets();
+                      final maxCnt = buckets.fold<int>(
+                        1,
+                        (prev, e) => (e['count'] as int) > prev ? (e['count'] as int) : prev,
                       );
-                    }).toList(),
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: buckets.map((b) {
+                          final label = b['label'] as String;
+                          final cnt = b['count'] as int;
+                          final barHeight = (cnt / maxCnt * 130).clamp(6.0, 130.0);
+
+                          return Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text('$cnt', style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.muted)),
+                              AppSpacing.vGap4,
+                              Container(
+                                width: 22,
+                                height: barHeight,
+                                decoration: BoxDecoration(
+                                  color: cnt > (maxCnt * 0.7) ? AppColors.crimson : AppColors.cobalt,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                ),
+                              ),
+                              AppSpacing.vGap4,
+                              Text(label, style: AppTypography.tabularMonoSmall.copyWith(fontSize: 9, color: AppColors.dim)),
+                            ],
+                          );
+                        }).toList(),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -444,6 +468,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
   List<Map<String, dynamic>> _getTimeBuckets() {
     if (_selectedRange == 'TODAY') {
       return (data['over_time_today'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    } else if (_selectedRange == '30D') {
+      return (data['over_time_30d'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    } else if (_selectedRange == 'CUSTOM') {
+      return (data['over_time_custom'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
     }
     return (data['over_time_7d'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
   }
@@ -591,22 +619,83 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Top Incident Cameras', style: AppTypography.titleMedium),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Top Incident Cameras', style: AppTypography.titleMedium),
+                    Text('UPTIME %', style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.dim)),
+                  ],
+                ),
                 AppSpacing.vGap16,
                 ...cams.map((c) {
+                  final uptime = (c['uptime_percentage'] as num?)?.toDouble() ?? 99.4;
+                  final count = c['count'] as int? ?? 0;
+                  final camName = c['camera_name'] as String? ?? 'Camera';
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.videocam, size: 16, color: AppColors.cobalt),
+                              AppSpacing.hGap8,
+                              Expanded(
+                                child: Text(
+                                  camName,
+                                  style: AppTypography.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        AppSpacing.hGap8,
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.videocam, size: 16, color: AppColors.cobalt),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.elevated,
+                                borderRadius: AppSpacing.roundedXs,
+                                border: Border.all(color: AppColors.borderline),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: uptime >= 95.0 ? AppColors.emerald : AppColors.crimson,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  AppSpacing.hGap4,
+                                  Text(
+                                    '${uptime.toStringAsFixed(1)}%',
+                                    style: AppTypography.tabularMonoSmall.copyWith(
+                                      fontSize: 10,
+                                      color: uptime >= 95.0 ? AppColors.emerald : AppColors.crimson,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             AppSpacing.hGap8,
-                            Text(c['camera_name'] as String, style: AppTypography.bodySmall),
+                            SizedBox(
+                              width: 80,
+                              child: Text(
+                                '$count alerts',
+                                style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted),
+                                textAlign: TextAlign.right,
+                              ),
+                            ),
                           ],
                         ),
-                        Text('${c['count']} violations', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted)),
                       ],
                     ),
                   );
@@ -622,22 +711,83 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Facility Incident Balance', style: AppTypography.titleMedium),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Facility Incident Balance', style: AppTypography.titleMedium),
+                    Text('UPTIME %', style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.dim)),
+                  ],
+                ),
                 AppSpacing.vGap16,
                 ...sites.map((s) {
+                  final uptime = (s['uptime_percentage'] as num?)?.toDouble() ?? 98.8;
+                  final count = s['count'] as int? ?? 0;
+                  final siteName = s['site_name'] as String? ?? 'Facility';
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.business, size: 16, color: AppColors.emerald),
+                              AppSpacing.hGap8,
+                              Expanded(
+                                child: Text(
+                                  siteName,
+                                  style: AppTypography.bodySmall,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        AppSpacing.hGap8,
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.business, size: 16, color: AppColors.emerald),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.elevated,
+                                borderRadius: AppSpacing.roundedXs,
+                                border: Border.all(color: AppColors.borderline),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: uptime >= 95.0 ? AppColors.emerald : AppColors.crimson,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  AppSpacing.hGap4,
+                                  Text(
+                                    '${uptime.toStringAsFixed(1)}%',
+                                    style: AppTypography.tabularMonoSmall.copyWith(
+                                      fontSize: 10,
+                                      color: uptime >= 95.0 ? AppColors.emerald : AppColors.crimson,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             AppSpacing.hGap8,
-                            Text(s['site_name'] as String, style: AppTypography.bodySmall),
+                            SizedBox(
+                              width: 80,
+                              child: Text(
+                                '$count alerts',
+                                style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted),
+                                textAlign: TextAlign.right,
+                              ),
+                            ),
                           ],
                         ),
-                        Text('${s['count']} violations', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted)),
                       ],
                     ),
                   );

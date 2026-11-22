@@ -341,11 +341,16 @@ class _InboxPageState extends State<InboxPage> {
                         flex: 2,
                         child: InkWell(
                           onTap: () {
+                            final isIdentified = a.employeeId != null &&
+                                a.employeeId!.isNotEmpty &&
+                                a.employeeId != 'unidentified';
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => PersonProfilePage(
-                                  personId: a.employeeId ?? 'EMP-1042',
-                                  fullName: a.employeeName ?? 'Ahmed Hassan',
+                                  personId: isIdentified ? a.employeeId! : 'unidentified',
+                                  fullName: isIdentified
+                                      ? (a.employeeName ?? 'Identified Personnel')
+                                      : 'Unidentified Worker',
                                 ),
                               ),
                             );

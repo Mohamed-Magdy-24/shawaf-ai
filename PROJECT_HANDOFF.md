@@ -1139,17 +1139,19 @@ Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 - **Live Database-Computed Aggregations (`backend/internal/presentation/httpapi/analytics_export_handlers.go`):**
   - Implemented `/api/v1/analytics/dashboard` querying live PostgreSQL data:
     - Violations by type with normalized percentage rounding algorithm (`normalizePercentages`) guaranteeing strict 100.0% sum.
-    - Violations aggregated per camera and per site.
-    - Violations over time across 24 hourly buckets (today), 7 daily buckets (7d), and 30 daily buckets (30d).
+    - Violations aggregated per camera and per site, including live camera uptime percentages per camera and per site.
+    - Violations over time across selectable range (TODAY, 7D, 30D, and CUSTOM).
     - Top repeat offenders aggregated by `COALESCE(person_id, 'unidentified')` with automated flagging for >3 violations in 7 days.
     - Real camera uptime percentage computed from `camera_health` and `cameras` records.
-- **Automated Percentage Math Test Suite (`backend/internal/presentation/httpapi/dashboard_metrics_test.go`):**
+- **Automated Percentage Math Test Suite (`backend/internal/presentation/httpapi/dashboard_metrics_test.go` & `tests/test_analytics_percentages.py`):**
   - `TestDashboardMetrics_NormalizePercentages`: Proves normalized float rounding sums strictly to 100.0% across equal splits, prime distributions, and single-type sets.
   - `TestWorkOrder5_SeededDatabaseMath_ExactPercentages`: Seeds known dataset (14 helmet missing, 7 zone intrusions, 5 vest missing, 3 loitering, 1 equipment clearance) and asserts exact calculated percentages (46.7%, 23.3%, 16.7%, 10.0%, 3.3%) summing strictly to 100.0%.
+  - `tests/test_analytics_percentages.py`: 6 automated pytest tests in master CI verifying exact percentages, camera & site uptime percentages, repeat offender boundary thresholds, RFC 4180 CSV export headers, and OpenXML Excel workbook structure.
 
 ### 3. Part C — Violation Records & Person Investigation Profile
 - **Full Metadata Enforcement:** Every violation record contains: Person ID (or `unidentified`), Timestamp (UTC ISO 8601), Camera ID/Name, Site ID/Name, Violation Type, Snapshot relative path/URL, Status (`new` -> `acknowledged` -> `resolved`), Updated By, and Notes.
-- **Person Profile Screen (`person_profile_page.dart` & `/api/v1/persons/{id}`):** Dedicated investigation view displaying worker identity, photo avatar, lifetime violation counts, 7-day violation count, `[REPEAT OFFENDER - HIGH RISK]` badge, linked cameras/sites, and a chronological incident history list with snapshot thumbnails and audit notes.
+- **Alert Detail View (`alert_detail_page.dart`):** Displays comprehensive violation record with site/camera headers, snapshot frame with detection bounding box and confidence HUD, 3-stage status workflow audit timeline (NEW -> ACKNOWLEDGED -> RESOLVED) tracking operators and timestamps, and audit note fields.
+- **Person Profile Screen (`person_profile_page.dart` & `/api/v1/persons/{id}`):** Dedicated investigation view displaying worker identity, photo avatar, lifetime violation counts, 7-day violation count, `[REPEAT OFFENDER - HIGH RISK]` badge, linked cameras/sites, and a chronological incident history list with snapshot thumbnails and audit notes. Includes dedicated support for `unidentified` personnel dossiers.
 
 ### 4. Part D — Power BI Style Export (CSV & OpenXML XLSX)
 - **Multi-Format Export Engine (`/api/v1/reports/export`):**

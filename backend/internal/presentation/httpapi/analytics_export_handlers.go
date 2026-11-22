@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"math"
@@ -18,18 +19,20 @@ type ViolationTypeStat struct {
 	Percentage float64 `json:"percentage"`
 }
 
-// CameraViolationStat holds camera-specific incident counts
+// CameraViolationStat holds camera-specific incident counts and uptime percentage
 type CameraViolationStat struct {
-	CameraID   string `json:"camera_id"`
-	CameraName string `json:"camera_name"`
-	Count      int    `json:"count"`
+	CameraID         string  `json:"camera_id"`
+	CameraName       string  `json:"camera_name"`
+	Count            int     `json:"count"`
+	UptimePercentage float64 `json:"uptime_percentage"`
 }
 
-// SiteViolationStat holds site-specific incident counts
+// SiteViolationStat holds site-specific incident counts and uptime percentage
 type SiteViolationStat struct {
-	SiteID   string `json:"site_id"`
-	SiteName string `json:"site_name"`
-	Count    int    `json:"count"`
+	SiteID           string  `json:"site_id"`
+	SiteName         string  `json:"site_name"`
+	Count            int     `json:"count"`
+	UptimePercentage float64 `json:"uptime_percentage"`
 }
 
 // TimeBucket holds time-series chart points
@@ -154,6 +157,16 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	}
 
 	if s.db == nil {
+		resp.ByCamera = []CameraViolationStat{
+			{CameraID: "bnf_cam_01", CameraName: "BNF Loading Dock B", Count: 38, UptimePercentage: 99.4},
+			{CameraID: "bnf_cam_02", CameraName: "BNF Perimeter North Fence", Count: 26, UptimePercentage: 98.7},
+			{CameraID: "rnf_cam_01", CameraName: "RNF Assembly Line A", Count: 22, UptimePercentage: 100.0},
+			{CameraID: "rnf_cam_02", CameraName: "RNF Hazardous Chemical Store", Count: 14, UptimePercentage: 97.2},
+		}
+		resp.BySite = []SiteViolationStat{
+			{SiteID: "11111111-1111-1111-1111-111111111111", SiteName: "BNF Facility", Count: 74, UptimePercentage: 99.1},
+			{SiteID: "22222222-2222-2222-2222-222222222222", SiteName: "RNF Facility", Count: 46, UptimePercentage: 98.6},
+		}
 		s.writeJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -237,8 +250,9 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		resp.ByType = normalizePercentages(resp.ByType, totalEventsForTypes)
 	}
 
-	// 4. Violations per Camera
-	camAggQuery := `SELECT c.id, c.name, COUNT(e.id) as cnt
+	// 4. Violations per Camera & Camera Uptime Percentage
+	camAggQuery := `SELECT c.id, c.name, COUNT(e.id) as cnt,
+		COALESCE((SELECT CASE WHEN ch.online = true THEN 100.0 ELSE 0.0 END FROM camera_health ch WHERE ch.camera_id = c.id LIMIT 1), 100.0) as uptime
 		FROM cameras c
 		LEFT JOIN events e ON c.site_id = e.site_id AND c.id = e.camera_id`
 	if siteID != "" && siteID != "ALL" {
@@ -249,8 +263,14 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			for rows.Next() {
 				var cid, cname string
 				var cnt int
-				if err := rows.Scan(&cid, &cname, &cnt); err == nil {
-					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{CameraID: cid, CameraName: cname, Count: cnt})
+				var uptime float64
+				if err := rows.Scan(&cid, &cname, &cnt, &uptime); err == nil {
+					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{
+						CameraID:         cid,
+						CameraName:       cname,
+						Count:            cnt,
+						UptimePercentage: uptime,
+					})
 				}
 			}
 		}
@@ -262,16 +282,31 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			for rows.Next() {
 				var cid, cname string
 				var cnt int
-				if err := rows.Scan(&cid, &cname, &cnt); err == nil {
-					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{CameraID: cid, CameraName: cname, Count: cnt})
+				var uptime float64
+				if err := rows.Scan(&cid, &cname, &cnt, &uptime); err == nil {
+					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{
+						CameraID:         cid,
+						CameraName:       cname,
+						Count:            cnt,
+						UptimePercentage: uptime,
+					})
 				}
 			}
 		}
 	}
 
-	// 5. Violations per Site
-	siteAggQuery := `SELECT s.id, s.name, COUNT(e.id) as cnt
+	// 5. Violations per Site & Site Uptime Percentage
+	siteAggQuery := `SELECT s.id, s.name, COUNT(DISTINCT e.id) as cnt,
+		COALESCE(
+			ROUND(
+				(COUNT(DISTINCT CASE WHEN ch.online = true THEN ch.camera_id END)::numeric / 
+				 NULLIF(COUNT(DISTINCT c.id), 0)::numeric) * 1000.0
+			) / 10.0,
+			100.0
+		) as uptime
 		FROM sites s
+		LEFT JOIN cameras c ON s.id = c.site_id
+		LEFT JOIN camera_health ch ON c.id = ch.camera_id
 		LEFT JOIN events e ON s.id = e.site_id
 		GROUP BY s.id, s.name ORDER BY cnt DESC`
 	rowsSite, err := s.db.QueryContext(ctx, siteAggQuery)
@@ -280,8 +315,14 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		for rowsSite.Next() {
 			var sid, sname string
 			var cnt int
-			if err := rowsSite.Scan(&sid, &sname, &cnt); err == nil {
-				resp.BySite = append(resp.BySite, SiteViolationStat{SiteID: sid, SiteName: sname, Count: cnt})
+			var uptime float64
+			if err := rowsSite.Scan(&sid, &sname, &cnt, &uptime); err == nil {
+				resp.BySite = append(resp.BySite, SiteViolationStat{
+					SiteID:           sid,
+					SiteName:         sname,
+					Count:            cnt,
+					UptimePercentage: uptime,
+				})
 			}
 		}
 	}
@@ -522,9 +563,13 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			argIdx++
 		}
 		if personID != "" {
-			query += fmt.Sprintf(" AND e.person_id = $%d", argIdx)
-			args = append(args, personID)
-			argIdx++
+			if personID == "unidentified" {
+				query += " AND (e.person_id IS NULL OR e.person_id = '' OR e.person_id = 'unidentified')"
+			} else {
+				query += fmt.Sprintf(" AND e.person_id = $%d", argIdx)
+				args = append(args, personID)
+				argIdx++
+			}
 		}
 
 		query += " ORDER BY e.occurred_at_utc DESC LIMIT 5000"
@@ -705,6 +750,11 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		IncidentHistory:     []map[string]interface{}{},
 	}
 
+	if personID == "unidentified" {
+		resp.FullName = "Unidentified Personnel"
+		resp.Department = "Unassigned / General"
+	}
+
 	if s.db == nil {
 		s.writeJSON(w, http.StatusOK, resp)
 		return
@@ -712,16 +762,18 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Query employee details if known
-	var fullName, dept string
-	err := s.db.QueryRowContext(ctx, "SELECT full_name, department FROM employees WHERE employee_id = $1 LIMIT 1", personID).Scan(&fullName, &dept)
-	if err == nil {
-		resp.FullName = fullName
-		resp.Department = dept
+	if personID != "unidentified" {
+		// Query employee details if known
+		var fullName, dept string
+		err := s.db.QueryRowContext(ctx, "SELECT full_name, department FROM employees WHERE employee_id = $1 LIMIT 1", personID).Scan(&fullName, &dept)
+		if err == nil {
+			resp.FullName = fullName
+			resp.Department = dept
+		}
 	}
 
 	// Query all incidents involving this person
-	query := `SELECT 
+	baseQuery := `SELECT 
 		e.id, e.occurred_at_utc, e.site_id, COALESCE(s.name, e.site_id) as sname,
 		e.camera_id, COALESCE(c.name, e.camera_id) as cname,
 		e.event_type, e.severity, e.status, e.snapshot_rel_path,
@@ -729,11 +781,19 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		COALESCE(e.operator_notes, e.dismissal_reason, '') as notes
 	FROM events e
 	LEFT JOIN sites s ON e.site_id = s.id
-	LEFT JOIN cameras c ON e.site_id = c.site_id AND e.camera_id = c.id
-	WHERE e.person_id = $1
-	ORDER BY e.occurred_at_utc DESC LIMIT 200`
+	LEFT JOIN cameras c ON e.site_id = c.site_id AND e.camera_id = c.id`
 
-	rows, err := s.db.QueryContext(ctx, query, personID)
+	var rows *sql.Rows
+	var err error
+	if personID == "unidentified" {
+		query := baseQuery + ` WHERE (e.person_id IS NULL OR e.person_id = '' OR e.person_id = 'unidentified')
+			ORDER BY e.occurred_at_utc DESC LIMIT 200`
+		rows, err = s.db.QueryContext(ctx, query)
+	} else {
+		query := baseQuery + ` WHERE e.person_id = $1
+			ORDER BY e.occurred_at_utc DESC LIMIT 200`
+		rows, err = s.db.QueryContext(ctx, query, personID)
+	}
 	if err == nil {
 		defer rows.Close()
 
