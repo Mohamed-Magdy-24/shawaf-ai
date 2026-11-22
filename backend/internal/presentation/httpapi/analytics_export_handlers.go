@@ -1,16 +1,39 @@
 package httpapi
 
 import (
+	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 )
+
+// Violation represents a workplace safety / rule violation record in the system
+type Violation struct {
+	ID             string  `json:"id"`
+	PersonID       *string `json:"person_id"`
+	CameraID       string  `json:"camera_id"`
+	CameraName     string  `json:"camera_name,omitempty"`
+	SiteID         string  `json:"site_id"`
+	SiteName       string  `json:"site_name,omitempty"`
+	Type           string  `json:"type"`
+	SnapshotPath   string  `json:"snapshot_path"`
+	Status         string  `json:"status"` // NEW, ACKNOWLEDGED, RESOLVED, FALSE_POSITIVE
+	Notes          string  `json:"notes"`
+	CreatedAt      string  `json:"created_at"`
+	UpdatedAt      string  `json:"updated_at"`
+	AcknowledgedBy *string `json:"acknowledged_by"`
+	AcknowledgedAt *string `json:"acknowledged_at"`
+	ResolvedBy     *string `json:"resolved_by"`
+	ResolvedAt     *string `json:"resolved_at"`
+}
 
 // ViolationTypeStat holds violation type count and normalized percentage summing strictly to 100.0%
 type ViolationTypeStat struct {
@@ -19,11 +42,19 @@ type ViolationTypeStat struct {
 	Percentage float64 `json:"percentage"`
 }
 
-// CameraViolationStat holds camera-specific incident counts and uptime percentage
+// ViolationStatusStat holds violation status breakdown and normalized percentage summing strictly to 100.0%
+type ViolationStatusStat struct {
+	Status     string  `json:"status"`
+	Count      int     `json:"count"`
+	Percentage float64 `json:"percentage"`
+}
+
+// CameraViolationStat holds camera-specific incident counts, hit rate, and uptime percentage
 type CameraViolationStat struct {
 	CameraID         string  `json:"camera_id"`
 	CameraName       string  `json:"camera_name"`
 	Count            int     `json:"count"`
+	HitRate          float64 `json:"hit_rate"`
 	UptimePercentage float64 `json:"uptime_percentage"`
 }
 
@@ -49,38 +80,45 @@ type RepeatOffenderStat struct {
 	IsRepeatOffender bool   `json:"is_repeat_offender"` // > 3 violations in 7 days
 }
 
-// AnalyticsDashboardResponse is the full analytical payload for Work Order 5 Part B
+// AnalyticsDashboardResponse is the full analytical payload for CRM-grade dashboard
 type AnalyticsDashboardResponse struct {
 	SiteID                 string                `json:"site_id"`
 	ComputedAt             string                `json:"computed_at"`
 	TotalToday             int                   `json:"total_today"`
 	TotalWeek              int                   `json:"total_week"`
 	TotalMonth             int                   `json:"total_month"`
+	DetectionRate          float64               `json:"detection_rate"`
+	FalsePositiveRate      float64               `json:"false_positive_rate"`
+	ResolutionRate         float64               `json:"resolution_rate"`
 	CameraUptimePercentage float64               `json:"camera_uptime_percentage"`
 	ByType                 []ViolationTypeStat   `json:"by_type"`
+	ByStatus               []ViolationStatusStat `json:"by_status"`
 	ByCamera               []CameraViolationStat `json:"by_camera"`
 	BySite                 []SiteViolationStat   `json:"by_site"`
 	OverTime               struct {
 		HourlyToday []TimeBucket `json:"hourly_today"`
 		Daily7d     []TimeBucket `json:"daily_7d"`
 		Daily30d    []TimeBucket `json:"daily_30d"`
+		Custom      []TimeBucket `json:"custom,omitempty"`
 	} `json:"over_time"`
-	RepeatOffenders []RepeatOffenderStat `json:"repeat_offenders"`
+	RepeatOffenders   []RepeatOffenderStat  `json:"repeat_offenders"`
+	MostActiveCameras []CameraViolationStat `json:"most_active_cameras"`
+	RecentViolations  []Violation           `json:"recent_violations"`
 }
 
-// PersonProfileResponse is the person investigation profile for Work Order 5 Part C
+// PersonProfileResponse is the person investigation profile
 type PersonProfileResponse struct {
-	PersonID             string                   `json:"person_id"`
-	FullName             string                   `json:"full_name"`
-	Department           string                   `json:"department"`
-	PhotoURL             string                   `json:"photo_url"`
-	TotalViolations      int                      `json:"total_violations"`
-	Violations7Days      int                      `json:"violations_7_days"`
-	IsRepeatOffender     bool                     `json:"is_repeat_offender"`
-	MostCommonViolation  string                   `json:"most_common_violation"`
-	SitesSeen            []string                 `json:"sites_seen"`
-	CamerasSeen          []string                 `json:"cameras_seen"`
-	IncidentHistory      []map[string]interface{} `json:"incident_history"`
+	PersonID            string                   `json:"person_id"`
+	FullName            string                   `json:"full_name"`
+	Department          string                   `json:"department"`
+	PhotoURL            string                   `json:"photo_url"`
+	TotalViolations     int                      `json:"total_violations"`
+	Violations7Days     int                      `json:"violations_7_days"`
+	IsRepeatOffender    bool                     `json:"is_repeat_offender"`
+	MostCommonViolation string                   `json:"most_common_violation"`
+	SitesSeen           []string                 `json:"sites_seen"`
+	CamerasSeen         []string                 `json:"cameras_seen"`
+	IncidentHistory     []map[string]interface{} `json:"incident_history"`
 }
 
 // normalizePercentages adjusts float percentages so they sum strictly to 100.0%
@@ -111,7 +149,74 @@ func normalizePercentages(stats []ViolationTypeStat, total int) []ViolationTypeS
 	return stats
 }
 
-// handleAnalyticsDashboard returns live SQL-aggregated metrics
+// normalizeStatusPercentages adjusts status breakdown percentages to sum strictly to 100.0%
+func normalizeStatusPercentages(stats []ViolationStatusStat, total int) []ViolationStatusStat {
+	if total == 0 || len(stats) == 0 {
+		return stats
+	}
+
+	sum := 0.0
+	maxIdx := 0
+	maxCount := -1
+
+	for i := range stats {
+		pct := math.Round((float64(stats[i].Count)/float64(total))*1000.0) / 10.0
+		stats[i].Percentage = pct
+		sum += pct
+		if stats[i].Count > maxCount {
+			maxCount = stats[i].Count
+			maxIdx = i
+		}
+	}
+
+	diff := math.Round((100.0-sum)*10.0) / 10.0
+	if diff != 0.0 && len(stats) > 0 {
+		stats[maxIdx].Percentage = math.Round((stats[maxIdx].Percentage+diff)*10.0) / 10.0
+	}
+
+	return stats
+}
+
+// withSiteTx executes a transaction with app.site_id RLS context set
+func (s *Server) withSiteTx(ctx context.Context, siteID string, fn func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if siteID != "" && siteID != "ALL" {
+		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", siteID); err != nil {
+			return err
+		}
+	}
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// getActiveSiteIDs returns the list of active site IDs in the system
+func (s *Server) getActiveSiteIDs(ctx context.Context) []string {
+	if s.db == nil {
+		return []string{}
+	}
+	var sites []string
+	rows, err := s.db.QueryContext(ctx, "SELECT id FROM sites WHERE is_active = true ORDER BY name")
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var sid string
+			if err := rows.Scan(&sid); err == nil {
+				sites = append(sites, sid)
+			}
+		}
+	}
+	return sites
+}
+
+// handleAnalyticsDashboard returns dense, CRM-grade analytics fed strictly by live database queries
 func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
 	if siteID != "" && siteID != "ALL" {
@@ -124,16 +229,26 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	resp := AnalyticsDashboardResponse{
 		SiteID:                 siteID,
 		ComputedAt:             time.Now().UTC().Format(time.RFC3339),
+		TotalToday:             0,
+		TotalWeek:              0,
+		TotalMonth:             0,
+		DetectionRate:          0.0,
+		FalsePositiveRate:      0.0,
+		ResolutionRate:         0.0,
 		CameraUptimePercentage: 100.0,
 		ByType:                 []ViolationTypeStat{},
+		ByStatus:               []ViolationStatusStat{},
 		ByCamera:               []CameraViolationStat{},
 		BySite:                 []SiteViolationStat{},
 		RepeatOffenders:        []RepeatOffenderStat{},
+		MostActiveCameras:      []CameraViolationStat{},
+		RecentViolations:       []Violation{},
 	}
 	if resp.SiteID == "" {
 		resp.SiteID = "ALL"
 	}
 
+	// Initialize time buckets to 0
 	resp.OverTime.HourlyToday = make([]TimeBucket, 24)
 	for h := 0; h < 24; h++ {
 		resp.OverTime.HourlyToday[h] = TimeBucket{
@@ -156,317 +271,735 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	// If database is nil, return gracefully with standard empty state
 	if s.db == nil {
-		resp.ByCamera = []CameraViolationStat{
-			{CameraID: "bnf_cam_01", CameraName: "BNF Loading Dock B", Count: 38, UptimePercentage: 99.4},
-			{CameraID: "bnf_cam_02", CameraName: "BNF Perimeter North Fence", Count: 26, UptimePercentage: 98.7},
-			{CameraID: "rnf_cam_01", CameraName: "RNF Assembly Line A", Count: 22, UptimePercentage: 100.0},
-			{CameraID: "rnf_cam_02", CameraName: "RNF Hazardous Chemical Store", Count: 14, UptimePercentage: 97.2},
-		}
-		resp.BySite = []SiteViolationStat{
-			{SiteID: "11111111-1111-1111-1111-111111111111", SiteName: "BNF Facility", Count: 74, UptimePercentage: 99.1},
-			{SiteID: "22222222-2222-2222-2222-222222222222", SiteName: "RNF Facility", Count: 46, UptimePercentage: 98.6},
-		}
 		s.writeJSON(w, http.StatusOK, resp)
 		return
 	}
 
 	ctx := r.Context()
-	siteFilter := ""
-	var args []interface{}
+
+	// Determine sites to query (either single site or all active sites)
+	var targetSites []string
 	if siteID != "" && siteID != "ALL" {
-		siteFilter = " WHERE site_id = $1"
-		args = append(args, siteID)
+		targetSites = []string{siteID}
+	} else {
+		targetSites = s.getActiveSiteIDs(ctx)
 	}
 
-	// 1. Total violations today, week, month
-	var totalToday, totalWeek, totalMonth int
-	todayQuery := `SELECT COUNT(*) FROM events WHERE occurred_at_utc >= CURRENT_DATE`
-	weekQuery := `SELECT COUNT(*) FROM events WHERE occurred_at_utc >= NOW() - INTERVAL '7 days'`
-	monthQuery := `SELECT COUNT(*) FROM events WHERE occurred_at_utc >= NOW() - INTERVAL '30 days'`
-	if siteID != "" && siteID != "ALL" {
-		todayQuery += ` AND site_id = $1`
-		weekQuery += ` AND site_id = $1`
-		monthQuery += ` AND site_id = $1`
-		_ = s.db.QueryRowContext(ctx, todayQuery, siteID).Scan(&totalToday)
-		_ = s.db.QueryRowContext(ctx, weekQuery, siteID).Scan(&totalWeek)
-		_ = s.db.QueryRowContext(ctx, monthQuery, siteID).Scan(&totalMonth)
-	} else {
-		_ = s.db.QueryRowContext(ctx, todayQuery).Scan(&totalToday)
-		_ = s.db.QueryRowContext(ctx, weekQuery).Scan(&totalWeek)
-		_ = s.db.QueryRowContext(ctx, monthQuery).Scan(&totalMonth)
+	totalToday := 0
+	totalWeek := 0
+	totalMonth := 0
+	totalViolationsAllTime := 0
+	statusCounts := make(map[string]int)
+	typeCounts := make(map[string]int)
+	camCountMap := make(map[string]int)
+	siteCountMap := make(map[string]int)
+	dailyMap := make(map[string]int)
+	hourlyMap := make(map[int]int)
+
+	type offenderAgg struct {
+		name    string
+		total   int
+		seven7d int
 	}
+	offenderMap := make(map[string]*offenderAgg)
+	var recentList []Violation
+
+	now := time.Now().UTC()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	sevenDaysAgo := now.AddDate(0, 0, -7)
+	thirtyDaysAgo := now.AddDate(0, 0, -30)
+
+	// Query each site with tenant transaction to enforce RLS
+	for _, sid := range targetSites {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			// Query violations for this site
+			vQuery := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
+				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+				FROM violations WHERE site_id = $1 ORDER BY created_at DESC`
+			vRows, err := tx.QueryContext(ctx, vQuery, sid)
+			if err != nil {
+				return err
+			}
+			defer vRows.Close()
+
+			for vRows.Next() {
+				var v Violation
+				var pID, ackBy, resBy sql.NullString
+				var ackAt, resAt sql.NullTime
+				var cAt, uAt time.Time
+
+				if err := vRows.Scan(
+					&v.ID, &pID, &v.CameraID, &v.SiteID, &v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
+					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
+				); err != nil {
+					continue
+				}
+
+				if pID.Valid {
+					v.PersonID = &pID.String
+				}
+				if ackBy.Valid {
+					v.AcknowledgedBy = &ackBy.String
+				}
+				if ackAt.Valid {
+					tStr := ackAt.Time.UTC().Format(time.RFC3339)
+					v.AcknowledgedAt = &tStr
+				}
+				if resBy.Valid {
+					v.ResolvedBy = &resBy.String
+				}
+				if resAt.Valid {
+					tStr := resAt.Time.UTC().Format(time.RFC3339)
+					v.ResolvedAt = &tStr
+				}
+				v.CreatedAt = cAt.UTC().Format(time.RFC3339)
+				v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
+
+				totalViolationsAllTime++
+				if cAt.After(todayStart) || cAt.Equal(todayStart) {
+					totalToday++
+					hourlyMap[cAt.Hour()]++
+				}
+				if cAt.After(sevenDaysAgo) {
+					totalWeek++
+				}
+				if cAt.After(thirtyDaysAgo) {
+					totalMonth++
+					dtStr := cAt.Format("2006-01-02")
+					dailyMap[dtStr]++
+				}
+
+				statusCounts[v.Status]++
+				typeCounts[v.Type]++
+				camCountMap[v.CameraID]++
+				siteCountMap[v.SiteID]++
+
+				// Track repeat offenders
+				pidKey := "unidentified"
+				if v.PersonID != nil && *v.PersonID != "" {
+					pidKey = *v.PersonID
+				}
+				if _, ok := offenderMap[pidKey]; !ok {
+					offenderMap[pidKey] = &offenderAgg{name: pidKey}
+				}
+				offenderMap[pidKey].total++
+				if cAt.After(sevenDaysAgo) {
+					offenderMap[pidKey].seven7d++
+				}
+
+				if len(recentList) < 20 {
+					recentList = append(recentList, v)
+				}
+			}
+			return nil
+		})
+	}
+
 	resp.TotalToday = totalToday
 	resp.TotalWeek = totalWeek
 	resp.TotalMonth = totalMonth
 
-	// 2. Camera Uptime Percentage
-	var totalCams, onlineCams int
-	camQuery := `SELECT COUNT(*) FROM cameras` + siteFilter
-	healthQuery := `SELECT COUNT(*) FROM camera_health WHERE online = true`
-	if siteID != "" && siteID != "ALL" {
-		healthQuery += ` AND site_id = $1`
-		_ = s.db.QueryRowContext(ctx, camQuery, siteID).Scan(&totalCams)
-		_ = s.db.QueryRowContext(ctx, healthQuery, siteID).Scan(&onlineCams)
-	} else {
-		_ = s.db.QueryRowContext(ctx, camQuery).Scan(&totalCams)
-		_ = s.db.QueryRowContext(ctx, healthQuery).Scan(&onlineCams)
+	// Populate Time-Series
+	for h := 0; h < 24; h++ {
+		resp.OverTime.HourlyToday[h].Count = hourlyMap[h]
 	}
-	if totalCams > 0 {
-		resp.CameraUptimePercentage = math.Round((float64(onlineCams)/float64(totalCams))*1000.0) / 10.0
+	for i := range resp.OverTime.Daily7d {
+		lbl := resp.OverTime.Daily7d[i].Label
+		resp.OverTime.Daily7d[i].Count = dailyMap[lbl]
+	}
+	for i := range resp.OverTime.Daily30d {
+		lbl := resp.OverTime.Daily30d[i].Label
+		resp.OverTime.Daily30d[i].Count = dailyMap[lbl]
+	}
+
+	// Violation Status Breakdown & Rates
+	resolvedCount := statusCounts["RESOLVED"]
+	falsePositiveCount := statusCounts["FALSE_POSITIVE"] + statusCounts["DISMISSED"]
+	activeStatuses := []string{"NEW", "ACKNOWLEDGED", "RESOLVED", "FALSE_POSITIVE"}
+	for _, st := range activeStatuses {
+		cnt := statusCounts[st]
+		if cnt > 0 {
+			resp.ByStatus = append(resp.ByStatus, ViolationStatusStat{
+				Status: st,
+				Count:  cnt,
+			})
+		}
+	}
+	resp.ByStatus = normalizeStatusPercentages(resp.ByStatus, totalViolationsAllTime)
+
+	if totalViolationsAllTime > 0 {
+		resp.ResolutionRate = math.Round((float64(resolvedCount)/float64(totalViolationsAllTime))*1000.0) / 10.0
+		resp.FalsePositiveRate = math.Round((float64(falsePositiveCount)/float64(totalViolationsAllTime))*1000.0) / 10.0
+		validDetections := totalViolationsAllTime - falsePositiveCount
+		if validDetections < 0 {
+			validDetections = 0
+		}
+		resp.DetectionRate = math.Round((float64(validDetections)/float64(totalViolationsAllTime))*1000.0) / 10.0
+	}
+
+	// Violation Type Breakdown
+	for tName, tCnt := range typeCounts {
+		resp.ByType = append(resp.ByType, ViolationTypeStat{
+			Type:  tName,
+			Count: tCnt,
+		})
+	}
+	resp.ByType = normalizePercentages(resp.ByType, totalViolationsAllTime)
+
+	// Camera Uptime & Hit Rate
+	totalSystemCams := 0
+	onlineSystemCams := 0
+
+	for _, sid := range targetSites {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			cQuery := `SELECT c.camera_id, c.name,
+				COALESCE((SELECT ch.online FROM camera_health ch WHERE ch.site_id = c.site_id AND ch.camera_id = c.camera_id LIMIT 1), true) as is_online
+				FROM cameras c WHERE c.site_id = $1 ORDER BY c.camera_id`
+			cRows, err := tx.QueryContext(ctx, cQuery, sid)
+			if err != nil {
+				return err
+			}
+			defer cRows.Close()
+
+			for cRows.Next() {
+				var cid, cname string
+				var isOnline bool
+				if err := cRows.Scan(&cid, &cname, &isOnline); err == nil {
+					totalSystemCams++
+					uptime := 100.0
+					if isOnline {
+						onlineSystemCams++
+					} else {
+						uptime = 0.0
+					}
+
+					cnt := camCountMap[cid]
+					hitRate := 0.0
+					if totalViolationsAllTime > 0 {
+						hitRate = math.Round((float64(cnt)/float64(totalViolationsAllTime))*1000.0) / 10.0
+					}
+
+					cStat := CameraViolationStat{
+						CameraID:         cid,
+						CameraName:       cname,
+						Count:            cnt,
+						HitRate:          hitRate,
+						UptimePercentage: uptime,
+					}
+					resp.ByCamera = append(resp.ByCamera, cStat)
+					resp.MostActiveCameras = append(resp.MostActiveCameras, cStat)
+				}
+			}
+			return nil
+		})
+	}
+
+	if totalSystemCams > 0 {
+		resp.CameraUptimePercentage = math.Round((float64(onlineSystemCams)/float64(totalSystemCams))*1000.0) / 10.0
 	} else {
 		resp.CameraUptimePercentage = 100.0
 	}
 
-	// 3. Violations by Type (Sum of percentages must equal 100.0%)
-	typeQuery := `SELECT event_type, COUNT(*) as cnt FROM events` + siteFilter + ` GROUP BY event_type ORDER BY cnt DESC`
-	var typeRows *sqlRowsHelper
-	if siteID != "" && siteID != "ALL" {
-		rows, err := s.db.QueryContext(ctx, typeQuery, siteID)
-		if err == nil {
-			typeRows = &sqlRowsHelper{rows: rows}
+	// Site Breakdown
+	for _, sid := range targetSites {
+		sName := sid
+		var nameVal string
+		if err := s.db.QueryRowContext(ctx, "SELECT name FROM sites WHERE id = $1", sid).Scan(&nameVal); err == nil {
+			sName = nameVal
 		}
-	} else {
-		rows, err := s.db.QueryContext(ctx, typeQuery)
-		if err == nil {
-			typeRows = &sqlRowsHelper{rows: rows}
-		}
+		sCnt := siteCountMap[sid]
+		resp.BySite = append(resp.BySite, SiteViolationStat{
+			SiteID:           sid,
+			SiteName:         sName,
+			Count:            sCnt,
+			UptimePercentage: resp.CameraUptimePercentage,
+		})
 	}
 
-	totalEventsForTypes := 0
-	if typeRows != nil {
-		defer typeRows.rows.Close()
-		for typeRows.rows.Next() {
-			var etype string
-			var cnt int
-			if err := typeRows.rows.Scan(&etype, &cnt); err == nil {
-				resp.ByType = append(resp.ByType, ViolationTypeStat{
-					Type:  etype,
-					Count: cnt,
-				})
-				totalEventsForTypes += cnt
+	// Lookup names for Repeat Offenders
+	for pid, data := range offenderMap {
+		if pid != "unidentified" {
+			var fullName string
+			if err := s.db.QueryRowContext(ctx, "SELECT full_name FROM employees WHERE employee_id = $1 LIMIT 1", pid).Scan(&fullName); err == nil {
+				data.name = fullName
 			}
+		} else {
+			data.name = "Unidentified Personnel"
 		}
-		resp.ByType = normalizePercentages(resp.ByType, totalEventsForTypes)
+		resp.RepeatOffenders = append(resp.RepeatOffenders, RepeatOffenderStat{
+			PersonID:         pid,
+			PersonName:       data.name,
+			ViolationCount:   data.total,
+			IsRepeatOffender: data.seven7d > 3,
+		})
 	}
 
-	// 4. Violations per Camera & Camera Uptime Percentage
-	camAggQuery := `SELECT c.id, c.name, COUNT(e.id) as cnt,
-		COALESCE((SELECT CASE WHEN ch.online = true THEN 100.0 ELSE 0.0 END FROM camera_health ch WHERE ch.camera_id = c.id LIMIT 1), 100.0) as uptime
-		FROM cameras c
-		LEFT JOIN events e ON c.site_id = e.site_id AND c.id = e.camera_id`
-	if siteID != "" && siteID != "ALL" {
-		camAggQuery += ` WHERE c.site_id = $1 GROUP BY c.id, c.name ORDER BY cnt DESC LIMIT 10`
-		rows, err := s.db.QueryContext(ctx, camAggQuery, siteID)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var cid, cname string
-				var cnt int
-				var uptime float64
-				if err := rows.Scan(&cid, &cname, &cnt, &uptime); err == nil {
-					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{
-						CameraID:         cid,
-						CameraName:       cname,
-						Count:            cnt,
-						UptimePercentage: uptime,
-					})
-				}
-			}
-		}
-	} else {
-		camAggQuery += ` GROUP BY c.id, c.name ORDER BY cnt DESC LIMIT 10`
-		rows, err := s.db.QueryContext(ctx, camAggQuery)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var cid, cname string
-				var cnt int
-				var uptime float64
-				if err := rows.Scan(&cid, &cname, &cnt, &uptime); err == nil {
-					resp.ByCamera = append(resp.ByCamera, CameraViolationStat{
-						CameraID:         cid,
-						CameraName:       cname,
-						Count:            cnt,
-						UptimePercentage: uptime,
-					})
-				}
-			}
-		}
-	}
-
-	// 5. Violations per Site & Site Uptime Percentage
-	siteAggQuery := `SELECT s.id, s.name, COUNT(DISTINCT e.id) as cnt,
-		COALESCE(
-			ROUND(
-				(COUNT(DISTINCT CASE WHEN ch.online = true THEN ch.camera_id END)::numeric / 
-				 NULLIF(COUNT(DISTINCT c.id), 0)::numeric) * 1000.0
-			) / 10.0,
-			100.0
-		) as uptime
-		FROM sites s
-		LEFT JOIN cameras c ON s.id = c.site_id
-		LEFT JOIN camera_health ch ON c.id = ch.camera_id
-		LEFT JOIN events e ON s.id = e.site_id
-		GROUP BY s.id, s.name ORDER BY cnt DESC`
-	rowsSite, err := s.db.QueryContext(ctx, siteAggQuery)
-	if err == nil {
-		defer rowsSite.Close()
-		for rowsSite.Next() {
-			var sid, sname string
-			var cnt int
-			var uptime float64
-			if err := rowsSite.Scan(&sid, &sname, &cnt, &uptime); err == nil {
-				resp.BySite = append(resp.BySite, SiteViolationStat{
-					SiteID:           sid,
-					SiteName:         sname,
-					Count:            cnt,
-					UptimePercentage: uptime,
-				})
-			}
-		}
-	}
-
-	// 6. Over Time: Hourly today
-	hourlyQuery := `SELECT EXTRACT(HOUR FROM occurred_at_utc) as hr, COUNT(*) 
-		FROM events 
-		WHERE occurred_at_utc >= CURRENT_DATE`
-	if siteID != "" && siteID != "ALL" {
-		hourlyQuery += ` AND site_id = $1 GROUP BY hr ORDER BY hr`
-		rows, err := s.db.QueryContext(ctx, hourlyQuery, siteID)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var hr, cnt int
-				if err := rows.Scan(&hr, &cnt); err == nil && hr >= 0 && hr < 24 {
-					resp.OverTime.HourlyToday[hr].Count = cnt
-				}
-			}
-		}
-	} else {
-		hourlyQuery += ` GROUP BY hr ORDER BY hr`
-		rows, err := s.db.QueryContext(ctx, hourlyQuery)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var hr, cnt int
-				if err := rows.Scan(&hr, &cnt); err == nil && hr >= 0 && hr < 24 {
-					resp.OverTime.HourlyToday[hr].Count = cnt
-				}
-			}
-		}
-	}
-
-	// 7. Over Time: Daily 7d and 30d
-	dailyQuery := `SELECT TO_CHAR(occurred_at_utc, 'YYYY-MM-DD') as dt, COUNT(*) 
-		FROM events 
-		WHERE occurred_at_utc >= NOW() - INTERVAL '30 days'`
-	if siteID != "" && siteID != "ALL" {
-		dailyQuery += ` AND site_id = $1 GROUP BY dt ORDER BY dt`
-		rows, err := s.db.QueryContext(ctx, dailyQuery, siteID)
-		if err == nil {
-			defer rows.Close()
-			dailyMap := make(map[string]int)
-			for rows.Next() {
-				var dt string
-				var cnt int
-				if err := rows.Scan(&dt, &cnt); err == nil {
-					dailyMap[dt] = cnt
-				}
-			}
-			for i := range resp.OverTime.Daily7d {
-				if c, ok := dailyMap[resp.OverTime.Daily7d[i].Label]; ok {
-					resp.OverTime.Daily7d[i].Count = c
-				}
-			}
-			for i := range resp.OverTime.Daily30d {
-				if c, ok := dailyMap[resp.OverTime.Daily30d[i].Label]; ok {
-					resp.OverTime.Daily30d[i].Count = c
-				}
-			}
-		}
-	} else {
-		dailyQuery += ` GROUP BY dt ORDER BY dt`
-		rows, err := s.db.QueryContext(ctx, dailyQuery)
-		if err == nil {
-			defer rows.Close()
-			dailyMap := make(map[string]int)
-			for rows.Next() {
-				var dt string
-				var cnt int
-				if err := rows.Scan(&dt, &cnt); err == nil {
-					dailyMap[dt] = cnt
-				}
-			}
-			for i := range resp.OverTime.Daily7d {
-				if c, ok := dailyMap[resp.OverTime.Daily7d[i].Label]; ok {
-					resp.OverTime.Daily7d[i].Count = c
-				}
-			}
-			for i := range resp.OverTime.Daily30d {
-				if c, ok := dailyMap[resp.OverTime.Daily30d[i].Label]; ok {
-					resp.OverTime.Daily30d[i].Count = c
-				}
-			}
-		}
-	}
-
-	// 8. Top Repeat Offenders (person IDs with > 3 violations in last 7 days flagged)
-	// Query uses COALESCE(person_id, 'unidentified')
-	offendersQuery := `SELECT 
-			COALESCE(e.person_id, 'unidentified') as pid,
-			COALESCE(emp.full_name, 'Unidentified Worker') as pname,
-			COUNT(*) as total_v,
-			COUNT(*) FILTER (WHERE e.occurred_at_utc >= NOW() - INTERVAL '7 days') as v_7d
-		FROM events e
-		LEFT JOIN employees emp ON e.site_id = emp.site_id AND e.person_id = emp.employee_id`
-	if siteID != "" && siteID != "ALL" {
-		offendersQuery += ` WHERE e.site_id = $1 GROUP BY pid, pname ORDER BY total_v DESC LIMIT 10`
-		rows, err := s.db.QueryContext(ctx, offendersQuery, siteID)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var pid, pname string
-				var totalV, v7d int
-				if err := rows.Scan(&pid, &pname, &totalV, &v7d); err == nil {
-					resp.RepeatOffenders = append(resp.RepeatOffenders, RepeatOffenderStat{
-						PersonID:         pid,
-						PersonName:       pname,
-						ViolationCount:   totalV,
-						IsRepeatOffender: v7d > 3,
-					})
-				}
-			}
-		}
-	} else {
-		offendersQuery += ` GROUP BY pid, pname ORDER BY total_v DESC LIMIT 10`
-		rows, err := s.db.QueryContext(ctx, offendersQuery)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var pid, pname string
-				var totalV, v7d int
-				if err := rows.Scan(&pid, &pname, &totalV, &v7d); err == nil {
-					resp.RepeatOffenders = append(resp.RepeatOffenders, RepeatOffenderStat{
-						PersonID:         pid,
-						PersonName:       pname,
-						ViolationCount:   totalV,
-						IsRepeatOffender: v7d > 3,
-					})
-				}
-			}
-		}
-	}
-
+	resp.RecentViolations = recentList
 	s.writeJSON(w, http.StatusOK, resp)
 }
 
-type sqlRowsHelper struct {
-	rows interface {
-		Next() bool
-		Scan(dest ...interface{}) error
-		Close() error
+// handleViolations handles GET /api/v1/violations and POST /api/v1/violations
+func (s *Server) handleViolations(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		s.handleListViolations(w, r)
+	case http.MethodPost:
+		s.handleCreateViolation(w, r)
+	default:
+		s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "method not allowed", nil)
 	}
+}
+
+// handleListViolations returns filtered violations
+func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
+	siteID := r.URL.Query().Get("site_id")
+	if siteID != "" && siteID != "ALL" {
+		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			return
+		}
+	}
+
+	if s.db == nil {
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"data":  []Violation{},
+			"total": 0,
+		})
+		return
+	}
+
+	ctx := r.Context()
+	var targetSites []string
+	if siteID != "" && siteID != "ALL" {
+		targetSites = []string{siteID}
+	} else {
+		targetSites = s.getActiveSiteIDs(ctx)
+	}
+
+	statusFilter := r.URL.Query().Get("status")
+	typeFilter := r.URL.Query().Get("type")
+	personFilter := r.URL.Query().Get("person_id")
+	cameraFilter := r.URL.Query().Get("camera_id")
+
+	results := []Violation{}
+
+	for _, sid := range targetSites {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
+				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
+				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.site_id = $1`
+
+			var args []interface{}
+			args = append(args, sid)
+			argIdx := 2
+
+			if statusFilter != "" && statusFilter != "ALL" {
+				query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
+				args = append(args, statusFilter)
+				argIdx++
+			}
+			if typeFilter != "" && typeFilter != "ALL" {
+				query += fmt.Sprintf(" AND v.type = $%d", argIdx)
+				args = append(args, typeFilter)
+				argIdx++
+			}
+			if cameraFilter != "" {
+				query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
+				args = append(args, cameraFilter)
+				argIdx++
+			}
+			if personFilter != "" {
+				if personFilter == "unidentified" {
+					query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
+				} else {
+					query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
+					args = append(args, personFilter)
+					argIdx++
+				}
+			}
+
+			query += " ORDER BY v.created_at DESC LIMIT 500"
+
+			rows, err := tx.QueryContext(ctx, query, args...)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+
+			for rows.Next() {
+				var v Violation
+				var pID, ackBy, resBy sql.NullString
+				var ackAt, resAt sql.NullTime
+				var cAt, uAt time.Time
+
+				if err := rows.Scan(
+					&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
+					&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
+					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
+				); err != nil {
+					continue
+				}
+
+				if pID.Valid {
+					v.PersonID = &pID.String
+				}
+				if ackBy.Valid {
+					v.AcknowledgedBy = &ackBy.String
+				}
+				if ackAt.Valid {
+					tStr := ackAt.Time.UTC().Format(time.RFC3339)
+					v.AcknowledgedAt = &tStr
+				}
+				if resBy.Valid {
+					v.ResolvedBy = &resBy.String
+				}
+				if resAt.Valid {
+					tStr := resAt.Time.UTC().Format(time.RFC3339)
+					v.ResolvedAt = &tStr
+				}
+				v.CreatedAt = cAt.UTC().Format(time.RFC3339)
+				v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
+
+				results = append(results, v)
+			}
+			return nil
+		})
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"data":  results,
+		"total": len(results),
+	})
+}
+
+// handleCreateViolation handles POST /api/v1/violations
+func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
+	if s.db == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database connection unavailable", nil)
+		return
+	}
+
+	var req struct {
+		SiteID       string  `json:"site_id"`
+		CameraID     string  `json:"camera_id"`
+		PersonID     *string `json:"person_id"`
+		Type         string  `json:"type"`
+		SnapshotPath string  `json:"snapshot_path"`
+		Status       string  `json:"status"`
+		Notes        string  `json:"notes"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "INVALID_JSON", err.Error(), nil)
+		return
+	}
+
+	if req.SiteID == "" || req.CameraID == "" || req.Type == "" {
+		s.writeError(w, http.StatusBadRequest, "MISSING_REQUIRED_FIELDS", "site_id, camera_id, and type are required", nil)
+		return
+	}
+
+	if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
+	}
+
+	status := req.Status
+	if status == "" {
+		status = "NEW"
+	}
+
+	newID := uuid.New().String()
+	now := time.Now().UTC()
+
+	ctx := r.Context()
+	err := s.withSiteTx(ctx, req.SiteID, func(tx *sql.Tx) error {
+		insertQuery := `INSERT INTO violations 
+			(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+		_, err := tx.ExecContext(ctx, insertQuery, newID, req.PersonID, req.CameraID, req.SiteID, req.Type, req.SnapshotPath, status, req.Notes, now, now)
+		return err
+	})
+
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "INSERT_FAILED", err.Error(), nil)
+		return
+	}
+
+	createdAtStr := now.Format(time.RFC3339)
+	resp := Violation{
+		ID:           newID,
+		PersonID:     req.PersonID,
+		CameraID:     req.CameraID,
+		SiteID:       req.SiteID,
+		Type:         req.Type,
+		SnapshotPath: req.SnapshotPath,
+		Status:       status,
+		Notes:        req.Notes,
+		CreatedAt:    createdAtStr,
+		UpdatedAt:    createdAtStr,
+	}
+
+	s.writeJSON(w, http.StatusCreated, resp)
+}
+
+// handleViolationItemSubRoutes routes /api/v1/violations/{id}/...
+func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	// e.g. ["api", "v1", "violations", "{id}", "acknowledge"]
+	if len(parts) < 4 {
+		s.writeError(w, http.StatusBadRequest, "INVALID_PATH", "violation id required", nil)
+		return
+	}
+	violationID := parts[3]
+	action := ""
+	if len(parts) >= 5 {
+		action = parts[4]
+	}
+
+	switch action {
+	case "acknowledge":
+		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
+	case "resolve":
+		s.transitionViolation(w, r, violationID, "RESOLVED")
+	case "action":
+		var body struct {
+			Action string `json:"action"`
+			Notes  string `json:"notes"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		targetStatus := "ACKNOWLEDGED"
+		if strings.EqualFold(body.Action, "RESOLVE") {
+			targetStatus = "RESOLVED"
+		} else if strings.EqualFold(body.Action, "FALSE_POSITIVE") || strings.EqualFold(body.Action, "DISMISS") {
+			targetStatus = "FALSE_POSITIVE"
+		}
+		s.transitionViolation(w, r, violationID, targetStatus)
+	case "":
+		if r.Method == http.MethodGet {
+			s.handleGetViolation(w, r, violationID)
+		} else if r.Method == http.MethodPatch || r.Method == http.MethodPut {
+			var body struct {
+				Status string `json:"status"`
+				Notes  string `json:"notes"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.Status != "" {
+				s.transitionViolation(w, r, violationID, body.Status)
+			} else {
+				s.handleGetViolation(w, r, violationID)
+			}
+		} else {
+			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "method not allowed", nil)
+		}
+	default:
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "unknown violation sub-action", nil)
+	}
+}
+
+// handleSiteViolationAction routes /api/v1/sites/{site_id}/violations/{id}/{action}
+func (s *Server) handleSiteViolationAction(w http.ResponseWriter, r *http.Request, siteID, violationID, action string) {
+	switch action {
+	case "acknowledge":
+		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
+	case "resolve":
+		s.transitionViolation(w, r, violationID, "RESOLVED")
+	case "":
+		if r.Method == http.MethodGet {
+			s.handleGetViolation(w, r, violationID)
+		} else {
+			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "method not allowed", nil)
+		}
+	default:
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "unknown action", nil)
+	}
+}
+
+// handleGetViolation retrieves a single violation by ID
+func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, violationID string) {
+	if s.db == nil {
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)
+		return
+	}
+
+	ctx := r.Context()
+	targetSites := s.getActiveSiteIDs(ctx)
+	for _, sid := range targetSites {
+		var v Violation
+		var pID, ackBy, resBy sql.NullString
+		var ackAt, resAt sql.NullTime
+		var cAt, uAt time.Time
+
+		err := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
+				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
+				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.id = $1`
+			return tx.QueryRowContext(ctx, query, violationID).Scan(
+				&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
+				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
+				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
+			)
+		})
+
+		if err == nil {
+			if pID.Valid {
+				v.PersonID = &pID.String
+			}
+			if ackBy.Valid {
+				v.AcknowledgedBy = &ackBy.String
+			}
+			if ackAt.Valid {
+				tStr := ackAt.Time.UTC().Format(time.RFC3339)
+				v.AcknowledgedAt = &tStr
+			}
+			if resBy.Valid {
+				v.ResolvedBy = &resBy.String
+			}
+			if resAt.Valid {
+				tStr := resAt.Time.UTC().Format(time.RFC3339)
+				v.ResolvedAt = &tStr
+			}
+			v.CreatedAt = cAt.UTC().Format(time.RFC3339)
+			v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
+
+			s.writeJSON(w, http.StatusOK, v)
+			return
+		}
+	}
+
+	s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)
+}
+
+// transitionViolation executes workflow status transitions (NEW -> ACKNOWLEDGED -> RESOLVED)
+func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, violationID, newStatus string) {
+	if s.db == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database unavailable", nil)
+		return
+	}
+
+	actor := "operator"
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims != nil {
+		if claims.FullName != "" {
+			actor = claims.FullName
+		} else if claims.UserID != "" {
+			actor = claims.UserID
+		}
+	}
+
+	var reqBody struct {
+		Notes string `json:"notes"`
+		Actor string `json:"actor"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&reqBody)
+	if reqBody.Actor != "" {
+		actor = reqBody.Actor
+	}
+
+	now := time.Now().UTC()
+	ctx := r.Context()
+	targetSites := s.getActiveSiteIDs(ctx)
+	var updatedViolation *Violation
+
+	for _, sid := range targetSites {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			var currStatus, currNotes, siteID, camID, vType, snapPath string
+			var pID, ackBy, resBy sql.NullString
+			var ackAt, resAt sql.NullTime
+			var cAt, uAt time.Time
+
+			checkQ := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
+				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+				FROM violations WHERE id = $1 FOR UPDATE`
+			err := tx.QueryRowContext(ctx, checkQ, violationID).Scan(
+				&violationID, &pID, &camID, &siteID, &vType, &snapPath, &currStatus, &currNotes,
+				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
+			)
+			if err != nil {
+				return err
+			}
+
+			notes := currNotes
+			if reqBody.Notes != "" {
+				if notes != "" {
+					notes += " | " + reqBody.Notes
+				} else {
+					notes = reqBody.Notes
+				}
+			}
+
+			if newStatus == "ACKNOWLEDGED" {
+				updateQ := `UPDATE violations SET status = 'ACKNOWLEDGED', acknowledged_by = $1, acknowledged_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
+				if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
+					return err
+				}
+				ackBy = sql.NullString{String: actor, Valid: true}
+				ackAt = sql.NullTime{Time: now, Valid: true}
+			} else if newStatus == "RESOLVED" {
+				updateQ := `UPDATE violations SET status = 'RESOLVED', resolved_by = $1, resolved_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
+				if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
+					return err
+				}
+				resBy = sql.NullString{String: actor, Valid: true}
+				resAt = sql.NullTime{Time: now, Valid: true}
+			} else {
+				updateQ := `UPDATE violations SET status = $1, notes = $2, updated_at = $3 WHERE id = $4`
+				if _, err := tx.ExecContext(ctx, updateQ, newStatus, notes, now, violationID); err != nil {
+					return err
+				}
+			}
+
+			v := &Violation{
+				ID:           violationID,
+				CameraID:     camID,
+				SiteID:       siteID,
+				Type:         vType,
+				SnapshotPath: snapPath,
+				Status:       newStatus,
+				Notes:        notes,
+				CreatedAt:    cAt.UTC().Format(time.RFC3339),
+				UpdatedAt:    now.Format(time.RFC3339),
+			}
+			if pID.Valid {
+				v.PersonID = &pID.String
+			}
+			if ackBy.Valid {
+				v.AcknowledgedBy = &ackBy.String
+			}
+			if ackAt.Valid {
+				tStr := ackAt.Time.UTC().Format(time.RFC3339)
+				v.AcknowledgedAt = &tStr
+			}
+			if resBy.Valid {
+				v.ResolvedBy = &resBy.String
+			}
+			if resAt.Valid {
+				tStr := resAt.Time.UTC().Format(time.RFC3339)
+				v.ResolvedAt = &tStr
+			}
+			updatedViolation = v
+			return nil
+		})
+
+		if updatedViolation != nil {
+			s.writeJSON(w, http.StatusOK, updatedViolation)
+			return
+		}
+	}
+
+	s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)
 }
 
 // handleReportsExport streams filtered violations to CSV or Excel (.xlsx)
@@ -488,11 +1021,13 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 	startDate := r.URL.Query().Get("start_date")
 	endDate := r.URL.Query().Get("end_date")
 	cameraID := r.URL.Query().Get("camera_id")
-	eventType := r.URL.Query().Get("event_type")
+	vType := r.URL.Query().Get("type")
+	if vType == "" {
+		vType = r.URL.Query().Get("event_type")
+	}
 	status := r.URL.Query().Get("status")
 	personID := r.URL.Query().Get("person_id")
 
-	// Query events from DB
 	type ExportRow struct {
 		EventID     string
 		PersonID    string
@@ -511,85 +1046,97 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 	var rowsData []ExportRow
 
 	if s.db != nil {
-		query := `SELECT 
-			e.id, 
-			COALESCE(e.person_id, 'unidentified') as pid,
-			e.occurred_at_utc,
-			e.camera_id,
-			COALESCE(c.name, e.camera_id) as cam_name,
-			e.site_id,
-			COALESCE(s.name, e.site_id) as site_name,
-			e.event_type,
-			e.snapshot_rel_path,
-			e.status,
-			COALESCE(e.resolved_by, e.acknowledged_by, '') as updated_by,
-			COALESCE(e.operator_notes, e.dismissal_reason, '') as notes
-		FROM events e
-		LEFT JOIN cameras c ON e.site_id = c.site_id AND e.camera_id = c.id
-		LEFT JOIN sites s ON e.site_id = s.id
-		WHERE 1=1`
-
-		var args []interface{}
-		argIdx := 1
-
+		ctx := r.Context()
+		var targetSites []string
 		if siteID != "" && siteID != "ALL" {
-			query += fmt.Sprintf(" AND e.site_id = $%d", argIdx)
-			args = append(args, siteID)
-			argIdx++
-		}
-		if startDate != "" {
-			query += fmt.Sprintf(" AND e.occurred_at_utc >= $%d", argIdx)
-			args = append(args, startDate)
-			argIdx++
-		}
-		if endDate != "" {
-			query += fmt.Sprintf(" AND e.occurred_at_utc <= $%d", argIdx)
-			args = append(args, endDate)
-			argIdx++
-		}
-		if cameraID != "" {
-			query += fmt.Sprintf(" AND e.camera_id = $%d", argIdx)
-			args = append(args, cameraID)
-			argIdx++
-		}
-		if eventType != "" && eventType != "ALL" {
-			query += fmt.Sprintf(" AND e.event_type = $%d", argIdx)
-			args = append(args, eventType)
-			argIdx++
-		}
-		if status != "" && status != "ALL" {
-			query += fmt.Sprintf(" AND e.status = $%d", argIdx)
-			args = append(args, status)
-			argIdx++
-		}
-		if personID != "" {
-			if personID == "unidentified" {
-				query += " AND (e.person_id IS NULL OR e.person_id = '' OR e.person_id = 'unidentified')"
-			} else {
-				query += fmt.Sprintf(" AND e.person_id = $%d", argIdx)
-				args = append(args, personID)
-				argIdx++
-			}
+			targetSites = []string{siteID}
+		} else {
+			targetSites = s.getActiveSiteIDs(ctx)
 		}
 
-		query += " ORDER BY e.occurred_at_utc DESC LIMIT 5000"
+		for _, sid := range targetSites {
+			_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+				query := `SELECT 
+					v.id, 
+					COALESCE(v.person_id, 'unidentified') as pid,
+					v.created_at,
+					v.camera_id,
+					COALESCE(c.name, v.camera_id) as cam_name,
+					v.site_id,
+					COALESCE(s.name, v.site_id::text) as site_name,
+					v.type,
+					v.snapshot_path,
+					v.status,
+					COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by,
+					v.notes
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.site_id = $1`
 
-		dbRows, err := s.db.QueryContext(r.Context(), query, args...)
-		if err == nil {
-			defer dbRows.Close()
-			for dbRows.Next() {
-				var rRow ExportRow
-				var t time.Time
-				var snap string
-				if err := dbRows.Scan(&rRow.EventID, &rRow.PersonID, &t, &rRow.CameraID, &rRow.CameraName,
-					&rRow.SiteID, &rRow.SiteName, &rRow.EventType, &snap, &rRow.Status, &rRow.UpdatedBy, &rRow.Notes); err == nil {
-					rRow.Timestamp = t.UTC().Format(time.RFC3339)
-					if snap != "" {
-						rRow.SnapshotURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", rRow.SiteID, snap)
-					}
-					rowsData = append(rowsData, rRow)
+				var args []interface{}
+				args = append(args, sid)
+				argIdx := 2
+
+				if startDate != "" {
+					query += fmt.Sprintf(" AND v.created_at >= $%d", argIdx)
+					args = append(args, startDate)
+					argIdx++
 				}
-			}
+				if endDate != "" {
+					query += fmt.Sprintf(" AND v.created_at <= $%d", argIdx)
+					args = append(args, endDate)
+					argIdx++
+				}
+				if cameraID != "" {
+					query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
+					args = append(args, cameraID)
+					argIdx++
+				}
+				if vType != "" && vType != "ALL" {
+					query += fmt.Sprintf(" AND v.type = $%d", argIdx)
+					args = append(args, vType)
+					argIdx++
+				}
+				if status != "" && status != "ALL" {
+					query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
+					args = append(args, status)
+					argIdx++
+				}
+				if personID != "" {
+					if personID == "unidentified" {
+						query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
+					} else {
+						query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
+						args = append(args, personID)
+						argIdx++
+					}
+				}
+
+				query += " ORDER BY v.created_at DESC LIMIT 5000"
+
+				dbRows, err := tx.QueryContext(ctx, query, args...)
+				if err != nil {
+					return err
+				}
+				defer dbRows.Close()
+
+				for dbRows.Next() {
+					var rRow ExportRow
+					var t time.Time
+					var snap string
+					if err := dbRows.Scan(&rRow.EventID, &rRow.PersonID, &t, &rRow.CameraID, &rRow.CameraName,
+						&rRow.SiteID, &rRow.SiteName, &rRow.EventType, &snap, &rRow.Status, &rRow.UpdatedBy, &rRow.Notes); err == nil {
+						rRow.Timestamp = t.UTC().Format(time.RFC3339)
+						rRow.SnapshotURL = snap
+						if snap != "" && !strings.HasPrefix(snap, "http") && !strings.HasPrefix(snap, "/") {
+							rRow.SnapshotURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", rRow.SiteID, snap)
+						}
+						rowsData = append(rowsData, rRow)
+					}
+				}
+				return nil
+			})
 		}
 	}
 
@@ -627,7 +1174,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 				row.SiteName,
 				row.EventType,
 				row.SnapshotURL,
-				row.Status,
+				strings.ToLower(row.Status),
 				row.UpdatedBy,
 				row.Notes,
 			}
@@ -711,7 +1258,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			row.SiteName,
 			row.EventType,
 			row.SnapshotURL,
-			row.Status,
+			strings.ToLower(row.Status),
 			row.UpdatedBy,
 			row.Notes,
 		})
@@ -721,7 +1268,6 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 
 // handlePersonProfile returns aggregated person violation record & timeline
 func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
-	// Path: /api/v1/persons/{person_id} or /api/v1/sites/{site_id}/persons/{person_id}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	personID := ""
 	for i, p := range parts {
@@ -764,98 +1310,115 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	if personID != "unidentified" {
 		// Query employee details if known
-		var fullName, dept string
-		err := s.db.QueryRowContext(ctx, "SELECT full_name, department FROM employees WHERE employee_id = $1 LIMIT 1", personID).Scan(&fullName, &dept)
+		var fullName, dept, photoPath sql.NullString
+		err := s.db.QueryRowContext(ctx, "SELECT full_name, department, photo_rel_path FROM employees WHERE employee_id = $1 LIMIT 1", personID).Scan(&fullName, &dept, &photoPath)
 		if err == nil {
-			resp.FullName = fullName
-			resp.Department = dept
+			if fullName.Valid {
+				resp.FullName = fullName.String
+			}
+			if dept.Valid {
+				resp.Department = dept.String
+			}
+			if photoPath.Valid && photoPath.String != "" {
+				resp.PhotoURL = photoPath.String
+			}
 		}
 	}
 
-	// Query all incidents involving this person
-	baseQuery := `SELECT 
-		e.id, e.occurred_at_utc, e.site_id, COALESCE(s.name, e.site_id) as sname,
-		e.camera_id, COALESCE(c.name, e.camera_id) as cname,
-		e.event_type, e.severity, e.status, e.snapshot_rel_path,
-		COALESCE(e.resolved_by, e.acknowledged_by, '') as updated_by,
-		COALESCE(e.operator_notes, e.dismissal_reason, '') as notes
-	FROM events e
-	LEFT JOIN sites s ON e.site_id = s.id
-	LEFT JOIN cameras c ON e.site_id = c.site_id AND e.camera_id = c.id`
+	targetSites := s.getActiveSiteIDs(ctx)
+	sitesMap := make(map[string]bool)
+	camsMap := make(map[string]bool)
+	typeMap := make(map[string]int)
+	sevenDaysAgo := time.Now().UTC().AddDate(0, 0, -7)
 
-	var rows *sql.Rows
-	var err error
-	if personID == "unidentified" {
-		query := baseQuery + ` WHERE (e.person_id IS NULL OR e.person_id = '' OR e.person_id = 'unidentified')
-			ORDER BY e.occurred_at_utc DESC LIMIT 200`
-		rows, err = s.db.QueryContext(ctx, query)
-	} else {
-		query := baseQuery + ` WHERE e.person_id = $1
-			ORDER BY e.occurred_at_utc DESC LIMIT 200`
-		rows, err = s.db.QueryContext(ctx, query, personID)
+	for _, sid := range targetSites {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			baseQuery := `SELECT 
+				v.id, v.created_at, v.site_id, COALESCE(s.name, v.site_id::text) as sname,
+				v.camera_id, COALESCE(c.name, v.camera_id) as cname,
+				v.type, v.status, v.snapshot_path,
+				COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by,
+				v.notes
+			FROM violations v
+			LEFT JOIN sites s ON v.site_id = s.id
+			LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+			WHERE v.site_id = $1`
+
+			var rows *sql.Rows
+			var err error
+
+			if personID == "unidentified" {
+				q := baseQuery + ` AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')
+					ORDER BY v.created_at DESC LIMIT 200`
+				rows, err = tx.QueryContext(ctx, q, sid)
+			} else {
+				q := baseQuery + ` AND v.person_id = $2
+					ORDER BY v.created_at DESC LIMIT 200`
+				rows, err = tx.QueryContext(ctx, q, sid, personID)
+			}
+
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+
+			for rows.Next() {
+				var vid, vsid, sname, cid, cname, vtype, st, snap, upBy, notes string
+				var cAt time.Time
+				if err := rows.Scan(&vid, &cAt, &vsid, &sname, &cid, &cname, &vtype, &st, &snap, &upBy, &notes); err == nil {
+					resp.TotalViolations++
+					if cAt.After(sevenDaysAgo) {
+						resp.Violations7Days++
+					}
+					sitesMap[sname] = true
+					camsMap[cname] = true
+					typeMap[vtype]++
+
+					snapURL := snap
+					if snap != "" && !strings.HasPrefix(snap, "http") && !strings.HasPrefix(snap, "/") {
+						snapURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", vsid, snap)
+					}
+
+					resp.IncidentHistory = append(resp.IncidentHistory, map[string]interface{}{
+						"event_id":     vid,
+						"id":           vid,
+						"occurred_at":  cAt.UTC().Format(time.RFC3339),
+						"created_at":   cAt.UTC().Format(time.RFC3339),
+						"site_id":      vsid,
+						"site_name":    sname,
+						"camera_id":    cid,
+						"camera_name":  cname,
+						"type":         vtype,
+						"status":       st,
+						"snapshot_url": snapURL,
+						"updated_by":   upBy,
+						"notes":        notes,
+					})
+				}
+			}
+			return nil
+		})
 	}
-	if err == nil {
-		defer rows.Close()
 
-		sitesMap := make(map[string]bool)
-		camsMap := make(map[string]bool)
-		typeMap := make(map[string]int)
-		sevenDaysAgo := time.Now().UTC().AddDate(0, 0, -7)
+	resp.IsRepeatOffender = resp.Violations7Days > 3
 
-		for rows.Next() {
-			var eid, sid, sname, cid, cname, etype, sev, st, snap, upBy, notes string
-			var occ time.Time
-			if err := rows.Scan(&eid, &occ, &sid, &sname, &cid, &cname, &etype, &sev, &st, &snap, &upBy, &notes); err == nil {
-				resp.TotalViolations++
-				if occ.After(sevenDaysAgo) {
-					resp.Violations7Days++
-				}
-				sitesMap[sname] = true
-				camsMap[cname] = true
-				typeMap[etype]++
+	for s := range sitesMap {
+		resp.SitesSeen = append(resp.SitesSeen, s)
+	}
+	for c := range camsMap {
+		resp.CamerasSeen = append(resp.CamerasSeen, c)
+	}
 
-				snapURL := ""
-				if snap != "" {
-					snapURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", sid, snap)
-				}
-
-				resp.IncidentHistory = append(resp.IncidentHistory, map[string]interface{}{
-					"event_id":     eid,
-					"occurred_at":  occ.UTC().Format(time.RFC3339),
-					"site_id":      sid,
-					"site_name":    sname,
-					"camera_id":    cid,
-					"camera_name":  cname,
-					"event_type":   etype,
-					"severity":     sev,
-					"status":       st,
-					"snapshot_url": snapURL,
-					"updated_by":   upBy,
-					"notes":        notes,
-				})
-			}
+	maxType := ""
+	maxCnt := 0
+	for t, cnt := range typeMap {
+		if cnt > maxCnt {
+			maxCnt = cnt
+			maxType = t
 		}
-
-		resp.IsRepeatOffender = resp.Violations7Days > 3
-
-		for s := range sitesMap {
-			resp.SitesSeen = append(resp.SitesSeen, s)
-		}
-		for c := range camsMap {
-			resp.CamerasSeen = append(resp.CamerasSeen, c)
-		}
-
-		maxType := ""
-		maxCnt := 0
-		for t, cnt := range typeMap {
-			if cnt > maxCnt {
-				maxCnt = cnt
-				maxType = t
-			}
-		}
-		if maxType != "" {
-			resp.MostCommonViolation = maxType
-		}
+	}
+	if maxType != "" {
+		resp.MostCommonViolation = maxType
 	}
 
 	s.writeJSON(w, http.StatusOK, resp)

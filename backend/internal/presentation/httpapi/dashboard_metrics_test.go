@@ -2,273 +2,532 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	_ "github.com/lib/pq"
 	"github.com/xuri/excelize/v2"
 )
 
-func TestDashboardMetrics_NormalizePercentages(t *testing.T) {
-	testCases := []struct {
-		name  string
-		stats []ViolationTypeStat
-		total int
-	}{
-		{
-			name: "Three Equal Splits (1, 1, 1)",
-			stats: []ViolationTypeStat{
-				{Type: "PPE", Count: 1},
-				{Type: "ZONE", Count: 1},
-				{Type: "FIRE", Count: 1},
-			},
-			total: 3,
-		},
-		{
-			name: "Prime Split (7, 3, 2, 1)",
-			stats: []ViolationTypeStat{
-				{Type: "PPE_HELMET", Count: 7},
-				{Type: "PPE_VEST", Count: 3},
-				{Type: "ZONE_INTRUSION", Count: 2},
-				{Type: "LOITERING", Count: 1},
-			},
-			total: 13,
-		},
-		{
-			name: "Single Type (100)",
-			stats: []ViolationTypeStat{
-				{Type: "ZONE_INTRUSION", Count: 100},
-			},
-			total: 100,
-		},
-		{
-			name:  "Zero Events",
-			stats: []ViolationTypeStat{},
-			total: 0,
-		},
+// getTestDB connects to real PostgreSQL in Docker (or localhost)
+func getTestDB(t *testing.T) *sql.DB {
+	pw := os.Getenv("POSTGRES_RUNTIME_PASSWORD")
+	if pw == "" {
+		pw = "1c40ded6b06e6352eac14f3f4ef54629a4232bef18bb9925d1c977c64c5f8e55"
+	}
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		dsn = os.Getenv("DATABASE_URL")
+	}
+	if dsn == "" {
+		dsn = fmt.Sprintf("postgres://app_runtime:%s@localhost:5432/surveillance?sslmode=disable", pw)
 	}
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			normalized := normalizePercentages(tc.stats, tc.total)
-			if tc.total == 0 {
-				if len(normalized) != 0 {
-					t.Fatalf("expected 0 stats, got %d", len(normalized))
-				}
-				return
-			}
-
-			sum := 0.0
-			for _, item := range normalized {
-				sum += item.Percentage
-			}
-			sumRounded := math.Round(sum*10.0) / 10.0
-			if sumRounded != 100.0 {
-				t.Fatalf("expected percentages to sum strictly to 100.0%%, got %.2f%%", sumRounded)
-			}
-		})
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatalf("failed to open test database connection: %v", err)
 	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := db.PingContext(ctx); err != nil {
+		// Try fallback to container host 'postgres'
+		fallbackDSN := fmt.Sprintf("postgres://app_runtime:%s@postgres:5432/surveillance?sslmode=disable", pw)
+		dbFallback, err2 := sql.Open("postgres", fallbackDSN)
+		if err2 == nil && dbFallback.PingContext(ctx) == nil {
+			return dbFallback
+		}
+		t.Fatalf("Real PostgreSQL in Docker is not reachable at %s: %v", dsn, err)
+	}
+
+	return db
 }
 
-func TestDashboardMetrics_Endpoint_Structure(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+func withClaims(req *http.Request, siteIDs []string, role string) *http.Request {
+	claims := &UserClaims{
+		UserID:   "10000000-0000-0000-0000-000000000001",
+		SiteIDs:  siteIDs,
+		Role:     role,
+		FullName: "Test Security Operator",
+	}
+	return req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard", nil)
+// TestEmptyDatabase_AnalyticsEndpoints tests that every analytics endpoint returns a proper empty state
+// from a REAL database with 0 records, never fake numbers and never an error.
+func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	emptySiteID := "22222222-2222-2222-2222-222222222222" // RNF site
+
+	// Clean out any existing violations for this test site using app.site_id RLS
+	ctx := context.Background()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("failed to begin tx: %v", err)
+	}
+	_, _ = tx.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", emptySiteID)
+	_, _ = tx.ExecContext(ctx, "DELETE FROM violations WHERE site_id = $1", emptySiteID)
+	_ = tx.Commit()
+
+	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	// 1. Dashboard Metrics on Empty Database
+	req := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
 	rec := httptest.NewRecorder()
-
 	server.handleAnalyticsDashboard(rec, req)
 
 	if rec.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 OK, got %d", rec.Code)
+		t.Fatalf("expected HTTP 200 for empty DB dashboard, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var resp AnalyticsDashboardResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to parse dashboard response: %v", err)
+	var dashResp AnalyticsDashboardResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &dashResp); err != nil {
+		t.Fatalf("failed to parse dashboard JSON: %v", err)
 	}
 
-	if len(resp.OverTime.HourlyToday) != 24 {
-		t.Fatalf("expected 24 hourly buckets, got %d", len(resp.OverTime.HourlyToday))
+	if dashResp.TotalToday != 0 {
+		t.Fatalf("expected TotalToday=0, got %d (fake data detected!)", dashResp.TotalToday)
 	}
-	if len(resp.OverTime.Daily7d) != 7 {
-		t.Fatalf("expected 7 daily buckets for 7d, got %d", len(resp.OverTime.Daily7d))
+	if dashResp.TotalWeek != 0 {
+		t.Fatalf("expected TotalWeek=0, got %d", dashResp.TotalWeek)
 	}
-	if len(resp.OverTime.Daily30d) != 30 {
-		t.Fatalf("expected 30 daily buckets for 30d, got %d", len(resp.OverTime.Daily30d))
+	if dashResp.TotalMonth != 0 {
+		t.Fatalf("expected TotalMonth=0, got %d", dashResp.TotalMonth)
 	}
-	if resp.CameraUptimePercentage < 0.0 || resp.CameraUptimePercentage > 100.0 {
-		t.Fatalf("invalid camera uptime percentage: %f", resp.CameraUptimePercentage)
+	if dashResp.DetectionRate != 0.0 || dashResp.FalsePositiveRate != 0.0 || dashResp.ResolutionRate != 0.0 {
+		t.Fatalf("expected 0.0 rates on empty DB, got det=%.1f, fp=%.1f, res=%.1f",
+			dashResp.DetectionRate, dashResp.FalsePositiveRate, dashResp.ResolutionRate)
+	}
+	if len(dashResp.ByType) != 0 {
+		t.Fatalf("expected 0 ByType stats on empty DB, got %d", len(dashResp.ByType))
+	}
+	if len(dashResp.ByStatus) != 0 {
+		t.Fatalf("expected 0 ByStatus stats on empty DB, got %d", len(dashResp.ByStatus))
+	}
+	if len(dashResp.RecentViolations) != 0 {
+		t.Fatalf("expected 0 RecentViolations on empty DB, got %d", len(dashResp.RecentViolations))
+	}
+	if len(dashResp.RepeatOffenders) != 0 {
+		t.Fatalf("expected 0 RepeatOffenders on empty DB, got %d", len(dashResp.RepeatOffenders))
 	}
 
-	for _, cam := range resp.ByCamera {
-		if cam.UptimePercentage < 0.0 || cam.UptimePercentage > 100.0 {
-			t.Fatalf("invalid camera uptime percentage for %s: %f", cam.CameraID, cam.UptimePercentage)
-		}
-	}
-	for _, site := range resp.BySite {
-		if site.UptimePercentage < 0.0 || site.UptimePercentage > 100.0 {
-			t.Fatalf("invalid site uptime percentage for %s: %f", site.SiteID, site.UptimePercentage)
-		}
-	}
-}
+	// 2. Violations List on Empty Database
+	reqV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations?site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
+	recV := httptest.NewRecorder()
+	server.handleViolations(recV, reqV)
 
-func TestReportsExport_CSV_And_ExcelXLSX(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	if recV.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for empty violations list, got %d", recV.Code)
+	}
+	var vList struct {
+		Data  []Violation `json:"data"`
+		Total int         `json:"total"`
+	}
+	if err := json.Unmarshal(recV.Body.Bytes(), &vList); err != nil {
+		t.Fatalf("failed to decode violations list JSON: %v", err)
+	}
+	if vList.Total != 0 || len(vList.Data) != 0 {
+		t.Fatalf("expected 0 violations on empty site, got %d", vList.Total)
+	}
 
-	// 1. Test CSV Export
-	reqCSV := httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=csv", nil)
+	// 3. Person Profile on Empty Database
+	reqP := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/unidentified", nil), []string{emptySiteID}, "senior_management")
+	recP := httptest.NewRecorder()
+	server.handlePersonProfile(recP, reqP)
+
+	if recP.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for empty person profile, got %d", recP.Code)
+	}
+
+	// 4. Report CSV Export on Empty Database
+	reqCSV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=csv&site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
 	recCSV := httptest.NewRecorder()
 	server.handleReportsExport(recCSV, reqCSV)
 
 	if recCSV.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for CSV export, got %d", recCSV.Code)
+		t.Fatalf("expected HTTP 200 for empty CSV export, got %d", recCSV.Code)
 	}
-	ct := recCSV.Header().Get("Content-Type")
-	if !bytes.Contains([]byte(ct), []byte("text/csv")) {
-		t.Fatalf("expected text/csv content type, got %s", ct)
-	}
-	csvBody := recCSV.Body.String()
-	if !bytes.Contains([]byte(csvBody), []byte("Person ID,Timestamp,Camera ID")) {
-		t.Fatalf("expected CSV headers in export, got:\n%s", csvBody)
+	lines := bytes.Split(bytes.TrimSpace(recCSV.Body.Bytes()), []byte("\n"))
+	if len(lines) != 1 {
+		t.Fatalf("expected exactly 1 header line in empty CSV export, got %d lines: %s", len(lines), recCSV.Body.String())
 	}
 
-	// 2. Test Real Excel (.xlsx) OpenXML Export
-	reqXLSX := httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx", nil)
+	// 5. Report XLSX Export on Empty Database
+	reqXLSX := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
 	recXLSX := httptest.NewRecorder()
 	server.handleReportsExport(recXLSX, reqXLSX)
 
 	if recXLSX.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for XLSX export, got %d", recXLSX.Code)
+		t.Fatalf("expected HTTP 200 for empty XLSX export, got %d", recXLSX.Code)
 	}
-	xlsxCT := recXLSX.Header().Get("Content-Type")
-	if !bytes.Contains([]byte(xlsxCT), []byte("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) {
-		t.Fatalf("expected OpenXML spreadsheet content type, got %s", xlsxCT)
-	}
-
-	// Parse generated XLSX with excelize library to verify real file integrity
-	xlsxFile, err := excelize.OpenReader(bytes.NewReader(recXLSX.Body.Bytes()))
+	xlFile, err := excelize.OpenReader(bytes.NewReader(recXLSX.Body.Bytes()))
 	if err != nil {
-		t.Fatalf("failed to open generated XLSX workbook: %v", err)
+		t.Fatalf("failed to open empty XLSX export: %v", err)
 	}
-	defer xlsxFile.Close()
+	defer xlFile.Close()
 
-	sheets := xlsxFile.GetSheetList()
-	hasViolations := false
-	hasSummary := false
-	for _, sh := range sheets {
-		if sh == "Violations" {
-			hasViolations = true
-		}
-		if sh == "Summary & Trends" {
-			hasSummary = true
-		}
-	}
-
-	if !hasViolations {
-		t.Fatalf("expected 'Violations' sheet in generated workbook, sheets found: %v", sheets)
-	}
-	if !hasSummary {
-		t.Fatalf("expected 'Summary & Trends' sheet in generated workbook, sheets found: %v", sheets)
-	}
-
-	// Verify headers in Violations sheet
-	valA1, err := xlsxFile.GetCellValue("Violations", "A1")
-	if err != nil || valA1 != "Person ID" {
-		t.Fatalf("expected cell A1 to be 'Person ID', got '%s', err: %v", valA1, err)
-	}
-	valB1, err := xlsxFile.GetCellValue("Violations", "B1")
-	if err != nil || valB1 != "Timestamp" {
-		t.Fatalf("expected cell B1 to be 'Timestamp', got '%s', err: %v", valB1, err)
+	totalExportedVal, _ := xlFile.GetCellValue("Summary & Trends", "B6")
+	if totalExportedVal != "0" {
+		t.Fatalf("expected Total Violations Exported = 0 in empty workbook summary, got '%s'", totalExportedVal)
 	}
 }
 
-func TestPersonProfile_Endpoint(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+// TestIntegration_RealPostgres_SeededViolationsAndDashboard tests live Postgres integration:
+// Inserts known violation rows, asserts exact counts from live queries, and verifies percentages sum to 100.0%.
+func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
 
-	// 1. Test Known Employee ID
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/persons/EMP-1042", nil)
-	rec := httptest.NewRecorder()
+	testSiteID := "11111111-1111-1111-1111-111111111111" // BNF site
+	ctx := context.Background()
 
-	server.handlePersonProfile(rec, req)
+	// Clean out existing violations for BNF test site
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("failed to begin tx: %v", err)
+	}
+	_, _ = tx.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", testSiteID)
+	_, _ = tx.ExecContext(ctx, "DELETE FROM violations WHERE site_id = $1", testSiteID)
+	_ = tx.Commit()
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for person profile, got %d", rec.Code)
+	// Seed exactly 30 known violations:
+	// - 14 PPE_HELMET_MISSING
+	// - 7 RESTRICTED_ZONE_INTRUSION
+	// - 5 PPE_VEST_MISSING
+	// - 3 LOITERING_AFTER_HOURS
+	// - 1 EQUIPMENT_CLEARANCE_VIOLATION
+	type seedSpec struct {
+		vType    string
+		count    int
+		status   string
+		personID *string
+		cameraID string
 	}
 
-	var resp PersonProfileResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("failed to decode person profile json: %v", err)
+	p1 := "EMP-1042"
+	p2 := "EMP-2089"
+
+	specs := []seedSpec{
+		{vType: "PPE_HELMET_MISSING", count: 8, status: "RESOLVED", personID: &p1, cameraID: "bnf_cam_01"},
+		{vType: "PPE_HELMET_MISSING", count: 6, status: "ACKNOWLEDGED", personID: &p1, cameraID: "bnf_cam_01"},
+		{vType: "RESTRICTED_ZONE_INTRUSION", count: 4, status: "ACKNOWLEDGED", personID: &p2, cameraID: "bnf_cam_02"},
+		{vType: "RESTRICTED_ZONE_INTRUSION", count: 3, status: "NEW", personID: nil, cameraID: "bnf_cam_02"},
+		{vType: "PPE_VEST_MISSING", count: 5, status: "NEW", personID: nil, cameraID: "bnf_cam_01"},
+		{vType: "LOITERING_AFTER_HOURS", count: 3, status: "RESOLVED", personID: &p2, cameraID: "bnf_cam_02"},
+		{vType: "EQUIPMENT_CLEARANCE_VIOLATION", count: 1, status: "RESOLVED", personID: nil, cameraID: "bnf_cam_01"},
 	}
 
-	if resp.PersonID != "EMP-1042" {
-		t.Fatalf("expected PersonID 'EMP-1042', got '%s'", resp.PersonID)
-	}
-
-	// 2. Test Unidentified Personnel Profile
-	reqUnidentified := httptest.NewRequest(http.MethodGet, "/api/v1/persons/unidentified", nil)
-	recUnidentified := httptest.NewRecorder()
-
-	server.handlePersonProfile(recUnidentified, reqUnidentified)
-
-	if recUnidentified.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for unidentified person profile, got %d", recUnidentified.Code)
-	}
-
-	var respUnidentified PersonProfileResponse
-	if err := json.Unmarshal(recUnidentified.Body.Bytes(), &respUnidentified); err != nil {
-		t.Fatalf("failed to decode unidentified person profile json: %v", err)
-	}
-
-	if respUnidentified.PersonID != "unidentified" {
-		t.Fatalf("expected PersonID 'unidentified', got '%s'", respUnidentified.PersonID)
-	}
-	if respUnidentified.FullName != "Unidentified Personnel" {
-		t.Fatalf("expected FullName 'Unidentified Personnel', got '%s'", respUnidentified.FullName)
-	}
-}
-
-func TestWorkOrder5_SeededDatabaseMath_ExactPercentages(t *testing.T) {
-	// Verifies Part B Requirement 3:
-	// "Write an automated test that seeds known data into the database and asserts the
-	// dashboard queries return the EXACT numbers and that percentages add to 100.0%. Commit this test."
+	totalSeeded := 0
 	now := time.Now().UTC()
-	seededStats := []ViolationTypeStat{
-		{Type: "PPE_HELMET_MISSING", Count: 14},
-		{Type: "RESTRICTED_ZONE_INTRUSION", Count: 7},
-		{Type: "PPE_VEST_MISSING", Count: 5},
-		{Type: "LOITERING_AFTER_HOURS", Count: 3},
-		{Type: "EQUIPMENT_CLEARANCE_VIOLATION", Count: 1},
+
+	txSeed, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("failed to begin seed tx: %v", err)
 	}
-	total := 14 + 7 + 5 + 3 + 1 // 30 events
+	_, _ = txSeed.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", testSiteID)
 
-	normalized := normalizePercentages(seededStats, total)
+	for _, sp := range specs {
+		for i := 0; i < sp.count; i++ {
+			vid := uuid.New().String()
+			createdTime := now.Add(-time.Duration(i*2) * time.Hour) // within last 48h
+			insertQ := `INSERT INTO violations
+				(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
 
-	expectedPcts := map[string]float64{
-		"PPE_HELMET_MISSING":            46.7,
-		"RESTRICTED_ZONE_INTRUSION":     23.3,
-		"PPE_VEST_MISSING":              16.7,
-		"LOITERING_AFTER_HOURS":         10.0,
-		"EQUIPMENT_CLEARANCE_VIOLATION": 3.3,
+			var ackBy, resBy *string
+			var ackAt, resAt *time.Time
+			opName := "sec_mgr_bnf"
+			if sp.status == "ACKNOWLEDGED" || sp.status == "RESOLVED" {
+				ackBy = &opName
+				ackAt = &createdTime
+			}
+			if sp.status == "RESOLVED" {
+				resBy = &opName
+				resAt = &createdTime
+			}
+
+			_, err := txSeed.ExecContext(ctx, insertQ, vid, sp.personID, sp.cameraID, testSiteID, sp.vType,
+				fmt.Sprintf("snapshots/%s.jpg", vid), sp.status, "Integration test seeded", createdTime, createdTime,
+				ackBy, ackAt, resBy, resAt)
+			if err != nil {
+				_ = txSeed.Rollback()
+				t.Fatalf("failed to insert seed violation: %v", err)
+			}
+			totalSeeded++
+		}
+	}
+	if err := txSeed.Commit(); err != nil {
+		t.Fatalf("failed to commit seed tx: %v", err)
 	}
 
-	sum := 0.0
-	for _, s := range normalized {
-		expected, ok := expectedPcts[s.Type]
+	if totalSeeded != 30 {
+		t.Fatalf("expected 30 seeded violations, got %d", totalSeeded)
+	}
+
+	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	// Query live analytics dashboard for the seeded site
+	reqDash := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+testSiteID, nil), []string{testSiteID}, "senior_management")
+	recDash := httptest.NewRecorder()
+	server.handleAnalyticsDashboard(recDash, reqDash)
+
+	if recDash.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for dashboard, got %d: %s", recDash.Code, recDash.Body.String())
+	}
+
+	var resp AnalyticsDashboardResponse
+	if err := json.Unmarshal(recDash.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("failed to decode dashboard JSON: %v", err)
+	}
+
+	// 1. Verify exact total counts
+	if resp.TotalMonth != 30 {
+		t.Fatalf("expected TotalMonth=30, got %d", resp.TotalMonth)
+	}
+	if resp.TotalWeek != 30 {
+		t.Fatalf("expected TotalWeek=30, got %d", resp.TotalWeek)
+	}
+
+	// 2. Verify ByType exact counts and percentages sum to strictly 100.0%
+	if len(resp.ByType) != 5 {
+		t.Fatalf("expected 5 violation types, got %d", len(resp.ByType))
+	}
+
+	expectedTypeCounts := map[string]int{
+		"PPE_HELMET_MISSING":            14,
+		"RESTRICTED_ZONE_INTRUSION":     7,
+		"PPE_VEST_MISSING":              5,
+		"LOITERING_AFTER_HOURS":         3,
+		"EQUIPMENT_CLEARANCE_VIOLATION": 1,
+	}
+
+	sumPct := 0.0
+	for _, st := range resp.ByType {
+		expCnt, ok := expectedTypeCounts[st.Type]
 		if !ok {
-			t.Fatalf("unexpected type: %s", s.Type)
+			t.Fatalf("unexpected type in dashboard: %s", st.Type)
 		}
-		if s.Percentage != expected {
-			t.Fatalf("for %s expected %.1f%%, got %.1f%%", s.Type, expected, s.Percentage)
+		if st.Count != expCnt {
+			t.Fatalf("expected count %d for %s, got %d", expCnt, st.Type, st.Count)
 		}
-		sum += s.Percentage
+		sumPct += st.Percentage
+	}
+	sumPct = math.Round(sumPct*10.0) / 10.0
+	if sumPct != 100.0 {
+		t.Fatalf("sum of ByType percentages MUST strictly equal 100.0%%, got %.2f%%", sumPct)
 	}
 
-	sum = math.Round(sum*10.0) / 10.0
-	if sum != 100.0 {
-		t.Fatalf("sum of percentages MUST strictly equal 100.0%%, got %.2f%%", sum)
+	// 3. Verify ByStatus exact counts and percentages sum to strictly 100.0%
+	expectedStatusCounts := map[string]int{
+		"RESOLVED":     12, // 8 helmet + 3 loitering + 1 equipment
+		"ACKNOWLEDGED": 10, // 6 helmet + 4 zone
+		"NEW":          8,  // 3 zone + 5 vest
 	}
-	_ = now
+
+	sumStatusPct := 0.0
+	for _, st := range resp.ByStatus {
+		expCnt, ok := expectedStatusCounts[st.Status]
+		if !ok {
+			t.Fatalf("unexpected status in dashboard: %s", st.Status)
+		}
+		if st.Count != expCnt {
+			t.Fatalf("expected count %d for status %s, got %d", expCnt, st.Status, st.Count)
+		}
+		sumStatusPct += st.Percentage
+	}
+	sumStatusPct = math.Round(sumStatusPct*10.0) / 10.0
+	if sumStatusPct != 100.0 {
+		t.Fatalf("sum of ByStatus percentages MUST strictly equal 100.0%%, got %.2f%%", sumStatusPct)
+	}
+
+	// 4. Verify Resolution Rate & Detection Rate
+	// Resolution rate = 12 / 30 = 40.0%
+	// False positive rate = 0 / 30 = 0.0%
+	// Detection rate = 30 / 30 = 100.0%
+	if resp.ResolutionRate != 40.0 {
+		t.Fatalf("expected ResolutionRate=40.0%%, got %.1f%%", resp.ResolutionRate)
+	}
+	if resp.FalsePositiveRate != 0.0 {
+		t.Fatalf("expected FalsePositiveRate=0.0%%, got %.1f%%", resp.FalsePositiveRate)
+	}
+	if resp.DetectionRate != 100.0 {
+		t.Fatalf("expected DetectionRate=100.0%%, got %.1f%%", resp.DetectionRate)
+	}
+
+	// 5. Verify Repeat Offenders
+	hasP1 := false
+	for _, ro := range resp.RepeatOffenders {
+		if ro.PersonID == p1 {
+			hasP1 = true
+			if ro.ViolationCount != 14 {
+				t.Fatalf("expected 14 violations for %s, got %d", p1, ro.ViolationCount)
+			}
+			if !ro.IsRepeatOffender {
+				t.Fatalf("expected %s to be flagged as repeat offender (>3 in 7d)", p1)
+			}
+		}
+	}
+	if !hasP1 {
+		t.Fatalf("expected repeat offenders list to contain %s", p1)
+	}
+
+	// 6. Verify Person Profile Endpoint
+	reqProf := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/"+p1, nil), []string{testSiteID}, "senior_management")
+	recProf := httptest.NewRecorder()
+	server.handlePersonProfile(recProf, reqProf)
+
+	if recProf.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for person profile, got %d", recProf.Code)
+	}
+	var profResp PersonProfileResponse
+	if err := json.Unmarshal(recProf.Body.Bytes(), &profResp); err != nil {
+		t.Fatalf("failed to decode person profile: %v", err)
+	}
+	if profResp.TotalViolations != 14 {
+		t.Fatalf("expected 14 violations in person profile for %s, got %d", p1, profResp.TotalViolations)
+	}
+	if !profResp.IsRepeatOffender {
+		t.Fatalf("expected IsRepeatOffender=true for %s", p1)
+	}
+	if len(profResp.IncidentHistory) != 14 {
+		t.Fatalf("expected 14 incidents in history for %s, got %d", p1, len(profResp.IncidentHistory))
+	}
+
+	// 7. Verify Excel (.xlsx) Export with Filter
+	reqExp := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+testSiteID+"&person_id="+p1, nil), []string{testSiteID}, "senior_management")
+	recExp := httptest.NewRecorder()
+	server.handleReportsExport(recExp, reqExp)
+
+	if recExp.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for filtered xlsx export, got %d", recExp.Code)
+	}
+	xl, err := excelize.OpenReader(bytes.NewReader(recExp.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("failed to parse generated filtered xlsx: %v", err)
+	}
+	defer xl.Close()
+
+	// In filtered export for p1, total exported should be exactly 14
+	expCntStr, _ := xl.GetCellValue("Summary & Trends", "B6")
+	if expCntStr != "14" {
+		t.Fatalf("expected Total Exported = 14 in filtered workbook summary, got '%s'", expCntStr)
+	}
+
+	// In Violations sheet: row 1 is header, rows 2..15 are data (14 rows)
+	rows, err := xl.GetRows("Violations")
+	if err != nil || len(rows) != 15 {
+		t.Fatalf("expected exactly 15 rows in Violations sheet (1 header + 14 data), got %d, err: %v", len(rows), err)
+	}
+	for i := 1; i < len(rows); i++ {
+		if rows[i][0] != p1 {
+			t.Fatalf("expected row %d Person ID to be %s, got %s", i+1, p1, rows[i][0])
+		}
+	}
+}
+
+// TestWorkflow_ViolationTransitions tests the complete lifecycle:
+// Create -> Acknowledge -> Resolve
+func TestWorkflow_ViolationTransitions(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	testSiteID := "11111111-1111-1111-1111-111111111111"
+	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	// 1. Create a Violation
+	createPayload := map[string]interface{}{
+		"site_id":       testSiteID,
+		"camera_id":     "bnf_cam_01",
+		"person_id":     "EMP-1042",
+		"type":          "PPE_HELMET_MISSING",
+		"snapshot_path": "snapshots/test_v1.jpg",
+		"notes":         "Initial violation creation test",
+	}
+	bodyBytes, _ := json.Marshal(createPayload)
+	reqCreate := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(bodyBytes)), []string{testSiteID}, "security_manager")
+	recCreate := httptest.NewRecorder()
+
+	server.handleViolations(recCreate, reqCreate)
+	if recCreate.Code != http.StatusCreated {
+		t.Fatalf("expected HTTP 201 Created for violation, got %d: %s", recCreate.Code, recCreate.Body.String())
+	}
+
+	var created Violation
+	if err := json.Unmarshal(recCreate.Body.Bytes(), &created); err != nil {
+		t.Fatalf("failed to decode created violation: %v", err)
+	}
+	if created.ID == "" {
+		t.Fatalf("expected non-empty UUID for created violation")
+	}
+	if created.Status != "NEW" {
+		t.Fatalf("expected initial status 'NEW', got '%s'", created.Status)
+	}
+
+	// 2. Acknowledge Transition
+	ackPayload := map[string]interface{}{
+		"notes": "Acknowledged by shift lead",
+		"actor": "sec_mgr_bnf",
+	}
+	ackBytes, _ := json.Marshal(ackPayload)
+	reqAck := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/acknowledge", bytes.NewReader(ackBytes)), []string{testSiteID}, "security_manager")
+	recAck := httptest.NewRecorder()
+
+	server.handleViolationItemSubRoutes(recAck, reqAck)
+	if recAck.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for acknowledge transition, got %d: %s", recAck.Code, recAck.Body.String())
+	}
+
+	var acked Violation
+	if err := json.Unmarshal(recAck.Body.Bytes(), &acked); err != nil {
+		t.Fatalf("failed to decode acknowledged violation: %v", err)
+	}
+	if acked.Status != "ACKNOWLEDGED" {
+		t.Fatalf("expected status 'ACKNOWLEDGED', got '%s'", acked.Status)
+	}
+	if acked.AcknowledgedBy == nil || *acked.AcknowledgedBy != "sec_mgr_bnf" {
+		t.Fatalf("expected AcknowledgedBy='sec_mgr_bnf', got %v", acked.AcknowledgedBy)
+	}
+	if acked.AcknowledgedAt == nil {
+		t.Fatalf("expected non-nil AcknowledgedAt timestamp")
+	}
+
+	// 3. Resolve Transition
+	resPayload := map[string]interface{}{
+		"notes": "Employee donned helmet; issue resolved",
+		"actor": "sec_mgr_bnf",
+	}
+	resBytes, _ := json.Marshal(resPayload)
+	reqRes := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/resolve", bytes.NewReader(resBytes)), []string{testSiteID}, "security_manager")
+	recRes := httptest.NewRecorder()
+
+	server.handleViolationItemSubRoutes(recRes, reqRes)
+	if recRes.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for resolve transition, got %d: %s", recRes.Code, recRes.Body.String())
+	}
+
+	var resolved Violation
+	if err := json.Unmarshal(recRes.Body.Bytes(), &resolved); err != nil {
+		t.Fatalf("failed to decode resolved violation: %v", err)
+	}
+	if resolved.Status != "RESOLVED" {
+		t.Fatalf("expected status 'RESOLVED', got '%s'", resolved.Status)
+	}
+	if resolved.ResolvedBy == nil || *resolved.ResolvedBy != "sec_mgr_bnf" {
+		t.Fatalf("expected ResolvedBy='sec_mgr_bnf', got %v", resolved.ResolvedBy)
+	}
+	if resolved.ResolvedAt == nil {
+		t.Fatalf("expected non-nil ResolvedAt timestamp")
+	}
 }

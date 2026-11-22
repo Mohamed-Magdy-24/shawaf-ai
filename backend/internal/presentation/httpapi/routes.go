@@ -24,6 +24,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/analytics/dashboard", s.authMiddleware(s.handleAnalyticsDashboard))
 	mux.HandleFunc("/api/v1/reports/export", s.authMiddleware(s.handleReportsExport))
 	mux.HandleFunc("/api/v1/persons/", s.authMiddleware(s.handlePersonProfile))
+	mux.HandleFunc("/api/v1/violations", s.authMiddleware(s.handleViolations))
+	mux.HandleFunc("/api/v1/violations/", s.authMiddleware(s.handleViolationItemSubRoutes))
 
 	// Events & Alerts Inbox
 	mux.HandleFunc("/api/v1/events", s.authMiddleware(s.handleEvents))
@@ -69,6 +71,25 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		}
 
 		switch subResource {
+		case "violations":
+			if len(parts) >= 6 {
+				violationID := subSubResource
+				action := ""
+				if len(parts) >= 7 {
+					action = parts[6]
+				}
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleSiteViolationAction(w, r, siteID, violationID, action)
+				})(w, r)
+				return
+			}
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				q.Set("site_id", siteID)
+				r.URL.RawQuery = q.Encode()
+				s.handleViolations(w, r)
+			})(w, r)
+			return
 		case "analytics":
 			if subSubResource == "dashboard" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {

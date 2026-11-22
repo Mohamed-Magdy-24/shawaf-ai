@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -44,6 +45,50 @@ import 'cubits_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() async {
+    // Load real TrueType fonts into test engine to prevent default Ahem placeholder grey bars
+    final fontPaths = [
+      'test/assets/fonts/Inter-Regular.ttf',
+      'mobile-app/test/assets/fonts/Inter-Regular.ttf',
+    ];
+    File? fontFile;
+    for (final p in fontPaths) {
+      final f = File(p);
+      if (f.existsSync()) {
+        fontFile = f;
+        break;
+      }
+    }
+
+    if (fontFile != null) {
+      final fontBytes = fontFile.readAsBytesSync();
+      for (final family in ['Inter', 'Roboto', 'sans-serif', '.SF Pro Text']) {
+        final loader = FontLoader(family);
+        loader.addFont(Future.value(ByteData.view(fontBytes.buffer)));
+        await loader.load();
+      }
+    }
+
+    final iconPaths = [
+      'test/assets/fonts/MaterialIcons-Regular.otf',
+      'mobile-app/test/assets/fonts/MaterialIcons-Regular.otf',
+    ];
+    File? iconFile;
+    for (final p in iconPaths) {
+      final f = File(p);
+      if (f.existsSync()) {
+        iconFile = f;
+        break;
+      }
+    }
+    if (iconFile != null) {
+      final iconBytes = iconFile.readAsBytesSync();
+      final loader = FontLoader('MaterialIcons');
+      loader.addFont(Future.value(ByteData.view(iconBytes.buffer)));
+      await loader.load();
+    }
+  });
+
   const testSites = [
     Site(id: '11111111-1111-1111-1111-111111111111', code: 'BNF', name: 'BNF Facility', timezone: 'Africa/Cairo', isActive: true),
     Site(id: '22222222-2222-2222-2222-222222222222', code: 'RNF', name: 'RNF Facility', timezone: 'Africa/Cairo', isActive: true),
@@ -70,34 +115,150 @@ void main() {
       currentFPS: 14.8,
       rtspUrl: 'rtsp://mediamtx:8554/bnf_cam_02',
     ),
+    Camera(
+      id: 'rnf_cam_01',
+      siteId: '22222222-2222-2222-2222-222222222222',
+      name: 'RNF Conveyor Safety Station',
+      fpsTarget: 15,
+      isActive: true,
+      healthStatus: 'STREAMING',
+      currentFPS: 15.0,
+      rtspUrl: 'rtsp://mediamtx:8554/rnf_cam_01',
+    ),
   ];
 
+  // Seed realistic surveillance violations spanning 7+ days (harness dev fixture)
+  final now = DateTime.now().toUtc();
   final testAlerts = [
     SurveillanceEvent(
       id: 'evt-001',
       siteId: '11111111-1111-1111-1111-111111111111',
       cameraId: 'bnf_cam_01',
       zoneId: 'bnf_zone_01',
-      eventType: 'ZONE_INTRUSION',
+      eventType: 'PPE_VIOLATION',
       severity: 'SEV1',
       state: 'NEW',
       confidence: 0.98,
       trackId: 101,
-      occurredAt: DateTime.parse('2026-11-22T00:30:00Z'),
-      metadata: const {'zone_name': 'Hazard Zone North'},
+      occurredAt: now.subtract(const Duration(hours: 2)),
+      metadata: const {'zone_name': 'Hazard Zone North', 'missing': 'HELMET'},
     ),
     SurveillanceEvent(
       id: 'evt-002',
       siteId: '11111111-1111-1111-1111-111111111111',
       cameraId: 'bnf_cam_02',
       zoneId: 'bnf_zone_02',
+      eventType: 'ZONE_INTRUSION',
+      severity: 'SEV1',
+      state: 'ACKNOWLEDGED',
+      confidence: 0.96,
+      trackId: 102,
+      occurredAt: now.subtract(const Duration(hours: 6)),
+      metadata: const {'zone_name': 'Loading Dock B', 'intruder': 'PERSON'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-003',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_01',
+      zoneId: 'bnf_zone_01',
       eventType: 'PPE_VIOLATION',
       severity: 'SEV2',
-      state: 'ACKNOWLEDGED',
+      state: 'RESOLVED',
       confidence: 0.94,
-      trackId: 102,
-      occurredAt: DateTime.parse('2026-11-22T01:00:00Z'),
-      metadata: const {'zone_name': 'Loading Dock B', 'missing': 'HELMET'},
+      trackId: 103,
+      occurredAt: now.subtract(const Duration(days: 1, hours: 3)),
+      metadata: const {'zone_name': 'Dock Bay 3', 'missing': 'VEST'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-004',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_02',
+      zoneId: 'bnf_zone_02',
+      eventType: 'LOITERING',
+      severity: 'SEV2',
+      state: 'RESOLVED',
+      confidence: 0.91,
+      trackId: 104,
+      occurredAt: now.subtract(const Duration(days: 2, hours: 5)),
+      metadata: const {'zone_name': 'Storage Gate', 'duration_sec': '180'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-005',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_01',
+      zoneId: 'bnf_zone_01',
+      eventType: 'ZONE_INTRUSION',
+      severity: 'SEV1',
+      state: 'RESOLVED',
+      confidence: 0.99,
+      trackId: 105,
+      occurredAt: now.subtract(const Duration(days: 3, hours: 8)),
+      metadata: const {'zone_name': 'Crane Exclusion', 'equipment': 'FORKLIFT'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-006',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_01',
+      zoneId: 'bnf_zone_01',
+      eventType: 'PPE_VIOLATION',
+      severity: 'SEV2',
+      state: 'RESOLVED',
+      confidence: 0.93,
+      trackId: 106,
+      occurredAt: now.subtract(const Duration(days: 4, hours: 1)),
+      metadata: const {'zone_name': 'Workshop Bay', 'missing': 'GLASSES'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-007',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_02',
+      zoneId: 'bnf_zone_02',
+      eventType: 'FALL_RISK',
+      severity: 'SEV1',
+      state: 'RESOLVED',
+      confidence: 0.95,
+      trackId: 107,
+      occurredAt: now.subtract(const Duration(days: 5, hours: 4)),
+      metadata: const {'zone_name': 'Gantry 2', 'hazard': 'UNHITCHED'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-008',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_01',
+      zoneId: 'bnf_zone_01',
+      eventType: 'PPE_VIOLATION',
+      severity: 'SEV1',
+      state: 'RESOLVED',
+      confidence: 0.97,
+      trackId: 108,
+      occurredAt: now.subtract(const Duration(days: 6, hours: 6)),
+      metadata: const {'zone_name': 'Furnace Area', 'missing': 'HELMET'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-009',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_02',
+      zoneId: 'bnf_zone_02',
+      eventType: 'ZONE_INTRUSION',
+      severity: 'SEV2',
+      state: 'RESOLVED',
+      confidence: 0.89,
+      trackId: 109,
+      occurredAt: now.subtract(const Duration(days: 7, hours: 2)),
+      metadata: const {'zone_name': 'Perimeter North'},
+    ),
+    SurveillanceEvent(
+      id: 'evt-010',
+      siteId: '11111111-1111-1111-1111-111111111111',
+      cameraId: 'bnf_cam_01',
+      zoneId: 'bnf_zone_01',
+      eventType: 'FIRE_HAZARD',
+      severity: 'SEV1',
+      state: 'RESOLVED',
+      confidence: 0.99,
+      trackId: 110,
+      occurredAt: now.subtract(const Duration(days: 8, hours: 9)),
+      metadata: const {'zone_name': 'Chemical Store', 'hazard': 'SPARKS'},
     ),
   ];
 
@@ -118,55 +279,80 @@ void main() {
       isActive: true,
       sourceType: 'MANUAL',
     ),
+    Employee(
+      siteId: '11111111-1111-1111-1111-111111111111',
+      employeeId: 'EMP-3105',
+      fullName: 'Karim Mansour',
+      department: 'Production Line 1',
+      isActive: true,
+      sourceType: 'IMPORT',
+    ),
+    Employee(
+      siteId: '11111111-1111-1111-1111-111111111111',
+      employeeId: 'EMP-4421',
+      fullName: 'Youssef Nabil',
+      department: 'Warehouse Heavy Equipment',
+      isActive: true,
+      sourceType: 'MANUAL',
+    ),
   ];
 
   Widget buildHarness({
     required Widget child,
     required FakeSurveillanceRepository repo,
     required GlobalKey repaintKey,
+    required Size targetSize,
   }) {
-    return MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider<SurveillanceRepository>.value(value: repo),
-      ],
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthCubit>(
-            create: (_) => AuthCubit(repository: repo)
-              ..emit(const AuthAuthenticated(username: 'operator_sec', role: 'security_manager', token: 'jwt.token.valid')),
-          ),
-          BlocProvider<SiteCubit>(
-            create: (_) => SiteCubit(repository: repo)
-              ..emit(SiteLoaded(sites: testSites, selectedSite: testSites[0])),
-          ),
-          BlocProvider<AlertInboxCubit>(
-            create: (_) => AlertInboxCubit(repository: repo)
-              ..emit(AlertInboxLoaded(testAlerts)),
-          ),
-          BlocProvider<CameraStreamCubit>(
-            create: (_) => CameraStreamCubit(repository: repo)
-              ..emit(const CameraStreamLoaded(testCameras)),
-          ),
-          BlocProvider<CameraManagementCubit>(
-            create: (_) => CameraManagementCubit(repository: repo)
-              ..emit(const CameraManagementLoaded(cameras: testCameras, nvrs: [])),
-          ),
-          BlocProvider<EmployeeCubit>(
-            create: (_) => EmployeeCubit(repository: repo)
-              ..emit(const EmployeeLoaded(employees: testEmployees, presence: [])),
-          ),
-          BlocProvider<ConnectivityCubit>(
-            create: (_) => ConnectivityCubit(),
-          ),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            backgroundColor: AppColors.canvas,
-            body: RepaintBoundary(
-              key: repaintKey,
-              child: child,
+    return SizedBox(
+      width: targetSize.width,
+      height: targetSize.height,
+      child: RepaintBoundary(
+        key: repaintKey,
+        child: MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<SurveillanceRepository>.value(value: repo),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthCubit>(
+                create: (_) => AuthCubit(repository: repo)
+                  ..emit(const AuthAuthenticated(username: 'operator_sec', role: 'security_manager', token: 'jwt.token.valid')),
+              ),
+              BlocProvider<SiteCubit>(
+                create: (_) => SiteCubit(repository: repo)
+                  ..emit(SiteLoaded(sites: testSites, selectedSite: testSites[0])),
+              ),
+              BlocProvider<AlertInboxCubit>(
+                create: (_) => AlertInboxCubit(repository: repo)
+                  ..emit(AlertInboxLoaded(testAlerts)),
+              ),
+              BlocProvider<CameraStreamCubit>(
+                create: (_) => CameraStreamCubit(repository: repo)
+                  ..emit(const CameraStreamLoaded(testCameras)),
+              ),
+              BlocProvider<CameraManagementCubit>(
+                create: (_) => CameraManagementCubit(repository: repo)
+                  ..emit(const CameraManagementLoaded(cameras: testCameras, nvrs: [])),
+              ),
+              BlocProvider<EmployeeCubit>(
+                create: (_) => EmployeeCubit(repository: repo)
+                  ..emit(const EmployeeLoaded(employees: testEmployees, presence: [])),
+              ),
+              BlocProvider<ConnectivityCubit>(
+                create: (_) => ConnectivityCubit(),
+              ),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.darkTheme,
+              home: Scaffold(
+                backgroundColor: AppColors.canvas,
+                body: SizedBox(
+                  width: targetSize.width,
+                  height: targetSize.height,
+                  child: child,
+                ),
+              ),
             ),
           ),
         ),
@@ -178,17 +364,24 @@ void main() {
     WidgetTester tester,
     GlobalKey key,
     String fileName,
+    Size targetSize,
   ) async {
     await tester.runAsync(() async {
       final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1.0);
+      assert(image.width == targetSize.width.toInt(), 'Image width ${image.width} does not match expected ${targetSize.width}');
+      assert(image.height == targetSize.height.toInt(), 'Image height ${image.height} does not match expected ${targetSize.height}');
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final bytes = byteData!.buffer.asUint8List();
-      final outDir = Directory('../evidence/ui');
+
+      final baseDir = Directory.current.path.endsWith('mobile-app')
+          ? '../docs/ui-screenshots'
+          : 'docs/ui-screenshots';
+      final outDir = Directory(baseDir);
       if (!outDir.existsSync()) {
         outDir.createSync(recursive: true);
       }
-      File('../evidence/ui/$fileName').writeAsBytesSync(bytes);
+      File('$baseDir/$fileName').writeAsBytesSync(bytes);
     });
   }
 
@@ -230,8 +423,15 @@ void main() {
         '1366x768': Size(1366, 768),
       };
 
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       for (final res in resolutions.entries) {
         await tester.binding.setSurfaceSize(res.value);
+        tester.view.physicalSize = res.value;
+        tester.view.devicePixelRatio = 1.0;
 
         for (final entry in routes.entries) {
           debugPrint('[Testing] ${res.key} - ${entry.key}');
@@ -241,20 +441,14 @@ void main() {
               child: entry.value,
               repo: fakeRepo,
               repaintKey: key,
+              targetSize: res.value,
             ),
           );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
 
           final fileName = '${res.key}_${entry.key}.png';
-          await captureScreenshot(tester, key, fileName);
-          expect(File('../evidence/ui/$fileName').existsSync(), isTrue);
-
-          // For backwards compatibility with existing references:
-          if (res.key == '1920x1080') {
-            final legacyName = '${entry.key}.png';
-            await captureScreenshot(tester, key, legacyName);
-          }
+          await captureScreenshot(tester, key, fileName, res.value);
         }
       }
     });
