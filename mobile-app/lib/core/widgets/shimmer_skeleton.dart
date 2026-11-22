@@ -20,7 +20,7 @@ class ShimmerSkeleton extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
+        color: const Color(0xFFEAE9E4),
         borderRadius: borderRadius,
       ),
     );
@@ -37,7 +37,7 @@ class ShimmerSkeletonCard extends StatelessWidget {
       padding: AppSpacing.p16,
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppSpacing.roundedMd,
+        borderRadius: AppSpacing.roundedLg,
         border: Border.fromBorderSide(BorderSide(color: AppColors.border, width: 1.0)),
       ),
       child: const Column(

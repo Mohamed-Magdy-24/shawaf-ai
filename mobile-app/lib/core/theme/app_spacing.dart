@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 8px Grid Constants and Radius values for Shawaf AI.
+/// 8px Grid Constants and Radius values for Shawaf AI B2B SaaS Planner.
 class AppSpacing {
   const AppSpacing._();
 
@@ -15,21 +15,21 @@ class AppSpacing {
   static const double xxxl = 48.0;
 
   // Touch Target minimums (WCAG 2.1 AAA)
-  static const double minTouchTarget = 48.0;
+  static const double minTouchTarget = 44.0;
 
-  // Command Center Layout Dimensions
-  static const double topBarHeight = 48.0;
+  // Layout Dimensions
+  static const double topBarHeight = 54.0;
   static const double sidebarWidthExpanded = 224.0;
   static const double sidebarWidthCollapsed = 64.0;
   static const double contentPaddingDesktop = 20.0;
   static const double contentPaddingMobile = 12.0;
-  static const double tableRowHeight = 40.0;
+  static const double tableRowHeight = 44.0;
 
-  // Radius values
+  // Radius values (12-16px rounded corners for cards)
   static const double radiusXs = 4.0;
   static const double radiusSm = 6.0;
-  static const double radiusMd = 8.0;
-  static const double radiusLg = 12.0;
+  static const double radiusMd = 10.0;
+  static const double radiusLg = 14.0; // B2B SaaS Planner Card standard
   static const double radiusXl = 16.0;
   static const double radiusFull = 999.0;
 
@@ -51,18 +51,24 @@ class AppSpacing {
   static const EdgeInsets p32 = EdgeInsets.all(xxl);
 
   static const EdgeInsets px8 = EdgeInsets.symmetric(horizontal: sm);
+  static const EdgeInsets px12 = EdgeInsets.symmetric(horizontal: md);
   static const EdgeInsets px16 = EdgeInsets.symmetric(horizontal: lg);
+  static const EdgeInsets px20 = EdgeInsets.symmetric(horizontal: contentPaddingDesktop);
   static const EdgeInsets px24 = EdgeInsets.symmetric(horizontal: xl);
 
   static const EdgeInsets py4 = EdgeInsets.symmetric(vertical: xs);
+  static const EdgeInsets py6 = EdgeInsets.symmetric(vertical: radiusSm);
   static const EdgeInsets py8 = EdgeInsets.symmetric(vertical: sm);
   static const EdgeInsets py12 = EdgeInsets.symmetric(vertical: md);
   static const EdgeInsets py16 = EdgeInsets.symmetric(vertical: lg);
 
-  static const EdgeInsets badgePadding = EdgeInsets.symmetric(horizontal: radiusSm, vertical: xxs);
+  static const EdgeInsets badgePadding = EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0);
+  static const EdgeInsets pillPadding = EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0);
 
   // SizedBox spacing widgets
+  static const Widget vGap2 = SizedBox(height: xxs);
   static const Widget vGap4 = SizedBox(height: xs);
+  static const Widget vGap6 = SizedBox(height: radiusSm);
   static const Widget vGap8 = SizedBox(height: sm);
   static const Widget vGap12 = SizedBox(height: md);
   static const Widget vGap16 = SizedBox(height: lg);
@@ -75,6 +81,7 @@ class AppSpacing {
   static const Widget hGap8 = SizedBox(width: sm);
   static const Widget hGap12 = SizedBox(width: md);
   static const Widget hGap16 = SizedBox(width: lg);
+  static const Widget hGap20 = SizedBox(width: contentPaddingDesktop);
   static const Widget hGap24 = SizedBox(width: xl);
   static const Widget hGap32 = SizedBox(width: xxl);
 }

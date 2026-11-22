@@ -1,64 +1,78 @@
 import 'package:flutter/material.dart';
 
-/// Centralized WCAG AA compliant matte-graphite industrial palette for Shawaf AI.
-/// Replicates exact design system from shawaf_ai_ui_prototype.html.
+/// Light, dense B2B SaaS planner palette for Shawaf AI.
+/// Canvas: warm off-white (#F5F4F0, faint sage cast).
+/// Cards: white (#FFFFFF) or pale gray (#F9F9F7).
+/// Dividers: thin subtle 1px (#E5E4DE).
+/// Text: charcoal (#1A1A1A), secondary (#57564F), muted (#6E6D68), tiny metadata (#8C8B85).
+/// Emphasis: inverted dark charcoal (#1C1D1F).
 class AppColors {
   const AppColors._();
 
-  // Control Room Matte Graphite Surfaces
-  static const Color canvas = Color(0xFF0D0F13);
-  static const Color panel = Color(0xFF14171D);
-  static const Color elevated = Color(0xFF1B1F27);
-  static const Color borderline = Color(0xFF262B36);
+  // Canvas & Surfaces (Warm off-white B2B SaaS Planner)
+  static const Color canvas = Color(0xFFF5F4F0); // warm off-white with faint sage cast
+  static const Color panel = Color(0xFFFFFFFF); // clean white card surfaces
+  static const Color elevated = Color(0xFFF9F9F7); // pale gray card sub-surface
+  static const Color borderline = Color(0xFFE5E4DE); // subtle 1px divider
+  static const Color borderSubtle = Color(0xFFECEBE6);
 
   // Surface Aliases for backward compatibility
   static const Color background = canvas;
   static const Color surface = panel;
   static const Color surfaceLight = elevated;
-  static const Color surfaceCard = elevated;
+  static const Color surfaceCard = panel;
+  static const Color surfaceDark = Color(0xFF1C1D1F); // inverted dark charcoal emphasis
   static const Color border = borderline;
-  static const Color borderLight = borderline;
+  static const Color borderLight = borderSubtle;
 
   // Typography Tokens
-  static const Color ink = Color(0xFFF1F3F5);
-  static const Color muted = Color(0xFF8B93A1);
-  static const Color dim = Color(0xFF5A6270);
-
-  // Typography Aliases
+  static const Color ink = Color(0xFF1A1A1A); // primary charcoal
   static const Color textPrimary = ink;
-  static const Color textSecondary = muted;
-  static const Color textMuted = dim;
-  static const Color textDisabled = Color(0xFF3E4552);
+  static const Color textSecondary = Color(0xFF57564F); // medium charcoal / readable secondary
+  static const Color textMuted = Color(0xFF6E6D68); // muted metadata
+  static const Color muted = Color(0xFF6E6D68); // alias for backward compatibility
+  static const Color dim = Color(0xFF8C8B85); // tiny muted metadata
+  static const Color textDisabled = Color(0xFFBDBCAF);
+  static const Color textOnDark = Color(0xFFFFFFFF);
+  static const Color textOnDarkMuted = Color(0xFFA1A1AA);
 
-  // Operational Action Tokens
-  static const Color cobalt = Color(0xFF3B82F6);
-  static const Color emerald = Color(0xFF10B981);
-  static const Color amber = Color(0xFFD97706);
-  static const Color crimson = Color(0xFFDC2626);
+  // Operational Action & Status Tokens
+  static const Color cobalt = Color(0xFF2563EB); // B2B SaaS cobalt
+  static const Color emerald = Color(0xFF16A34A); // B2B SaaS emerald
+  static const Color amber = Color(0xFFD97706); // B2B SaaS amber
+  static const Color crimson = Color(0xFFDC2626); // B2B SaaS crimson
 
-  // Brand & Severity Aliases
-  static const Color primary = cobalt;
-  static const Color primaryDark = Color(0xFF1D4ED8);
-  static const Color primaryHover = Color(0xFF2563EB);
+  // Brand & Action Aliases
+  static const Color primary = Color(0xFF1A1A1A); // black for primary CTA
+  static const Color primaryDark = Color(0xFF000000);
+  static const Color primaryHover = Color(0xFF2E2E2E);
   static const Color primaryTextOn = Color(0xFFFFFFFF);
 
+  // Pill States
+  static const Color pillActiveBg = Color(0xFF1A1A1A); // black pill for active
+  static const Color pillActiveFg = Color(0xFFFFFFFF);
+  static const Color pillInactiveBg = Color(0xFFEAE9E4); // muted gray pill for inactive
+  static const Color pillInactiveFg = Color(0xFF57564F);
+
+  // Severity Badges (Light Mode)
   static const Color sev1Red = crimson;
   static const Color sev1RedDark = Color(0xFF991B1B);
-  static const Color sev1RedGlow = Color(0x33DC2626);
+  static const Color sev1RedGlow = Color(0xFFFEE2E2); // light red background tint
 
   static const Color sev2Amber = amber;
   static const Color sev2AmberDark = Color(0xFF92400E);
-  static const Color sev2AmberGlow = Color(0x33D97706);
-  static const Color amberDark = Color(0xFF451A03);
+  static const Color sev2AmberGlow = Color(0xFFFEF3C7); // light amber background tint
+  static const Color amberDark = Color(0xFF78350F);
 
   static const Color sev3Blue = cobalt;
   static const Color sev3BlueDark = Color(0xFF1E40AF);
-  static const Color sev3BlueGlow = Color(0x333B82F6);
+  static const Color sev3BlueGlow = Color(0xFFDBEAFE); // light blue background tint
 
   static const Color successGreen = emerald;
-  static const Color successDark = Color(0xFF065F46);
+  static const Color successDark = Color(0xFF14532D);
+  static const Color successGlow = Color(0xFFDCFCE7); // light green background tint
 
   // Overlays
-  static const Color overlayDark = Color(0xCC0D0F13);
+  static const Color overlayDark = Color(0x66000000);
   static const Color transparent = Colors.transparent;
 }

@@ -12,6 +12,8 @@ import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/sites/presentation/cubit/site_cubit.dart';
 
+/// Navigation Shell: Compact top nav (brand left, pill tabs in center, search/operator profile on right).
+/// Follows light, dense B2B SaaS planner design language.
 class NavigationShell extends StatelessWidget {
   final Widget child;
 
@@ -22,7 +24,7 @@ class NavigationShell extends StatelessWidget {
     if (location == '/overview') return 0;
     if (location.startsWith('/live-control')) return 1;
     if (location.startsWith('/camera-wall')) return 2;
-    if (location.startsWith('/inbox')) return 3;
+    if (location.startsWith('/inbox') || location.startsWith('/alerts')) return 3;
     if (location == '/employees') return 4;
     if (location.startsWith('/employees/presence')) return 5;
     if (location.startsWith('/cameras')) return 6;
@@ -114,7 +116,7 @@ class NavigationShell extends StatelessWidget {
 
             return LayoutBuilder(
               builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 720;
+                final isWide = constraints.maxWidth >= 768;
 
                 return Scaffold(
                   backgroundColor: AppColors.canvas,
@@ -122,32 +124,15 @@ class NavigationShell extends StatelessWidget {
                     children: [
                       if (isOffline)
                         DegradedBanner(
-                          message: 'CONNECTION LOST: Edge daemon unreachable. Live streams paused. Zero mock fallback active.',
+                          message: 'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
                           isOffline: true,
                           onRetry: () => context.read<ConnectivityCubit>().setOnline(),
                         ),
-                      Expanded(
-                        child: isWide
-                            ? Row(
-                                children: [
-                                  _buildSidebar(context, selectedIndex, activeSiteCode, siteState),
-                                  Expanded(
-                                    child: Column(
-                                      children: [
-                                        _buildTopBar(context, activeSiteCode, isOffline, siteState),
-                                        Expanded(child: child),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                children: [
-                                  _buildMobileHeader(context, activeSiteCode, isOffline, siteState),
-                                  Expanded(child: child),
-                                ],
-                              ),
-                      ),
+                      if (isWide)
+                        _buildCompactTopNav(context, selectedIndex, activeSiteCode, isOffline, siteState)
+                      else
+                        _buildMobileHeader(context, activeSiteCode, isOffline, siteState),
+                      Expanded(child: child),
                     ],
                   ),
                   bottomNavigationBar: isWide
@@ -162,9 +147,10 @@ class NavigationShell extends StatelessWidget {
                             if (idx == 4) context.go('/security');
                           },
                           type: BottomNavigationBarType.fixed,
-                          backgroundColor: AppColors.panel,
-                          selectedItemColor: AppColors.cobalt,
-                          unselectedItemColor: AppColors.muted,
+                          backgroundColor: AppColors.surface,
+                          selectedItemColor: AppColors.primary,
+                          unselectedItemColor: AppColors.textMuted,
+                          elevation: 0,
                           selectedLabelStyle: AppTypography.labelSmall.copyWith(fontWeight: FontWeight.bold),
                           unselectedLabelStyle: AppTypography.labelSmall,
                           items: const [
@@ -184,7 +170,13 @@ class NavigationShell extends StatelessWidget {
     );
   }
 
-  Widget _buildSidebar(BuildContext context, int selectedIndex, String activeSiteCode, SiteState siteState) {
+  Widget _buildCompactTopNav(
+    BuildContext context,
+    int selectedIndex,
+    String activeSiteCode,
+    bool isOffline,
+    SiteState siteState,
+  ) {
     final alertState = context.watch<AlertInboxCubit>().state;
     int alertCount = 0;
     if (alertState is AlertInboxLoaded) {
@@ -194,240 +186,130 @@ class NavigationShell extends StatelessWidget {
     }
 
     return Container(
-      width: 224,
-      decoration: const BoxDecoration(
-        color: AppColors.panel,
-        border: Border(right: BorderSide(color: AppColors.borderline, width: 1.0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: AppSpacing.p16,
-            child: Row(
-              children: [
-                Container(
-                  padding: AppSpacing.p8,
-                  decoration: BoxDecoration(
-                    color: AppColors.elevated,
-                    borderRadius: AppSpacing.roundedSm,
-                    border: Border.all(color: AppColors.borderline),
-                  ),
-                  child: const Icon(Icons.security, color: AppColors.ink, size: 18),
-                ),
-                AppSpacing.hGap8,
-                const Text('SHAWAF AI', style: AppTypography.titleMedium),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: AppColors.borderline),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ACTIVE SITE (RLS)',
-                  style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, letterSpacing: 0.8),
-                ),
-                AppSpacing.vGap8,
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: AppColors.canvas,
-                    borderRadius: AppSpacing.roundedSm,
-                    border: Border.all(color: AppColors.borderline),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(child: _buildSiteButton(context, 'BNF', activeSiteCode == 'BNF', siteState)),
-                      Expanded(child: _buildSiteButton(context, 'RNF', activeSiteCode == 'RNF', siteState)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          AppSpacing.vGap8,
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              children: [
-                _buildSectionHeader('OPERATIONS'),
-                _buildNavItem(context, 0, 'Live Overview', Icons.dashboard_outlined, selectedIndex == 0),
-                _buildNavItem(context, 1, 'Live Control', Icons.smart_display_outlined, selectedIndex == 1),
-                _buildNavItem(context, 2, 'Camera Wall', Icons.grid_view_outlined, selectedIndex == 2),
-                _buildNavItem(context, 3, 'Incident Center', Icons.notifications_active_outlined, selectedIndex == 3, badgeCount: alertCount),
-                _buildNavItem(context, 4, 'Employee Directory', Icons.people_alt_outlined, selectedIndex == 4),
-                _buildNavItem(context, 5, 'Employee Presence', Icons.radar_outlined, selectedIndex == 5),
-                AppSpacing.vGap12,
-                _buildSectionHeader('INFRASTRUCTURE'),
-                _buildNavItem(context, 6, 'Camera Inventory', Icons.videocam_outlined, selectedIndex == 6),
-                _buildNavItem(context, 7, 'NVR Appliances', Icons.dns_outlined, selectedIndex == 7),
-                _buildNavItem(context, 8, 'Sites & Facilities', Icons.factory_outlined, selectedIndex == 8),
-                _buildNavItem(context, 9, 'Safety Zones', Icons.polyline_outlined, selectedIndex == 9),
-                AppSpacing.vGap12,
-                _buildSectionHeader('INTELLIGENCE & SYSTEM'),
-                _buildNavItem(context, 10, 'AI Analytics', Icons.insights_outlined, selectedIndex == 10),
-                _buildNavItem(context, 11, 'System Diagnostics', Icons.monitor_heart_outlined, selectedIndex == 11),
-                _buildNavItem(context, 12, 'Audit Trail', Icons.receipt_long_outlined, selectedIndex == 12),
-                _buildNavItem(context, 13, 'Settings & Access', Icons.settings_outlined, selectedIndex == 13),
-                _buildNavItem(context, 14, 'Security Controls', Icons.shield_outlined, selectedIndex == 14),
-              ],
-            ),
-          ),
-          Container(
-            padding: AppSpacing.p16,
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.borderline, width: 1.0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Operator Role', style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-                    Text('SEC_MGR', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink)),
-                  ],
-                ),
-                AppSpacing.vGap4,
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('DB Isolation', style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-                    Text('RLS ON', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 12, top: 8, bottom: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: AppColors.dim,
-          fontSize: 9,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.8,
-          fontFamily: 'JetBrains Mono',
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSiteButton(BuildContext context, String code, bool isActive, SiteState siteState) {
-    return Material(
-      color: isActive ? AppColors.elevated : AppColors.transparent,
-      borderRadius: AppSpacing.roundedXs,
-      child: InkWell(
-        onTap: () => _switchSite(context, code, siteState),
-        borderRadius: AppSpacing.roundedXs,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: AppSpacing.roundedXs,
-            border: Border.all(color: isActive ? AppColors.borderline : AppColors.transparent),
-          ),
-          child: Text(
-            code,
-            style: AppTypography.tabularMonoSmall.copyWith(
-              color: isActive ? AppColors.ink : AppColors.muted,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(BuildContext context, int index, String label, IconData icon, bool isSelected, {int? badgeCount}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
-      child: Material(
-        color: isSelected ? AppColors.elevated : AppColors.transparent,
-        borderRadius: AppSpacing.roundedSm,
-        child: InkWell(
-          onTap: () => _onNavigate(index, context),
-          borderRadius: AppSpacing.roundedSm,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: isSelected ? AppColors.cobalt : AppColors.muted),
-                AppSpacing.hGap12,
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: isSelected ? AppColors.ink : AppColors.muted,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                      fontSize: 12,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (badgeCount != null && badgeCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: AppColors.crimson.withValues(alpha: 0.2),
-                      borderRadius: AppSpacing.roundedXs,
-                      border: Border.all(color: AppColors.crimson.withValues(alpha: 0.4)),
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.crimson,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTopBar(BuildContext context, String activeSiteCode, bool isOffline, SiteState siteState) {
-    return Container(
-      height: 48,
+      height: AppSpacing.topBarHeight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       decoration: const BoxDecoration(
-        color: AppColors.panel,
+        color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.borderline, width: 1.0)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 6,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Text('SITE: $activeSiteCode', style: AppTypography.titleSmall),
-              AppSpacing.hGap8,
-              const Text('·', style: TextStyle(color: AppColors.dim)),
-              AppSpacing.hGap8,
-              const Text('ON-PREMISES CONTROL ROOM', style: AppTypography.tabularMonoSmall),
-            ],
-          ),
+          // Left: Brand + Site pills
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isOffline ? AppColors.crimson.withValues(alpha: 0.15) : AppColors.emerald.withValues(alpha: 0.15),
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
                   borderRadius: AppSpacing.roundedSm,
-                  border: Border.all(color: isOffline ? AppColors.crimson : AppColors.emerald.withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.security, color: Colors.white, size: 16),
+              ),
+              AppSpacing.hGap8,
+              const Text(
+                'SHAWAF AI',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.2,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              AppSpacing.hGap16,
+              Container(
+                width: 1,
+                height: 18,
+                color: AppColors.borderline,
+              ),
+              AppSpacing.hGap16,
+              // Active Site Switcher Pills
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: AppColors.canvas,
+                  borderRadius: AppSpacing.roundedFull,
+                  border: Border.all(color: AppColors.borderline),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildSitePill(context, 'BNF', activeSiteCode == 'BNF', siteState),
+                    _buildSitePill(context, 'RNF', activeSiteCode == 'RNF', siteState),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          // Center: Pill Navigation Tabs
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildNavPill(context, 0, 'Overview', Icons.dashboard_outlined, selectedIndex == 0),
+                  _buildNavPill(context, 1, 'Live Control', Icons.smart_display_outlined, selectedIndex == 1),
+                  _buildNavPill(context, 2, 'Camera Wall', Icons.grid_view_outlined, selectedIndex == 2),
+                  _buildNavPill(context, 3, 'Violations', Icons.notifications_active_outlined, selectedIndex == 3, badgeCount: alertCount),
+                  _buildNavPill(context, 6, 'Cameras', Icons.videocam_outlined, selectedIndex == 6),
+                  _buildNavPill(context, 4, 'Staff', Icons.people_alt_outlined, selectedIndex == 4),
+                  _buildNavPill(context, 10, 'Analytics', Icons.insights_outlined, selectedIndex == 10),
+                  _buildNavPill(context, 11, 'Diagnostics', Icons.monitor_heart_outlined, selectedIndex == 11),
+                  _buildNavPill(context, 13, 'Settings', Icons.settings_outlined, selectedIndex == 13),
+                  _buildNavPill(context, 14, 'Security', Icons.shield_outlined, selectedIndex == 14),
+                ],
+              ),
+            ),
+          ),
+
+          // Right: Search Shortcut + System Status + Operator Profile
+          Row(
+            children: [
+              // Search shortcut pill
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.canvas,
+                  borderRadius: AppSpacing.roundedFull,
+                  border: Border.all(color: AppColors.borderline),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.search, size: 13, color: AppColors.textMuted),
+                    AppSpacing.hGap6,
+                    Text(
+                      'Search ⌘K',
+                      style: AppTypography.labelSmall.copyWith(
+                        fontSize: 10.5,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AppSpacing.hGap12,
+              // Live status pill
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isOffline ? AppColors.sev1RedGlow : AppColors.successGlow,
+                  borderRadius: AppSpacing.roundedFull,
+                  border: Border.all(
+                    color: isOffline ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -435,25 +317,58 @@ class NavigationShell extends StatelessWidget {
                       width: 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: isOffline ? AppColors.crimson : AppColors.emerald,
+                        color: isOffline ? AppColors.sev1Red : AppColors.emerald,
                         shape: BoxShape.circle,
                       ),
                     ),
-                    AppSpacing.hGap8,
+                    AppSpacing.hGap6,
                     Text(
                       isOffline ? 'OFFLINE' : 'ONLINE (3.6ms)',
                       style: AppTypography.tabularMonoSmall.copyWith(
-                        color: isOffline ? AppColors.crimson : AppColors.emerald,
+                        color: isOffline ? AppColors.sev1Red : AppColors.emerald,
                         fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
                       ),
                     ),
                   ],
                 ),
               ),
               AppSpacing.hGap12,
+              // Operator Profile
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppSpacing.roundedFull,
+                  border: Border.all(color: AppColors.borderline),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE5E4DE),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'SM',
+                        style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      ),
+                    ),
+                    AppSpacing.hGap6,
+                    const Text(
+                      'SEC_MGR',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    ),
+                  ],
+                ),
+              ),
+              AppSpacing.hGap6,
               IconButton(
-                icon: const Icon(Icons.refresh, size: 18, color: AppColors.muted),
-                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh, size: 16, color: AppColors.textMuted),
+                tooltip: 'Refresh Sites & Cache',
                 onPressed: () {
                   context.read<SiteCubit>().loadSites();
                   if (siteState is SiteLoaded) {
@@ -463,9 +378,8 @@ class NavigationShell extends StatelessWidget {
                   }
                 },
               ),
-              AppSpacing.hGap4,
               IconButton(
-                icon: const Icon(Icons.logout, size: 18, color: AppColors.muted),
+                icon: const Icon(Icons.logout, size: 16, color: AppColors.textMuted),
                 tooltip: 'Sign Out',
                 onPressed: () {
                   context.read<AuthCubit>().logout();
@@ -479,12 +393,107 @@ class NavigationShell extends StatelessWidget {
     );
   }
 
-  Widget _buildMobileHeader(BuildContext context, String activeSiteCode, bool isOffline, SiteState siteState) {
+  Widget _buildSitePill(BuildContext context, String code, bool isActive, SiteState siteState) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _switchSite(context, code, siteState),
+        borderRadius: AppSpacing.roundedFull,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.pillActiveBg : Colors.transparent,
+            borderRadius: AppSpacing.roundedFull,
+          ),
+          child: Text(
+            code,
+            style: AppTypography.tabularMonoSmall.copyWith(
+              color: isActive ? AppColors.pillActiveFg : AppColors.textSecondary,
+              fontWeight: FontWeight.bold,
+              fontSize: 10.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavPill(
+    BuildContext context,
+    int index,
+    String label,
+    IconData icon,
+    bool isSelected, {
+    int? badgeCount,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2.0),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _onNavigate(index, context),
+          borderRadius: AppSpacing.roundedFull,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.pillActiveBg : Colors.transparent,
+              borderRadius: AppSpacing.roundedFull,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 14,
+                  color: isSelected ? AppColors.pillActiveFg : AppColors.textSecondary,
+                ),
+                AppSpacing.hGap6,
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                    color: isSelected ? AppColors.pillActiveFg : AppColors.textSecondary,
+                  ),
+                ),
+                if (badgeCount != null && badgeCount > 0) ...[
+                  AppSpacing.hGap6,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white : AppColors.sev1Red,
+                      borderRadius: AppSpacing.roundedFull,
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: isSelected ? Colors.black : Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileHeader(
+    BuildContext context,
+    String activeSiteCode,
+    bool isOffline,
+    SiteState siteState,
+  ) {
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: const BoxDecoration(
-        color: AppColors.panel,
+        color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.borderline, width: 1.0)),
       ),
       child: Row(
@@ -492,18 +501,32 @@ class NavigationShell extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.security, color: AppColors.cobalt, size: 18),
+              const Icon(Icons.security, color: AppColors.primary, size: 18),
               AppSpacing.hGap8,
-              const Text('SHAWAF AI', style: AppTypography.titleSmall),
+              const Text(
+                'SHAWAF AI',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               AppSpacing.hGap8,
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.elevated,
-                  borderRadius: AppSpacing.roundedXs,
-                  border: Border.all(color: AppColors.borderline),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: const BoxDecoration(
+                  color: AppColors.pillActiveBg,
+                  borderRadius: AppSpacing.roundedFull,
                 ),
-                child: Text(activeSiteCode, style: AppTypography.tabularMonoSmall.copyWith(fontWeight: FontWeight.bold)),
+                child: Text(
+                  activeSiteCode,
+                  style: AppTypography.tabularMonoSmall.copyWith(
+                    color: AppColors.pillActiveFg,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
               ),
             ],
           ),
@@ -511,7 +534,7 @@ class NavigationShell extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: isOffline ? AppColors.crimson : AppColors.emerald,
+              color: isOffline ? AppColors.sev1Red : AppColors.emerald,
               shape: BoxShape.circle,
             ),
           ),

@@ -5,9 +5,9 @@
     "ADR-017",
     "NFR-OBS-002"
   ],
-  "timestamp_utc": "2026-11-22T11:31:00.343749+00:00",
+  "timestamp_utc": "2026-11-22T13:09:17.158599+00:00",
   "status": "PASSED",
-  "duration_seconds": 0.663,
+  "duration_seconds": 0.68,
   "total_tests": 3,
   "passed_tests": 3,
   "failed_tests": 0,

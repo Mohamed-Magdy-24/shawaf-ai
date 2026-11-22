@@ -1,89 +1,113 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-/// Standardized typography scale for Shawaf AI.
+/// Compact modern sans-serif typography scale (Inter) for Shawaf AI B2B SaaS Planner.
 class AppTypography {
   const AppTypography._();
 
-  static const String fontFamily = 'Roboto';
+  static const String fontFamily = 'Inter';
 
+  // Page Headings
   static const TextStyle displayLarge = TextStyle(
-    fontSize: 28,
+    fontFamily: fontFamily,
+    fontSize: 26,
     fontWeight: FontWeight.bold,
     letterSpacing: -0.5,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle headlineMedium = TextStyle(
-    fontSize: 22,
+    fontFamily: fontFamily,
+    fontSize: 20,
     fontWeight: FontWeight.bold,
-    letterSpacing: 0,
+    letterSpacing: -0.2,
     color: AppColors.textPrimary,
   );
 
+  // Section & Card Titles
   static const TextStyle titleLarge = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.15,
+    letterSpacing: -0.1,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle titleMedium = TextStyle(
-    fontSize: 16,
+    fontFamily: fontFamily,
+    fontSize: 15,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.15,
+    letterSpacing: 0,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle titleSmall = TextStyle(
-    fontSize: 14,
+    fontFamily: fontFamily,
+    fontSize: 13,
     fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+    color: AppColors.textPrimary,
+  );
+
+  // Body Styles
+  static const TextStyle bodyLarge = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.normal,
     letterSpacing: 0.1,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle bodyLarge = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.normal,
-    letterSpacing: 0.25,
-    color: AppColors.textPrimary,
-  );
-
   static const TextStyle bodyMedium = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.normal,
-    letterSpacing: 0.25,
+    letterSpacing: 0.1,
     color: AppColors.textSecondary,
   );
 
   static const TextStyle bodySmall = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.normal,
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
     color: AppColors.textMuted,
   );
 
+  // Labels & Chips
   static const TextStyle labelLarge = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.bold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.2,
     color: AppColors.primaryTextOn,
   );
 
   static const TextStyle labelSmall = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
     color: AppColors.textSecondary,
   );
 
+  // Tiny Muted Metadata
+  static const TextStyle metadata = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 10,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.2,
+    color: AppColors.dim,
+  );
+
+  // Monospace & Tabular Figures
   static const TextStyle monospace = TextStyle(
     fontSize: 12,
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
-    letterSpacing: 0.2,
-    color: AppColors.primary,
+    letterSpacing: 0.1,
+    color: AppColors.textPrimary,
   );
 
   static const TextStyle tabularMono = TextStyle(
@@ -91,8 +115,8 @@ class AppTypography {
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
-    color: AppColors.ink,
+    letterSpacing: 0.1,
+    color: AppColors.textPrimary,
   );
 
   static const TextStyle tabularMonoSmall = TextStyle(
@@ -100,7 +124,7 @@ class AppTypography {
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
-    letterSpacing: 0.1,
-    color: AppColors.muted,
+    letterSpacing: 0.2,
+    color: AppColors.textSecondary,
   );
 }

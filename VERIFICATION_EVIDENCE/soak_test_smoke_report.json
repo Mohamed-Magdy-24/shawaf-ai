@@ -2,8 +2,8 @@
   "suite": "5-Second Pipeline Soak Smoke Verification",
   "test_type": "smoke",
   "governing_requirement": "ORDER 3 (Production Hardening) & ADR-011..ADR-017",
-  "started_at_utc": "2026-11-22T11:31:00.901066+00:00",
-  "completed_at_utc": "2026-11-22T11:31:06.117431+00:00",
+  "started_at_utc": "2026-11-22T13:09:17.754882+00:00",
+  "completed_at_utc": "2026-11-22T13:09:22.956621+00:00",
   "duration_seconds": 5.0,
   "simulated_cameras": [
     "bnf_cam_01",
@@ -12,19 +12,19 @@
     "rnf_cam_02"
   ],
   "target_pids": [
-    8428
+    15024
   ],
-  "initial_rss_mb": 81.109,
-  "peak_rss_mb": 85.957,
-  "final_rss_mb": 85.957,
-  "growth_ratio": 0.0598,
-  "growth_percent": 5.98,
+  "initial_rss_mb": 81.371,
+  "peak_rss_mb": 86.203,
+  "final_rss_mb": 86.203,
+  "growth_ratio": 0.0594,
+  "growth_percent": 5.94,
   "threshold_max_growth_percent": 10.0,
-  "frames_processed": 59,
+  "frames_processed": 61,
   "events_submitted": 5,
   "events_received": 3,
-  "avg_inference_latency_ms": 8.92,
-  "avg_persistence_latency_ms": 18.36,
+  "avg_inference_latency_ms": 7.88,
+  "avg_persistence_latency_ms": 18.69,
   "verdict": "PASSED",
   "sample_count": 5
 }

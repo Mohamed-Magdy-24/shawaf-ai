@@ -3,6 +3,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 
+/// Standardized severity badge for Shawaf AI (B2B SaaS Planner Design Language).
 class SeverityBadge extends StatelessWidget {
   final String severity;
   final bool isFireAlarm;
@@ -25,14 +26,14 @@ class SeverityBadge extends StatelessWidget {
       case 'CRITICAL':
         bg = AppColors.sev1RedGlow;
         fg = AppColors.sev1Red;
-        border = AppColors.sev1Red;
+        border = const Color(0xFFFECACA);
         icon = isFireAlarm ? Icons.local_fire_department : Icons.warning_rounded;
         break;
       case 'SEV2':
       case 'HIGH':
         bg = AppColors.sev2AmberGlow;
         fg = AppColors.sev2Amber;
-        border = AppColors.sev2Amber;
+        border = const Color(0xFFFDE68A);
         icon = Icons.error_outline_rounded;
         break;
       case 'SEV3':
@@ -40,13 +41,13 @@ class SeverityBadge extends StatelessWidget {
       default:
         bg = AppColors.sev3BlueGlow;
         fg = AppColors.sev3Blue;
-        border = AppColors.sev3Blue;
+        border = const Color(0xFFBFDBFE);
         icon = Icons.info_outline_rounded;
         break;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: AppSpacing.roundedSm,
@@ -55,13 +56,15 @@ class SeverityBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: fg),
+          Icon(icon, size: 13, color: fg),
           AppSpacing.hGap4,
           Text(
             severity.toUpperCase(),
             style: AppTypography.labelSmall.copyWith(
               color: fg,
               fontWeight: FontWeight.bold,
+              fontSize: 10.5,
+              letterSpacing: 0.2,
             ),
           ),
         ],

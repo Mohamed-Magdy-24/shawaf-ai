@@ -18,7 +18,7 @@ class DegradedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isOffline ? AppColors.sev1Red : AppColors.sev2Amber;
-    final fg = isOffline ? AppColors.textPrimary : AppColors.amberDark;
+    const fg = AppColors.primaryTextOn;
 
     return Container(
       width: double.infinity,
@@ -50,9 +50,13 @@ class DegradedBanner extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 minimumSize: const Size(40, 32),
               ),
-              child: Text('RETRY',
-                  style: AppTypography.labelSmall
-                      .copyWith(color: fg, fontWeight: FontWeight.bold)),
+              child: Text(
+                'RETRY',
+                style: AppTypography.labelSmall.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
         ],
       ),

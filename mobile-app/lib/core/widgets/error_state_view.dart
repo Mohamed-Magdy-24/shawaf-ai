@@ -31,23 +31,26 @@ class ErrorStateView extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.sev1RedGlow,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.sev1Red, width: 1.5),
+                border: Border.all(color: const Color(0xFFFECACA), width: 1.0),
               ),
-              child: Icon(icon, size: 48, color: AppColors.sev1Red),
+              child: Icon(icon, size: 40, color: AppColors.sev1Red),
             ),
             AppSpacing.vGap16,
             Text(
-              'Connection or System Error',
+              'Connection or System Notice',
               textAlign: TextAlign.center,
-              style: AppTypography.titleMedium.copyWith(color: AppColors.sev1Red),
+              style: AppTypography.titleMedium.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
             ),
-            AppSpacing.vGap8,
-            Text(
-              errorMessage,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+            AppSpacing.vGap6,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Text(
+                errorMessage,
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              ),
             ),
-            AppSpacing.vGap24,
+            AppSpacing.vGap20,
             AppButton(
               label: actionLabel,
               icon: Icons.refresh,

@@ -5,6 +5,7 @@ import '../theme/app_typography.dart';
 
 enum ButtonVariant { primary, secondary, destructive, outlined }
 
+/// Consistent atomic button for Shawaf AI (B2B SaaS Planner Design Language).
 class AppButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -37,13 +38,14 @@ class AppButton extends StatelessWidget {
       case ButtonVariant.secondary:
         bg = AppColors.surfaceLight;
         fg = AppColors.textPrimary;
+        side = const BorderSide(color: AppColors.border);
         break;
       case ButtonVariant.destructive:
         bg = AppColors.sev1Red;
-        fg = AppColors.textPrimary;
+        fg = AppColors.primaryTextOn;
         break;
       case ButtonVariant.outlined:
-        bg = AppColors.transparent;
+        bg = AppColors.surface;
         fg = AppColors.textPrimary;
         side = const BorderSide(color: AppColors.border);
         break;
@@ -53,7 +55,7 @@ class AppButton extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      height: AppSpacing.minTouchTarget,
+      height: 38.0,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: bg,
@@ -63,13 +65,13 @@ class AppButton extends StatelessWidget {
           side: side,
           elevation: 0,
           shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         ),
         onPressed: disabled ? null : onPressed,
         child: isLoading
             ? SizedBox(
-                width: 20,
-                height: 20,
+                width: 18,
+                height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   valueColor: AlwaysStoppedAnimation<Color>(fg),
@@ -80,14 +82,15 @@ class AppButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 18, color: fg),
-                    AppSpacing.hGap8,
+                    Icon(icon, size: 16, color: fg),
+                    AppSpacing.hGap6,
                   ],
                   Text(
                     label,
-                    style: AppTypography.titleSmall.copyWith(
+                    style: AppTypography.labelLarge.copyWith(
                       color: fg,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
                 ],

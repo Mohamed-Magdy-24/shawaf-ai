@@ -34,26 +34,29 @@ class EmptyStateView extends StatelessWidget {
                 color: AppColors.surfaceLight,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 48, color: AppColors.textMuted),
+              child: Icon(icon, size: 40, color: AppColors.textMuted),
             ),
             AppSpacing.vGap16,
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.titleMedium.copyWith(color: AppColors.textPrimary),
+              style: AppTypography.titleMedium.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
             ),
-            AppSpacing.vGap8,
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
+            AppSpacing.vGap6,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Text(
+                description,
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              AppSpacing.vGap24,
+              AppSpacing.vGap20,
               AppButton(
                 label: actionLabel!,
                 onPressed: onAction,
-                variant: ButtonVariant.secondary,
+                variant: ButtonVariant.outlined,
               ),
             ],
           ],
