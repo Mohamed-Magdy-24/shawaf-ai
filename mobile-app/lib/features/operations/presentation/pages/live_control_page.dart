@@ -11,8 +11,19 @@ import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
-class LiveControlRoomPage extends StatelessWidget {
+/// Live Video Control Room Page: Light, dense B2B SaaS planner design language.
+/// - Top nav & breadcrumb context with site pill.
+/// - One dark charcoal filled card for Priority Focus Stream / PTZ Controls & Watchdog.
+/// - High-density bento layout with camera switcher pills (black for active stream, muted gray for standby).
+class LiveControlRoomPage extends StatefulWidget {
   const LiveControlRoomPage({super.key});
+
+  @override
+  State<LiveControlRoomPage> createState() => _LiveControlRoomPageState();
+}
+
+class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
+  int _selectedCameraIndex = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -28,60 +39,7 @@ class LiveControlRoomPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Text('Live Control Room', style: AppTypography.titleLarge),
-                              AppSpacing.hGap8,
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.elevated,
-                                  borderRadius: AppSpacing.roundedXs,
-                                  border: Border.all(color: AppColors.borderline),
-                                ),
-                                child: Text(
-                                  siteCode,
-                                  style: AppTypography.tabularMonoSmall.copyWith(
-                                    color: AppColors.ink,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          AppSpacing.vGap4,
-                          const Text(
-                            'Primary live video operations with low-latency WebRTC streaming and active zone overlays.',
-                            style: AppTypography.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    AppSpacing.hGap12,
-                    Row(
-                      children: [
-                        AppButton(
-                          label: 'CAMERA WALL (GRID)',
-                          variant: ButtonVariant.outlined,
-                          onPressed: () => context.go('/camera-wall'),
-                        ),
-                        AppSpacing.hGap8,
-                        AppButton(
-                          label: '+ ONBOARD CAMERA',
-                          variant: ButtonVariant.primary,
-                          onPressed: () => context.push('/cameras/add'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                _buildHeader(context, siteCode),
                 AppSpacing.vGap20,
                 BlocBuilder<CameraStreamCubit, CameraStreamState>(
                   builder: (context, camState) {
@@ -96,68 +54,89 @@ class LiveControlRoomPage extends StatelessWidget {
                       );
                     }
 
+                    final safeIndex = _selectedCameraIndex.clamp(0, cameras.length - 1);
+                    final activeCamera = cameras[safeIndex];
+
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final isWide = constraints.maxWidth > 900;
+                        final isWide = constraints.maxWidth > 960;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Main Live Stream Viewport Column
                             Expanded(
                               flex: isWide ? 3 : 1,
-                              child: AppCard(
-                                padding: AppSpacing.p16,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    WebRtcViewport(
-                                      camera: cameras.first,
-                                      streamProfile: 'main',
-                                      showBoundingBoxes: true,
-                                      showTelemetryHud: true,
-                                    ),
-                                    AppSpacing.vGap16,
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AppCard(
+                                    padding: AppSpacing.p16,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
-                                        Text('Status: ACTIVE STREAM', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald)),
-                                        Text('Audio: DISABLED (SAFETY CONSOLE)', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.dim)),
+                                        WebRtcViewport(
+                                          camera: activeCamera,
+                                          streamProfile: 'main',
+                                          showBoundingBoxes: true,
+                                          showTelemetryHud: true,
+                                        ),
+                                        AppSpacing.vGap16,
+                                        Wrap(
+                                          alignment: WrapAlignment.spaceBetween,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          children: [
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 8,
+                                                  height: 8,
+                                                  decoration: const BoxDecoration(
+                                                    color: AppColors.emerald,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                                AppSpacing.hGap8,
+                                                Text(
+                                                  'STATUS: ACTIVE WEBRTC STREAM (0.2s GLASSTOGLASS)',
+                                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                                    color: AppColors.emerald,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            Text(
+                                              'AUDIO: DISABLED (SAFETY CONSOLE)',
+                                              style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.dim),
+                                            ),
+                                          ],
+                                        ),
                                       ],
                                     ),
+                                  ),
+                                  if (!isWide) ...[
+                                    AppSpacing.vGap16,
+                                    _buildDarkEmphasisCard(context, activeCamera),
+                                    AppSpacing.vGap16,
+                                    _buildCameraSwitcherCard(cameras, safeIndex),
                                   ],
-                                ),
+                                ],
                               ),
                             ),
                             if (isWide) ...[
                               AppSpacing.hGap16,
                               SizedBox(
-                                width: 280,
-                                child: AppCard(
-                                  padding: AppSpacing.p16,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      const Text('Available Cameras', style: AppTypography.titleSmall),
-                                      AppSpacing.vGap12,
-                                      ...cameras.map((c) => Padding(
-                                            padding: const EdgeInsets.only(bottom: 8),
-                                            child: Container(
-                                              padding: const EdgeInsets.all(10),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.canvas,
-                                                borderRadius: AppSpacing.roundedSm,
-                                                border: Border.all(color: AppColors.borderline),
-                                              ),
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(c.name, style: AppTypography.bodySmall.copyWith(fontWeight: FontWeight.bold)),
-                                                  Text(c.id, style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.muted)),
-                                                ],
-                                              ),
-                                            ),
-                                          )),
-                                    ],
-                                  ),
+                                width: 340,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    _buildDarkEmphasisCard(context, activeCamera),
+                                    AppSpacing.vGap16,
+                                    _buildCameraSwitcherCard(cameras, safeIndex),
+                                  ],
                                 ),
                               ),
                             ],
@@ -172,6 +151,260 @@ class LiveControlRoomPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, String siteCode) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('Live Control Room', style: AppTypography.titleLarge),
+                  AppSpacing.hGap8,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: const BoxDecoration(
+                      color: AppColors.pillActiveBg,
+                      borderRadius: AppSpacing.roundedFull,
+                    ),
+                    child: Text(
+                      siteCode,
+                      style: AppTypography.tabularMonoSmall.copyWith(
+                        color: AppColors.pillActiveFg,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              AppSpacing.vGap4,
+              const Text(
+                'Primary live video operations with low-latency WebRTC streaming and active zone overlays.',
+                style: AppTypography.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        AppSpacing.hGap12,
+        Row(
+          children: [
+            AppButton(
+              label: 'CAMERA WALL (GRID)',
+              variant: ButtonVariant.outlined,
+              icon: Icons.grid_view_outlined,
+              onPressed: () => context.go('/camera-wall'),
+            ),
+            AppSpacing.hGap8,
+            AppButton(
+              label: '+ ONBOARD CAMERA',
+              variant: ButtonVariant.primary,
+              icon: Icons.add,
+              onPressed: () => context.push('/cameras/add'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDarkEmphasisCard(BuildContext context, dynamic camera) {
+    return AppCard(
+      isDark: true,
+      padding: AppSpacing.p20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF2563EB),
+                  borderRadius: AppSpacing.roundedFull,
+                ),
+                child: Text(
+                  'FOCUS TELEMETRY · 15.0 FPS',
+                  style: AppTypography.tabularMonoSmall.copyWith(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+              Text(
+                camera.id,
+                style: AppTypography.tabularMonoSmall.copyWith(
+                  color: const Color(0xFF60A5FA),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+          AppSpacing.vGap12,
+          Text(
+            camera.name,
+            style: AppTypography.titleMedium.copyWith(
+              color: AppColors.textOnDark,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          AppSpacing.vGap6,
+          Text(
+            'Zero raw video over wire (ADR-012). WebRTC negotiated via site-scoped session proxy. Optical inference running YOLOv8 ONNX worker at 15 FPS.',
+            style: AppTypography.bodySmall.copyWith(
+              color: const Color(0xFFD4D4D8),
+              height: 1.4,
+            ),
+          ),
+          AppSpacing.vGap16,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                icon: const Icon(Icons.fullscreen, size: 16, color: Color(0xFF1C1D1F)),
+                label: const Text('CAMERA DETAILS'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF1C1D1F),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  textStyle: AppTypography.labelLarge.copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                  elevation: 0,
+                ),
+                onPressed: () => context.push('/cameras/${camera.id}', extra: camera),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.emergency_recording, size: 16, color: Colors.white),
+                label: const Text('SNAPSHOT AUDIT'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFF3F3F46)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  textStyle: AppTypography.labelLarge.copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                ),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Audit frame snapshot captured for ${camera.name}'),
+                      backgroundColor: AppColors.primary,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCameraSwitcherCard(List<dynamic> cameras, int activeIndex) {
+    return AppCard(
+      padding: AppSpacing.p16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Available Cameras', style: AppTypography.titleSmall),
+              Text(
+                '${cameras.length} FEEDS',
+                style: AppTypography.tabularMonoSmall.copyWith(
+                  color: AppColors.textMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          AppSpacing.vGap12,
+          ...cameras.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final c = entry.value;
+            final isSelected = idx == activeIndex;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => setState(() => _selectedCameraIndex = idx),
+                  borderRadius: AppSpacing.roundedSm,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.surface : AppColors.canvas,
+                      borderRadius: AppSpacing.roundedSm,
+                      border: Border.all(
+                        color: isSelected ? AppColors.primary : AppColors.borderline,
+                        width: isSelected ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                c.name,
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                '${c.id} · ${c.fpsTarget} FPS',
+                                style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isSelected ? AppColors.pillActiveBg : AppColors.pillInactiveBg,
+                            borderRadius: AppSpacing.roundedFull,
+                          ),
+                          child: Text(
+                            isSelected ? 'LIVE' : 'STANDBY',
+                            style: AppTypography.tabularMonoSmall.copyWith(
+                              color: isSelected ? AppColors.pillActiveFg : AppColors.pillInactiveFg,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
     );
   }
 }

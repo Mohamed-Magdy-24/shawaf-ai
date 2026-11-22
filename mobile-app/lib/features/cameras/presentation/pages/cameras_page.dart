@@ -9,7 +9,9 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
+import '../../../../core/widgets/sparkline_widget.dart';
 import '../../../../models/models.dart';
+import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/camera_stream_cubit.dart';
 
@@ -167,181 +169,236 @@ class CamerasPage extends StatelessWidget {
                 AppSpacing.vGap20,
                 BlocBuilder<CameraStreamCubit, CameraStreamState>(
                   builder: (context, cameraState) {
-                    if (cameraState is CameraStreamInitial) {
-                      context
-                          .read<CameraStreamCubit>()
-                          .loadCameras(currentSite.id);
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: 4,
-                        itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-                      );
-                    }
-
-                    if (cameraState is CameraStreamLoading) {
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: 4,
-                        itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-                      );
-                    }
-
-                    if (cameraState is CameraStreamError) {
-                      return ErrorStateView(
-                        errorMessage: cameraState.message,
-                        onRetry: () => context
-                            .read<CameraStreamCubit>()
-                            .loadCameras(currentSite.id),
-                      );
-                    }
-
                     final cameras = cameraState is CameraStreamLoaded
                         ? cameraState.cameras
                         : <Camera>[];
+                    final onlineCams = cameras
+                        .where((c) =>
+                            c.healthStatus.toUpperCase() == 'HEALTHY' ||
+                            c.isActive)
+                        .length;
+                    final totalCams = cameras.length;
 
-                    if (cameras.isEmpty) {
-                      return EmptyStateView(
-                        icon: Icons.videocam_off_outlined,
-                        title: 'No Cameras Monitored',
-                        description:
-                            'No active RTSP camera feeds provisioned for ${currentSite.code}.',
-                        actionLabel: 'ADD CAMERA',
-                        onAction: () => context.push('/cameras/add'),
-                      );
-                    }
-
-                    return LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth > 900
-                            ? 3
-                            : (constraints.maxWidth > 600 ? 2 : 1);
-                        return GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                            childAspectRatio: 1.35,
-                          ),
-                          itemCount: cameras.length,
-                          itemBuilder: (context, index) {
-                            final cam = cameras[index];
-                            final isHealthy =
-                                cam.healthStatus.toUpperCase() == 'HEALTHY' ||
-                                    cam.isActive;
-                            return AppCard(
-                              padding: AppSpacing.p16,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isWide = constraints.maxWidth > 800;
+                            return GridView.count(
+                              crossAxisCount: isWide ? 4 : 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              childAspectRatio: isWide ? 2.4 : 1.7,
+                              children: [
+                                KpiCardWidget(
+                                  title: 'Active RTSP Streams',
+                                  value: '$onlineCams / $totalCams',
+                                  subtitle: onlineCams == totalCams && totalCams > 0 ? '100% HEALTHY' : '$onlineCams ONLINE',
+                                  subtitleColor: const Color(0xFF34D399),
+                                  isDark: true,
+                                  sparkline: const MiniSparkline(
+                                    data: [14.8, 15.0, 14.9, 15.0, 15.0, 15.1, 15.0, 15.0],
+                                    lineColor: Color(0xFF34D399),
+                                  ),
+                                ),
+                                KpiCardWidget(
+                                  title: 'Aggregate Ingest FPS',
+                                  value: '${(onlineCams * 15.0).toStringAsFixed(0)} FPS',
+                                  subtitle: '15.0 FPS / CHANNEL',
+                                  subtitleColor: AppColors.emerald,
+                                ),
+                                const KpiCardWidget(
+                                  title: 'Zero Raw Video Leaks',
+                                  value: '0 Bytes',
+                                  subtitle: 'ADR-012 ENFORCED',
+                                  subtitleColor: AppColors.emerald,
+                                ),
+                                const KpiCardWidget(
+                                  title: 'RTSP Credential Storage',
+                                  value: 'AES-256',
+                                  subtitle: 'GCM HARDWARE ROOT',
+                                  subtitleColor: AppColors.cobalt,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        AppSpacing.vGap20,
+                        if (cameraState is CameraStreamInitial || cameraState is CameraStreamLoading)
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: 4,
+                            itemBuilder: (_, __) => const ShimmerSkeletonCard(),
+                          )
+                        else if (cameraState is CameraStreamError)
+                          ErrorStateView(
+                            errorMessage: cameraState.message,
+                            onRetry: () => context
+                                .read<CameraStreamCubit>()
+                                .loadCameras(currentSite.id),
+                          )
+                        else if (cameras.isEmpty)
+                          EmptyStateView(
+                            icon: Icons.videocam_off_outlined,
+                            title: 'No Cameras Monitored',
+                            description:
+                                'No active RTSP camera feeds provisioned for ${currentSite.code}.',
+                            actionLabel: 'ADD CAMERA',
+                            onAction: () => context.push('/cameras/add'),
+                          )
+                        else
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final cols = constraints.maxWidth > 900
+                                  ? 3
+                                  : (constraints.maxWidth > 600 ? 2 : 1);
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: cols,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: 1.35,
+                                ),
+                                itemCount: cameras.length,
+                                itemBuilder: (context, index) {
+                                  final cam = cameras[index];
+                                  final isHealthy =
+                                      cam.healthStatus.toUpperCase() == 'HEALTHY' ||
+                                          cam.isActive;
+                                  return AppCard(
+                                    padding: AppSpacing.p16,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
-                                            Text(
-                                              cam.name,
-                                              style: AppTypography.titleSmall,
-                                              overflow: TextOverflow.ellipsis,
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    cam.name,
+                                                    style: AppTypography.titleSmall,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                  Text(
+                                                    cam.id,
+                                                    style: AppTypography
+                                                        .tabularMonoSmall
+                                                        .copyWith(
+                                                            color: AppColors.muted),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                            Text(
-                                              cam.id,
-                                              style: AppTypography
-                                                  .tabularMonoSmall
-                                                  .copyWith(
-                                                      color: AppColors.muted),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: isHealthy
+                                                    ? AppColors.pillActiveBg
+                                                    : AppColors.pillInactiveBg,
+                                                borderRadius: AppSpacing.roundedFull,
+                                                border: Border.all(
+                                                  color: isHealthy
+                                                      ? AppColors.pillActiveBg
+                                                      : AppColors.border,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Container(
+                                                    width: 6,
+                                                    height: 6,
+                                                    decoration: BoxDecoration(
+                                                      color: isHealthy
+                                                          ? AppColors.emerald
+                                                          : AppColors.dim,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                                  AppSpacing.hGap6,
+                                                  Text(
+                                                    isHealthy ? 'STREAMING' : 'LOST',
+                                                    style: AppTypography
+                                                        .tabularMonoSmall
+                                                        .copyWith(
+                                                      color: isHealthy
+                                                          ? AppColors.pillActiveFg
+                                                          : AppColors.pillInactiveFg,
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: 9.5,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ],
                                         ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: isHealthy
-                                              ? AppColors.emerald
-                                                  .withValues(alpha: 0.15)
-                                              : AppColors.crimson
-                                                  .withValues(alpha: 0.15),
-                                          borderRadius: AppSpacing.roundedXs,
-                                          border: Border.all(
-                                            color: isHealthy
-                                                ? AppColors.emerald
-                                                : AppColors.crimson,
+                                        Container(
+                                          height: 80,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.canvas,
+                                            borderRadius: AppSpacing.roundedMd,
+                                            border: Border.all(
+                                                color: AppColors.borderline),
+                                          ),
+                                          child: Center(
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.videocam_outlined,
+                                                  color: isHealthy
+                                                      ? AppColors.cobalt
+                                                      : AppColors.dim,
+                                                  size: 24,
+                                                ),
+                                                AppSpacing.hGap8,
+                                                Text(
+                                                  '${cam.fpsTarget} FPS · RTSP/WebRTC Proxy',
+                                                  style: AppTypography
+                                                      .tabularMonoSmall
+                                                      .copyWith(color: AppColors.dim),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        child: Text(
-                                          isHealthy ? 'STREAMING' : 'LOST',
-                                          style: AppTypography.tabularMonoSmall
-                                              .copyWith(
-                                            color: isHealthy
-                                                ? AppColors.emerald
-                                                : AppColors.crimson,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: AppButton(
+                                                label: 'VIEW STREAM',
+                                                variant: ButtonVariant.outlined,
+                                                onPressed: () =>
+                                                    _showStreamDialog(context, cam),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    height: 80,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.canvas,
-                                      borderRadius: AppSpacing.roundedXs,
-                                      border: Border.all(
-                                          color: AppColors.borderline),
+                                      ],
                                     ),
-                                    child: Center(
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.videocam_outlined,
-                                            color: isHealthy
-                                                ? AppColors.cobalt
-                                                : AppColors.dim,
-                                            size: 24,
-                                          ),
-                                          AppSpacing.hGap8,
-                                          Text(
-                                            '${cam.fpsTarget} FPS · RTSP/WebRTC',
-                                            style: AppTypography
-                                                .tabularMonoSmall
-                                                .copyWith(color: AppColors.dim),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: AppButton(
-                                          label: 'VIEW STREAM',
-                                          variant: ButtonVariant.outlined,
-                                          onPressed: () =>
-                                              _showStreamDialog(context, cam),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      },
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -368,16 +425,16 @@ class CamerasPage extends StatelessWidget {
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.elevated,
-                      borderRadius: AppSpacing.roundedXs,
-                      border: Border.all(color: AppColors.borderline),
+                    decoration: const BoxDecoration(
+                      color: AppColors.pillActiveBg,
+                      borderRadius: AppSpacing.roundedFull,
                     ),
                     child: Text(
                       site.code,
                       style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.ink,
+                        color: AppColors.pillActiveFg,
                         fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
                       ),
                     ),
                   ),

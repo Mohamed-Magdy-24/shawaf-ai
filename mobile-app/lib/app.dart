@@ -10,7 +10,9 @@ class ShawafApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'Shawaf AI',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.lightTheme,
+      themeMode: ThemeMode.light,
       routerConfig: appRouter,
     );
   }

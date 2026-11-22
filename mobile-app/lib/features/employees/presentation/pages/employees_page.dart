@@ -290,16 +290,16 @@ class EmployeesPage extends StatelessWidget {
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.elevated,
-                      borderRadius: AppSpacing.roundedXs,
-                      border: Border.all(color: AppColors.borderline),
+                    decoration: const BoxDecoration(
+                      color: AppColors.pillActiveBg,
+                      borderRadius: AppSpacing.roundedFull,
                     ),
                     child: Text(
                       site.code,
                       style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.ink,
+                        color: AppColors.pillActiveFg,
                         fontWeight: FontWeight.bold,
+                        fontSize: 9.5,
                       ),
                     ),
                   ),
@@ -347,7 +347,7 @@ class EmployeesPage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
               color: AppColors.canvas,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
               border: Border(bottom: BorderSide(color: AppColors.borderline)),
             ),
             child: const Row(
@@ -452,16 +452,19 @@ class EmployeesPage extends StatelessWidget {
                       flex: 2,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppColors.elevated,
-                          borderRadius: AppSpacing.roundedXs,
-                          border: Border.all(color: AppColors.borderline),
+                          color: AppColors.pillInactiveBg,
+                          borderRadius: AppSpacing.roundedFull,
+                          border: Border.all(color: AppColors.border),
                         ),
                         child: Text(
                           emp.sourceType,
-                          style: AppTypography.tabularMonoSmall
-                              .copyWith(fontSize: 10),
+                          style: AppTypography.tabularMonoSmall.copyWith(
+                            fontSize: 9.5,
+                            color: AppColors.pillInactiveFg,
+                            fontWeight: FontWeight.bold,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ),

@@ -34,16 +34,16 @@ class SafetyZonesPage extends StatelessWidget {
                             AppSpacing.hGap8,
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.elevated,
-                                borderRadius: AppSpacing.roundedXs,
-                                border: Border.all(color: AppColors.borderline),
+                              decoration: const BoxDecoration(
+                                color: AppColors.pillActiveBg,
+                                borderRadius: AppSpacing.roundedFull,
                               ),
                               child: Text(
                                 siteCode,
                                 style: AppTypography.tabularMonoSmall.copyWith(
-                                  color: AppColors.ink,
+                                  color: AppColors.pillActiveFg,
                                   fontWeight: FontWeight.bold,
+                                  fontSize: 9.5,
                                 ),
                               ),
                             ),

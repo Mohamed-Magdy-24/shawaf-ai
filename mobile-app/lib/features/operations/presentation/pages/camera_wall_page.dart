@@ -39,16 +39,16 @@ class CameraWallPage extends StatelessWidget {
                               AppSpacing.hGap8,
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.elevated,
-                                  borderRadius: AppSpacing.roundedXs,
-                                  border: Border.all(color: AppColors.borderline),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.pillActiveBg,
+                                  borderRadius: AppSpacing.roundedFull,
                                 ),
                                 child: Text(
                                   siteCode,
                                   style: AppTypography.tabularMonoSmall.copyWith(
-                                    color: AppColors.ink,
+                                    color: AppColors.pillActiveFg,
                                     fontWeight: FontWeight.bold,
+                                    fontSize: 9.5,
                                   ),
                                 ),
                               ),
@@ -68,8 +68,8 @@ class CameraWallPage extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.elevated,
-                            borderRadius: AppSpacing.roundedSm,
+                            color: AppColors.canvas,
+                            borderRadius: AppSpacing.roundedFull,
                             border: Border.all(color: AppColors.borderline),
                           ),
                           child: const Text('GRID: 2x2 MATRIX', style: AppTypography.tabularMonoSmall),

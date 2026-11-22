@@ -267,6 +267,7 @@ class NavigationShell extends StatelessWidget {
                   _buildNavPill(context, 4, 'Staff', Icons.people_alt_outlined, selectedIndex == 4),
                   _buildNavPill(context, 10, 'Analytics', Icons.insights_outlined, selectedIndex == 10),
                   _buildNavPill(context, 11, 'Diagnostics', Icons.monitor_heart_outlined, selectedIndex == 11),
+                  _buildNavPill(context, 12, 'Audit', Icons.history_edu_outlined, selectedIndex == 12),
                   _buildNavPill(context, 13, 'Settings', Icons.settings_outlined, selectedIndex == 13),
                   _buildNavPill(context, 14, 'Security', Icons.shield_outlined, selectedIndex == 14),
                 ],
