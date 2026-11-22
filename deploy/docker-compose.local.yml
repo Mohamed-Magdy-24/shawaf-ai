@@ -19,6 +19,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00001_initial_schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00002_employees_and_nvrs.sql:/docker-entrypoint-initdb.d/03-employees-nvrs.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00003_operators_and_sessions.sql:/docker-entrypoint-initdb.d/04-operators.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00004_audit_actor_type.sql:/docker-entrypoint-initdb.d/04b-audit-actor-type.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -129,6 +130,7 @@ services:
     environment:
       EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN}
       EDGED_GRPC_ADDR: edged:50051
+      EDGED_GRPC_TARGET: edged:50051
       EDGED_HTTP_ADDR: http://edged:8080
       EDGED_WORKER_SHARED_TOKEN: ${EDGED_WORKER_SHARED_TOKEN:-${EDGE_SERVICE_TOKEN}}
       WORKER_TOKEN: ${WORKER_TOKEN:-${EDGE_SERVICE_TOKEN}}

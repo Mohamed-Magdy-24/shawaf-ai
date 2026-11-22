@@ -26,7 +26,7 @@ try:
     class WorkerConfig(BaseModel):
         site_id: str = Field(default_factory=lambda: os.getenv("SITE_ID", "BNF"))
         worker_id: str = Field(default_factory=lambda: os.getenv("WORKER_ID", "worker-bnf-01"))
-        edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051"))
+        edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", os.getenv("EDGED_GRPC_ADDR", "127.0.0.1:50051")))
         shared_secret_token: str = Field(
             default_factory=lambda: _get_env_or_file(
                 ["EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
