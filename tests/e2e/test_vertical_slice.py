@@ -56,7 +56,10 @@ except (ImportError, ModuleNotFoundError):
         footpoint = ((x1 + x2) / 2.0, y2)
         return point_in_polygon(footpoint, polygon)
 
-from ws_helper import SimpleWebSocketClient
+try:
+    from ws_helper import SimpleWebSocketClient
+except ImportError:
+    from tests.e2e.ws_helper import SimpleWebSocketClient
 from worker.grpc_client import EdgeIngestionClient
 from worker.inference import ONNXDetector
 from surveillance.v1 import events_pb2
