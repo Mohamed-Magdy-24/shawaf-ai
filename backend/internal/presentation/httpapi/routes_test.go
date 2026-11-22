@@ -3,10 +3,14 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -832,26 +836,158 @@ func TestRateLimiterMiddleware_XForwardedFor(t *testing.T) {
 	}
 }
 
+type mockAuditCall struct {
+	query string
+	args  []driver.Value
+}
+
+type mockAuditDriver struct {
+	mu         sync.Mutex
+	calls      []mockAuditCall
+	shouldFail bool
+}
+
+var (
+	testMockAuditDriver     = &mockAuditDriver{}
+	testMockAuditDriverOnce sync.Once
+)
+
+func (d *mockAuditDriver) Open(name string) (driver.Conn, error) {
+	return &mockAuditConn{driver: d}, nil
+}
+
+type mockAuditConn struct {
+	driver *mockAuditDriver
+}
+
+func (c *mockAuditConn) Prepare(query string) (driver.Stmt, error) {
+	return &mockAuditStmt{conn: c, query: query}, nil
+}
+
+func (c *mockAuditConn) Close() error { return nil }
+func (c *mockAuditConn) Begin() (driver.Tx, error) { return &mockAuditTx{}, nil }
+
+type mockAuditTx struct{}
+
+func (t *mockAuditTx) Commit() error   { return nil }
+func (t *mockAuditTx) Rollback() error { return nil }
+
+type mockAuditStmt struct {
+	conn  *mockAuditConn
+	query string
+}
+
+func (s *mockAuditStmt) Close() error { return nil }
+func (s *mockAuditStmt) NumInput() int { return -1 }
+
+func (s *mockAuditStmt) Exec(args []driver.Value) (driver.Result, error) {
+	s.conn.driver.mu.Lock()
+	defer s.conn.driver.mu.Unlock()
+	s.conn.driver.calls = append(s.conn.driver.calls, mockAuditCall{
+		query: s.query,
+		args:  args,
+	})
+	if s.conn.driver.shouldFail {
+		return nil, fmt.Errorf("simulated database audit write error")
+	}
+	return driver.RowsAffected(1), nil
+}
+
+func (s *mockAuditStmt) Query(args []driver.Value) (driver.Rows, error) {
+	return nil, fmt.Errorf("query not implemented")
+}
+
 func TestAuditLogging_SystemAndOperatorActors(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	testMockAuditDriverOnce.Do(func() {
+		sql.Register("mock_audit_driver", testMockAuditDriver)
+	})
+
+	mockDB, err := sql.Open("mock_audit_driver", "")
+	if err != nil {
+		t.Fatalf("failed to open mock audit db: %v", err)
+	}
+	defer mockDB.Close()
+
+	testMockAuditDriver.mu.Lock()
+	testMockAuditDriver.calls = nil
+	testMockAuditDriver.shouldFail = false
+	testMockAuditDriver.mu.Unlock()
+
+	server := NewServer(mockDB, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	if server.AuditFailureCount() != 0 {
 		t.Fatalf("expected initial audit failure count 0, got %d", server.AuditFailureCount())
 	}
 
-	// 1. Audit call without DB should safely no-op without panic or failure count
+	// 1. Audit system actor (non-UUID actor ID like "system"):
+	// Verifies: uID is nil (avoids FK violation on users table), actor_type = "system", actor_label = "system"
 	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", "system", "SYSTEM_STARTUP", "engine", map[string]interface{}{
 		"subsystem": "video_ingestion",
 	})
-	if server.AuditFailureCount() != 0 {
-		t.Fatalf("expected 0 audit failures on nil db, got %d", server.AuditFailureCount())
+
+	testMockAuditDriver.mu.Lock()
+	if len(testMockAuditDriver.calls) != 1 {
+		t.Fatalf("expected 1 audit db call for system actor, got %d", len(testMockAuditDriver.calls))
+	}
+	sysCall := testMockAuditDriver.calls[0]
+	testMockAuditDriver.mu.Unlock()
+
+	// Arg 0: site_id, Arg 1: user_id (NULL), Arg 2: actor_type ("system"), Arg 3: actor_label ("system")
+	if sysCall.args[1] != nil {
+		t.Fatalf("expected user_id to be NULL (nil) for system actor to prevent FK crash, got %v", sysCall.args[1])
+	}
+	if sysCall.args[2] != "system" {
+		t.Fatalf("expected actor_type 'system', got %v", sysCall.args[2])
+	}
+	if sysCall.args[3] != "system" {
+		t.Fatalf("expected actor_label 'system', got %v", sysCall.args[3])
 	}
 
-	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "INCIDENT_MUTATION_ACKNOWLEDGE", "events", map[string]interface{}{
+	// 2. Audit real operator actor (UUID actor ID):
+	// Verifies: uID is non-nil (bound to operator UUID), actor_type = "user", actor_label = operator name
+	operatorUUID := "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", operatorUUID, "INCIDENT_MUTATION_ACKNOWLEDGE", "events", map[string]interface{}{
 		"operator": "Ahmad Safety Lead",
 		"reason":   "Cleared alarm",
 	})
-	if server.AuditFailureCount() != 0 {
-		t.Fatalf("expected 0 audit failures for real operator on nil db, got %d", server.AuditFailureCount())
+
+	testMockAuditDriver.mu.Lock()
+	if len(testMockAuditDriver.calls) != 2 {
+		t.Fatalf("expected 2 audit db calls after operator audit, got %d", len(testMockAuditDriver.calls))
+	}
+	opCall := testMockAuditDriver.calls[1]
+	testMockAuditDriver.mu.Unlock()
+
+	if opCall.args[1] == nil {
+		t.Fatalf("expected user_id to be non-nil for real operator UUID")
+	}
+	strVal, ok := opCall.args[1].(string)
+	if !ok || strVal != operatorUUID {
+		t.Fatalf("expected user_id to be %s, got %v", operatorUUID, opCall.args[1])
+	}
+	if opCall.args[2] != "user" {
+		t.Fatalf("expected actor_type 'user', got %v", opCall.args[2])
+	}
+	if opCall.args[3] != "Ahmad Safety Lead" {
+		t.Fatalf("expected actor_label 'Ahmad Safety Lead', got %v", opCall.args[3])
+	}
+
+	// 3. Simulated audit failure: Verifies failure counter increments and is never silent
+	testMockAuditDriver.mu.Lock()
+	testMockAuditDriver.shouldFail = true
+	testMockAuditDriver.mu.Unlock()
+
+	server.LogAuditAction(context.Background(), "11111111-1111-1111-1111-111111111111", "system", "CRITICAL_ACTION", "subsystem", nil)
+
+	if server.AuditFailureCount() != 1 {
+		t.Fatalf("expected audit failure count to increment to 1 on failure, got %d", server.AuditFailureCount())
+	}
+
+	// Verify /metrics endpoint surfaces platform_audit_failures_total
+	reqMetrics := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	recMetrics := httptest.NewRecorder()
+	server.handleMetrics(recMetrics, reqMetrics)
+	if !strings.Contains(recMetrics.Body.String(), "platform_audit_failures_total 1") {
+		t.Fatalf("expected /metrics to contain 'platform_audit_failures_total 1', got:\n%s", recMetrics.Body.String())
 	}
 }
 

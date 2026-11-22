@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:shawaf_ai_mobile/core/theme/app_colors.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/repositories/surveillance_repository.dart';
@@ -44,12 +43,12 @@ import 'cubits_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final testSites = const [
+  const testSites = [
     Site(id: '11111111-1111-1111-1111-111111111111', code: 'BNF', name: 'BNF Facility', timezone: 'Africa/Cairo', isActive: true),
     Site(id: '22222222-2222-2222-2222-222222222222', code: 'RNF', name: 'RNF Facility', timezone: 'Africa/Cairo', isActive: true),
   ];
 
-  final testCameras = const [
+  const testCameras = [
     Camera(
       id: 'bnf_cam_01',
       siteId: '11111111-1111-1111-1111-111111111111',
@@ -101,7 +100,7 @@ void main() {
     ),
   ];
 
-  final List<Employee> testEmployees = const [
+  const List<Employee> testEmployees = [
     Employee(
       siteId: '11111111-1111-1111-1111-111111111111',
       employeeId: 'EMP-1042',
@@ -145,15 +144,15 @@ void main() {
           ),
           BlocProvider<CameraStreamCubit>(
             create: (_) => CameraStreamCubit(repository: repo)
-              ..emit(CameraStreamLoaded(testCameras)),
+              ..emit(const CameraStreamLoaded(testCameras)),
           ),
           BlocProvider<CameraManagementCubit>(
             create: (_) => CameraManagementCubit(repository: repo)
-              ..emit(CameraManagementLoaded(cameras: testCameras, nvrs: const [])),
+              ..emit(const CameraManagementLoaded(cameras: testCameras, nvrs: [])),
           ),
           BlocProvider<EmployeeCubit>(
             create: (_) => EmployeeCubit(repository: repo)
-              ..emit(EmployeeLoaded(employees: testEmployees, presence: const [])),
+              ..emit(const EmployeeLoaded(employees: testEmployees, presence: [])),
           ),
           BlocProvider<ConnectivityCubit>(
             create: (_) => ConnectivityCubit(),

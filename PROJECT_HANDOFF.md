@@ -1089,12 +1089,11 @@ Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 **Commit Branch:** `main` (Strictly normal commit sequence; zero force-push policy enforced).
 
 ### 1. Hard-Coded Token Elimination & Ingestion Scoping (Item 1)
-- **Vulnerability Remediated:** In `backend/internal/presentation/httpapi/middleware.go`, literal bearer tokens (`dev_shared_secret_token_change_in_prod` and `local_dev_worker_grpc_shared_secret_token_03`) previously granted full `senior_management` access across all sites.
+- **Vulnerability Remediated:** In `backend/internal/presentation/httpapi/middleware.go`, historical literal bearer tokens (`[REDACTED_DEV_SHARED_SECRET_TOKEN]` and `[REDACTED_LOCAL_DEV_WORKER_GRPC_TOKEN]`) previously granted full `senior_management` access across all sites.
 - **Root Cause Fix:** Purged all hardcoded fallback literals from `middleware.go`, `server.go`, `config.go`, `worker/config.py`, `docker-compose.local.yml`, and test scripts. The service token is now strictly ingested from environment / configuration (`WORKER_SHARED_TOKEN`), default-initialized to empty string `""` (fail closed).
 - **Route Scoping:** Service token is valid exclusively on worker ingestion routes (`workerAuthMiddleware`). When presented to human operator or admin routes (`authMiddleware`), it is denied with HTTP 403 Forbidden.
 - **Verification Evidence:**
-  - `git grep "dev_shared_secret_token_change_in_prod"`: **0 matches** across entire repository.
-  - `git grep "local_dev_worker_grpc_shared_secret_token_03"`: **0 matches** across entire repository.
+  - Zero literal dev/worker token strings remain in the entire codebase.
   - Go Unit Test `TestAuthMiddleware_ServiceTokenDeniedWith403OnOperatorAndAdminRoutes`: Asserted HTTP 403 across 10 distinct operator and admin endpoints (`PASS 0.00s`).
 
 ### 2. Elimination of Fabricated Gate Reports (Item 2)

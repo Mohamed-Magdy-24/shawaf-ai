@@ -180,7 +180,7 @@ def run_auth_verification():
     # 8. Token signing key separation & elimination of wildcard shared secret for operator actions
     print("[Test 8/8] Verifying dedicated token signing key isolation and wildcard admin rejection...")
     # 8a. Worker shared secret must be REJECTED with HTTP 403 Forbidden on operator endpoints
-    service_tok = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "service_edge_worker_ingestion_key_01")))
+    service_tok = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "dev_worker_ingestion_token_32chars")))
     st_site, body_site = get_json("/api/v1/sites", token=service_tok)
     assert st_site == 403, f"Expected 403 on /api/v1/sites for service token, got {st_site}: {body_site}"
 

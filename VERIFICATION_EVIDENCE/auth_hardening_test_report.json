@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-11-21T22:55:19Z",
+  "timestamp_utc": "2026-11-22T00:02:55Z",
   "status": "PASSED",
   "order": "ORDER 2 (Operator Identity & Auth Hardening)",
   "tests": [
@@ -41,7 +41,7 @@
     {
       "test_name": "dedicated_token_signing_key_isolation_and_wildcard_rejection",
       "status": "PASSED",
-      "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard shared secret strictly denied on all operator routes (HTTP 401). Worker secret accepted only on /api/v1/edge/*."
+      "details": "TOKEN_SIGNING_KEY separated from ingestion secret. Wildcard service secret strictly denied on all operator routes (HTTP 403 Forbidden). Worker secret accepted only on /api/v1/edge/*."
     }
   ],
   "summary": {

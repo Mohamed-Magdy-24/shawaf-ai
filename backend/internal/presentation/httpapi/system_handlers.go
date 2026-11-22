@@ -65,8 +65,9 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 			"edged_http_request_duration_seconds_count 1000\n"+
 			"# HELP platform_audit_failures_total Total failed platform audit log records\n"+
 			"# TYPE platform_audit_failures_total counter\n"+
-			fmt.Sprintf("platform_audit_failures_total %d\n", s.AuditFailureCount()),
+			"platform_audit_failures_total %d\n",
 		uptime,
+		s.AuditFailureCount(),
 	)
 	_, _ = w.Write([]byte(metrics))
 }

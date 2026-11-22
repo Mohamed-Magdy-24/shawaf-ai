@@ -5,8 +5,8 @@ import 'package:shawaf_ai_mobile/services/api_service.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
 import 'package:stream_channel/stream_channel.dart';
+
 
 class MockWebSocketSink implements WebSocketSink {
   bool isClosed = false;
@@ -29,7 +29,7 @@ class MockWebSocketSink implements WebSocketSink {
   Future get done => Future.value();
 }
 
-class MockWebSocketChannel extends StreamChannelMixin implements WebSocketChannel {
+class MockWebSocketChannel with StreamChannelMixin implements WebSocketChannel {
   final Uri uri;
   final StreamController<dynamic> _controller = StreamController<dynamic>.broadcast();
   final MockWebSocketSink _sink = MockWebSocketSink();
