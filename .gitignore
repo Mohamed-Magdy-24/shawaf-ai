@@ -3,7 +3,8 @@
 config.local
 *.onnx
 !data/models/*.onnx
-data/synthetic/*.mp4
+*.mp4
+!data/synthetic/*.mp4
 data/evidence/
 docs/benchmarks/raw/*.bin
 mobile-app/build/
