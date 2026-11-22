@@ -61,5 +61,91 @@
       "details": "Verified via DDL static AST audit"
     }
   ],
-  "live_db_tests": []
+  "live_db_tests": [
+    {
+      "vector": "Live: app_runtime NOBYPASSRLS",
+      "passed": true,
+      "details": "rolbypassrls = f"
+    },
+    {
+      "vector": "Live: Tables FORCE ROW LEVEL SECURITY",
+      "passed": true,
+      "details": "Verified 3 tables with relforcerowsecurity=t"
+    },
+    {
+      "vector": "Live: Fail-Closed Default (No site_id)",
+      "passed": true,
+      "details": "Returned 0 rows (expected 0)"
+    },
+    {
+      "vector": "Live: Tenant Read Isolation (site_bnf sees site_bnf)",
+      "passed": true,
+      "details": "Successfully isolated tenant rows: BEGIN\nsite_bnf\n1\nCOMMIT"
+    },
+    {
+      "vector": "Live: Cross-Tenant Read Leak Attempt (Negative Test)",
+      "passed": true,
+      "details": "Cross-tenant query returned 0 rows: BEGIN\nsite_bnf\n0\nCOMMIT"
+    },
+    {
+      "vector": "Live: Cross-Tenant Write Injection (Negative Test - WITH CHECK)",
+      "passed": true,
+      "details": "WITH CHECK policy rejected cross-tenant write: exit=1, msg=BEGIN\nsite_bnf ERROR:  new row violates row-level security policy for table \"cameras\""
+    },
+    {
+      "vector": "Live: Cross-Tenant Update Tampering (Negative Test)",
+      "passed": true,
+      "details": "Update affected BEGIN\nsite_bnf\nUPDATE 0\nCOMMIT"
+    },
+    {
+      "vector": "Live: Context Cleared Post-Transaction (Negative Test)",
+      "passed": true,
+      "details": "Subsequent query outside transaction returned 0 rows (expected 0)"
+    },
+    {
+      "vector": "Live: Attempted app.site_id = 'ALL' Bypass on Cameras (Negative Test)",
+      "passed": true,
+      "details": "Wildcard 'ALL' query returned 0 rows (expected 0, strictly blocked)"
+    },
+    {
+      "vector": "Live: Attempted app.site_id = 'ALL' Bypass on Events (Negative Test)",
+      "passed": true,
+      "details": "Wildcard 'ALL' query on events returned 0 rows (expected 0, strictly blocked)"
+    },
+    {
+      "vector": "Live: Attempted app.site_id = 'ALL' Bypass on Outbox (Negative Test)",
+      "passed": true,
+      "details": "Wildcard 'ALL' query on outbox returned 0 rows (expected 0, strictly blocked)"
+    },
+    {
+      "vector": "Live: Isolation Symmetry (site_rnf sees site_rnf)",
+      "passed": true,
+      "details": "Successfully isolated tenant rows for site_rnf: BEGIN\nsite_rnf\n1\nCOMMIT"
+    },
+    {
+      "vector": "Live: Worker Boundary - outbox_dispatcher cannot read cameras (Negative Test)",
+      "passed": true,
+      "details": "outbox_dispatcher camera access rejected: exit=1, msg=ERROR:  permission denied for table cameras"
+    },
+    {
+      "vector": "Live: Worker Boundary - outbox_dispatcher cannot read events (Negative Test)",
+      "passed": true,
+      "details": "outbox_dispatcher events access rejected: exit=1, msg=ERROR:  permission denied for table events"
+    },
+    {
+      "vector": "Live: Invalid Tenant Injection Attempt (Negative Test)",
+      "passed": true,
+      "details": "Invalid tenant context returned 0 rows (expected 0)"
+    },
+    {
+      "vector": "Live: Worker Boundary - app_runtime cannot execute claim_pending_outbox (Negative Test)",
+      "passed": true,
+      "details": "app_runtime outbox procedure access rejected: exit=1, msg=ERROR:  permission denied for function claim_pending_outbox"
+    },
+    {
+      "vector": "Live: Worker Boundary - outbox_dispatcher permitted claim_pending_outbox",
+      "passed": true,
+      "details": "outbox_dispatcher successfully executed claim_pending_outbox: exit=0"
+    }
+  ]
 }
