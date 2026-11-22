@@ -180,7 +180,20 @@ def run_auth_verification():
     # 8. Token signing key separation & elimination of wildcard shared secret for operator actions
     print("[Test 8/8] Verifying dedicated token signing key isolation and wildcard admin rejection...")
     # 8a. Worker shared secret must be REJECTED with HTTP 403 Forbidden on operator endpoints
-    service_tok = os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", "dev_worker_ingestion_token_32chars")))
+    service_tok = os.getenv("EDGE_SERVICE_TOKEN", os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", ""))))
+    if not service_tok:
+        env_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+        if os.path.exists(env_file):
+            with open(env_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("EDGE_SERVICE_TOKEN="):
+                        service_tok = line.split("=", 1)[1].strip()
+                        break
+                    elif line.startswith("EDGED_WORKER_SHARED_TOKEN=") and not service_tok:
+                        service_tok = line.split("=", 1)[1].strip()
+    if not service_tok:
+        service_tok = "dev_worker_ingestion_token_32chars"
     st_site, body_site = get_json("/api/v1/sites", token=service_tok)
     assert st_site == 403, f"Expected 403 on /api/v1/sites for service token, got {st_site}: {body_site}"
 

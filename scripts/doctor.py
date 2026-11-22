@@ -40,7 +40,8 @@ REQUIRED_FILES = [
     "tests/e2e/test_vertical_slice.py",
     "tests/e2e/test_failure_injection.py",
     "tests/soak/run_30m_soak.py",
-    "scripts/license_scanner.py"
+    "scripts/license_scanner.py",
+    "scripts/verify_no_burned_tokens.py"
 ]
 
 PYTHON_DEPS = [

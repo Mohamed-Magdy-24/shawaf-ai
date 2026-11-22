@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/config"
 )
 
 // SecurityHeadersMiddleware adds mandatory production security headers to all HTTP responses
@@ -142,6 +143,13 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
+		// Defense-in-depth: Burned tokens are immediately rejected
+		if config.IsBurnedToken(tokenStr) {
+			http.Error(w, `{"error":"unauthorized: burned token rejected"}`, http.StatusUnauthorized)
+			return
+		}
+
 		expectedToken := s.sharedToken
 		if expectedToken == "" {
 			expectedToken = os.Getenv("EDGE_SERVICE_TOKEN")
@@ -180,6 +188,12 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
+		// Defense-in-depth: Burned tokens are immediately rejected
+		if config.IsBurnedToken(tokenStr) {
+			http.Error(w, `{"error":"unauthorized: burned token rejected"}`, http.StatusUnauthorized)
+			return
+		}
 
 		// ORDER 2 / ORDER 3 Security Hardening: The service token comes from config only and is scoped
 		// strictly to edge ingestion routes (workerAuthMiddleware). Any attempt to present the service token

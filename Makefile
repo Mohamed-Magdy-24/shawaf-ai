@@ -8,7 +8,7 @@ build:
 	docker compose -f deploy/docker-compose.local.yml build
 
 up:
-	docker compose -f deploy/docker-compose.local.yml up -d
+	docker compose --env-file .env -f deploy/docker-compose.local.yml up -d
 
 down:
 	docker compose -f deploy/docker-compose.local.yml down -v

@@ -25,6 +25,7 @@ py_exec = venv_py if os.path.exists(venv_py) else sys.executable
 
 GATES: List[Tuple[str, List[str]]] = [
     ("Harness Doctor", [py_exec, "scripts/doctor.py"]),
+    ("Burned Secret Working Tree Scanner", [py_exec, "scripts/verify_no_burned_tokens.py"]),
     ("License Compliance Scanner", [py_exec, "scripts/license_scanner.py", "--scan-dir", ".", "--disallow", "GPL,AGPL,SSPL,BUSL,Non-Commercial,CC-BY-NC"]),
     ("Clean Architecture AST Verification", [py_exec, "scripts/verify_architecture_boundaries.py"]),
     ("PostgreSQL 16 RLS Penetration Suite", [py_exec, "tests/security/test_rls.py"]),

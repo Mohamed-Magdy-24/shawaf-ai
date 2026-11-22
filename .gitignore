@@ -18,4 +18,5 @@ deploy/certs/
 *.key
 *.crt
 *.dump
+soak_test_report.json
 
