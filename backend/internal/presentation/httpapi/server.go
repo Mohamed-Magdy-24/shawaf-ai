@@ -102,7 +102,10 @@ func NewServer(
 	if tokenSigningKey == "" {
 		tokenSigningKey = "local_dev_operator_token_signing_key_32bytes_min_04"
 	}
-	sharedToken := os.Getenv("EDGED_WORKER_SHARED_TOKEN")
+	sharedToken := os.Getenv("EDGE_SERVICE_TOKEN")
+	if sharedToken == "" {
+		sharedToken = os.Getenv("EDGED_WORKER_SHARED_TOKEN")
+	}
 	if sharedToken == "" {
 		sharedToken = os.Getenv("WORKER_TOKEN")
 	}

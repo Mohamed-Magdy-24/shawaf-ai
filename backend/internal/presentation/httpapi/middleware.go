@@ -144,6 +144,9 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 		expectedToken := s.sharedToken
 		if expectedToken == "" {
+			expectedToken = os.Getenv("EDGE_SERVICE_TOKEN")
+		}
+		if expectedToken == "" {
 			expectedToken = os.Getenv("EDGED_WORKER_SHARED_TOKEN")
 		}
 		if expectedToken == "" {
@@ -186,7 +189,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			isServiceToken = true
 		}
 		if !isServiceToken {
-			for _, envKey := range []string{"EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
+			for _, envKey := range []string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
 				if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
 					isServiceToken = true
 					break

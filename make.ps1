@@ -1,4 +1,4 @@
-# Shawaf AI — Windows PowerShell Task Runner
+﻿# Shawaf AI — Windows PowerShell Task Runner
 param (
     [string]$Task = "test"
 )
@@ -23,7 +23,12 @@ switch ($Task.ToLower()) {
     }
     "up" {
         Write-Host "Starting Docker Compose services..." -ForegroundColor Cyan
-        docker compose -f (Join-Path $PSScriptRoot "deploy\docker-compose.local.yml") up -d
+        $envFile = Join-Path $PSScriptRoot ".env"
+        if (Test-Path $envFile) {
+            docker compose --env-file $envFile -f (Join-Path $PSScriptRoot "deploy\docker-compose.local.yml") up -d
+        } else {
+            docker compose -f (Join-Path $PSScriptRoot "deploy\docker-compose.local.yml") up -d
+        }
     }
     "down" {
         Write-Host "Stopping Docker Compose services..." -ForegroundColor Cyan

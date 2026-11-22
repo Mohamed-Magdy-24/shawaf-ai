@@ -1,10 +1,19 @@
 package config
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
+)
+
+// Burned token SHA-256 hashes: ensures burned literal strings never exist in codebase.
+const (
+	burnedTokenSHA256_1 = "52dc23ce69aabe256c2852434b111a51f118516206535c8f2455e77400df3a6e"
+	burnedTokenSHA256_2 = "c68958e31c1f70c3f7a8f611462b9f4b5c32056880afcf02934a17b155513a7e"
 )
 
 // Config encapsulates typed configuration for the edged daemon loaded from environment variables or Docker secrets files
@@ -16,11 +25,38 @@ type Config struct {
 	JWTSecret              string
 	TokenSigningKey        string
 	WorkerSharedToken      string
+	EdgeServiceToken       string
 	EncryptionKey          string
 	EvidenceDir            string
 	CoverageLostTimeoutSec float64
 	SiteBNFID              string
 	SiteRNFID              string
+}
+
+// IsBurnedToken checks whether a candidate secret matches either burned token without storing plain literals
+func IsBurnedToken(token string) bool {
+	if token == "" {
+		return false
+	}
+	h := sha256.Sum256([]byte(token))
+	hHex := hex.EncodeToString(h[:])
+	return subtle.ConstantTimeCompare([]byte(hHex), []byte(burnedTokenSHA256_1)) == 1 ||
+		subtle.ConstantTimeCompare([]byte(hHex), []byte(burnedTokenSHA256_2)) == 1
+}
+
+// ValidateServiceToken verifies at startup that the service token is configured and not burned
+func (c *Config) ValidateServiceToken() error {
+	token := c.EdgeServiceToken
+	if token == "" {
+		token = c.WorkerSharedToken
+	}
+	if token == "" {
+		return fmt.Errorf("edge service token (EDGE_SERVICE_TOKEN) is unset: service token is required at startup")
+	}
+	if IsBurnedToken(token) {
+		return fmt.Errorf("edge service token matches burned literal secret: rotated token is required")
+	}
+	return nil
 }
 
 // Load reads and parses configuration from environment variables and secret files
@@ -59,9 +95,9 @@ func Load() (*Config, error) {
 		"local_dev_operator_token_signing_key_32bytes_min_04",
 	)
 
-	workerToken := getEnvOrFile(
-		[]string{"EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN"},
-		[]string{"EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE"},
+	edgeServiceToken := getEnvOrFile(
+		[]string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN"},
+		[]string{"EDGE_SERVICE_TOKEN_FILE", "EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE"},
 		"",
 	)
 
@@ -85,7 +121,8 @@ func Load() (*Config, error) {
 		Go2RTCInternalURL:      go2rtcURL,
 		JWTSecret:              jwtSecret,
 		TokenSigningKey:        tokenSigningKey,
-		WorkerSharedToken:      workerToken,
+		WorkerSharedToken:      edgeServiceToken,
+		EdgeServiceToken:       edgeServiceToken,
 		EncryptionKey:          encKey,
 		EvidenceDir:            evidenceDir,
 		CoverageLostTimeoutSec: timeoutSec,

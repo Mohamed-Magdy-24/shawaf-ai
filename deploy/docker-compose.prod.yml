@@ -42,6 +42,7 @@ services:
       TOKEN_SIGNING_KEY_FILE: /run/secrets/token_signing_key
       EDGED_JWT_SECRET_FILE: /run/secrets/edged_jwt_secret
       EDGED_ENCRYPTION_KEY_FILE: /run/secrets/edged_encryption_key
+      EDGE_SERVICE_TOKEN_FILE: /run/secrets/worker_shared_token
       EDGED_WORKER_SHARED_TOKEN_FILE: /run/secrets/worker_shared_token
     secrets:
       - token_signing_key
@@ -56,6 +57,7 @@ services:
     mem_limit: 4g
     cpus: 4.0
     environment:
+      EDGE_SERVICE_TOKEN_FILE: /run/secrets/worker_shared_token
       EDGED_WORKER_SHARED_TOKEN_FILE: /run/secrets/worker_shared_token
       WORKER_TOKEN_FILE: /run/secrets/worker_shared_token
     secrets:

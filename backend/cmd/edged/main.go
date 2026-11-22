@@ -34,6 +34,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("[Init] Failed to load configuration: %v", err)
 	}
+	if err := cfg.ValidateServiceToken(); err != nil {
+		log.Fatalf("[Init] FATAL SECURITY ERROR: %v", err)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -29,8 +29,8 @@ try:
         edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051"))
         shared_secret_token: str = Field(
             default_factory=lambda: _get_env_or_file(
-                ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
-                ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
+                ["EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
+                ["EDGE_SERVICE_TOKEN_FILE", "EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
                 ""
             )
         )
@@ -75,8 +75,8 @@ except ImportError:
             self.worker_id = worker_id if worker_id is not None else os.getenv("WORKER_ID", "worker-bnf-01")
             self.edged_grpc_target = edged_grpc_target if edged_grpc_target is not None else os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051")
             self.shared_secret_token = shared_secret_token if shared_secret_token is not None else _get_env_or_file(
-                ["EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
-                ["EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
+                ["EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],
+                ["EDGE_SERVICE_TOKEN_FILE", "EDGED_WORKER_SHARED_TOKEN_FILE", "WORKER_TOKEN_FILE", "SHARED_SECRET_TOKEN_FILE"],
                 ""
             )
             self.snapshot_base_dir = snapshot_base_dir if snapshot_base_dir is not None else os.getenv("SNAPSHOT_BASE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "snapshots"))

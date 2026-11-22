@@ -75,7 +75,10 @@ services:
     container_name: surv_edged
     restart: unless-stopped
     mem_limit: 256m
+    env_file:
+      - ../.env
     environment:
+      EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN}
       EDGED_HTTP_ADDR: ${EDGED_HTTP_ADDR:-:8080}
       HTTP_PORT: ${HTTP_PORT:-:8080}
       EDGED_GRPC_ADDR: ${EDGED_GRPC_ADDR:-:50051}
@@ -86,8 +89,8 @@ services:
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:-local_dev_operator_token_signing_key_32bytes_min_04}
       EDGED_ENCRYPTION_KEY: ${EDGED_ENCRYPTION_KEY:-local_dev_master_aes256_key_32chars01}
       EDGED_VIDEO_GRANT_SECRET: ${EDGED_VIDEO_GRANT_SECRET:-local_dev_video_grant_hmac_secret_32bytes_02}
-      EDGED_WORKER_SHARED_TOKEN: ${EDGED_WORKER_SHARED_TOKEN:-dev_worker_ingestion_token_32chars}
-      WORKER_TOKEN: ${WORKER_TOKEN:-dev_worker_ingestion_token_32chars}
+      EDGED_WORKER_SHARED_TOKEN: ${EDGE_SERVICE_TOKEN:-${EDGED_WORKER_SHARED_TOKEN:-dev_worker_ingestion_token_32chars}}
+      WORKER_TOKEN: ${EDGE_SERVICE_TOKEN:-${WORKER_TOKEN:-dev_worker_ingestion_token_32chars}}
       EDGED_EVIDENCE_DIR: ${EDGED_EVIDENCE_DIR:-/var/lib/surveillance/evidence}
       EDGED_COVERAGE_LOST_TIMEOUT_SEC: ${EDGED_COVERAGE_LOST_TIMEOUT_SEC:-15}
       COVERAGE_LOST_TIMEOUT_SECONDS: ${COVERAGE_LOST_TIMEOUT_SECONDS:-15}
@@ -120,11 +123,14 @@ services:
     container_name: surv_ai_worker
     restart: unless-stopped
     mem_limit: 1536m
+    env_file:
+      - ../.env
     environment:
+      EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN}
       EDGED_GRPC_ADDR: edged:50051
       EDGED_HTTP_ADDR: http://edged:8080
-      EDGED_WORKER_SHARED_TOKEN: ${EDGED_WORKER_SHARED_TOKEN:-dev_worker_ingestion_token_32chars}
-      WORKER_TOKEN: ${WORKER_TOKEN:-dev_worker_ingestion_token_32chars}
+      EDGED_WORKER_SHARED_TOKEN: ${EDGE_SERVICE_TOKEN:-${EDGED_WORKER_SHARED_TOKEN:-dev_worker_ingestion_token_32chars}}
+      WORKER_TOKEN: ${EDGE_SERVICE_TOKEN:-${WORKER_TOKEN:-dev_worker_ingestion_token_32chars}}
       MEDIAMTX_RTSP_BASE: ${MEDIAMTX_RTSP_BASE:-rtsp://mediamtx:8554}
       CAMERA_SOURCE: rtsp://mediamtx:8554/bnf_cam_01
       CAMERA_ID: bnf_cam_01
