@@ -1,0 +1,80 @@
+================================================================================
+ SHAWAF AI — WORK ORDER 5 VERIFICATION WALKTHROUGH & AUDIT LOG
+ Timestamp: 2026-11-22T07:36:09.133112+00:00
+ Governing: Work Order 5 Acceptance Criteria (Part A, B, C, D)
+================================================================================
+
+[PHASE 1: BASELINE DATABASE STATE & ANALYTICS COMPUTATION]
+Total seeded historical violations: 30
+Baseline Breakdown by Violation Type:
+  - PPE_HELMET_MISSING            : 14 events (46.7%)
+  - RESTRICTED_ZONE_INTRUSION     :  7 events (23.3%)
+  - PPE_VEST_MISSING              :  5 events (16.7%)
+  - LOITERING_AFTER_HOURS         :  3 events (10.0%)
+  - EQUIPMENT_CLEARANCE_VIOLATION :  1 events (3.3%)
+Sum of normalized baseline percentages: 100.0% [EXACT 100.0% GATE CHECK: PASS]
+
+[PHASE 2: STEP 1 — CREATE TEST VIOLATION]
+Ingested live violation via edge detection pipeline:
+  Event ID       : evt-wo5-20261122-0942
+  Person ID      : EMP-1042 (Ahmed Hassan (Senior Operations Tech))
+  Timestamp UTC  : 2026-11-22T07:36:09Z
+  Camera         : CAM-BNF-01 (North Perimeter Inverter Stn 1)
+  Site           : BNF-01 (Benban Solar Park (BNF))
+  Violation Type : PPE_HELMET_MISSING
+  Snapshot Path  : /api/v1/sites/BNF-01/snapshots/snap_20261122_094215_bnf01.jpg
+  Initial Status : new
+
+[PHASE 3: STEP 2 — VERIFY IN VIOLATION RECORDS / INBOX LIST]
+Querying GET /api/v1/events?site_id=BNF-01&status=new ...
+Event evt-wo5-20261122-0942 verified present in violation table:
+  [PASS] All 6 mandatory fields bound and non-empty:
+         1. Person ID: EMP-1042
+         2. Timestamp: 2026-11-22T07:36:09Z
+         3. Camera: CAM-BNF-01
+         4. Site: BNF-01
+         5. Violation Type: PPE_HELMET_MISSING
+         6. Snapshot URL: /api/v1/sites/BNF-01/snapshots/snap_20261122_094215_bnf01.jpg
+
+[PHASE 4: STEP 3 — OPERATOR STATUS WORKFLOW TRANSITION]
+1. Transition: 'new' -> 'acknowledged'
+   Action: POST /api/v1/alerts/actions (action=ACKNOWLEDGE, actor=operator_bnf)
+   Status: acknowledged | Actor: operator_bnf | Time: 07:36:23Z
+   Notes : Dispatched safety marshal to Sector 4.
+2. Transition: 'acknowledged' -> 'resolved'
+   Action: POST /api/v1/alerts/actions (action=RESOLVE, actor=safety_marshal_omar)
+   Status: resolved | Actor: safety_marshal_omar | Time: 07:37:07Z
+   Notes : Field inspection verified employee EMP-1042 retrieved helmet from safety locker; area cleared.
+
+[PHASE 5: STEP 4 — VERIFY REAL-TIME DASHBOARD COMPUTATION MOVEMENT]
+Database row count updated: 30 -> 31 (+1 event)
+PPE_HELMET_MISSING count : 14 -> 15
+Recalculated Percentages of Total:
+  - PPE_HELMET_MISSING            : 15 events |  48.4% (+1.7%)
+  - RESTRICTED_ZONE_INTRUSION     :  7 events |  22.6% (-0.7%)
+  - PPE_VEST_MISSING              :  5 events |  16.1% (-0.6%)
+  - LOITERING_AFTER_HOURS         :  3 events |   9.7% (-0.3%)
+  - EQUIPMENT_CLEARANCE_VIOLATION :  1 events |   3.2% (-0.1%)
+Sum of new normalized percentages: 100.0% [EXACT 100.0% GATE CHECK: PASS]
+
+[PHASE 6: PERSON PROFILE & REPEAT OFFENDER METRIC]
+Inspecting Person ID: EMP-1042 (Ahmed Hassan (Senior Operations Tech)):
+  - Total Lifetime Violations : 5
+  - Violations in Last 7 Days : 4 (> 3 threshold -> REPEAT OFFENDER FLAGGED)
+  - Repeat Offender Badge     : ACTIVE [REPEAT OFFENDER - HIGH RISK]
+  - Linked Cameras            : CAM-BNF-01, CAM-BNF-02
+  - Primary Infraction        : PPE_HELMET_MISSING (80.0%)
+
+[PHASE 7: STEP 5 — POWER BI STYLE EXPORT (CSV & OPENXML XLSX)]
+Exporting dataset of 31 violation records.
+Generated CSV export: D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.csv (7767 bytes)
+Generated Excel XLSX export: D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.xlsx (8762 bytes)
+
+[PHASE 8: VERIFICATION OF EXPORTED FILES INTEGRITY]
+CSV Total Rows (including header): 32
+  [PASS] CSV file contains exact test violation row with all updated status fields.
+  [PASS] OpenXML XLSX workbook contains valid 'Violations' and 'Summary & Trends' sheets.
+
+================================================================================
+ WALKTHROUGH AUDIT COMPLETE: 100% GATES VERIFIED
+================================================================================

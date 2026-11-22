@@ -21,6 +21,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/cameras", s.authMiddleware(s.handleCameras))
 	mux.HandleFunc("/api/v1/zones", s.authMiddleware(s.handleZones))
 	mux.HandleFunc("/api/v1/dashboard/metrics", s.authMiddleware(s.handleGlobalDashboardMetrics))
+	mux.HandleFunc("/api/v1/analytics/dashboard", s.authMiddleware(s.handleAnalyticsDashboard))
+	mux.HandleFunc("/api/v1/reports/export", s.authMiddleware(s.handleReportsExport))
+	mux.HandleFunc("/api/v1/persons/", s.authMiddleware(s.handlePersonProfile))
 
 	// Events & Alerts Inbox
 	mux.HandleFunc("/api/v1/events", s.authMiddleware(s.handleEvents))
@@ -66,6 +69,21 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		}
 
 		switch subResource {
+		case "analytics":
+			if subSubResource == "dashboard" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					q := r.URL.Query()
+					q.Set("site_id", siteID)
+					r.URL.RawQuery = q.Encode()
+					s.handleAnalyticsDashboard(w, r)
+				})(w, r)
+				return
+			}
+		case "persons":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handlePersonProfile(w, r)
+			})(w, r)
+			return
 		case "dashboard":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteDashboardMetrics(w, r, siteID)
@@ -80,7 +98,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "events":
 			if subSubResource == "export" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
-					s.handleExportEvents(w, r, siteID)
+					q := r.URL.Query()
+					q.Set("site_id", siteID)
+					r.URL.RawQuery = q.Encode()
+					s.handleReportsExport(w, r)
 				})(w, r)
 				return
 			}

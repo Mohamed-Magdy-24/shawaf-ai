@@ -27,6 +27,7 @@ import 'package:shawaf_ai_mobile/features/cameras/presentation/pages/camera_deta
 import 'package:shawaf_ai_mobile/features/cameras/presentation/pages/add_camera_page.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employees_page.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employee_detail_page.dart';
+import 'package:shawaf_ai_mobile/features/employees/presentation/pages/person_profile_page.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employee_presence_page.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employee_import_page.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/nvr_management_page.dart';
@@ -198,46 +199,63 @@ void main() {
       fakeRepo = FakeSurveillanceRepository();
     });
 
-    testWidgets('Generate high-fidelity UI screenshots for all routes', (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(1440, 900));
-
+    testWidgets('Generate high-fidelity UI screenshots for all routes across 1920x1080 and 1366x768', (WidgetTester tester) async {
       final routes = <String, Widget>{
-        '01_login.png': LoginPage(),
-        '02_overview.png': const OverviewPage(),
-        '03_live_control.png': const LiveControlRoomPage(),
-        '04_camera_wall.png': const CameraWallPage(),
-        '05_alert_inbox.png': const InboxPage(),
-        '06_alert_detail.png': AlertDetailPage(event: testAlerts[0]),
-        '07_cameras_list.png': const CamerasPage(),
-        '08_camera_detail.png': CameraDetailPage(camera: testCameras[0]),
-        '09_add_camera.png': const AddCameraPage(),
-        '10_employees.png': const EmployeesPage(),
-        '11_employee_detail.png': EmployeeDetailPage(employee: testEmployees[0]),
-        '12_employee_presence.png': const EmployeePresencePage(),
-        '13_employee_import.png': const EmployeeImportPage(),
-        '14_nvr_management.png': const NvrManagementPage(),
-        '15_sites_facilities.png': const SitesFacilitiesPage(),
-        '16_safety_zones.png': const SafetyZonesPage(),
-        '17_ai_analytics.png': const AiAnalyticsPage(),
-        '18_system_diagnostics.png': const SystemDiagnosticsPage(),
-        '19_audit_trail.png': const AuditTrailPage(),
-        '20_security_compliance.png': const SecurityPage(),
-        '21_settings.png': const SettingsPage(),
+        '01_login': LoginPage(),
+        '02_dashboard': const OverviewPage(),
+        '03_live_control': const LiveControlRoomPage(),
+        '04_camera_wall': const CameraWallPage(),
+        '05_violations_list': const InboxPage(),
+        '06_alert_detail': AlertDetailPage(event: testAlerts[0]),
+        '07_cameras_list': const CamerasPage(),
+        '08_camera_detail': CameraDetailPage(camera: testCameras[0]),
+        '09_add_camera': const AddCameraPage(),
+        '10_employees': const EmployeesPage(),
+        '11_employee_detail': EmployeeDetailPage(employee: testEmployees[0]),
+        '12_person_profile': const PersonProfilePage(),
+        '13_employee_presence': const EmployeePresencePage(),
+        '14_employee_import': const EmployeeImportPage(),
+        '15_nvr_management': const NvrManagementPage(),
+        '16_sites_facilities': const SitesFacilitiesPage(),
+        '17_safety_zones': const SafetyZonesPage(),
+        '18_ai_analytics': const AiAnalyticsPage(),
+        '19_system_diagnostics': const SystemDiagnosticsPage(),
+        '20_audit_trail': const AuditTrailPage(),
+        '21_security_compliance': const SecurityPage(),
+        '22_settings': const SettingsPage(),
       };
 
-      for (final entry in routes.entries) {
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          buildHarness(
-            child: entry.value,
-            repo: fakeRepo,
-            repaintKey: key,
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await captureScreenshot(tester, key, entry.key);
-        expect(File('../evidence/ui/${entry.key}').existsSync(), isTrue);
+      const resolutions = <String, Size>{
+        '1920x1080': Size(1920, 1080),
+        '1366x768': Size(1366, 768),
+      };
+
+      for (final res in resolutions.entries) {
+        await tester.binding.setSurfaceSize(res.value);
+
+        for (final entry in routes.entries) {
+          debugPrint('[Testing] ${res.key} - ${entry.key}');
+          final key = GlobalKey();
+          await tester.pumpWidget(
+            buildHarness(
+              child: entry.value,
+              repo: fakeRepo,
+              repaintKey: key,
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final fileName = '${res.key}_${entry.key}.png';
+          await captureScreenshot(tester, key, fileName);
+          expect(File('../evidence/ui/$fileName').existsSync(), isTrue);
+
+          // For backwards compatibility with existing references:
+          if (res.key == '1920x1080') {
+            final legacyName = '${entry.key}.png';
+            await captureScreenshot(tester, key, legacyName);
+          }
+        }
       }
     });
   });

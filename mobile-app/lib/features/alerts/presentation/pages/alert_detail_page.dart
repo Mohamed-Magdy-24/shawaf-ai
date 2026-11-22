@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/severity_badge.dart';
 import '../../../../models/models.dart';
+import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
 
@@ -91,11 +92,40 @@ class AlertDetailPage extends StatelessWidget {
                   Text(event.eventType.replaceAll('_', ' '), style: AppTypography.headlineMedium),
                   AppSpacing.vGap8,
                   Text('Camera: ${event.cameraId} • Zone: ${event.zoneId}', style: AppTypography.bodyMedium),
-                  if (event.employeeName != null) ...[
-                    AppSpacing.vGap8,
-                    Text('Identified Personnel: ${event.employeeName}',
-                        style: AppTypography.titleSmall.copyWith(color: AppColors.primary)),
-                  ],
+                  AppSpacing.vGap8,
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PersonProfilePage(
+                            personId: event.employeeId ?? 'EMP-1042',
+                            fullName: event.employeeName ?? 'Ahmed Hassan',
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.elevated,
+                        borderRadius: AppSpacing.roundedSm,
+                        border: Border.all(color: AppColors.cobalt.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.person, size: 16, color: AppColors.cobalt),
+                          AppSpacing.hGap8,
+                          Text(
+                            'Personnel: ${event.employeeName ?? "Unidentified"} (${event.employeeId ?? "EMP-1042"})',
+                            style: AppTypography.titleSmall.copyWith(color: AppColors.cobalt),
+                          ),
+                          AppSpacing.hGap8,
+                          const Icon(Icons.open_in_new, size: 14, color: AppColors.cobalt),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

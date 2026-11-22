@@ -357,38 +357,41 @@ class CamerasPage extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('Cameras & NVRs', style: AppTypography.titleLarge),
-                AppSpacing.hGap8,
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.elevated,
-                    borderRadius: AppSpacing.roundedXs,
-                    border: Border.all(color: AppColors.borderline),
-                  ),
-                  child: Text(
-                    site.code,
-                    style: AppTypography.tabularMonoSmall.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.bold,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('Cameras & NVRs', style: AppTypography.titleLarge),
+                  AppSpacing.hGap8,
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.elevated,
+                      borderRadius: AppSpacing.roundedXs,
+                      border: Border.all(color: AppColors.borderline),
+                    ),
+                    child: Text(
+                      site.code,
+                      style: AppTypography.tabularMonoSmall.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            AppSpacing.vGap4,
-            const Text(
-              'Encrypted RTSP credentials, zero-trust go2rtc proxy, and NFR-OBS-002 stream watchdog.',
-              style: AppTypography.bodySmall,
-            ),
-          ],
+                ],
+              ),
+              AppSpacing.vGap4,
+              const Text(
+                'Encrypted RTSP credentials, zero-trust go2rtc proxy, and NFR-OBS-002 stream watchdog.',
+                style: AppTypography.bodySmall,
+              ),
+            ],
+          ),
         ),
+        AppSpacing.hGap16,
         AppButton(
           label: '+ ADD CAMERA / NVR IP',
           variant: ButtonVariant.primary,

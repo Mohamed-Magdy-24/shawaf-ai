@@ -27,37 +27,40 @@ class NvrManagementPage extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('NVR Management', style: AppTypography.titleLarge),
-                            AppSpacing.hGap8,
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.elevated,
-                                borderRadius: AppSpacing.roundedXs,
-                                border: Border.all(color: AppColors.borderline),
-                              ),
-                              child: Text(
-                                siteCode,
-                                style: AppTypography.tabularMonoSmall.copyWith(
-                                  color: AppColors.ink,
-                                  fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text('NVR Management', style: AppTypography.titleLarge),
+                              AppSpacing.hGap8,
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.elevated,
+                                  borderRadius: AppSpacing.roundedXs,
+                                  border: Border.all(color: AppColors.borderline),
+                                ),
+                                child: Text(
+                                  siteCode,
+                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                    color: AppColors.ink,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        AppSpacing.vGap4,
-                        const Text(
-                          'Hardware Network Video Recorder appliances, channel multiplexing, and ONVIF discovery.',
-                          style: AppTypography.bodySmall,
-                        ),
-                      ],
+                            ],
+                          ),
+                          AppSpacing.vGap4,
+                          const Text(
+                            'Hardware Network Video Recorder appliances, channel multiplexing, and ONVIF discovery.',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
+                    AppSpacing.hGap16,
                     AppButton(
                       label: '+ ADD NVR APPLIANCE',
                       variant: ButtonVariant.primary,

@@ -1,6 +1,6 @@
 {
   "status": "PASSED",
-  "total_dependencies_audited": 28,
+  "total_dependencies_audited": 34,
   "disallowed_categories": [
     "GPL",
     "AGPL",
@@ -86,6 +86,42 @@
     },
     {
       "ecosystem": "Go",
+      "package": "github.com/mohae/deepcopy",
+      "declared": "github.com/mohae/deepcopy v0.0.0-20170929034955-c48cc78d4826 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/richardlehane/mscfb",
+      "declared": "github.com/richardlehane/mscfb v1.0.4 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/richardlehane/msoleps",
+      "declared": "github.com/richardlehane/msoleps v1.0.4 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/xuri/efp",
+      "declared": "github.com/xuri/efp v0.0.0-20240408161823-9ad904a10d6d // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/xuri/excelize/v2",
+      "declared": "github.com/xuri/excelize/v2 v2.9.0 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
+      "package": "github.com/xuri/nfp",
+      "declared": "github.com/xuri/nfp v0.0.0-20240318013403-ab9948c2c4a7 // indirect",
+      "license": "Permissive (Go)"
+    },
+    {
+      "ecosystem": "Go",
       "package": "golang.org/x/crypto",
       "declared": "golang.org/x/crypto v0.28.0 // indirect",
       "license": "Permissive (Go)"
@@ -93,7 +129,7 @@
     {
       "ecosystem": "Go",
       "package": "golang.org/x/net",
-      "declared": "golang.org/x/net v0.28.0 // indirect",
+      "declared": "golang.org/x/net v0.30.0 // indirect",
       "license": "Permissive (Go)"
     },
     {

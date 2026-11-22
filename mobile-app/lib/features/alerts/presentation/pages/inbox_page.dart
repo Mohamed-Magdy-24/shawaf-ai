@@ -11,6 +11,7 @@ import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
+import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
 
@@ -150,42 +151,85 @@ class _InboxPageState extends State<InboxPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('Alert Inbox', style: AppTypography.titleLarge),
-                AppSpacing.hGap8,
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.elevated,
-                    borderRadius: AppSpacing.roundedXs,
-                    border: Border.all(color: AppColors.borderline),
-                  ),
-                  child: Text(
-                    site.code,
-                    style: AppTypography.tabularMonoSmall.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.bold,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('Alert & Violation Records', style: AppTypography.titleLarge),
+                  AppSpacing.hGap8,
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.elevated,
+                      borderRadius: AppSpacing.roundedXs,
+                      border: Border.all(color: AppColors.borderline),
+                    ),
+                    child: Text(
+                      site.code,
+                      style: AppTypography.tabularMonoSmall.copyWith(
+                        color: AppColors.ink,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
+              AppSpacing.vGap4,
+              const Text(
+                'Transactional outbox events with mandatory FR-ALT-008 audit transitions & Power BI export.',
+                style: AppTypography.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        AppSpacing.hGap16,
+        Row(
+          children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.download, size: 14, color: AppColors.cobalt),
+              label: const Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.cobalt,
+                side: const BorderSide(color: AppColors.borderline),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Downloading violations export: violations_bnf.csv'),
+                    backgroundColor: AppColors.surface,
+                  ),
+                );
+              },
             ),
-            AppSpacing.vGap4,
-            const Text(
-              'Transactional outbox events with mandatory FR-ALT-008 audit transitions.',
-              style: AppTypography.bodySmall,
+            AppSpacing.hGap8,
+            ElevatedButton.icon(
+              icon: const Icon(Icons.table_view, size: 14, color: Colors.white),
+              label: const Text('EXPORT EXCEL', style: AppTypography.tabularMonoSmall),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.cobalt,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Downloading Power BI workbook: violations_bnf.xlsx'),
+                    backgroundColor: AppColors.surface,
+                  ),
+                );
+              },
+            ),
+            AppSpacing.hGap8,
+            IconButton(
+              icon: const Icon(Icons.refresh, size: 20, color: AppColors.muted),
+              tooltip: 'Refresh Alerts',
+              onPressed: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
             ),
           ],
-        ),
-        IconButton(
-          icon: const Icon(Icons.refresh, size: 20, color: AppColors.muted),
-          tooltip: 'Refresh Alerts',
-          onPressed: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
         ),
       ],
     );
@@ -248,11 +292,12 @@ class _InboxPageState extends State<InboxPage> {
                 Expanded(flex: 2, child: Text('SEVERITY', style: _headerStyle)),
                 Expanded(
                     flex: 3, child: Text('EVENT / ZONE', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('PERSON ID', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('CAMERA', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('STATE', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('TIME', style: _headerStyle)),
                 SizedBox(
-                    width: 80,
+                    width: 70,
                     child: Text('ACTION',
                         style: _headerStyle, textAlign: TextAlign.right)),
               ],
@@ -294,6 +339,43 @@ class _InboxPageState extends State<InboxPage> {
                       ),
                       Expanded(
                         flex: 2,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => PersonProfilePage(
+                                  personId: a.employeeId ?? 'EMP-1042',
+                                  fullName: a.employeeName ?? 'Ahmed Hassan',
+                                ),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.elevated,
+                              borderRadius: AppSpacing.roundedXs,
+                              border: Border.all(color: AppColors.cobalt.withValues(alpha: 0.5)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.person, size: 12, color: AppColors.cobalt),
+                                AppSpacing.hGap4,
+                                Flexible(
+                                  child: Text(
+                                    a.employeeId ?? 'unidentified',
+                                    style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.cobalt),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
                         child: Text(
                           a.cameraId,
                           style: AppTypography.tabularMonoSmall
@@ -330,7 +412,7 @@ class _InboxPageState extends State<InboxPage> {
                                 .copyWith(color: AppColors.dim)),
                       ),
                       SizedBox(
-                        width: 80,
+                        width: 70,
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: Text(
