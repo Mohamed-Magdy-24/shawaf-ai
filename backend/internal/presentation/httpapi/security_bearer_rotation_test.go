@@ -285,3 +285,56 @@ func TestSecurity_StartupFailFast(t *testing.T) {
 		t.Fatalf("expected valid token to pass, got error: %v", err)
 	}
 }
+
+// Test 4: All distinct configured service tokens (EDGE_SERVICE_TOKEN, EDGED_WORKER_SHARED_TOKEN, WORKER_TOKEN, SHARED_SECRET_TOKEN)
+// are accepted on ingestion routes and forbidden (HTTP 403) on operator routes.
+func TestSecurity_AllDistinctServiceTokens_AcceptedOnIngestion_ForbiddenOnOperator(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server.SetTokenSigningKey("dedicated_signing_key_32bytes_001")
+	token1 := "token_edge_service_token_distinct_01"
+	token2 := "token_worker_shared_token_distinct_02"
+	token3 := "token_worker_token_distinct_03"
+	token4 := "token_shared_secret_token_distinct_04"
+
+	server.SetWorkerSharedToken(token1)
+	t.Setenv("EDGE_SERVICE_TOKEN", token1)
+	t.Setenv("EDGED_WORKER_SHARED_TOKEN", token2)
+	t.Setenv("WORKER_TOKEN", token3)
+	t.Setenv("SHARED_SECRET_TOKEN", token4)
+
+	mux := http.NewServeMux()
+	server.RegisterRoutes(mux)
+
+	allTokens := []struct {
+		name  string
+		token string
+	}{
+		{"EDGE_SERVICE_TOKEN", token1},
+		{"EDGED_WORKER_SHARED_TOKEN", token2},
+		{"WORKER_TOKEN", token3},
+		{"SHARED_SECRET_TOKEN", token4},
+	}
+
+	for _, tk := range allTokens {
+		// 1. Ingestion route accepts each distinct token
+		heartbeatPayload := `{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_01","fps":15.0}`
+		reqIngest := httptest.NewRequest(http.MethodPost, "/api/v1/edge/heartbeat", strings.NewReader(heartbeatPayload))
+		reqIngest.Header.Set("Authorization", "Bearer "+tk.token)
+		recIngest := httptest.NewRecorder()
+		mux.ServeHTTP(recIngest, reqIngest)
+
+		if recIngest.Code != http.StatusOK {
+			t.Fatalf("[%s] expected HTTP 200 OK on /api/v1/edge/heartbeat, got %d: %s", tk.name, recIngest.Code, recIngest.Body.String())
+		}
+
+		// 2. Operator route rejects each distinct service token with HTTP 403 Forbidden
+		reqOp := httptest.NewRequest(http.MethodGet, "/api/v1/sites", nil)
+		reqOp.Header.Set("Authorization", "Bearer "+tk.token)
+		recOp := httptest.NewRecorder()
+		mux.ServeHTTP(recOp, reqOp)
+
+		if recOp.Code != http.StatusForbidden {
+			t.Fatalf("[%s] expected HTTP 403 Forbidden on /api/v1/sites, got %d: %s", tk.name, recOp.Code, recOp.Body.String())
+		}
+	}
+}

@@ -150,21 +150,20 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		expectedToken := s.sharedToken
-		if expectedToken == "" {
-			expectedToken = os.Getenv("EDGE_SERVICE_TOKEN")
+		valid := false
+		if s.sharedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(s.sharedToken)) == 1 {
+			valid = true
 		}
-		if expectedToken == "" {
-			expectedToken = os.Getenv("EDGED_WORKER_SHARED_TOKEN")
-		}
-		if expectedToken == "" {
-			expectedToken = os.Getenv("WORKER_TOKEN")
-		}
-		if expectedToken == "" {
-			expectedToken = os.Getenv("SHARED_SECRET_TOKEN")
+		if !valid {
+			for _, envKey := range []string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
+				if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
+					valid = true
+					break
+				}
+			}
 		}
 
-		if expectedToken == "" || subtle.ConstantTimeCompare([]byte(tokenStr), []byte(expectedToken)) != 1 {
+		if !valid {
 			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
 			return
 		}
