@@ -2,9 +2,9 @@
   "suite": "5-Second Pipeline Soak Smoke Verification",
   "test_type": "smoke",
   "governing_requirement": "ORDER 3 (Production Hardening) & ADR-011..ADR-017",
-  "started_at_utc": "2026-11-22T08:24:34.447834+00:00",
-  "completed_at_utc": "2026-11-22T08:24:43.641495+00:00",
-  "duration_seconds": 5.02,
+  "started_at_utc": "2026-11-22T10:55:01.287970+00:00",
+  "completed_at_utc": "2026-11-22T10:55:06.534006+00:00",
+  "duration_seconds": 5.03,
   "simulated_cameras": [
     "bnf_cam_01",
     "bnf_cam_02",
@@ -12,19 +12,19 @@
     "rnf_cam_02"
   ],
   "target_pids": [
-    5768
+    1856
   ],
-  "initial_rss_mb": 81.375,
-  "peak_rss_mb": 85.621,
-  "final_rss_mb": 85.621,
-  "growth_ratio": 0.0522,
-  "growth_percent": 5.22,
+  "initial_rss_mb": 81.461,
+  "peak_rss_mb": 86.297,
+  "final_rss_mb": 86.301,
+  "growth_ratio": 0.0594,
+  "growth_percent": 5.94,
   "threshold_max_growth_percent": 10.0,
-  "frames_processed": 51,
-  "events_submitted": 0,
-  "events_received": 0,
-  "avg_inference_latency_ms": 8.88,
-  "avg_persistence_latency_ms": 0.0,
+  "frames_processed": 60,
+  "events_submitted": 5,
+  "events_received": 3,
+  "avg_inference_latency_ms": 9.88,
+  "avg_persistence_latency_ms": 18.23,
   "verdict": "PASSED",
-  "sample_count": 4
+  "sample_count": 5
 }
