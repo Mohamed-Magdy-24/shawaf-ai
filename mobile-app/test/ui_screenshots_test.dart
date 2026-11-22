@@ -62,7 +62,19 @@ void main() {
 
     if (fontFile != null) {
       final fontBytes = fontFile.readAsBytesSync();
-      for (final family in ['Inter', 'Roboto', 'sans-serif', '.SF Pro Text']) {
+      for (final family in [
+        'Inter',
+        'Roboto',
+        'sans-serif',
+        '.SF Pro Text',
+        '.SF UI Text',
+        'JetBrains Mono',
+        'monospace',
+        'Courier New',
+        'Courier',
+        'Arial',
+        'Ahem',
+      ]) {
         final loader = FontLoader(family);
         loader.addFont(Future.value(ByteData.view(fontBytes.buffer)));
         await loader.load();
@@ -382,6 +394,14 @@ void main() {
         outDir.createSync(recursive: true);
       }
       File('$baseDir/$fileName').writeAsBytesSync(bytes);
+
+      final evDir = Directory.current.path.endsWith('mobile-app')
+          ? '../evidence/ui'
+          : 'evidence/ui';
+      final evOut = Directory(evDir);
+      if (evOut.existsSync()) {
+        File('$evDir/$fileName').writeAsBytesSync(bytes);
+      }
     });
   }
 

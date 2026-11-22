@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -287,6 +288,60 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		targetSites = s.getActiveSiteIDs(ctx)
 	}
 
+	// Custom Range Selector support
+	customStartDateStr := r.URL.Query().Get("start_date")
+	customEndDateStr := r.URL.Query().Get("end_date")
+	var customStart, customEnd time.Time
+	hasCustomRange := false
+
+	parseTimeParam := func(str string) (time.Time, bool) {
+		if t, err := time.Parse(time.RFC3339, str); err == nil {
+			return t.UTC(), true
+		}
+		if t, err := time.Parse("2006-01-02", str); err == nil {
+			return t.UTC(), true
+		}
+		return time.Time{}, false
+	}
+
+	if customStartDateStr != "" && customEndDateStr != "" {
+		if t1, ok1 := parseTimeParam(customStartDateStr); ok1 {
+			if t2, ok2 := parseTimeParam(customEndDateStr); ok2 {
+				if t2.Before(t1) {
+					t1, t2 = t2, t1
+				}
+				if len(customEndDateStr) == 10 {
+					t2 = t2.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
+				}
+				customStart = t1
+				customEnd = t2
+				hasCustomRange = true
+			}
+		}
+	}
+
+	customMap := make(map[string]int)
+	var customBucketOrder []string
+	if hasCustomRange {
+		diff := customEnd.Sub(customStart)
+		if diff <= 48*time.Hour {
+			cursor := time.Date(customStart.Year(), customStart.Month(), customStart.Day(), customStart.Hour(), 0, 0, 0, time.UTC)
+			for !cursor.After(customEnd) {
+				lbl := cursor.Format("2006-01-02 15:00")
+				customBucketOrder = append(customBucketOrder, lbl)
+				cursor = cursor.Add(time.Hour)
+			}
+		} else {
+			cursor := time.Date(customStart.Year(), customStart.Month(), customStart.Day(), 0, 0, 0, 0, time.UTC)
+			endDateDay := time.Date(customEnd.Year(), customEnd.Month(), customEnd.Day(), 0, 0, 0, 0, time.UTC)
+			for !cursor.After(endDateDay) {
+				lbl := cursor.Format("2006-01-02")
+				customBucketOrder = append(customBucketOrder, lbl)
+				cursor = cursor.AddDate(0, 0, 1)
+			}
+		}
+	}
+
 	totalToday := 0
 	totalWeek := 0
 	totalMonth := 0
@@ -354,8 +409,10 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 					tStr := resAt.Time.UTC().Format(time.RFC3339)
 					v.ResolvedAt = &tStr
 				}
-				v.CreatedAt = cAt.UTC().Format(time.RFC3339)
-				v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
+				cAt = cAt.UTC()
+				uAt = uAt.UTC()
+				v.CreatedAt = cAt.Format(time.RFC3339)
+				v.UpdatedAt = uAt.Format(time.RFC3339)
 
 				totalViolationsAllTime++
 				if cAt.After(todayStart) || cAt.Equal(todayStart) {
@@ -369,6 +426,16 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 					totalMonth++
 					dtStr := cAt.Format("2006-01-02")
 					dailyMap[dtStr]++
+				}
+
+				if hasCustomRange && !cAt.Before(customStart) && !cAt.After(customEnd) {
+					var lbl string
+					if customEnd.Sub(customStart) <= 48*time.Hour {
+						lbl = cAt.Format("2006-01-02 15:00")
+					} else {
+						lbl = cAt.Format("2006-01-02")
+					}
+					customMap[lbl]++
 				}
 
 				statusCounts[v.Status]++
@@ -389,9 +456,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 					offenderMap[pidKey].seven7d++
 				}
 
-				if len(recentList) < 20 {
-					recentList = append(recentList, v)
-				}
+				recentList = append(recentList, v)
 			}
 			return nil
 		})
@@ -412,6 +477,15 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	for i := range resp.OverTime.Daily30d {
 		lbl := resp.OverTime.Daily30d[i].Label
 		resp.OverTime.Daily30d[i].Count = dailyMap[lbl]
+	}
+	if hasCustomRange {
+		resp.OverTime.Custom = make([]TimeBucket, len(customBucketOrder))
+		for i, lbl := range customBucketOrder {
+			resp.OverTime.Custom[i] = TimeBucket{
+				Label: lbl,
+				Count: customMap[lbl],
+			}
+		}
 	}
 
 	// Violation Status Breakdown & Rates
@@ -536,7 +610,31 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		})
 	}
 
-	resp.RecentViolations = recentList
+	// Top repeat offenders sorted by count descending, then person ID ascending
+	sort.Slice(resp.RepeatOffenders, func(i, j int) bool {
+		if resp.RepeatOffenders[i].ViolationCount != resp.RepeatOffenders[j].ViolationCount {
+			return resp.RepeatOffenders[i].ViolationCount > resp.RepeatOffenders[j].ViolationCount
+		}
+		return resp.RepeatOffenders[i].PersonID < resp.RepeatOffenders[j].PersonID
+	})
+
+	// Most active cameras sorted by count descending, then camera ID ascending
+	sort.Slice(resp.MostActiveCameras, func(i, j int) bool {
+		if resp.MostActiveCameras[i].Count != resp.MostActiveCameras[j].Count {
+			return resp.MostActiveCameras[i].Count > resp.MostActiveCameras[j].Count
+		}
+		return resp.MostActiveCameras[i].CameraID < resp.MostActiveCameras[j].CameraID
+	})
+
+	// Recent violations sorted globally across all sites by created_at DESC (top 20)
+	sort.Slice(recentList, func(i, j int) bool {
+		return recentList[i].CreatedAt > recentList[j].CreatedAt
+	})
+	if len(recentList) > 20 {
+		resp.RecentViolations = recentList[:20]
+	} else {
+		resp.RecentViolations = recentList
+	}
 	s.writeJSON(w, http.StatusOK, resp)
 }
 
@@ -1139,6 +1237,11 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
+
+	// Sort exported rows globally across all sites by timestamp descending
+	sort.Slice(rowsData, func(i, j int) bool {
+		return rowsData[i].Timestamp > rowsData[j].Timestamp
+	})
 
 	if format == "xlsx" {
 		f := excelize.NewFile()

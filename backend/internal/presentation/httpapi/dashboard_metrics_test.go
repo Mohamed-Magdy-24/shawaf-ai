@@ -383,6 +383,47 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 		t.Fatalf("expected repeat offenders list to contain %s", p1)
 	}
 
+	// Verify RepeatOffenders sorting (top repeat offender must have highest count)
+	if len(resp.RepeatOffenders) > 0 {
+		if resp.RepeatOffenders[0].PersonID != p1 || resp.RepeatOffenders[0].ViolationCount != 14 {
+			t.Fatalf("expected top repeat offender to be %s with 14 violations, got %s with %d",
+				p1, resp.RepeatOffenders[0].PersonID, resp.RepeatOffenders[0].ViolationCount)
+		}
+		for i := 1; i < len(resp.RepeatOffenders); i++ {
+			if resp.RepeatOffenders[i].ViolationCount > resp.RepeatOffenders[i-1].ViolationCount {
+				t.Fatalf("repeat offenders not sorted descending by count: [%d]=%d > [%d]=%d",
+					i, resp.RepeatOffenders[i].ViolationCount, i-1, resp.RepeatOffenders[i-1].ViolationCount)
+			}
+		}
+	}
+
+	// Verify MostActiveCameras sorting (most active camera first)
+	if len(resp.MostActiveCameras) > 0 {
+		for i := 1; i < len(resp.MostActiveCameras); i++ {
+			if resp.MostActiveCameras[i].Count > resp.MostActiveCameras[i-1].Count {
+				t.Fatalf("most active cameras not sorted descending by count: [%d]=%d > [%d]=%d",
+					i, resp.MostActiveCameras[i].Count, i-1, resp.MostActiveCameras[i-1].Count)
+			}
+		}
+	}
+
+	// Verify Custom Range Selector
+	customStartStr := now.Add(-24 * time.Hour).Format("2006-01-02")
+	customEndStr := now.Format("2006-01-02")
+	reqCustom := withClaims(httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/analytics/dashboard?site_id=%s&range=custom&start_date=%s&end_date=%s", testSiteID, customStartStr, customEndStr), nil), []string{testSiteID}, "senior_management")
+	recCustom := httptest.NewRecorder()
+	server.handleAnalyticsDashboard(recCustom, reqCustom)
+	if recCustom.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 for custom range dashboard, got %d", recCustom.Code)
+	}
+	var customResp AnalyticsDashboardResponse
+	if err := json.Unmarshal(recCustom.Body.Bytes(), &customResp); err != nil {
+		t.Fatalf("failed to decode custom range response: %v", err)
+	}
+	if len(customResp.OverTime.Custom) == 0 {
+		t.Fatalf("expected non-empty OverTime.Custom buckets for custom range query")
+	}
+
 	// 6. Verify Person Profile Endpoint
 	reqProf := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/"+p1, nil), []string{testSiteID}, "senior_management")
 	recProf := httptest.NewRecorder()

@@ -105,8 +105,8 @@ def main():
         sys.exit(1)
     auth_data = json.loads(content)
     token = auth_data.get("token")
-    user_id = auth_data.get("user", {}).get("id")
-    role = auth_data.get("user", {}).get("role")
+    user_id = auth_data.get("user_id") or auth_data.get("data", {}).get("user_id")
+    role = auth_data.get("role") or auth_data.get("data", {}).get("role")
     log(f"Authenticated as User ID: {user_id}, Role: {role}")
     log(f"JWT Token (truncated): {token[:25]}...{token[-15:]}")
 

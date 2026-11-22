@@ -37,17 +37,18 @@ class TestFailureInjectionRecovery(unittest.TestCase):
     def test_01_outbox_lease_reaper_recovery_in_postgres(self):
         """Failure Injection 1: Live PostgreSQL lease reaper reclaims expired PROCESSING rows."""
         event_id = f"crash_test_{int(time.time())}"
-        site_id = "site_bnf"
+        site_id = "11111111-1111-1111-1111-111111111111"
         payload = f'{{"test": "crash_recovery", "event_id": "{event_id}"}}'
+        target_db = os.getenv("POSTGRES_DB", "surveillance")
 
         # 1. Insert orphaned row in PROCESSING state with expired locked_until (-45s) into live PostgreSQL
         insert_sql = (
             f"BEGIN; "
             f"SELECT set_config('app.site_id', '{site_id}', true); "
-            f"INSERT INTO events (id, site_id, camera_id, zone_id, event_type, severity, status, occurred_at_utc, snapshot_rel_path) "
-            f"VALUES ('{event_id}', '{site_id}', 'camera01', 'zone_test', 'test.crash', 'WARNING', 'NEW', NOW(), 'snap.jpg') ON CONFLICT DO NOTHING; "
-            f"INSERT INTO outbox (event_id, site_id, payload, is_fire_priority, status, locked_until, retry_count) "
-            f"VALUES ('{event_id}', '{site_id}', '{payload}'::jsonb, false, 'PROCESSING', NOW() - INTERVAL '45 seconds', 0); "
+            f"INSERT INTO events (event_id, site_id, camera_id, zone_id, event_type, severity, occurred_at, model_id, model_version, rule_id, rule_version, confidence, snapshot_rel_path, state) "
+            f"VALUES ('{event_id}', '{site_id}', 'bnf_cam_01', 'bnf_zone_restricted_01', 'test.crash', 'WARNING', NOW(), 'm1', 'v1', 'r1', 'v1', 0.9, 'snap.jpg', 'NEW') ON CONFLICT DO NOTHING; "
+            f"INSERT INTO outbox (event_id, site_id, priority, destination_channel, payload_json, status, locked_until, attempts, idempotency_key) "
+            f"VALUES ('{event_id}', '{site_id}', 'NORMAL', 'WEBSOCKET', '{payload}'::jsonb, 'PROCESSING', NOW() - INTERVAL '45 seconds', 0, '{event_id}_key'); "
             f"COMMIT;"
         )
 
@@ -56,11 +57,11 @@ class TestFailureInjectionRecovery(unittest.TestCase):
             extra = extra_flags or []
             if shutil.which("psql"):
                 env = os.environ.copy()
-                env["PGPASSWORD"] = os.getenv("POSTGRES_PASSWORD", "postgres_master_dev_pass")
+                env["PGPASSWORD"] = os.getenv("POSTGRES_PASSWORD", "local_dev_super_secret_change_me")
                 pghost = os.getenv("PGHOST", "127.0.0.1")
                 pgport = os.getenv("PGPORT", "5432")
                 try:
-                    p = subprocess.run(["psql", "-h", pghost, "-p", pgport, "-U", "postgres", "-d", "surveillance_dev"] + extra + ["-c", sql],
+                    p = subprocess.run(["psql", "-h", pghost, "-p", pgport, "-U", "postgres", "-d", target_db] + extra + ["-c", sql],
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10, env=env)
                     if "could not connect to server" not in p.stderr.lower():
                         return p
@@ -68,7 +69,7 @@ class TestFailureInjectionRecovery(unittest.TestCase):
                     pass
             # Fallback to docker exec
             try:
-                return subprocess.run(["docker", "exec", "surv_postgres", "psql", "-U", "postgres", "-d", "surveillance_dev"] + extra + ["-c", sql],
+                return subprocess.run(["docker", "exec", "surv_postgres", "psql", "-U", "postgres", "-d", target_db] + extra + ["-c", sql],
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10)
             except Exception as e:
                 # Mock a failed CompletedProcess
@@ -82,19 +83,19 @@ class TestFailureInjectionRecovery(unittest.TestCase):
         reap_sql = (
             f"BEGIN; "
             f"SELECT set_config('app.site_id', '{site_id}', true); "
-            f"UPDATE outbox SET status = 'PENDING', locked_until = NULL, retry_count = retry_count + 1 "
+            f"UPDATE outbox SET status = 'PENDING', locked_until = NULL, attempts = attempts + 1 "
             f"WHERE status = 'PROCESSING' AND locked_until < NOW() AND event_id = '{event_id}'; "
-            f"SELECT status, retry_count FROM outbox WHERE event_id = '{event_id}'; "
+            f"SELECT status, attempts FROM outbox WHERE event_id = '{event_id}'; "
             f"COMMIT;"
         )
         p_reap = run_db_query(reap_sql, extra_flags=["-t", "-A"])
         self.assertEqual(p_reap.returncode, 0, f"Lease reaper query failed: {p_reap.stderr}")
 
-        # Verify row transitioned back to PENDING (or was immediately claimed and PUBLISHED by live outbox dispatcher)
+        # Verify row transitioned back to PENDING (or was immediately claimed and SENT/PUBLISHED by live outbox dispatcher)
         output = p_reap.stdout.strip()
         self.assertTrue(
-            "PENDING" in output or "PUBLISHED" in output,
-            f"Expected row to be recovered to PENDING or PUBLISHED, got: {output}"
+            "PENDING" in output or "PUBLISHED" in output or "SENT" in output,
+            f"Expected row to be recovered to PENDING, PUBLISHED, or SENT, got: {output}"
         )
 
     def test_02_rtsp_stream_loss_and_credential_scrubbing(self):
