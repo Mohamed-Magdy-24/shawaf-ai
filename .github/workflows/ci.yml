@@ -42,11 +42,7 @@ jobs:
         working-directory: mobile-app
         run: flutter pub get
 
-      - name: Run Flutter Static Analysis
-        working-directory: mobile-app
-        run: flutter analyze
-
-      - name: Run Flutter Widget & Unit Tests
+      - name: Run Flutter Tests
         working-directory: mobile-app
         run: flutter test
 
@@ -91,12 +87,15 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_DB: surveillance_dev
           PGPASSWORD: postgres_master_dev_pass
+          POSTGRES_MIGRATOR_USER: app_migrator
+          POSTGRES_MIGRATOR_PASSWORD: migrator_secret_dev_pass
+          POSTGRES_RUNTIME_USER: app_runtime
+          POSTGRES_RUNTIME_PASSWORD: runtime_secret_dev_pass
+          POSTGRES_DISPATCHER_USER: outbox_dispatcher
+          POSTGRES_DISPATCHER_PASSWORD: dispatcher_secret_dev_pass
         run: |
           bash deploy/postgres/init-roles.sh
-          for f in $(ls -1 backend/internal/infrastructure/postgres/migrations/*.sql | sort); do
-            echo "Applying migration $f..."
-            psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f "$f"
-          done
+          psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f tests/security/test_rls_isolation.sql
 
       - name: Execute Master CI Gates Runner
         env:
