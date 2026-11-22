@@ -173,6 +173,15 @@ func TestSecurity_Test3_WorkingTreeContainsNoBurnedStrings(t *testing.T) {
 			repoRoot = curr
 			break
 		}
+		if _, err := os.Stat(filepath.Join(curr, "go.mod")); err == nil {
+			parent := filepath.Dir(curr)
+			if _, pErr := os.Stat(filepath.Join(parent, ".git")); pErr == nil {
+				repoRoot = parent
+			} else {
+				repoRoot = curr
+			}
+			break
+		}
 		parent := filepath.Dir(curr)
 		if parent == curr {
 			break
@@ -195,6 +204,10 @@ func TestSecurity_Test3_WorkingTreeContainsNoBurnedStrings(t *testing.T) {
 		"node_modules":  true,
 		"evidence":      true,
 		"assets":        true,
+		"proc":          true,
+		"sys":           true,
+		"dev":           true,
+		"run":           true,
 	}
 
 	binaryExts := map[string]bool{
