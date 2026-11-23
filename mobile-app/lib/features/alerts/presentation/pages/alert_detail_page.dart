@@ -254,41 +254,26 @@ class AlertDetailPage extends StatelessWidget {
                     children: [
                       Icon(Icons.timeline, color: AppColors.emerald, size: 16),
                       AppSpacing.hGap8,
-                      Text('Status Workflow & Audit Transitions', style: AppTypography.titleSmall),
+                      Text('Persisted Workflow State', style: AppTypography.titleSmall),
                     ],
                   ),
                   AppSpacing.vGap16,
                   _buildWorkflowStep(
-                    stage: '1. NEW',
+                    stage: 'CURRENT STATE: ${event.state.toUpperCase()}',
                     isComplete: true,
-                    isCurrent: event.state.toUpperCase() == 'NEW',
-                    actor: 'Edge AI Detection Engine',
-                    timestamp: timeStr,
-                    note: 'Automated high-confidence inference frame logged to transactional outbox.',
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(left: 14),
-                    child: SizedBox(height: 16, child: VerticalDivider(color: AppColors.borderline, thickness: 1.5)),
-                  ),
-                  _buildWorkflowStep(
-                    stage: '2. ACKNOWLEDGED',
-                    isComplete: event.state.toUpperCase() == 'ACKNOWLEDGED' || event.state.toUpperCase() == 'RESOLVED',
-                    isCurrent: event.state.toUpperCase() == 'ACKNOWLEDGED',
-                    actor: event.acknowledgedBy ?? 'operator_bnf',
-                    timestamp: event.acknowledgedAt ?? 'Pending / In Progress',
-                    note: 'Operator assigned safety marshal to inspect location.',
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(left: 14),
-                    child: SizedBox(height: 16, child: VerticalDivider(color: AppColors.borderline, thickness: 1.5)),
-                  ),
-                  _buildWorkflowStep(
-                    stage: '3. RESOLVED',
-                    isComplete: event.state.toUpperCase() == 'RESOLVED',
-                    isCurrent: event.state.toUpperCase() == 'RESOLVED',
-                    actor: event.resolvedBy ?? 'safety_marshal_omar',
-                    timestamp: event.resolvedAt ?? 'Pending Final Resolution',
-                    note: event.notes ?? 'Field inspection verified PPE compliance; incident closed.',
+                    isCurrent: true,
+                    actor: event.state.toUpperCase() == 'RESOLVED'
+                        ? (event.resolvedBy ?? 'Unknown / not recorded')
+                        : event.state.toUpperCase() == 'ACKNOWLEDGED'
+                            ? (event.acknowledgedBy ?? 'Unknown / not recorded')
+                            : 'Unknown / not recorded',
+                    timestamp: event.state.toUpperCase() == 'RESOLVED'
+                        ? (event.resolvedAt ?? 'Not recorded')
+                        : event.state.toUpperCase() == 'ACKNOWLEDGED'
+                            ? (event.acknowledgedAt ?? 'Not recorded')
+                            : timeStr,
+                    note: (event.notes ?? '').trim().isEmpty
+                        ? 'No operator note recorded.' : event.notes!,
                   ),
                 ],
               ),
