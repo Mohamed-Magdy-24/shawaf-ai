@@ -140,12 +140,13 @@ jobs:
           POSTGRES_DISPATCHER_PASSWORD: dispatcher_secret_dev_pass
         run: |
           bash deploy/postgres/init-roles.sh
-          for f in backend/internal/infrastructure/postgres/migrations/*.sql; do
-            echo "Applying $f..."
-            psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f "$f"
-          done
-          psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f deploy/postgres/seed-data.sql
           psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f tests/security/test_rls_isolation.sql
+          psql -h 127.0.0.1 -p 5432 -U postgres -c "CREATE DATABASE surveillance;" || true
+          for f in backend/internal/infrastructure/postgres/migrations/*.sql; do
+            echo "Applying $f to surveillance..."
+            psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance -f "$f"
+          done
+          psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance -f deploy/postgres/seed-data.sql
 
       - name: Execute Master CI Gates Runner
         env:

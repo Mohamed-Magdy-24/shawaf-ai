@@ -380,5 +380,143 @@ void main() {
       // Storage verification: TokenStorage was updated with refreshed token
       expect(await storage.getAccessToken(), 'multiplexed_refreshed_token');
     });
+
+    test('ApiService: getViolations parses {"data": [...]} payload from live Go backend', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/violations');
+        expect(request.url.queryParameters['site_id'], 'site_bnf');
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 'v-001',
+                'site_id': 'site_bnf',
+                'camera_id': 'cam-1',
+                'type': 'PPE_HELMET_MISSING',
+                'status': 'NEW',
+              }
+            ],
+            'total': 1,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(baseUrl: 'http://localhost:8080', client: mockClient);
+      final violations = await service.getViolations('site_bnf');
+      expect(violations.length, 1);
+      expect(violations[0]['id'], 'v-001');
+      expect(violations[0]['type'], 'PPE_HELMET_MISSING');
+    });
+
+    test('ApiService: getViolations parses legacy {"violations": [...]} and raw List payloads', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.queryParameters['status'] == 'RAW') {
+          return http.Response(
+            jsonEncode([
+              {'id': 'v-raw-01', 'status': 'NEW'}
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'violations': [
+              {'id': 'v-legacy-01', 'status': 'ACKNOWLEDGED'}
+            ]
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(baseUrl: 'http://localhost:8080', client: mockClient);
+      final legacy = await service.getViolations('site_bnf');
+      expect(legacy.length, 1);
+      expect(legacy[0]['id'], 'v-legacy-01');
+
+      final raw = await service.getViolations('site_bnf', status: 'RAW');
+      expect(raw.length, 1);
+      expect(raw[0]['id'], 'v-raw-01');
+    });
+
+    test('ApiService: transitionViolation posts to /api/v1/violations/{id}/{action}', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/violations/v-123/acknowledge');
+        expect(request.method, 'POST');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['notes'], 'Checked by field safety marshal');
+        return http.Response(
+          jsonEncode({
+            'id': 'v-123',
+            'status': 'ACKNOWLEDGED',
+            'notes': 'Checked by field safety marshal',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(baseUrl: 'http://localhost:8080', client: mockClient);
+      final res = await service.transitionViolation('v-123', 'acknowledge', notes: 'Checked by field safety marshal');
+      expect(res['id'], 'v-123');
+      expect(res['status'], 'ACKNOWLEDGED');
+    });
+
+    test('ApiService: getPersonProfile queries /api/v1/persons/{id}?site_id={site_id}', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/persons/EMP-1042');
+        expect(request.url.queryParameters['site_id'], 'site_bnf');
+        return http.Response(
+          jsonEncode({
+            'person_id': 'EMP-1042',
+            'full_name': 'Ahmed Hassan',
+            'department': 'Operations',
+            'total_violations': 7,
+            'violations_7_days': 4,
+            'is_repeat_offender': true,
+            'most_common_violation': 'PPE_HELMET_MISSING',
+            'sites_seen': ['BNF'],
+            'cameras_seen': ['bnf_cam_01'],
+            'incident_history': [
+              {
+                'id': 'v-101',
+                'type': 'PPE_HELMET_MISSING',
+                'status': 'RESOLVED',
+              }
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final service = ApiService(baseUrl: 'http://localhost:8080', client: mockClient);
+      final profile = await service.getPersonProfile('site_bnf', 'EMP-1042');
+      expect(profile['person_id'], 'EMP-1042');
+      expect(profile['full_name'], 'Ahmed Hassan');
+      expect(profile['is_repeat_offender'], isTrue);
+      expect((profile['incident_history'] as List).length, 1);
+    });
+
+    test('ApiService: downloadReportExport retrieves raw export bytes', () async {
+      final mockClient = MockClient((request) async {
+        expect(request.url.path, '/api/v1/reports/export');
+        expect(request.url.queryParameters['format'], 'csv');
+        expect(request.url.queryParameters['site_id'], 'site_bnf');
+        return http.Response(
+          'Person ID,Timestamp,Camera ID\nEMP-1042,2026-11-23T00:00:00Z,cam-01\n',
+          200,
+          headers: {'content-type': 'text/csv'},
+        );
+      });
+
+      final service = ApiService(baseUrl: 'http://localhost:8080', client: mockClient);
+      final bytes = await service.downloadReportExport('site_bnf', 'csv');
+      final content = utf8.decode(bytes);
+      expect(content, contains('Person ID,Timestamp,Camera ID'));
+    });
   });
 }

@@ -1425,18 +1425,26 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	if personID != "unidentified" {
-		// Query employee details if known
-		var fullName, dept, photoPath sql.NullString
-		err := s.db.QueryRowContext(ctx, "SELECT full_name, department, photo_rel_path FROM employees WHERE employee_id = $1 LIMIT 1", personID).Scan(&fullName, &dept, &photoPath)
-		if err == nil {
-			if fullName.Valid {
-				resp.FullName = fullName.String
-			}
-			if dept.Valid {
-				resp.Department = dept.String
-			}
-			if photoPath.Valid && photoPath.String != "" {
-				resp.PhotoURL = photoPath.String
+		// Query employee details strictly within authorized targetSites under RLS context
+		for _, sid := range targetSites {
+			_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+				var fullName, dept, photoPath sql.NullString
+				err := tx.QueryRowContext(ctx, "SELECT full_name, department, photo_rel_path FROM employees WHERE employee_id = $1 AND site_id = $2 LIMIT 1", personID, sid).Scan(&fullName, &dept, &photoPath)
+				if err == nil {
+					if fullName.Valid && fullName.String != "" {
+						resp.FullName = fullName.String
+					}
+					if dept.Valid && dept.String != "" {
+						resp.Department = dept.String
+					}
+					if photoPath.Valid && photoPath.String != "" {
+						resp.PhotoURL = photoPath.String
+					}
+				}
+				return err
+			})
+			if resp.FullName != personID {
+				break
 			}
 		}
 	}

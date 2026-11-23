@@ -460,8 +460,12 @@ class ApiService {
       final data = jsonDecode(response.body);
       if (data is List) {
         return data.cast<Map<String, dynamic>>();
-      } else if (data is Map && data['violations'] is List) {
-        return (data['violations'] as List).cast<Map<String, dynamic>>();
+      } else if (data is Map) {
+        if (data['data'] is List) {
+          return (data['data'] as List).cast<Map<String, dynamic>>();
+        } else if (data['violations'] is List) {
+          return (data['violations'] as List).cast<Map<String, dynamic>>();
+        }
       }
       return [];
     } else {
@@ -544,7 +548,8 @@ class ApiService {
       if (!targetDir.existsSync()) {
         targetDir.createSync(recursive: true);
       }
-      final filePath = '$downloadsPath\\$filename'.replaceAll('/', '\\');
+      final separator = Platform.isWindows ? '\\' : '/';
+      final filePath = '$downloadsPath$separator$filename';
       final file = File(filePath);
       file.writeAsBytesSync(bytes);
       return file.path;
