@@ -310,10 +310,11 @@ class ApiService {
           headers: _headers(),
           body: jsonEncode(probePayload),
         )
-        .timeout(const Duration(seconds: 5));
+        .timeout(const Duration(seconds: 20));
 
     if (response.statusCode == 200) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return decoded['data'] is Map<String, dynamic> ? decoded['data'] as Map<String, dynamic> : decoded;
     } else {
       throw Exception('RTSP Connection test failed (HTTP ${response.statusCode}): ${response.body}');
     }
