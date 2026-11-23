@@ -1,0 +1,5 @@
+HEALTH {"components": {"outbox": "ACTIVE", "postgres": "UP", "watchdog": "ACTIVE"}, "status": "SERVING", "system": "Shawaf AI Edge Platform (edged)", "uptime_sec": 0.244326807}
+/api/v1/violations?site_id=11111111-1111-1111-1111-111111111111 {"data": [], "total": 0}
+/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras {"cameras": []}
+/api/v1/sites/11111111-1111-1111-1111-111111111111/employees {"employees": []}
+ANALYTICS {"total_today": 0, "total_week": 0, "total_month": 0, "camera_uptime_percentage": null, "by_camera": [], "recent_violations": null}

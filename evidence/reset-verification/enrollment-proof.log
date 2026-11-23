@@ -1,0 +1,8 @@
+HEALTH {"components": {"outbox": "ACTIVE", "postgres": "UP", "watchdog": "ACTIVE"}, "status": "SERVING", "system": "Shawaf AI Edge Platform (edged)", "uptime_sec": 0.246447754}
+/api/v1/violations?site_id=11111111-1111-1111-1111-111111111111 {"data": [], "total": 0}
+/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras {"cameras": []}
+/api/v1/sites/11111111-1111-1111-1111-111111111111/employees {"employees": []}
+ENROLLMENT {"employee": {"site_id": "11111111-1111-1111-1111-111111111111", "employee_id": "RESET-PROBE", "full_name": "Reset Verification Probe", "department": "TEST", "photo_rel_path": "evidence/11111111-1111-1111-1111-111111111111/employees/RESET-PROBE.jpg", "source_type": "MANUAL_UPLOAD", "is_active": true, "created_at": "0001-01-01T00:00:00Z"}, "ok": true}
+ENROLLMENT_DB RESET-PROBE|2048|mobilefacenet-v1
+ENROLLMENT_PHOTO: exact uploaded bytes persisted
+ANALYTICS {"total_today": 0, "total_week": 0, "total_month": 0, "camera_uptime_percentage": null, "by_camera": [], "recent_violations": null}

@@ -1,0 +1,22 @@
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  employees = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  employee_embeddings = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  employee_presence = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  violations = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  events = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  incident_actions = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  outbox = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  outbox_dead_letter = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  camera_health = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  zones = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  cameras = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  nvrs = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  audit_logs = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  ws_tickets = 0
+psql:scripts/verify_empty_local_demo.sql:13: NOTICE:  revoked_tokens = 0
+DO
+       configuration       | rows 
+---------------------------+------
+ preserved_sites           |    2
+ preserved_operator_logins |    5
+(2 rows)
+
