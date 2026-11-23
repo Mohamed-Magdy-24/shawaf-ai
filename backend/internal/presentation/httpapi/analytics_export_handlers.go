@@ -872,6 +872,10 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 		action = parts[4]
 	}
 
+	if action == "snapshot" {
+		s.handleViolationSnapshot(w, r, violationID)
+		return
+	}
 	switch action {
 	case "acknowledge":
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")

@@ -14,9 +14,12 @@ class AlertRepositoryImpl implements IAlertRepository {
     'state': v['status'] == 'FALSE_POSITIVE' ? 'DISMISSED' : v['status'],
     'occurred_at': v['created_at'],
     'confidence': v['confidence'] ?? 0.0,
+    'severity': v['severity'] ?? 'UNKNOWN',
+    'zone_id': v['zone_id'] ?? 'Unknown',
     'metadata': {
       ...v,
       'employee_id': v['person_id'],
+      'confidence_known': v['confidence'] != null,
       'snapshot_rel_path': v['snapshot_path'],
     },
   });

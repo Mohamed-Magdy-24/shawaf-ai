@@ -1,4 +1,7 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../../services/api_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -213,7 +216,7 @@ class AlertDetailPage extends StatelessWidget {
                         children: [
                           Icon(Icons.camera_alt_outlined, color: AppColors.cobalt, size: 16),
                           AppSpacing.hGap8,
-                          Text('Surveillance Snapshot & Bounding Box Evidence', style: AppTypography.titleSmall),
+                          Text('Surveillance Snapshot', style: AppTypography.titleSmall),
                         ],
                       ),
                       Container(
@@ -224,7 +227,7 @@ class AlertDetailPage extends StatelessWidget {
                           border: Border.all(color: AppColors.borderline),
                         ),
                         child: Text(
-                          'CONFIDENCE: ${(event.confidence * 100).toStringAsFixed(1)}%',
+                          event.metadata['confidence_known'] == true ? 'CONFIDENCE: ${(event.confidence * 100).toStringAsFixed(1)}%' : 'CONFIDENCE: UNKNOWN',
                           style: AppTypography.tabularMonoSmall.copyWith(
                             fontSize: 9.5,
                             color: AppColors.emerald,
@@ -235,95 +238,7 @@ class AlertDetailPage extends StatelessWidget {
                     ],
                   ),
                   AppSpacing.vGap12,
-                  Container(
-                    height: 220,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F1115),
-                      borderRadius: AppSpacing.roundedMd,
-                      border: Border.all(color: AppColors.borderline),
-                    ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  border: Border.all(color: AppColors.sev1Red.withValues(alpha: 0.8), width: 2),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Stack(
-                                  children: [
-                                    Align(
-                                      alignment: Alignment.topLeft,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(2),
-                                        color: AppColors.sev1Red,
-                                        child: Text(
-                                          'VIOLATION',
-                                          style: AppTypography.tabularMonoSmall.copyWith(fontSize: 7, color: Colors.white, fontWeight: FontWeight.bold),
-                                        ),
-                                      ),
-                                    ),
-                                    Center(
-                                      child: Icon(
-                                        isIdentified ? Icons.person : Icons.person_outline,
-                                        size: 40,
-                                        color: AppColors.sev1Red.withValues(alpha: 0.9),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              AppSpacing.vGap8,
-                              Text(
-                                '${event.eventType.replaceAll('_', ' ')} • Bounding Box Detected',
-                                style: AppTypography.tabularMonoSmall.copyWith(fontSize: 11, color: AppColors.dim),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          left: 12,
-                          child: Text(
-                            '$siteDisplay // $cameraDisplay',
-                            style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: Colors.white70, backgroundColor: Colors.black54),
-                          ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          right: 12,
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(color: AppColors.crimson, shape: BoxShape.circle),
-                              ),
-                              AppSpacing.hGap4,
-                              Text(
-                                'REC UTC $timeStr',
-                                style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.crimson, backgroundColor: Colors.black54),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 8,
-                          left: 12,
-                          child: Text(
-                            'TRACK ID: #${event.trackId} | PERSON: $personDisplayId',
-                            style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: const Color(0xFF60A5FA), backgroundColor: Colors.black54),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ViolationSnapshot(event: event),
                 ],
               ),
             ),
@@ -556,4 +471,30 @@ class AlertDetailPage extends StatelessWidget {
       ],
     );
   }
+}
+
+class ViolationSnapshot extends StatefulWidget {
+  final SurveillanceEvent event;
+  const ViolationSnapshot({super.key, required this.event});
+  @override
+  State<ViolationSnapshot> createState() => _ViolationSnapshotState();
+}
+class _ViolationSnapshotState extends State<ViolationSnapshot> {
+  Future<List<int>>? _image;
+  @override
+  void initState() {
+    super.initState();
+    if ((widget.event.snapshotUrl ?? '').isNotEmpty && sl.isRegistered<ApiService>()) {
+      _image = sl<ApiService>().getViolationSnapshot(widget.event.id);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 220, width: double.infinity,
+    child: _image == null ? const Center(child: Text('No snapshot available for this violation'))
+      : FutureBuilder<List<int>>(future: _image, builder: (context, state) {
+        if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (state.hasError || state.data == null) return const Center(child: Text('Snapshot unavailable. Check the evidence file and connection.'));
+        return Image.memory(Uint8List.fromList(state.data!), fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Center(child: Text('Snapshot could not be decoded')));
+      }));
 }

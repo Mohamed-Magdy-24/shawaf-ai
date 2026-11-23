@@ -145,6 +145,7 @@ services:
       CAMERAS: "bnf_cam_01"
       ONNX_MODEL_PATH: "/app/models/cleanroom_yolox_nano_fp32.onnx"
       EVIDENCE_DIR: "/var/lib/surveillance/evidence"
+      SNAPSHOT_BASE_DIR: "/var/lib/surveillance/evidence"
     depends_on:
       - edged
       - mediamtx

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -77,6 +78,38 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Evidence is authenticated and bound to a stored violation within a tenant directory.
+	root := t.TempDir()
+	s.SetEvidenceDir(root)
+	filePath := filepath.Join(root, site, "test.jpg")
+	if err := os.MkdirAll(filepath.Dir(filePath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	imageBytes := []byte{0xff, 0xd8, 0xff, 0xd9}
+	if err := os.WriteFile(filePath, imageBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE violations SET snapshot_path=$1 WHERE id=$2`, site+"/test.jpg", violationID)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := request("/api/v1/violations/"+violationID+"/snapshot", "")
+	r.Method = http.MethodGet
+	w = httptest.NewRecorder()
+	s.handleViolationSnapshot(w, r, violationID)
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), imageBytes) {
+		t.Fatalf("snapshot: %d %s", w.Code, w.Body.String())
+	}
+	unauth := httptest.NewRequest(http.MethodGet, "/", nil)
+	w = httptest.NewRecorder()
+	s.handleViolationSnapshot(w, unauth, violationID)
+	if w.Code != 403 {
+		t.Fatalf("snapshot without claims: %d", w.Code)
+	}
+
 	// A stale transition fails and must not undo the resolved state.
 	w = httptest.NewRecorder()
 	s.transitionViolation(w, request("/", `{}`), violationID, "ACKNOWLEDGED")
