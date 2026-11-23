@@ -8,29 +8,11 @@ import (
 
 func TestConfig_Defaults(t *testing.T) {
 	os.Clearenv()
-	cfg, err := Load()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	_, err := Load()
+	if err == nil {
+		t.Fatal("missing secrets must fail closed")
 	}
 
-	if cfg.HTTPAddr != ":8080" {
-		t.Errorf("expected HTTPAddr :8080, got %s", cfg.HTTPAddr)
-	}
-	if cfg.GRPCAddr != ":50051" {
-		t.Errorf("expected GRPCAddr :50051, got %s", cfg.GRPCAddr)
-	}
-	if cfg.JWTSecret != "local_dev_jwt_hmac_secret_32bytes_min_0001" {
-		t.Errorf("unexpected JWTSecret: %s", cfg.JWTSecret)
-	}
-	if cfg.TokenSigningKey != "local_dev_operator_token_signing_key_32bytes_min_04" {
-		t.Errorf("unexpected TokenSigningKey: %s", cfg.TokenSigningKey)
-	}
-	if cfg.WorkerSharedToken != "" {
-		t.Errorf("expected empty default WorkerSharedToken, got %s", cfg.WorkerSharedToken)
-	}
-	if cfg.EncryptionKey != "local_dev_master_aes256_key_32chars01" {
-		t.Errorf("unexpected EncryptionKey: %s", cfg.EncryptionKey)
-	}
 }
 
 func TestConfig_FileSecrets(t *testing.T) {
@@ -75,5 +57,16 @@ func TestConfig_FileSecrets(t *testing.T) {
 	expectedDB := "postgres://app_runtime:prod_vault_db_pw_555555555@localhost:5432/surveillance?sslmode=disable"
 	if cfg.DatabaseURL != expectedDB {
 		t.Errorf("expected file-loaded DatabaseURL %s, got %s", expectedDB, cfg.DatabaseURL)
+	}
+}
+
+func TestRejectPlaceholderSecrets(t *testing.T) {
+	for _, value := range []string{"", "CHANGEME_GENERATE_SECRET_MIN32_HEX", "REPLACE_WITH_GENERATED_TOKEN", "local_dev_secret_long_enough_to_pass_length"} {
+		if ValidateSecret("test", value) == nil {
+			t.Fatal("placeholder accepted")
+		}
+	}
+	if ValidateSecret("test", "f4d3f859809543efd38db0f9c395375b") != nil {
+		t.Fatal("generated-shaped token rejected")
 	}
 }

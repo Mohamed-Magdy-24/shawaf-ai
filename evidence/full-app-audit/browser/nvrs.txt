@@ -1,0 +1,11 @@
+NVR inventory and channels
+Refresh inventory
+Manual channel inventory, not automatic ONVIF discovery. Enter only channels you want to register. Saving never starts inference. Camera RTSP URLs currently retain credentials in the local database; at-rest encryption is not established. Each selected channel is independently saved/probed; failures are listed and may leave partial inventory.
+Browser manual NVR proof DAHUA | 127.0.0.1 | nvr_38ccbc51-9f6f-480b-afd9-96f1f1ae49ed
+Browser manual NVR proof DAHUA | 127.0.0.1 | nvr_f91e4685-fc9d-4b67-a2ab-e1a7b0d3ba88
+Dahua
+For example 1,2,3. No channel is selected by default.
+PROBE SELECTED CHANNELS
+SAVE NVR + SELECTED CAMERAS
+CHOOSE INFERENCE CAMERAS
+Capacity is not measured. Start one camera from its detail page, verify real frames/events, then increase only after measuring load. Dahua uses channel/subtype=0, Hikvision main channel path. Use single-camera registration for alternate custom paths.

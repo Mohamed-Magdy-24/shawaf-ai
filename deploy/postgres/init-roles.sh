@@ -2,11 +2,11 @@
 set -euo pipefail
 
 POSTGRES_MIGRATOR_USER="${POSTGRES_MIGRATOR_USER:-app_migrator}"
-POSTGRES_MIGRATOR_PASSWORD="${POSTGRES_MIGRATOR_PASSWORD:-migrator_secret_dev_pass}"
+POSTGRES_MIGRATOR_PASSWORD="${POSTGRES_MIGRATOR_PASSWORD:-}"
 POSTGRES_RUNTIME_USER="${POSTGRES_RUNTIME_USER:-app_runtime}"
-POSTGRES_RUNTIME_PASSWORD="${POSTGRES_RUNTIME_PASSWORD:-runtime_secret_dev_pass}"
+POSTGRES_RUNTIME_PASSWORD="${POSTGRES_RUNTIME_PASSWORD:-}"
 POSTGRES_DISPATCHER_USER="${POSTGRES_DISPATCHER_USER:-outbox_dispatcher}"
-POSTGRES_DISPATCHER_PASSWORD="${POSTGRES_DISPATCHER_PASSWORD:-dispatcher_secret_dev_pass}"
+POSTGRES_DISPATCHER_PASSWORD="${POSTGRES_DISPATCHER_PASSWORD:-}"
 
 # Read passwords from Docker secret files if provided (ORDER 3 production overlay)
 if [ -n "${POSTGRES_MIGRATOR_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_MIGRATOR_PASSWORD_FILE}" ]; then
@@ -16,6 +16,15 @@ fi
 if [ -n "${POSTGRES_RUNTIME_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_RUNTIME_PASSWORD_FILE}" ]; then
   POSTGRES_RUNTIME_PASSWORD="$(cat "${POSTGRES_RUNTIME_PASSWORD_FILE}")"
 fi
+
+if [ -n "${POSTGRES_DISPATCHER_PASSWORD_FILE:-}" ] && [ -f "${POSTGRES_DISPATCHER_PASSWORD_FILE}" ]; then
+  POSTGRES_DISPATCHER_PASSWORD="$(cat "${POSTGRES_DISPATCHER_PASSWORD_FILE}")"
+fi
+for name in POSTGRES_MIGRATOR_PASSWORD POSTGRES_RUNTIME_PASSWORD POSTGRES_DISPATCHER_PASSWORD; do
+  value="${!name}"
+  case "$value" in ''|*CHANGEME*|*REPLACE_WITH*|*local_dev_*|*secret_dev_pass*) echo "Missing or placeholder $name" >&2; exit 1;; esac
+  if [ "${#value}" -lt 24 ]; then echo "$name must contain at least 24 characters" >&2; exit 1; fi
+done
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
   DO \$\$

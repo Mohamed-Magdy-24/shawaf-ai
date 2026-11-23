@@ -9,7 +9,6 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
-import '../../../../core/widgets/sparkline_widget.dart';
 import '../../../../models/models.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
@@ -19,108 +18,7 @@ class CamerasPage extends StatelessWidget {
   const CamerasPage({super.key});
 
   void _showStreamDialog(BuildContext context, Camera camera) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.panel,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppSpacing.roundedMd,
-          side: BorderSide(color: AppColors.borderline),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.elevated,
-                borderRadius: AppSpacing.roundedXs,
-                border: Border.all(color: AppColors.borderline),
-              ),
-              child:
-                  const Icon(Icons.videocam, color: AppColors.cobalt, size: 18),
-            ),
-            AppSpacing.hGap12,
-            Expanded(
-                child: Text(camera.name, style: AppTypography.titleMedium)),
-          ],
-        ),
-        content: SizedBox(
-          width: 500,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 240,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.canvas,
-                  borderRadius: AppSpacing.roundedSm,
-                  border: Border.all(color: AppColors.borderline),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.videocam_outlined,
-                          size: 48, color: AppColors.cobalt),
-                      AppSpacing.vGap12,
-                      Text(
-                        'WebRTC Low-Latency Stream (0.2s glass-to-glass)',
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.muted),
-                      ),
-                      AppSpacing.vGap4,
-                      Text(
-                        'Camera ID: ${camera.id}',
-                        style: AppTypography.tabularMonoSmall
-                            .copyWith(color: AppColors.dim),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              AppSpacing.vGap16,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Target Frame Rate',
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.muted)),
-                  Text('${camera.fpsTarget} FPS',
-                      style: AppTypography.tabularMonoSmall
-                          .copyWith(color: AppColors.ink)),
-                ],
-              ),
-              AppSpacing.vGap8,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('RTSP Masked Path',
-                      style: AppTypography.bodySmall
-                          .copyWith(color: AppColors.muted)),
-                  Text(
-                    camera.rtspUrl != null && camera.rtspUrl!.isNotEmpty
-                        ? 'rtsp://***:***@lan-stream'
-                        : 'Internal go2rtc Proxy',
-                    style: AppTypography.tabularMonoSmall
-                        .copyWith(color: AppColors.dim),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('CLOSE',
-                style:
-                    AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-          ),
-        ],
-      ),
-    );
+    context.push('/cameras/${camera.id}', extra: camera);
   }
 
   @override
@@ -173,9 +71,8 @@ class CamerasPage extends StatelessWidget {
                         ? cameraState.cameras
                         : <Camera>[];
                     final onlineCams = cameras
-                        .where((c) =>
-                            c.healthStatus.toUpperCase() == 'HEALTHY' ||
-                            c.isActive)
+                        .where(
+                            (c) => c.healthStatus.toUpperCase() == 'STREAMING')
                         .length;
                     final totalCams = cameras.length;
 
@@ -202,37 +99,24 @@ class CamerasPage extends StatelessWidget {
                                           : '$onlineCams ONLINE',
                                   subtitleColor: const Color(0xFF34D399),
                                   isDark: true,
-                                  sparkline: const MiniSparkline(
-                                    data: [
-                                      14.8,
-                                      15.0,
-                                      14.9,
-                                      15.0,
-                                      15.0,
-                                      15.1,
-                                      15.0,
-                                      15.0
-                                    ],
-                                    lineColor: Color(0xFF34D399),
-                                  ),
                                 ),
                                 KpiCardWidget(
                                   title: 'Aggregate Ingest FPS',
                                   value:
                                       '${cameras.fold<double>(0, (sum, c) => sum + c.currentFPS).toStringAsFixed(1)} FPS',
-                                  subtitle: '15.0 FPS / CHANNEL',
+                                  subtitle: 'LAST STORED WORKER MEASUREMENT',
                                   subtitleColor: AppColors.emerald,
                                 ),
                                 const KpiCardWidget(
-                                  title: 'Zero Raw Video Leaks',
-                                  value: '0 Bytes',
-                                  subtitle: 'ADR-012 ENFORCED',
+                                  title: 'Raw Video Egress',
+                                  value: 'Not measured',
+                                  subtitle: 'NO NETWORK CAPTURE HERE',
                                   subtitleColor: AppColors.emerald,
                                 ),
                                 const KpiCardWidget(
                                   title: 'RTSP Credential Storage',
-                                  value: 'AES-256',
-                                  subtitle: 'GCM HARDWARE ROOT',
+                                  value: 'Plaintext URL',
+                                  subtitle: 'LOCAL DATABASE LIMITATION',
                                   subtitleColor: AppColors.cobalt,
                                 ),
                               ],
@@ -285,8 +169,7 @@ class CamerasPage extends StatelessWidget {
                                   final cam = cameras[index];
                                   final isHealthy =
                                       cam.healthStatus.toUpperCase() ==
-                                              'HEALTHY' ||
-                                          cam.isActive;
+                                          'STREAMING';
                                   return AppCard(
                                     padding: AppSpacing.p16,
                                     child: Column(
@@ -397,7 +280,7 @@ class CamerasPage extends StatelessWidget {
                                                 ),
                                                 AppSpacing.hGap8,
                                                 Text(
-                                                  '${cam.fpsTarget} FPS · RTSP/WebRTC Proxy',
+                                                  'Configured target: ${cam.fpsTarget} FPS',
                                                   style: AppTypography
                                                       .tabularMonoSmall
                                                       .copyWith(
@@ -471,7 +354,7 @@ class CamerasPage extends StatelessWidget {
               ),
               AppSpacing.vGap4,
               const Text(
-                'Encrypted RTSP credentials, zero-trust go2rtc proxy, and NFR-OBS-002 stream watchdog.',
+                'Camera inventory, explicit inference control and last stored worker health. Stream URLs currently retain credentials in the local database.',
                 style: AppTypography.bodySmall,
               ),
             ],

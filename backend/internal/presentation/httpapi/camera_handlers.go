@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
@@ -82,7 +83,36 @@ func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, si
 		if cameras == nil {
 			cameras = []*ports.Camera{}
 		}
-		s.writeJSON(w, http.StatusOK, map[string]interface{}{"cameras": cameras})
+		// Inventory ACTIVE is not measured stream health. Include stored worker
+		// heartbeat separately so the player is not permanently DISCONNECTED.
+		enriched := make([]map[string]interface{}, 0, len(cameras))
+		for _, camera := range cameras {
+			data, _ := json.Marshal(camera)
+			var row map[string]interface{}
+			json.Unmarshal(data, &row)
+			row["is_active"] = camera.Status == "ACTIVE"
+			row["health_status"] = "DISCONNECTED"
+			row["current_fps"] = 0
+			if s.db != nil {
+				var online bool
+				var fps float64
+				var heartbeat time.Time
+				err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+					return tx.QueryRowContext(r.Context(), `SELECT online,fps_decoded,last_heartbeat_at FROM camera_health WHERE site_id=$1 AND camera_id=$2`, siteID, camera.CameraID).Scan(&online, &fps, &heartbeat)
+				})
+				if err == nil {
+					row["last_heartbeat"] = heartbeat
+					row["current_fps"] = fps
+					if online && time.Since(heartbeat) < 15*time.Second {
+						row["health_status"] = "STREAMING"
+					} else {
+						row["health_status"] = "STALE"
+					}
+				}
+			}
+			enriched = append(enriched, row)
+		}
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{"cameras": enriched})
 		return
 	}
 	q := r.URL.Query()
@@ -365,6 +395,10 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 			req.Name = req.NVRID
 		}
 
+		if s.encryptionKey == "" {
+			s.writeError(w, 503, "ENCRYPTION_UNCONFIGURED", "NVR credential storage is not configured", nil)
+			return
+		}
 		encPass, err := crypto.Encrypt(req.Password, s.encryptionKey)
 		if err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":"encryption error: %v"}`, err), http.StatusInternalServerError)

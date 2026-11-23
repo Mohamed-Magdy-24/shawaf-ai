@@ -36,12 +36,14 @@ class LoginForm extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline, color: AppColors.sev1Red, size: 18),
+                const Icon(Icons.error_outline,
+                    color: AppColors.sev1Red, size: 18),
                 AppSpacing.hGap8,
                 Expanded(
                   child: Text(
                     errorMessage!,
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.sev1Red),
+                    style: AppTypography.bodySmall
+                        .copyWith(color: AppColors.sev1Red),
                   ),
                 ),
               ],
@@ -54,7 +56,8 @@ class LoginForm extends StatelessWidget {
           enabled: !isLoading,
           decoration: const InputDecoration(
             labelText: 'Username',
-            prefixIcon: Icon(Icons.person_outline, color: AppColors.textSecondary),
+            prefixIcon:
+                Icon(Icons.person_outline, color: AppColors.textSecondary),
           ),
         ),
         AppSpacing.vGap16,
@@ -65,7 +68,8 @@ class LoginForm extends StatelessWidget {
           onSubmitted: (_) => onSubmit(),
           decoration: const InputDecoration(
             labelText: 'Password',
-            prefixIcon: Icon(Icons.lock_outline, color: AppColors.textSecondary),
+            prefixIcon:
+                Icon(Icons.lock_outline, color: AppColors.textSecondary),
           ),
         ),
         AppSpacing.vGap24,
@@ -74,26 +78,6 @@ class LoginForm extends StatelessWidget {
           icon: Icons.login,
           isLoading: isLoading,
           onPressed: onSubmit,
-        ),
-        AppSpacing.vGap12,
-        OutlinedButton.icon(
-          icon: const Icon(Icons.flash_on, size: 16, color: AppColors.cobalt),
-          label: Text(
-            'QUICK SIGN IN (admin_corp)',
-            style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.cobalt, fontWeight: FontWeight.bold),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: AppColors.borderline),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
-          ),
-          onPressed: isLoading
-              ? null
-              : () {
-                  usernameController.text = 'admin_corp';
-                  passwordController.text = 'AdminPassword123!';
-                  onSubmit();
-                },
         ),
       ],
     );

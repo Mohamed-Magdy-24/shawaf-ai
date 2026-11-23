@@ -1,0 +1,6 @@
+Worker runtime zones
+Refresh actual worker configuration
+Read directly from the worker at refresh time. This is not an editor. Polygon coordinates use decoded-frame pixels (currently 640 x 360). Whole-frame polygons cover all detected people and are not a drawn factory boundary.
+Inference capacity is unmeasured. Enable one camera first and monitor decode FPS and event delivery. No camera starts just because it was saved.
+Model loaded: yes
+Camera: browser-554a95fe Zone: zone-restricted-01 Pipeline: started | Frames online: true | Decode FPS: 4.97 Polygon: (0, 0); (99999, 0); (99999, 99999); (0, 99999) A started pipeline is not proof of event delivery. Confirm a real event and snapshot in the inbox.

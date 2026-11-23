@@ -10,10 +10,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD:?Set POSTGRES_SUPER_PASSWORD in your local environment}
       POSTGRES_MIGRATOR_USER: ${POSTGRES_MIGRATOR_USER:-app_migrator}
       POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?Set POSTGRES_MIGRATOR_PASSWORD in your local environment}
+      POSTGRES_DISPATCHER_PASSWORD: ${POSTGRES_DISPATCHER_PASSWORD:?Set POSTGRES_DISPATCHER_PASSWORD in your local environment}
       POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:-app_runtime}
       POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in your local environment}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
       - ../backend/internal/infrastructure/postgres/migrations/00001_initial_schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
@@ -39,7 +40,7 @@ services:
     restart: unless-stopped
     mem_limit: 128m
     ports:
-      - "8554:8554"
+      - "127.0.0.1:8554:8554"
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
     networks:
@@ -108,8 +109,8 @@ services:
       SITE_BNF_ID: ${SITE_BNF_ID:-11111111-1111-1111-1111-111111111111}
       SITE_RNF_ID: ${SITE_RNF_ID:-22222222-2222-2222-2222-222222222222}
     ports:
-      - "8080:8080"
-      - "50051:50051"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:50051:50051"
     depends_on:
       postgres:
         condition: service_healthy

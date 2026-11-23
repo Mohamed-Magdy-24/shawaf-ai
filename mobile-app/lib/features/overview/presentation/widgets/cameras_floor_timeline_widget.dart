@@ -72,7 +72,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
               ),
               AppSpacing.vGap4,
               const Text(
-                'Live continuous surveillance tracks with positioned safety violations and optical breach pills.',
+                'Stored event timeline. Empty rows do not prove continuous coverage or compliance.',
                 style: AppTypography.bodySmall,
               ),
             ],
@@ -317,7 +317,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                           const Icon(Icons.check_circle_outline, size: 10, color: AppColors.emerald),
                                           AppSpacing.hGap4,
                                           Text(
-                                            '100% COMPLIANT · ZERO BREACHES',
+                                            'NO LOADED EVENTS',
                                             style: AppTypography.tabularMonoSmall.copyWith(
                                               fontSize: 9,
                                               fontWeight: FontWeight.bold,

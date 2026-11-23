@@ -375,6 +375,7 @@ func (f *fullMockRepo) GetEmployeeEmbeddings(ctx context.Context, siteID string)
 
 func TestHandleSiteNVRs_RegisterAndList(t *testing.T) {
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server.SetEncryptionKey("test-only-random-shaped-encryption-key")
 	mock := &fullMockRepo{}
 	server.SetPorts(mock, nil, nil, nil)
 

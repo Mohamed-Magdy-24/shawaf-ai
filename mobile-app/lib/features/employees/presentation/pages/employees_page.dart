@@ -52,7 +52,7 @@ class EmployeesPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Enroll employee biometric identity. Leave fields empty until real data is entered.',
+                'Store employee details and enrollment data. Real face recognition is not implemented. Leave fields empty until real data is entered.',
                 style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
               ),
               AppSpacing.vGap16,

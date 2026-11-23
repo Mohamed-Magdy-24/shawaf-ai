@@ -1,0 +1,28 @@
+Live Control Room
+BNF
+Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.
+CAMERA WALL (GRID)
++ ONBOARD CAMERA
+BROWSER REAL RTSP PROOF · 1080p MAIN
+2026-11-23 15:13:59 UTC
+FOCUS CAMERA · LIVE PLAYER BELOW
+browser-b7d5db98
+Browser real RTSP proof
+WebRTC displays video. Inference is a separate worker pipeline. Check worker runtime zones and event inbox for verified detection evidence.
+CAMERA DETAILS
+WORKER ZONES
+Available Cameras
+7 FEEDS
+STREAM OFFLINE · COVERAGE LOST
+STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)
+Browser real RTSP proof browser-b7d5db98 · 5 FPS LIVE
+RECONNECT NOW
+Browser real RTSP proof browser-dd658403 · 5 FPS STANDBY
+Browser real RTSP proof browser-e61a87e3 · 5 FPS STANDBY
+Real RTSP integration proof live-proof-58cf49fb · 5 FPS STANDBY
+Real RTSP integration proof live-proof-67c4040f · 5 FPS STANDBY
+FPS: 5.0 / 5
+STREAM STATUS: SEE PLAYER CONNECTION STATE
+AUDIO: DISABLED (SAFETY CONSOLE)
+Real RTSP integration proof live-proof-ff6f47fa · 5 FPS STANDBY
+Real image probe real-frame-probe · 15 FPS STANDBY

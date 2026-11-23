@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -64,12 +65,15 @@ func Load() (*Config, error) {
 	dbPassword := getEnvOrFile(
 		[]string{"POSTGRES_RUNTIME_PASSWORD", "POSTGRES_PASSWORD"},
 		[]string{"POSTGRES_RUNTIME_PASSWORD_FILE", "POSTGRES_PASSWORD_FILE"},
-		"local_dev_runtime_secret_change_me",
+		"",
 	)
 
 	hasPasswordFile := os.Getenv("POSTGRES_RUNTIME_PASSWORD_FILE") != "" || os.Getenv("POSTGRES_PASSWORD_FILE") != ""
 	dbURL := getEnvFirst([]string{"POSTGRES_DSN", "DATABASE_URL"}, "")
 	if dbURL == "" || hasPasswordFile {
+		if dbPassword == "" {
+			return nil, fmt.Errorf("database credential required; set POSTGRES_DSN or runtime password")
+		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),
 			dbPassword,
@@ -79,6 +83,15 @@ func Load() (*Config, error) {
 		)
 	}
 
+	parsedDB, parseErr := url.Parse(dbURL)
+	if parseErr != nil || parsedDB.User == nil {
+		return nil, fmt.Errorf("valid database URL with explicit credentials required")
+	}
+	if password, ok := parsedDB.User.Password(); ok && password != "" {
+		if err := ValidateSecret("database password", password); err != nil {
+			return nil, err
+		}
+	}
 	httpAddr := getEnvFirst([]string{"EDGED_HTTP_ADDR", "HTTP_PORT"}, ":8080")
 	grpcAddr := getEnvFirst([]string{"EDGED_GRPC_ADDR", "GRPC_PORT"}, ":50051")
 	go2rtcURL := getEnvFirst([]string{"GO2RTC_INTERNAL_URL", "GO2RTC_URL"}, "http://localhost:1984")
@@ -86,13 +99,13 @@ func Load() (*Config, error) {
 	jwtSecret := getEnvOrFile(
 		[]string{"EDGED_JWT_SECRET", "JWT_SECRET"},
 		[]string{"EDGED_JWT_SECRET_FILE", "JWT_SECRET_FILE"},
-		"local_dev_jwt_hmac_secret_32bytes_min_0001",
+		"",
 	)
 
 	tokenSigningKey := getEnvOrFile(
 		[]string{"EDGED_TOKEN_SIGNING_KEY", "TOKEN_SIGNING_KEY"},
 		[]string{"EDGED_TOKEN_SIGNING_KEY_FILE", "TOKEN_SIGNING_KEY_FILE"},
-		"local_dev_operator_token_signing_key_32bytes_min_04",
+		"",
 	)
 
 	edgeServiceToken := getEnvOrFile(
@@ -104,9 +117,23 @@ func Load() (*Config, error) {
 	encKey := getEnvOrFile(
 		[]string{"EDGED_ENCRYPTION_KEY", "ENCRYPTION_KEY"},
 		[]string{"EDGED_ENCRYPTION_KEY_FILE", "ENCRYPTION_KEY_FILE"},
-		"local_dev_master_aes256_key_32chars01",
+		"",
 	)
 
+	for name, value := range map[string]string{"JWT secret": jwtSecret, "operator signing key": tokenSigningKey, "encryption key": encKey, "ingestion token": edgeServiceToken} {
+		if err := ValidateSecret(name, value); err != nil {
+			return nil, err
+		}
+	}
+	if os.Getenv("WORKER_CONTROL_URL") != "" {
+		control := os.Getenv("WORKER_CONTROL_TOKEN")
+		if err := ValidateSecret("worker control token", control); err != nil {
+			return nil, err
+		}
+		if control == edgeServiceToken {
+			return nil, fmt.Errorf("worker control token must differ from ingestion token")
+		}
+	}
 	evidenceDir := getEnvFirst([]string{"EDGED_EVIDENCE_DIR", "EVIDENCE_DIR"}, "/var/lib/surveillance/evidence")
 	timeoutSecStr := getEnvFirst([]string{"EDGED_COVERAGE_LOST_TIMEOUT_SEC", "COVERAGE_LOST_TIMEOUT_SECONDS"}, "15.0")
 	timeoutSec, err := strconv.ParseFloat(timeoutSecStr, 64)
@@ -154,4 +181,13 @@ func getEnvOrFile(keys []string, fileKeys []string, fallback string) string {
 		}
 	}
 	return fallback
+}
+
+// ValidateSecret rejects missing and template values without printing secrets.
+func ValidateSecret(name, value string) error {
+	lower := strings.ToLower(value)
+	if len(value) < 24 || strings.Contains(lower, "changeme") || strings.Contains(lower, "replace_with") || strings.Contains(lower, "local_dev_") || strings.Contains(lower, "secret_dev_pass") {
+		return fmt.Errorf("%s is missing, too short or a placeholder", name)
+	}
+	return nil
 }

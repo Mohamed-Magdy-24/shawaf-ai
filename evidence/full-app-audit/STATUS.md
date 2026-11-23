@@ -58,3 +58,24 @@ NOT approved and NOT fully verified. No blanket 100%/zero-vulnerability claim.
 This is a reviewable implementation checkpoint, not release approval. NVR manual
 form and unavailable-page changes compile and pass the existing widget suite,
 but NVR whole-flow and changed-screen pixel inspection remain pending.
+
+## Follow-up checkpoint
+- Required dispatcher secret and loopback-only host publishing added.
+- Config.Load rejects missing/placeholder signing, encryption and service
+  credentials, with legacy aliases and file secrets retained. No generated
+  replacement for existing DB/encryption values is silently applied.
+- `deploy/LOCAL-SECRETS.md` explains preserving current keys and adding independent
+  control/dispatcher secrets. Preflight checker rejects the shipped template and
+  accepts transient generated values. Shell init smoke test uses psql stub only;
+  not claimed as an actual new DB initialization proof.
+- Actual Chromium login exposed initial camera/alert/staff loads never firing.
+  Navigation shell now loads these for the selected site after mount/site change.
+- Removed embedded quick-admin login and remaining fabricated Cameras crypto,
+  zero-egress, fixed-FPS/sparkline and empty-timeline compliance claims.
+- Real DB tests now cover NVR save/encrypted roundtrip, role/port negatives,
+  foreign tenant lookup; inventory health has actual current/stale heartbeat tests.
+- Browser manual NVR empty-selection rejection then two-channel save passed.
+- Browser RTCPeerConnection through authenticated gateway decoded real 640x360
+  video. Downloaded go2rtc 1.9.15, not the user's pinned Docker deployment.
+- Flutter player buttons and every control's good/bad browser behavior remain
+  incomplete. Detailed caveats are in browser/README.md. No overall demo pass.

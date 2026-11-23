@@ -1,0 +1,4 @@
+Measured system status
+Refresh health
+Backend response: SERVING Uptime seconds: 28.007534937 PostgreSQL measured connection: UP Container count, RSS, latency percentiles and service watchdog state are not measured by this screen.
+Open actual worker runtime

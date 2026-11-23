@@ -54,6 +54,45 @@ func TestCameraSaveRealDatabaseAndHonestStartFailure(t *testing.T) {
 		_, e := tx.Exec(`DELETE FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, id)
 		return e
 	})
+	// Stored real health enriches inventory and never treats ACTIVE as online.
+	if err := repo.UpdateCameraHealth(context.Background(), site, id, true, 4.25, 0); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	s.handleGetSiteCameras(w, req(), site)
+	var listed struct {
+		Cameras []map[string]interface{} `json:"cameras"`
+	}
+	json.Unmarshal(w.Body.Bytes(), &listed)
+	found := false
+	for _, row := range listed.Cameras {
+		if row["camera_id"] == id {
+			found = true
+			if row["health_status"] != "STREAMING" || row["current_fps"] != 4.25 {
+				t.Fatalf("missing actual health: %v", row)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("saved camera missing")
+	}
+	repo.WithSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		_, e := tx.Exec(`UPDATE camera_health SET last_heartbeat_at=NOW()-INTERVAL '60 seconds' WHERE site_id=$1 AND camera_id=$2`, site, id)
+		return e
+	})
+	w = httptest.NewRecorder()
+	s.handleGetSiteCameras(w, req(), site)
+	json.Unmarshal(w.Body.Bytes(), &listed)
+	for _, row := range listed.Cameras {
+		if row["camera_id"] == id && row["health_status"] != "STALE" {
+			t.Fatal("stale heartbeat fabricated online")
+		}
+	}
+	repo.WithSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		_, e := tx.Exec(`DELETE FROM camera_health WHERE site_id=$1 AND camera_id=$2`, site, id)
+		return e
+	})
+
 	s.cameraPort = nil
 	w = httptest.NewRecorder()
 	s.handleRegisterSiteCamera(w, req(), site)

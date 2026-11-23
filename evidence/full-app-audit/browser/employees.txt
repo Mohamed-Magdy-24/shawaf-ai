@@ -1,0 +1,8 @@
+Employees & Live Presence
+BNF
+Authorized ONNX identity matching: who was detected, on which camera, and in which zone.
++ ENROLL EMPLOYEE
+IMPORT CSV
+Connection or System Notice
+TypeError: Instance of 'minified:ZK': type 'minified:ZK' is not a subtype of type 'List<dynamic>'
+RETRY CONNECTION

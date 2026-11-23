@@ -1,0 +1,5 @@
+Settings and users
+Not available in this build
+In-app policy editing, user administration and session controls are not implemented. No policy count, session identity or encryption status is asserted here. Deployment configuration is managed outside this page.
+Dashboard
+Real incident records

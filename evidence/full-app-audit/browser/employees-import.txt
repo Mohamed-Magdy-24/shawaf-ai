@@ -1,0 +1,10 @@
+Employee Import Center · BNF
+1
+Upload / Paste
+2
+Input Preview
+3
+Commit Results
+Step 1: Input CSV / Spreadsheet Data
+Format: employee_id, full_name, department Example: EMP-101, Ahmed Ali, Operations
+PREVIEW INPUT >

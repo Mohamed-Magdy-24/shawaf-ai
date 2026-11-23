@@ -37,3 +37,10 @@ Remaining risks:
 - Physical camera brands/firmware, actual PC capacity, outside-LAN WebRTC ICE,
   production threat model and all forms of malicious camera/codec data are not
   certified by these tests. The final screen/control matrix lists evidence gaps.
+
+## Deployment condition for unresolved RTSP redirect behavior
+Only use trusted, fixed-IP cameras on an isolated camera network. Do not enter
+untrusted sources. Until a tested host-level destination allowlist is installed,
+the application alone cannot enforce this condition or prevent redirected RTSP
+connections and camera credential forwarding. This is a conditional local demo,
+not approval for exposure to an untrusted network.
