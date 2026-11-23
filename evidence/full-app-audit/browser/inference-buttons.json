@@ -1,0 +1,5 @@
+{
+  "stop_empty_runtime": true,
+  "start_requested_current_camera": true,
+  "reconnect_clicked": true
+}

@@ -5,8 +5,8 @@
   "connection": "connected",
   "inbound": [
     {
-      "framesDecoded": 1,
-      "bytesReceived": 123386
+      "framesDecoded": 6,
+      "bytesReceived": 246745
     }
   ]
 }

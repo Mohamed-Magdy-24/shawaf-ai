@@ -27,3 +27,15 @@ Ultralytics bus test image, not a physical factory camera.
 
 Known visual limitations: long inventory headings truncate in KPI cards; dense
 navigation is desktop-oriented. These screenshots are evidence, not a design pass.
+
+## Unverified continuation checkpoint
+Flutter receive-only transceiver, ICE gathering wait, and streamless-track attach
+are now patched. Latest browser run selected the current camera using a
+newest-first test ID and confirmed video element width=640,height=360,readyState=4.
+However the screenshot still shows the connecting surface, so visible Flutter
+pixels are NOT verified. Earlier HUD-only blank screenshots were not a pass.
+START/STOP/reconnect buttons were clicked with actual runtime assertions in
+inference-buttons.json, but bad-state combinations remain incomplete.
+Windows provision-local.ps1 is a draft: ASCII/parser checked only, no real Windows
+or Docker execution. Do not run until its follow-up review is complete.
+NVR added spacing is built but not yet visually inspected in this checkpoint.

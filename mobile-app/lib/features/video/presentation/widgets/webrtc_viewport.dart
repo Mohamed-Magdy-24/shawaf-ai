@@ -16,7 +16,8 @@ enum StreamViewState { connecting, streaming, offline, failed }
 
 class WebRtcViewport extends StatefulWidget {
   final Camera camera;
-  final String streamProfile; // 'sub' for wall view (360p), 'main' for inspection view (1080p)
+  final String
+      streamProfile; // 'sub' for wall view (360p), 'main' for inspection view (1080p)
   final List<BoundingBox> detections;
   final bool showBoundingBoxes;
   final bool showTelemetryHud;
@@ -69,7 +70,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         oldWidget.streamProfile != widget.streamProfile) {
       _manualReconnect();
     } else if (isNowCoverageLost && !wasCoverageLost) {
-      _handleStreamInterruption('STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+      _handleStreamInterruption(
+          'STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
     } else if (!isNowCoverageLost && wasCoverageLost) {
       _manualReconnect();
     }
@@ -106,7 +108,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     final sessionId = ++_connectionSessionId;
 
     if (_isCoverageLost(widget.camera)) {
-      _handleStreamInterruption('STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+      _handleStreamInterruption(
+          'STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
       return;
     }
 
@@ -145,13 +148,15 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         return;
       }
 
-      _peerConnection?.onTrack = (RTCTrackEvent event) {
+      _peerConnection?.onTrack = (RTCTrackEvent event) async {
         if (event.track.kind == 'video') {
+          final stream = event.streams.isNotEmpty
+              ? event.streams[0]
+              : await createLocalMediaStream('remote-${widget.camera.id}');
+          if (event.streams.isEmpty) await stream.addTrack(event.track);
           if (mounted && sessionId == _connectionSessionId) {
             setState(() {
-              if (event.streams.isNotEmpty) {
-                _renderer.srcObject = event.streams[0];
-              }
+              _renderer.srcObject = stream;
               _viewState = StreamViewState.streaming;
               _reconnectAttempts = 0;
             });
@@ -171,7 +176,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
       _peerConnection?.onConnectionState = (RTCPeerConnectionState state) {
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
-            state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+            state ==
+                RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
           _handleStreamInterruption('WebRTC Connection $state');
         }
       };
@@ -183,9 +189,23 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         }
       };
 
+      // Unified-plan browsers need a real receive transceiver. Legacy
+      // OfferToReceiveVideo constraints alone can produce SDP with no media/ICE.
+      await _peerConnection!.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+          init:
+              RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly));
       // Create offer for video receive-only
       final offer = await _peerConnection!.createOffer(constraints);
+      final gathered = Completer<void>();
+      _peerConnection!.onIceGatheringState = (state) {
+        if (state == RTCIceGatheringState.RTCIceGatheringStateComplete &&
+            !gathered.isCompleted) gathered.complete();
+      };
       await _peerConnection!.setLocalDescription(offer);
+      await gathered.future
+          .timeout(const Duration(seconds: 3), onTimeout: () {});
+      final local = await _peerConnection!.getLocalDescription();
 
       if (!mounted || sessionId != _connectionSessionId) return;
 
@@ -196,7 +216,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         sdpResp = await cubit.negotiateWebRTCSdp(
           widget.camera.siteId,
           widget.camera.id,
-          offer.sdp ?? '',
+          local?.sdp ?? offer.sdp ?? '',
           streamProfile: widget.streamProfile,
         );
       } catch (_) {
@@ -204,7 +224,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           sdpResp = await sl<ICameraRepository>().requestWebRTCSdp(
             widget.camera.siteId,
             widget.camera.id,
-            offer.sdp ?? '',
+            local?.sdp ?? offer.sdp ?? '',
             streamProfile: widget.streamProfile,
           );
         } else {
@@ -219,11 +239,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         await _peerConnection?.setRemoteDescription(
           RTCSessionDescription(answerSdp, 'answer'),
         );
-        if (mounted && sessionId == _connectionSessionId) {
-          setState(() {
-            _viewState = StreamViewState.streaming;
-          });
-        }
+        // An accepted SDP answer is not evidence of received video. onTrack
+        // switches the view once a remote video track actually arrives.
       } else {
         throw Exception('Empty SDP answer from edged proxy');
       }
@@ -240,7 +257,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   void _handleStreamInterruption(String reason) {
     if (!mounted) return;
     _reconnectAttempts++;
-    final backoffSec = (1 << _reconnectAttempts.clamp(1, 5)).clamp(1, _maxBackoffSeconds);
+    final backoffSec =
+        (1 << _reconnectAttempts.clamp(1, 5)).clamp(1, _maxBackoffSeconds);
 
     setState(() {
       _viewState = StreamViewState.offline;
@@ -295,7 +313,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         color: AppColors.canvas,
         borderRadius: AppSpacing.roundedSm,
         border: Border.all(
-          color: _viewState == StreamViewState.offline ? AppColors.crimson : AppColors.borderline,
+          color: _viewState == StreamViewState.offline
+              ? AppColors.crimson
+              : AppColors.borderline,
           width: 1.0,
         ),
       ),
@@ -330,7 +350,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     children: [
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: AppColors.canvas.withValues(alpha: 0.85),
                             borderRadius: AppSpacing.roundedXs,
@@ -352,7 +373,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                                 child: Text(
                                   '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "360p SUB" : "1080p MAIN"}',
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                  style:
+                                      AppTypography.tabularMonoSmall.copyWith(
                                     color: AppColors.ink,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 9,
@@ -365,7 +387,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                       ),
                       AppSpacing.hGap8,
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: AppColors.canvas.withValues(alpha: 0.85),
                           borderRadius: AppSpacing.roundedXs,
@@ -392,7 +415,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: AppColors.panel.withValues(alpha: 0.85),
                         borderRadius: AppSpacing.roundedXs,
@@ -407,7 +431,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     ),
                     if (widget.onToggleFullscreen != null)
                       IconButton(
-                        icon: const Icon(Icons.fullscreen, size: 16, color: AppColors.ink),
+                        icon: const Icon(Icons.fullscreen,
+                            size: 16, color: AppColors.ink),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: widget.onToggleFullscreen,
@@ -463,7 +488,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.videocam_off_outlined, color: AppColors.crimson, size: 28),
+                const Icon(Icons.videocam_off_outlined,
+                    color: AppColors.crimson, size: 28),
                 AppSpacing.vGap8,
                 Text(
                   'STREAM OFFLINE · COVERAGE LOST',
@@ -475,8 +501,10 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                 ),
                 AppSpacing.vGap4,
                 Text(
-                  _errorMessage ?? 'Camera connection lost or stream proxy unavailable.',
-                  style: AppTypography.bodySmall.copyWith(color: AppColors.muted, fontSize: 10),
+                  _errorMessage ??
+                      'Camera connection lost or stream proxy unavailable.',
+                  style: AppTypography.bodySmall
+                      .copyWith(color: AppColors.muted, fontSize: 10),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -484,11 +512,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                 AppSpacing.vGap12,
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh, size: 12),
-                  label: const Text('RECONNECT NOW', style: TextStyle(fontSize: 10)),
+                  label: const Text('RECONNECT NOW',
+                      style: TextStyle(fontSize: 10)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.cobalt,
                     side: const BorderSide(color: AppColors.borderline),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   onPressed: _manualReconnect,
                 ),

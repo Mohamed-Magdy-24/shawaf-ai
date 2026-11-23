@@ -163,9 +163,11 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                                 '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}'))
                     ]);
                   }),
+              const SizedBox(height: 16),
               TextField(
                   controller: _name,
                   decoration: const InputDecoration(labelText: 'NVR name')),
+              const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                   initialValue: _vendor,
                   items: const [
@@ -175,23 +177,28 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                   ],
                   onChanged:
                       _busy ? null : (v) => setState(() => _vendor = v!)),
+              const SizedBox(height: 16),
               TextField(
                   controller: _host,
                   decoration:
                       const InputDecoration(labelText: 'NVR host / IP')),
+              const SizedBox(height: 16),
               TextField(
                   controller: _port,
                   decoration:
                       const InputDecoration(labelText: 'RTSP TCP port')),
+              const SizedBox(height: 16),
               TextField(
                   controller: _user,
                   decoration: const InputDecoration(
                       labelText: 'Username entered locally')),
+              const SizedBox(height: 16),
               TextField(
                   controller: _pass,
                   obscureText: true,
                   decoration: const InputDecoration(
                       labelText: 'Password entered locally')),
+              const SizedBox(height: 16),
               TextField(
                   controller: _channels,
                   decoration: const InputDecoration(
