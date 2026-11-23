@@ -1,0 +1,1 @@
+PASS: real authenticated RTSP TCP -> staged backend probe -> camera row persisted -> actual worker pipeline started without restart -> frames online -> restricted_zone.entry.detected CRITICAL persisted -> authenticated snapshot HTTP 200 (77289 bytes).

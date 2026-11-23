@@ -5,17 +5,22 @@ import '../../domain/repositories/camera_repository.dart';
 class CameraRepositoryImpl implements ICameraRepository {
   final IApiClient _apiClient;
 
-  CameraRepositoryImpl({required IApiClient apiClient}) : _apiClient = apiClient;
+  CameraRepositoryImpl({required IApiClient apiClient})
+      : _apiClient = apiClient;
 
   @override
   Future<List<Camera>> getCameras(String siteId) async {
     final response = await _apiClient.get('/api/v1/sites/$siteId/cameras');
     if (response is List) {
-      return response.map((e) => Camera.fromJson(e as Map<String, dynamic>)).toList();
+      return response
+          .map((e) => Camera.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     if (response is Map<String, dynamic>) {
       final list = (response['data'] ?? response['cameras']) as List? ?? [];
-      return list.map((e) => Camera.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => Camera.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     return [];
   }
@@ -38,10 +43,17 @@ class CameraRepositoryImpl implements ICameraRepository {
       if (onvifHost != null && onvifHost.isNotEmpty) 'onvif_host': onvifHost,
       if (zones != null) 'zones': zones,
     };
-    final response = await _apiClient.post('/api/v1/sites/$siteId/cameras', body: payload);
+    final response =
+        await _apiClient.post('/api/v1/sites/$siteId/cameras', body: payload);
     if (response is Map<String, dynamic>) {
-      final data = response.containsKey('data') ? response['data'] as Map<String, dynamic> : response;
-      return Camera.fromJson(data);
+      final data = (response['camera'] ?? response['data'] ?? response)
+          as Map<String, dynamic>;
+      final inference = response['inference'] as Map<String, dynamic>? ?? {};
+      return Camera.fromJson({
+        ...data,
+        'inference_status': inference['status'],
+        'inference_message': inference['error'] ?? inference['note']
+      });
     }
     throw Exception('Failed to register camera');
   }
@@ -50,7 +62,9 @@ class CameraRepositoryImpl implements ICameraRepository {
   Future<List<Zone>> getZones(String siteId) async {
     final response = await _apiClient.get('/api/v1/sites/$siteId/zones');
     if (response is List) {
-      return response.map((e) => Zone.fromJson(e as Map<String, dynamic>)).toList();
+      return response
+          .map((e) => Zone.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     if (response is Map<String, dynamic>) {
       final list = (response['data'] ?? response['zones']) as List? ?? [];
@@ -102,7 +116,7 @@ class CameraRepositoryImpl implements ICameraRepository {
       body: probePayload,
     );
     if (response is Map<String, dynamic>) {
-      return response;
+      return (response['data'] ?? response) as Map<String, dynamic>;
     }
     throw Exception('Failed to test camera RTSP connection');
   }
@@ -111,14 +125,18 @@ class CameraRepositoryImpl implements ICameraRepository {
   Future<List<NVR>> getNVRs(String siteId) async {
     final response = await _apiClient.get('/api/v1/sites/$siteId/nvrs');
     if (response is List) {
-      return response.map((e) => NVR.fromJson(e as Map<String, dynamic>)).toList();
+      return response
+          .map((e) => NVR.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception('Invalid server response for NVRs');
   }
 
   @override
-  Future<NVR> registerNVR(String siteId, Map<String, dynamic> nvrPayload) async {
-    final response = await _apiClient.post('/api/v1/sites/$siteId/nvrs', body: nvrPayload);
+  Future<NVR> registerNVR(
+      String siteId, Map<String, dynamic> nvrPayload) async {
+    final response =
+        await _apiClient.post('/api/v1/sites/$siteId/nvrs', body: nvrPayload);
     if (response is Map<String, dynamic>) {
       return NVR.fromJson(response);
     }

@@ -64,19 +64,26 @@ class ApiClient implements IApiClient {
       final response = await _httpClient
           .post(
             uri,
-            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
             body: jsonEncode({'refresh_token': _refreshToken}),
           )
           .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
         final newToken = decoded is Map<String, dynamic>
-            ? (decoded['token'] as String? ?? (decoded['data'] != null ? decoded['data']['token'] as String? : null))
+            ? (decoded['token'] as String? ??
+                (decoded['data'] != null
+                    ? decoded['data']['token'] as String?
+                    : null))
             : null;
         if (newToken != null && newToken.isNotEmpty) {
           _authToken = newToken;
           if (_tokenStorage != null) {
-            await _tokenStorage?.saveTokens(accessToken: newToken, refreshToken: _refreshToken);
+            await _tokenStorage?.saveTokens(
+                accessToken: newToken, refreshToken: _refreshToken);
           }
           completer.complete(true);
           return true;
@@ -121,7 +128,9 @@ class ApiClient implements IApiClient {
       var response = await _httpClient
           .get(uri, headers: _buildHeaders())
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
         final refreshed = await refreshAuthToken();
         if (refreshed) {
           response = await _httpClient
@@ -147,13 +156,17 @@ class ApiClient implements IApiClient {
           body is String ? body : (body != null ? jsonEncode(body) : null);
       var response = await _httpClient
           .post(uri, headers: _buildHeaders(), body: encodedBody)
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+          .timeout(Duration(
+              seconds: endpoint.endsWith('/test-connection') ? 20 : 12));
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
         final refreshed = await refreshAuthToken();
         if (refreshed) {
           response = await _httpClient
               .post(uri, headers: _buildHeaders(), body: encodedBody)
-              .timeout(const Duration(seconds: 10));
+              .timeout(Duration(
+                  seconds: endpoint.endsWith('/test-connection') ? 20 : 12));
         }
       }
       return _processResponse(response);
@@ -175,7 +188,9 @@ class ApiClient implements IApiClient {
       var response = await _httpClient
           .put(uri, headers: _buildHeaders(), body: encodedBody)
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
         final refreshed = await refreshAuthToken();
         if (refreshed) {
           response = await _httpClient
@@ -200,7 +215,9 @@ class ApiClient implements IApiClient {
       var response = await _httpClient
           .delete(uri, headers: _buildHeaders())
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 401 && _refreshToken != null && !endpoint.contains('/auth/')) {
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
         final refreshed = await refreshAuthToken();
         if (refreshed) {
           response = await _httpClient
@@ -227,6 +244,7 @@ class ApiClient implements IApiClient {
           if (decoded.containsKey('data')) {
             return decoded['data'];
           }
+          if (decoded.containsKey('model_loaded')) return decoded;
           const resourceKeys = [
             'sites',
             'cameras',

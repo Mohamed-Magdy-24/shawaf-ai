@@ -173,6 +173,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				s.handleGetSiteCameras(w, r, siteID)
 			})(w, r)
 			return
+		case "worker-runtime":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleWorkerRuntime(w, r, siteID) })(w, r)
+			return
 		case "active-streams":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteActiveStreams(w, r, siteID)

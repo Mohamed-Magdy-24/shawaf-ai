@@ -101,6 +101,7 @@ services:
       COVERAGE_LOST_TIMEOUT_SECONDS: ${COVERAGE_LOST_TIMEOUT_SECONDS:-15}
       POSTGRES_DSN: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:-local_dev_runtime_secret_change_me}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
       DATABASE_URL: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:-local_dev_runtime_secret_change_me}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
+      WORKER_CONTROL_URL: http://ai-worker:8091
       GO2RTC_INTERNAL_URL: ${GO2RTC_INTERNAL_URL:-http://go2rtc:1984}
       GO2RTC_URL: ${GO2RTC_URL:-http://go2rtc:1984}
       SITE_BNF_ID: ${SITE_BNF_ID:-11111111-1111-1111-1111-111111111111}
@@ -126,6 +127,7 @@ services:
       context: ../ai-workers
       dockerfile: Dockerfile
     container_name: surv_ai_worker
+    command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx", "--polygon", "0,0;99999,0;99999,99999;0,99999"]
     restart: unless-stopped
     mem_limit: 1536m
     env_file:
@@ -143,6 +145,7 @@ services:
       CAMERA_ID: bnf_cam_01
       SITE_ID: ${SITE_BNF_ID:-11111111-1111-1111-1111-111111111111}
       CAMERAS: "bnf_cam_01"
+      WORKER_CONTROL_ENABLED: "true"
       ONNX_MODEL_PATH: "/app/models/yolox_nano_fp32.onnx"
       EVIDENCE_DIR: "/var/lib/surveillance/evidence"
       SNAPSHOT_BASE_DIR: "/var/lib/surveillance/evidence"

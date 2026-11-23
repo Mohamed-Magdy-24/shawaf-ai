@@ -1,0 +1,7 @@
+=== RUN   TestRealRTSPDigestSDPFrame
+    probe_test.go:115: REAL DIGEST+SDP+FRAME PASS: 320x240 codec=H264 elapsed=5744.43ms
+--- PASS: TestRealRTSPDigestSDPFrame (7.86s)
+=== RUN   TestProbeRejectsMetadata
+--- PASS: TestProbeRejectsMetadata (0.00s)
+PASS
+ok  	github.com/industrial-ai/surveillance/backend/internal/infrastructure/network	8.867s

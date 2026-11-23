@@ -1,0 +1,61 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+func (s *Server) workerRequest(ctx context.Context, method, path string, payload interface{}) (map[string]interface{}, int) {
+	target := strings.TrimRight(os.Getenv("WORKER_CONTROL_URL"), "/")
+	if target == "" || s.sharedToken == "" {
+		return map[string]interface{}{"status": "not_started", "error": "Worker control is not configured"}, 503
+	}
+	var body io.Reader
+	if payload != nil {
+		b, _ := json.Marshal(payload)
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target+path, body)
+	if err != nil {
+		return map[string]interface{}{"status": "not_started", "error": "Invalid worker control configuration"}, 503
+	}
+	req.Header.Set("Authorization", "Bearer "+s.sharedToken)
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return map[string]interface{}{"status": "not_started", "error": "Worker is unreachable; camera row was saved but inference was not started"}, 503
+	}
+	defer resp.Body.Close()
+	var out map[string]interface{}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil {
+		return map[string]interface{}{"status": "not_started", "error": "Invalid worker response"}, 502
+	}
+	return out, resp.StatusCode
+}
+func (s *Server) startWorkerCamera(ctx context.Context, camera *ports.Camera) map[string]interface{} {
+	result, status := s.workerRequest(ctx, "POST", "/cameras/start", map[string]interface{}{"site_id": camera.SiteID, "camera_id": camera.CameraID, "rtsp_url": camera.RTSPURL})
+	if status >= 300 {
+		result["status"] = "not_started"
+	}
+	return result
+}
+func (s *Server) handleWorkerRuntime(w http.ResponseWriter, r *http.Request, site string) {
+	if r.Method != "GET" {
+		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
+		return
+	}
+	result, status := s.workerRequest(r.Context(), "GET", "/runtime", nil)
+	if status == 200 && result["site_id"] != site {
+		s.writeError(w, 503, "WORKER_SITE_MISMATCH", "No worker configured for selected site", nil)
+		return
+	}
+	s.writeJSON(w, status, result)
+}

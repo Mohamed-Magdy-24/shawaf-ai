@@ -182,26 +182,39 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		Status:    "ACTIVE",
 	}
 
+	if s.cameraPort == nil {
+		s.writeError(w, 503, "REGISTRY_UNAVAILABLE", "camera was not saved: registry unavailable", nil)
+		return
+	}
 	if s.cameraPort != nil {
 		if err := s.cameraPort.RegisterCamera(r.Context(), cam); err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"failed to register camera: %v"}`, err), http.StatusInternalServerError)
+			s.writeError(w, 500, "SAVE_FAILED", "Camera database write failed", nil)
 			return
 		}
 	}
 
+	liveStatus := "not_configured"
 	if s.streamGateway != nil {
-		_ = s.streamGateway.RegisterLiveStream(r.Context(), cam.CameraID, cam.RTSPURL)
+		liveStatus = "registered"
+		if err := s.streamGateway.RegisterLiveStream(r.Context(), cam.CameraID, cam.RTSPURL); err != nil {
+			liveStatus = "registration_failed"
+		}
 	}
+	inference := s.startWorkerCamera(r.Context(), cam)
 
 	sanitized := *cam
 	sanitized.RTSPURL = ports.SanitizeRTSPURL(cam.RTSPURL)
 	s.writeJSON(w, http.StatusCreated, map[string]interface{}{
-		"ok":     true,
-		"camera": sanitized,
+		"ok": true, "camera": sanitized, "live_stream_status": liveStatus, "inference": inference,
 	})
 }
 
 func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Request, siteID string) {
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+		s.writeError(w, 403, "FORBIDDEN", "Camera probe requires camera-management permission", nil)
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
 		return
@@ -232,7 +245,7 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	probeRes := network.TestRTSPConnection(r.Context(), targetURL, 3*time.Second)
+	probeRes := network.TestRTSPConnection(r.Context(), targetURL, 15*time.Second)
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"data":          probeRes.Data,
 		"reachable":     probeRes.Reachable,
@@ -372,7 +385,6 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
 	var req struct {
 		SiteID   string `json:"site_id"`
 		CameraID string `json:"camera_id"`
@@ -437,7 +449,6 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
 		return
 	}
-
 
 	var req struct {
 		SDP    string `json:"sdp"`

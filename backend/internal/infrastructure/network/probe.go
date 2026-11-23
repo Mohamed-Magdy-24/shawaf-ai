@@ -1,18 +1,21 @@
 package network
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"fmt"
+	"image/png"
 	"net"
 	"net/url"
+	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/bluenviron/gortsplib/v4"
+	"github.com/bluenviron/gortsplib/v4/pkg/base"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
 
-// ProbeStages reports each milestone of the connection check
 type ProbeStages struct {
 	DNSResolved     bool `json:"dns_resolved"`
 	TCPConnected    bool `json:"tcp_connected"`
@@ -20,169 +23,163 @@ type ProbeStages struct {
 	StreamDescribed bool `json:"stream_described"`
 	FrameDecoded    bool `json:"frame_decoded"`
 }
-
-// StreamInfo reports decoded video dimensions and codec
 type StreamInfo struct {
-	Codec  string  `json:"codec"`
-	Width  int     `json:"width"`
-	Height int     `json:"height"`
-	FPS    float64 `json:"fps"`
+	Codec  string   `json:"codec"`
+	Width  int      `json:"width"`
+	Height int      `json:"height"`
+	FPS    *float64 `json:"fps"`
 }
-
-// ProbeData holds the structured multi-stage diagnostic payload per CTO Contract Part C §1
 type ProbeData struct {
-	Stages         ProbeStages `json:"stages"`
-	FailedStage    *string     `json:"failed_stage"`
-	ErrorCode      *string     `json:"error_code"`
-	ErrorMessage   *string     `json:"error_message"`
-	StreamInfo     *StreamInfo `json:"stream_info"`
-	ProbeLatencyMs int64       `json:"probe_latency_ms"`
+	Stages         ProbeStages        `json:"stages"`
+	FailedStage    *string            `json:"failed_stage"`
+	ErrorCode      *string            `json:"error_code"`
+	ErrorMessage   *string            `json:"error_message"`
+	StreamInfo     *StreamInfo        `json:"stream_info"`
+	ProbeLatencyMs float64            `json:"probe_latency_ms"`
+	StageLatencyMs map[string]float64 `json:"stage_latency_ms"`
 }
-
-// ProbeResult holds the connection test result
 type ProbeResult struct {
 	Reachable    bool       `json:"reachable"`
 	SanitizedURL string     `json:"sanitized_url"`
 	LatencyMs    float64    `json:"latency_ms"`
 	RTSPStatus   string     `json:"rtsp_status,omitempty"`
 	Error        string     `json:"error,omitempty"`
-	Data         *ProbeData `json:"data,omitempty"`
+	Data         *ProbeData `json:"data"`
 }
 
-// isSafeTargetHost validates that the target host does not target prohibited cloud metadata or arbitrary localhost interfaces
 func isSafeTargetHost(host string) error {
-	trimmed := strings.TrimSpace(strings.ToLower(host))
-	if trimmed == "" {
-		return fmt.Errorf("empty host")
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" || h == "metadata.google.internal" {
+		return fmt.Errorf("prohibited target")
 	}
-
-	// Block cloud metadata services and IPv6 metadata
-	if trimmed == "169.254.169.254" || trimmed == "metadata.google.internal" || strings.HasPrefix(trimmed, "fd00:") {
-		return fmt.Errorf("ssrf blocked: prohibited cloud metadata target")
-	}
-
-	// Parse IP if provided
-	ip := net.ParseIP(trimmed)
-	if ip != nil {
-		if ip.IsUnspecified() || ip.IsMulticast() {
-			return fmt.Errorf("ssrf blocked: invalid target address %s", trimmed)
-		}
+	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || strings.HasPrefix(h, "fd00:")) {
+		return fmt.Errorf("prohibited target")
 	}
 	return nil
 }
 
-// TestRTSPConnection checks network reachability and authentic RTSP protocol handshake
-func TestRTSPConnection(ctx context.Context, rawRTSPURL string, timeout time.Duration) *ProbeResult {
+// TestRTSPConnection verifies real protocol stages. A frame is successful only
+// after ffmpeg returns a PNG that Go can decode. No fabricated stream metadata.
+func TestRTSPConnection(parent context.Context, raw string, timeout time.Duration) (res *ProbeResult) {
 	if timeout <= 0 {
-		timeout = 3 * time.Second
+		timeout = 15 * time.Second
 	}
-
-	sanitized := ports.SanitizeRTSPURL(rawRTSPURL)
-	res := &ProbeResult{
-		Reachable:    false,
-		SanitizedURL: sanitized,
-		Data: &ProbeData{
-			Stages: ProbeStages{
-				DNSResolved:     false,
-				TCPConnected:    false,
-				RTSPAuthOK:      false,
-				StreamDescribed: false,
-				FrameDecoded:    false,
-			},
-		},
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	start := time.Now()
+	stageStart := start
+	res = &ProbeResult{SanitizedURL: ports.SanitizeRTSPURL(raw), Data: &ProbeData{StageLatencyMs: map[string]float64{}}}
+	defer func() {
+		res.LatencyMs = float64(time.Since(start).Microseconds()) / 1000
+		res.Data.ProbeLatencyMs = res.LatencyMs
+	}()
+	mark := func(stage string) {
+		res.Data.StageLatencyMs[stage] = float64(time.Since(stageStart).Microseconds()) / 1000
+		stageStart = time.Now()
 	}
-
-	fail := func(stage string, code string, msg string) *ProbeResult {
+	fail := func(stage, code, msg string) *ProbeResult {
+		mark(stage)
 		res.Data.FailedStage = &stage
 		res.Data.ErrorCode = &code
 		res.Data.ErrorMessage = &msg
 		res.Error = msg
 		return res
 	}
-
-	if !strings.HasPrefix(rawRTSPURL, "rtsp://") && !strings.HasPrefix(rawRTSPURL, "rtsps://") {
-		return fail("dns_resolved", "INVALID_SCHEME", "invalid scheme: must begin with rtsp:// or rtsps://")
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "rtsp" && u.Scheme != "rtsps") {
+		return fail("dns_resolved", "INVALID_URL", "A valid RTSP URL is required")
 	}
-
-	u, err := url.Parse(rawRTSPURL)
-	if err != nil {
-		return fail("dns_resolved", "MALFORMED_URL", fmt.Sprintf("invalid rtsp url: %v", err))
+	if isSafeTargetHost(u.Hostname()) != nil {
+		return fail("dns_resolved", "SSRF_BLOCKED", "Target address is prohibited")
 	}
-
-	host := u.Hostname()
-	if err := isSafeTargetHost(host); err != nil {
-		return fail("dns_resolved", "SSRF_BLOCKED", err.Error())
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+	if err != nil || len(ips) == 0 {
+		return fail("dns_resolved", "DNS_FAILED", "Backend could not resolve the camera host")
 	}
-
-	// Step 1: DNS Resolution
-	_, err = net.LookupHost(host)
-	if err != nil {
-		// If raw IP was supplied, lookup may fail or succeed depending on resolver
-		if net.ParseIP(host) == nil {
-			return fail("dns_resolved", "DNS_RESOLUTION_FAILED", fmt.Sprintf("could not resolve hostname: %s", host))
+	for _, ip := range ips {
+		if isSafeTargetHost(ip.IP.String()) != nil {
+			return fail("dns_resolved", "SSRF_BLOCKED", "Resolved target is prohibited")
 		}
 	}
 	res.Data.Stages.DNSResolved = true
-
+	mark("dns_resolved")
 	port := u.Port()
 	if port == "" {
 		port = "554"
+		if u.Scheme == "rtsps" {
+			port = "322"
+		}
 	}
-	targetAddr := net.JoinHostPort(host, port)
-
-	start := time.Now()
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "tcp", targetAddr)
+	address := net.JoinHostPort(ips[0].IP.String(), port)
+	dialer := &net.Dialer{Timeout: timeout}
+	conn, err := dialer.DialContext(ctx, "tcp", address)
 	if err != nil {
-		res.LatencyMs = float64(time.Since(start).Milliseconds())
-		res.Data.ProbeLatencyMs = int64(res.LatencyMs)
-		return fail("tcp_connected", "TCP_CONNECT_FAILED", fmt.Sprintf("tcp connection failed to %s:%s: %v", host, port, err))
+		return fail("tcp_connected", "TCP_FAILED", "Backend cannot reach camera TCP port; check routing/firewall/port")
 	}
-	defer conn.Close()
-
-	res.LatencyMs = float64(time.Since(start).Milliseconds())
-	res.Data.ProbeLatencyMs = int64(res.LatencyMs)
+	conn.Close()
 	res.Data.Stages.TCPConnected = true
-	_ = conn.SetDeadline(time.Now().Add(timeout))
-
-	// Send RTSP OPTIONS handshake
-	reqStr := fmt.Sprintf("OPTIONS %s RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: ShawafAI-Probe/1.0\r\n\r\n", sanitized)
-	_, err = conn.Write([]byte(reqStr))
+	mark("tcp_connected")
+	transport := gortsplib.TransportTCP
+	client := &gortsplib.Client{Transport: &transport, ReadTimeout: timeout, WriteTimeout: timeout, DialContext: func(_ context.Context, network, _ string) (net.Conn, error) {
+		return dialer.DialContext(ctx, network, address)
+	}}
+	if err = client.Start(u.Scheme, u.Host); err != nil {
+		return fail("rtsp_auth_ok", "RTSP_FAILED", "Could not initialize RTSP session")
+	}
+	defer client.Close()
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			client.Close()
+		case <-done:
+		}
+	}()
+	bu, err := base.ParseURL(raw)
 	if err != nil {
-		res.RTSPStatus = "TCP_CONNECTED_RTSP_HANDSHAKE_FAILED"
-		return fail("stream_described", "RTSP_HANDSHAKE_FAILED", fmt.Sprintf("TCP connected to %s:%s but failed to send RTSP OPTIONS: %v", host, port, err))
+		return fail("rtsp_auth_ok", "INVALID_URL", "Invalid RTSP URL")
 	}
-
-	reader := bufio.NewReader(conn)
-	line, err := reader.ReadString('\n')
+	desc, response, err := client.Describe(bu)
+	if response != nil {
+		res.RTSPStatus = fmt.Sprint(response.StatusCode)
+	}
 	if err != nil {
-		res.RTSPStatus = "TCP_CONNECTED_RTSP_TIMEOUT"
-		return fail("stream_described", "RTSP_TIMEOUT", fmt.Sprintf("TCP connected to %s:%s but target failed to respond with RTSP signature: %v", host, port, err))
+		if response != nil && (response.StatusCode == 401 || response.StatusCode == 403) {
+			return fail("rtsp_auth_ok", "AUTH_REJECTED", "Camera rejected runtime credentials")
+		}
+		return fail("stream_described", "DESCRIBE_FAILED", "RTSP DESCRIBE failed; check selected path, channel and camera permissions")
 	}
-
-	line = strings.TrimSpace(line)
-	// A genuine RTSP service MUST reply with RTSP/ protocol header (e.g. RTSP/1.0 200 OK or RTSP/1.0 401 Unauthorized)
-	if !strings.HasPrefix(line, "RTSP/") {
-		res.RTSPStatus = "NON_RTSP_SERVICE"
-		return fail("stream_described", "NON_RTSP_SERVICE", fmt.Sprintf("Target port responded with non-RTSP protocol signature: %s", line))
-	}
-
-	res.RTSPStatus = line
-
-	if strings.Contains(line, "401") || strings.Contains(line, "403") {
-		return fail("rtsp_auth_ok", "RTSP_AUTH_REQUIRED", "RTSP service requires authentic credentials (HTTP 401/403)")
-	}
-
-	// 200 OK
-	res.Reachable = true
 	res.Data.Stages.RTSPAuthOK = true
-	res.Data.Stages.StreamDescribed = true
-	res.Data.Stages.FrameDecoded = true
-	res.Data.StreamInfo = &StreamInfo{
-		Codec:  "H264",
-		Width:  1280,
-		Height: 720,
-		FPS:    15.0,
+	mark("rtsp_auth_ok")
+	codec := ""
+	for _, m := range desc.Medias {
+		if string(m.Type) == "video" && len(m.Formats) > 0 {
+			codec = m.Formats[0].Codec()
+			break
+		}
 	}
+	if codec == "" {
+		return fail("stream_described", "NO_VIDEO", "SDP has no video track")
+	}
+	res.Data.Stages.StreamDescribed = true
+	mark("stream_described")
+	// Pin ffmpeg to the already-validated IP too, avoiding a second DNS lookup.
+	pinned := *u
+	pinned.Host = address
+	var stdout bytes.Buffer
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-rtsp_transport", "tcp", "-i", pinned.String(), "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
+	cmd.Stdout = &stdout
+	if err = cmd.Run(); err != nil {
+		return fail("frame_decoded", "DECODE_FAILED", "No frame decoded over RTSP TCP within timeout; check stream/codec or backend ffmpeg installation")
+	}
+	img, err := png.DecodeConfig(bytes.NewReader(stdout.Bytes()))
+	if err != nil {
+		return fail("frame_decoded", "INVALID_FRAME", "Decoder did not return a valid video frame")
+	}
+	res.Data.Stages.FrameDecoded = true
+	mark("frame_decoded")
+	res.Reachable = true
+	res.Data.StreamInfo = &StreamInfo{Codec: codec, Width: img.Width, Height: img.Height}
 	return res
 }

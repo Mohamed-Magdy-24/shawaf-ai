@@ -144,9 +144,18 @@ def main():
             )
             cameras_added += 1
 
+    supervisor.control_default_polygon = parse_polygon(args.polygon)
+    supervisor.control_default_zone = args.zone_id
+    control_server = None
+    if os.getenv("WORKER_CONTROL_ENABLED", "false").lower() == "true":
+        from worker.control import start_control_server
+        control_server = start_control_server(supervisor)
+
     # Graceful shutdown handling
     def shutdown_signal(sig, frame):
         logger.info("Received termination signal (%s). Shutting down supervisor...", sig)
+        if control_server:
+            control_server.shutdown()
         supervisor.stop()
         sys.exit(0)
 

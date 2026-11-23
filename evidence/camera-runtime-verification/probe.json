@@ -1,0 +1,33 @@
+{
+  "data": {
+    "stages": {
+      "dns_resolved": true,
+      "tcp_connected": true,
+      "rtsp_auth_ok": true,
+      "stream_described": true,
+      "frame_decoded": true
+    },
+    "failed_stage": null,
+    "error_code": null,
+    "error_message": null,
+    "stream_info": {
+      "codec": "H264",
+      "width": 640,
+      "height": 360,
+      "fps": null
+    },
+    "probe_latency_ms": 5726.965,
+    "stage_latency_ms": {
+      "dns_resolved": 0.013,
+      "frame_decoded": 5726.23,
+      "rtsp_auth_ok": 0.461,
+      "stream_described": 0,
+      "tcp_connected": 0.214
+    }
+  },
+  "error": "",
+  "latency_ms": 5726.965,
+  "reachable": true,
+  "rtsp_status": "200",
+  "sanitized_url": "rtsp://***:***@127.0.0.1:58554/live"
+}

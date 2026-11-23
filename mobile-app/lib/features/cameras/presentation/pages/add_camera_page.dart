@@ -23,7 +23,56 @@ class _AddCameraPageState extends State<AddCameraPage> {
   final _passwordController = TextEditingController();
   final _fpsController = TextEditingController(text: '15');
 
+  final _pathController =
+      TextEditingController(text: '/Streaming/Channels/102');
+  final _channelController = TextEditingController(text: '1');
   String _vendor = 'HIKVISION';
+  bool _isSaving = false;
+  String _rtspUrl() {
+    final host = _hostIpController.text.trim();
+    final user = _usernameController.text;
+    final pass = _passwordController.text;
+    final auth = user.isEmpty
+        ? ''
+        : '${Uri.encodeComponent(user)}:${Uri.encodeComponent(pass)}@';
+    final port = int.tryParse(_portController.text.trim()) ?? 554;
+    return 'rtsp://$auth$host:$port${_pathController.text.trim().startsWith('/') ? '' : '/'}${_pathController.text.trim()}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controller in [
+      _hostIpController,
+      _portController,
+      _usernameController,
+      _passwordController,
+      _pathController
+    ]) {
+      controller.addListener(() {
+        if (mounted && _probeResult != null)
+          setState(() => _probeResult = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _nameController,
+      _hostIpController,
+      _portController,
+      _usernameController,
+      _passwordController,
+      _fpsController,
+      _pathController,
+      _channelController
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
   bool _isProbing = false;
   Map<String, dynamic>? _probeResult;
   String? _errorMessage;
@@ -45,16 +94,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
       _probeResult = null;
     });
 
-    final port = int.tryParse(_portController.text.trim()) ?? 554;
-    final payload = {
-      'vendor': _vendor,
-      'host_ip': ip,
-      'port': port,
-      'username': _usernameController.text.trim(),
-      'password': _passwordController.text.trim(),
-      'channel': 1,
-      'stream_subtype': 1,
-    };
+    final testedUrl = _rtspUrl();
+    final payload = {'rtsp_url': testedUrl};
 
     final res = await context
         .read<CameraManagementCubit>()
@@ -63,7 +104,12 @@ class _AddCameraPageState extends State<AddCameraPage> {
     if (mounted) {
       setState(() {
         _isProbing = false;
-        _probeResult = res;
+        _probeResult = testedUrl == _rtspUrl()
+            ? res
+            : {
+                'error':
+                    'Inputs changed during probe. Test the current values again.'
+              };
       });
     }
   }
@@ -80,41 +126,39 @@ class _AddCameraPageState extends State<AddCameraPage> {
       return;
     }
 
-    final port = int.tryParse(_portController.text.trim()) ?? 554;
-    final user = _usernameController.text.trim();
-    final pass = _passwordController.text.trim();
+    final rtspUrl = _rtspUrl();
     final fps = int.tryParse(_fpsController.text.trim()) ?? 15;
-
-    // Construct standard RTSP URL based on vendor preset
-    String rtspUrl;
-    final authPart = user.isNotEmpty ? '$user:$pass@' : '';
-    if (_vendor == 'HIKVISION') {
-      rtspUrl = 'rtsp://$authPart$ip:$port/Streaming/Channels/101';
-    } else if (_vendor == 'DAHUA') {
-      rtspUrl = 'rtsp://$authPart$ip:$port/cam/realmonitor?channel=1&subtype=0';
-    } else {
-      rtspUrl = 'rtsp://$authPart$ip:$port/live/ch0';
-    }
-
+    setState(() => _isSaving = true);
     try {
-      await context.read<CameraManagementCubit>().addCamera(
+      final camera = await context.read<CameraManagementCubit>().addCamera(
             siteId,
             name: name,
             rtspUrl: rtspUrl,
             fpsTarget: fps,
           );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Camera onboarded successfully'),
-              backgroundColor: AppColors.emerald),
-        );
+        await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+                  title: const Text('Camera saved to database'),
+                  content: Text(
+                      'Camera ID: ${camera.id}\nInference: ${camera.inferenceStatus ?? 'not verified'}\n${camera.inferenceMessage ?? 'Check worker runtime for actual status.'}\nOpen Worker runtime zones to confirm the active polygon. A started pipeline is not proof that a frame or event was processed.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('OK'))
+                  ],
+                ));
+        if (!mounted) return;
         Navigator.of(context).pop();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = 'Failed to register camera: $e');
+        setState(() => _errorMessage =
+            'Failed to register camera. Check backend availability.');
       }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -157,7 +201,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             Text('Network Camera Configuration',
                                 style: AppTypography.titleMedium),
                             Text(
-                                'All inputs start empty. Encrypted at rest via AES-256-GCM.',
+                                'Credentials are entered at runtime. Probe runs from the backend network.',
                                 style: AppTypography.bodySmall),
                           ],
                         ),
@@ -214,7 +258,20 @@ class _AddCameraPageState extends State<AddCameraPage> {
                                 value: 'RTSP', child: Text('Generic RTSP')),
                           ],
                           onChanged: (val) {
-                            if (val != null) setState(() => _vendor = val);
+                            if (val != null)
+                              setState(() {
+                                _vendor = val;
+                                final channel =
+                                    int.tryParse(_channelController.text) ?? 1;
+                                _pathController.text = val == 'HIKVISION'
+                                    ? '/Streaming/Channels/${channel}02'
+                                    : val == 'DAHUA'
+                                        ? '/cam/realmonitor?channel=$channel&subtype=0'
+                                        : val == 'TIANDY'
+                                            ? '/video2'
+                                            : '/live/ch0';
+                                _probeResult = null;
+                              });
                           },
                         ),
                       ),
@@ -286,13 +343,27 @@ class _AddCameraPageState extends State<AddCameraPage> {
                               .copyWith(color: AppColors.ink),
                           decoration: const InputDecoration(
                             labelText: 'RTSP Password',
-                            hintText: 'Encrypted at rest',
+                            hintText: 'Enter locally; never paste in chat',
                           ),
                         ),
                       ),
                     ],
                   ),
                   AppSpacing.vGap24,
+                  TextField(
+                      controller: _channelController,
+                      decoration: const InputDecoration(
+                          labelText:
+                              'NVR channel (update path after changing)')),
+                  AppSpacing.vGap12,
+                  TextField(
+                      controller: _pathController,
+                      decoration: const InputDecoration(
+                          labelText: 'RTSP path, used for BOTH test and save',
+                          helperText:
+                              'Hikvision: /Streaming/Channels/102 or /101, /1, /h264/ch1/main/av_stream. Dahua: /cam/realmonitor?channel=1&subtype=0 or 1',
+                          helperMaxLines: 4)),
+                  AppSpacing.vGap16,
                   _buildDiagnosticProbeSection(),
                   AppSpacing.vGap24,
                   Row(
@@ -306,9 +377,10 @@ class _AddCameraPageState extends State<AddCameraPage> {
                       ),
                       AppSpacing.hGap12,
                       AppButton(
-                        label: 'SAVE & START AI INFERENCE',
+                        label:
+                            _isSaving ? 'SAVING...' : 'SAVE & REQUEST AI START',
                         variant: ButtonVariant.primary,
-                        onPressed: _saveCamera,
+                        onPressed: _isSaving ? null : _saveCamera,
                       ),
                     ],
                   ),
@@ -369,13 +441,21 @@ class _AddCameraPageState extends State<AddCameraPage> {
   Widget _buildProbeStagesTable(Map<String, dynamic> result) {
     final stages = result['stages'] as Map<String, dynamic>? ?? {};
     final failedStage = result['failed_stage'];
-    final errorMsg = result['error_message'];
-    final latency = result['probe_latency_ms'] ?? 0;
+    final timings = result['stage_latency_ms'] as Map<String, dynamic>? ?? {};
+    final errorMsg = result['error_message'] ?? result['error'];
+    final latency = result['probe_latency_ms'];
+    final allPassed = [
+      'dns_resolved',
+      'tcp_connected',
+      'rtsp_auth_ok',
+      'stream_described',
+      'frame_decoded'
+    ].every((k) => stages[k] == true);
 
     final stageList = [
       {'key': 'dns_resolved', 'label': 'Stage 1: DNS Resolution'},
-      {'key': 'tcp_connected', 'label': 'Stage 2: TCP Handshake (Port 554)'},
-      {'key': 'rtsp_auth_ok', 'label': 'Stage 3: RTSP Digest Authentication'},
+      {'key': 'tcp_connected', 'label': 'Stage 2: TCP port connection'},
+      {'key': 'rtsp_auth_ok', 'label': 'Stage 3: RTSP Authentication'},
       {'key': 'stream_described', 'label': 'Stage 4: SDP Stream Description'},
       {'key': 'frame_decoded', 'label': 'Stage 5: First Video Frame Decoded'},
     ];
@@ -386,16 +466,18 @@ class _AddCameraPageState extends State<AddCameraPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Probe Latency: ${latency}ms',
+            Text(
+                'Probe Latency: ${latency == null ? 'Unknown' : '${latency}ms'}',
                 style: AppTypography.tabularMonoSmall
                     .copyWith(color: AppColors.cobalt)),
             Text(
-              failedStage == null
+              allPassed
                   ? 'ALL STAGES VERIFIED'
-                  : 'FAILED AT: $failedStage',
+                  : failedStage == null
+                      ? 'NOT VERIFIED'
+                      : 'FAILED AT: $failedStage',
               style: AppTypography.tabularMonoSmall.copyWith(
-                color:
-                    failedStage == null ? AppColors.emerald : AppColors.crimson,
+                color: allPassed ? AppColors.emerald : AppColors.crimson,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -414,13 +496,19 @@ class _AddCameraPageState extends State<AddCameraPage> {
                   color: isOk ? AppColors.emerald : AppColors.crimson,
                 ),
                 AppSpacing.hGap8,
-                Text(s['label']!,
-                    style:
-                        AppTypography.tabularMonoSmall.copyWith(fontSize: 11)),
+                Expanded(
+                    child: Text(
+                        '${s['label']!}${timings[s['key']] == null ? '' : ' (${(timings[s['key']] as num).toStringAsFixed(1)}ms)'}',
+                        style: AppTypography.tabularMonoSmall
+                            .copyWith(fontSize: 11))),
               ],
             ),
           );
         }),
+        if (result['stream_info'] is Map)
+          Text(
+              'Decoded: ${(result['stream_info'] as Map)['codec']} ${(result['stream_info'] as Map)['width']} x ${(result['stream_info'] as Map)['height']} | Transport: TCP',
+              style: AppTypography.tabularMonoSmall),
         if (errorMsg != null && errorMsg.toString().isNotEmpty) ...[
           AppSpacing.vGap8,
           Text('Error: $errorMsg',

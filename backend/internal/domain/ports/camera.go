@@ -70,11 +70,10 @@ func BuildVendorRTSPURL(vendor, hostIP string, port int, channel int, username, 
 
 	userPart := ""
 	if username != "" {
-		if password != "" {
-			userPart = fmt.Sprintf("%s:%s@", url.QueryEscape(username), url.QueryEscape(password))
-		} else {
-			userPart = fmt.Sprintf("%s@", url.QueryEscape(username))
-		}
+		userPart = url.UserPassword(username, password).String() + "@"
+	}
+	if customPath != "" {
+		return fmt.Sprintf("rtsp://%s%s:%d/%s", userPart, hostIP, port, strings.TrimPrefix(customPath, "/"))
 	}
 
 	vendorUpper := strings.ToUpper(vendor)

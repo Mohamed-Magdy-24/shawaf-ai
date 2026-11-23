@@ -261,7 +261,7 @@ class AIWorkerSupervisor:
 
     def start(self):
         self._running = True
-        for pipe in self.pipelines.values():
+        for pipe in list(self.pipelines.values()):
             pipe.start()
 
         if self.grpc_client:
@@ -272,7 +272,7 @@ class AIWorkerSupervisor:
 
     def _heartbeat_loop(self):
         while self._running:
-            health_list = [p.get_health() for p in self.pipelines.values()]
+            health_list = [p.get_health() for p in list(self.pipelines.values())]
             if self.grpc_client:
                 self.grpc_client.send_heartbeat(
                     worker_id=self.config.worker_id,
@@ -283,7 +283,7 @@ class AIWorkerSupervisor:
 
     def stop(self):
         self._running = False
-        for pipe in self.pipelines.values():
+        for pipe in list(self.pipelines.values()):
             pipe.stop()
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             self._heartbeat_thread.join(timeout=2)

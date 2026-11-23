@@ -50,6 +50,8 @@ class Camera extends Equatable {
   final String? rtspUrl;
   final String? nvrId;
   final String? onvifHost;
+  final String? inferenceStatus;
+  final String? inferenceMessage;
 
   const Camera({
     required this.id,
@@ -63,11 +65,13 @@ class Camera extends Equatable {
     this.rtspUrl,
     this.nvrId,
     this.onvifHost,
+    this.inferenceStatus,
+    this.inferenceMessage,
   });
 
   factory Camera.fromJson(Map<String, dynamic> json) {
     return Camera(
-      id: json['id'] ?? '',
+      id: json['id'] ?? json['camera_id'] ?? '',
       siteId: json['site_id'] ?? '',
       name: json['name'] ?? '',
       fpsTarget: json['fps_target'] ?? 15,
@@ -75,9 +79,11 @@ class Camera extends Equatable {
       healthStatus: json['health_status'] ?? 'DISCONNECTED',
       currentFPS: (json['current_fps'] as num?)?.toDouble() ?? 0.0,
       lastHeartbeat: json['last_heartbeat'],
-      rtspUrl: json['rtsp_url'],
+      rtspUrl: json['rtsp_url'] ?? json['rtsp_sub_url'],
       nvrId: json['nvr_id'],
       onvifHost: json['onvif_host'],
+      inferenceStatus: json['inference_status'],
+      inferenceMessage: json['inference_message'],
     );
   }
 

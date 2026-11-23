@@ -103,7 +103,7 @@ class RTSPStreamDecoder:
             try:
                 for line in iter(pipe.readline, b''):
                     if line:
-                        logger.debug("[FFmpeg-%s] %s", cam_id, line.decode(errors='replace').strip())
+                        logger.debug("[FFmpeg-%s] %s", cam_id, scrub_credentials(line.decode(errors='replace').strip()))
             except Exception:
                 pass
             finally:
@@ -129,7 +129,7 @@ class RTSPStreamDecoder:
             try:
                 self.process = self._spawn_process()
                 with self._lock:
-                    self.health.online = True
+                    self.health.online = False
                 reconnect_delay = 1.0
 
                 while self._running and self.process and self.process.poll() is None:
@@ -155,6 +155,7 @@ class RTSPStreamDecoder:
 
                     # Update telemetry
                     with self._lock:
+                        self.health.online = True
                         self.health.last_frame_utc_ms = now_ms
                         self._frames_decoded_counter += 1
                         now_mono = time.monotonic()
@@ -174,6 +175,9 @@ class RTSPStreamDecoder:
                 with self._lock:
                     self.health.online = False
             finally:
+                with self._lock:
+                    self.health.online = False
+                    self.health.fps_decoded = 0.0
                 self._terminate_process()
 
             if self._running:

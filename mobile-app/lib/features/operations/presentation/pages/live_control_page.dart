@@ -43,18 +43,21 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 AppSpacing.vGap20,
                 BlocBuilder<CameraStreamCubit, CameraStreamState>(
                   builder: (context, camState) {
-                    final cameras = camState is CameraStreamLoaded ? camState.cameras : [];
+                    final cameras =
+                        camState is CameraStreamLoaded ? camState.cameras : [];
                     if (cameras.isEmpty) {
                       return EmptyStateView(
                         icon: Icons.videocam_off_outlined,
                         title: 'No Cameras Monitored',
-                        description: 'No active RTSP feeds attached to $siteCode.',
+                        description:
+                            'No active RTSP feeds attached to $siteCode.',
                         actionLabel: 'ADD CAMERA',
                         onAction: () => context.push('/cameras/add'),
                       );
                     }
 
-                    final safeIndex = _selectedCameraIndex.clamp(0, cameras.length - 1);
+                    final safeIndex =
+                        _selectedCameraIndex.clamp(0, cameras.length - 1);
                     final activeCamera = cameras[safeIndex];
 
                     return LayoutBuilder(
@@ -72,7 +75,8 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                   AppCard(
                                     padding: AppSpacing.p16,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       children: [
                                         WebRtcViewport(
                                           camera: activeCamera,
@@ -83,7 +87,8 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                         AppSpacing.vGap16,
                                         Wrap(
                                           alignment: WrapAlignment.spaceBetween,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
                                           spacing: 8,
                                           runSpacing: 4,
                                           children: [
@@ -93,15 +98,18 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                                 Container(
                                                   width: 8,
                                                   height: 8,
-                                                  decoration: const BoxDecoration(
+                                                  decoration:
+                                                      const BoxDecoration(
                                                     color: AppColors.emerald,
                                                     shape: BoxShape.circle,
                                                   ),
                                                 ),
                                                 AppSpacing.hGap8,
                                                 Text(
-                                                  'STATUS: ACTIVE WEBRTC STREAM (0.2s GLASSTOGLASS)',
-                                                  style: AppTypography.tabularMonoSmall.copyWith(
+                                                  'STREAM STATUS: SEE PLAYER CONNECTION STATE',
+                                                  style: AppTypography
+                                                      .tabularMonoSmall
+                                                      .copyWith(
                                                     color: AppColors.emerald,
                                                     fontWeight: FontWeight.bold,
                                                   ),
@@ -110,7 +118,10 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                             ),
                                             Text(
                                               'AUDIO: DISABLED (SAFETY CONSOLE)',
-                                              style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.dim),
+                                              style: AppTypography
+                                                  .tabularMonoSmall
+                                                  .copyWith(
+                                                      color: AppColors.dim),
                                             ),
                                           ],
                                         ),
@@ -119,9 +130,11 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                   ),
                                   if (!isWide) ...[
                                     AppSpacing.vGap16,
-                                    _buildDarkEmphasisCard(context, activeCamera),
+                                    _buildDarkEmphasisCard(
+                                        context, activeCamera),
                                     AppSpacing.vGap16,
-                                    _buildCameraSwitcherCard(cameras, safeIndex),
+                                    _buildCameraSwitcherCard(
+                                        cameras, safeIndex),
                                   ],
                                 ],
                               ),
@@ -131,11 +144,14 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                               SizedBox(
                                 width: 340,
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    _buildDarkEmphasisCard(context, activeCamera),
+                                    _buildDarkEmphasisCard(
+                                        context, activeCamera),
                                     AppSpacing.vGap16,
-                                    _buildCameraSwitcherCard(cameras, safeIndex),
+                                    _buildCameraSwitcherCard(
+                                        cameras, safeIndex),
                                   ],
                                 ),
                               ),
@@ -164,10 +180,12 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             children: [
               Row(
                 children: [
-                  const Text('Live Control Room', style: AppTypography.titleLarge),
+                  const Text('Live Control Room',
+                      style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: const BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
@@ -185,7 +203,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               ),
               AppSpacing.vGap4,
               const Text(
-                'Primary live video operations with low-latency WebRTC streaming and active zone overlays.',
+                'Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.',
                 style: AppTypography.bodySmall,
               ),
             ],
@@ -233,7 +251,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                   borderRadius: AppSpacing.roundedFull,
                 ),
                 child: Text(
-                  'FOCUS TELEMETRY · 15.0 FPS',
+                  'FOCUS CAMERA · LIVE PLAYER BELOW',
                   style: AppTypography.tabularMonoSmall.copyWith(
                     color: Colors.white,
                     fontSize: 9,
@@ -262,7 +280,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           ),
           AppSpacing.vGap6,
           Text(
-            'Zero raw video over wire (ADR-012). WebRTC negotiated via site-scoped session proxy. Optical inference running YOLOv8 ONNX worker at 15 FPS.',
+            'WebRTC displays video. Inference is a separate worker pipeline. Check worker runtime zones and event inbox for verified detection evidence.',
             style: AppTypography.bodySmall.copyWith(
               color: const Color(0xFFD4D4D8),
               height: 1.4,
@@ -274,42 +292,42 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             runSpacing: 8,
             children: [
               ElevatedButton.icon(
-                icon: const Icon(Icons.fullscreen, size: 16, color: Color(0xFF1C1D1F)),
+                icon: const Icon(Icons.fullscreen,
+                    size: 16, color: Color(0xFF1C1D1F)),
                 label: const Text('CAMERA DETAILS'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: const Color(0xFF1C1D1F),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
                   ),
-                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: AppSpacing.roundedSm),
                   elevation: 0,
                 ),
-                onPressed: () => context.push('/cameras/${camera.id}', extra: camera),
+                onPressed: () =>
+                    context.push('/cameras/${camera.id}', extra: camera),
               ),
               OutlinedButton.icon(
-                icon: const Icon(Icons.emergency_recording, size: 16, color: Colors.white),
-                label: const Text('SNAPSHOT AUDIT'),
+                icon: const Icon(Icons.emergency_recording,
+                    size: 16, color: Colors.white),
+                label: const Text('WORKER ZONES'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFF3F3F46)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 11,
                   ),
-                  shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: AppSpacing.roundedSm),
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Audit frame snapshot captured for ${camera.name}'),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                },
+                onPressed: () => context.push('/zones'),
               ),
             ],
           ),
@@ -357,7 +375,9 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                       color: isSelected ? AppColors.surface : AppColors.canvas,
                       borderRadius: AppSpacing.roundedSm,
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : AppColors.borderline,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.borderline,
                         width: isSelected ? 1.5 : 1.0,
                       ),
                     ),
@@ -371,26 +391,34 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                               Text(
                                 c.name,
                                 style: AppTypography.bodySmall.copyWith(
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
                                 ),
                               ),
                               Text(
                                 '${c.id} · ${c.fpsTarget} FPS',
-                                style: AppTypography.tabularMonoSmall.copyWith(fontSize: 10, color: AppColors.muted),
+                                style: AppTypography.tabularMonoSmall.copyWith(
+                                    fontSize: 10, color: AppColors.muted),
                               ),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.pillActiveBg : AppColors.pillInactiveBg,
+                            color: isSelected
+                                ? AppColors.pillActiveBg
+                                : AppColors.pillInactiveBg,
                             borderRadius: AppSpacing.roundedFull,
                           ),
                           child: Text(
                             isSelected ? 'LIVE' : 'STANDBY',
                             style: AppTypography.tabularMonoSmall.copyWith(
-                              color: isSelected ? AppColors.pillActiveFg : AppColors.pillInactiveFg,
+                              color: isSelected
+                                  ? AppColors.pillActiveFg
+                                  : AppColors.pillInactiveFg,
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
                             ),
