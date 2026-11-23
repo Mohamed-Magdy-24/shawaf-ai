@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'export/export_stub.dart'
+    if (dart.library.io) 'export/export_io.dart'
+    if (dart.library.html) 'export/export_web.dart' as export_file;
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -531,34 +533,9 @@ class ApiService {
     }
   }
 
-  /// Real File Saving for Desktop/Local Downloads
-  Future<String> saveExportFile(String filename, List<int> bytes) async {
-    try {
-      String downloadsPath;
-      if (Platform.isWindows) {
-        final profile = Platform.environment['USERPROFILE'] ?? 'C:\\Users\\Default';
-        downloadsPath = '$profile\\Downloads';
-      } else if (Platform.isLinux || Platform.isMacOS) {
-        final home = Platform.environment['HOME'] ?? '.';
-        downloadsPath = '$home/Downloads';
-      } else {
-        downloadsPath = Directory.systemTemp.path;
-      }
-      final targetDir = Directory(downloadsPath);
-      if (!targetDir.existsSync()) {
-        targetDir.createSync(recursive: true);
-      }
-      final separator = Platform.isWindows ? '\\' : '/';
-      final filePath = '$downloadsPath$separator$filename';
-      final file = File(filePath);
-      file.writeAsBytesSync(bytes);
-      return file.path;
-    } catch (_) {
-      final tmpFile = File('${Directory.systemTemp.path}/$filename');
-      tmpFile.writeAsBytesSync(bytes);
-      return tmpFile.path;
-    }
-  }
+  /// Saves bytes using only the implementation supported by this platform.
+  Future<String> saveExportFile(String filename, List<int> bytes) =>
+      export_file.saveExportFile(filename, bytes);
 
   /// Live roundtrip API latency measurement
   Future<double> measureApiLatency() async {

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../errors/exceptions.dart';
@@ -131,7 +130,7 @@ class ApiClient implements IApiClient {
         }
       }
       return _processResponse(response);
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       throw NetworkException(
           'Network error connecting to $baseUrl: ${e.message}');
     } on TimeoutException {
@@ -158,7 +157,7 @@ class ApiClient implements IApiClient {
         }
       }
       return _processResponse(response);
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       throw NetworkException(
           'Network error connecting to $baseUrl: ${e.message}');
     } on TimeoutException {
@@ -185,7 +184,7 @@ class ApiClient implements IApiClient {
         }
       }
       return _processResponse(response);
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       throw NetworkException(
           'Network error connecting to $baseUrl: ${e.message}');
     } on TimeoutException {
@@ -210,7 +209,7 @@ class ApiClient implements IApiClient {
         }
       }
       return _processResponse(response);
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       throw NetworkException(
           'Network error connecting to $baseUrl: ${e.message}');
     } on TimeoutException {
