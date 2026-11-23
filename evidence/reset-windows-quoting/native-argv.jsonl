@@ -1,0 +1,5 @@
+["compose", "-f", "C:\\Users\\Demo User\\Shawaf AI\\deploy\\docker-compose.local.yml", "cp", "C:\\Users\\Demo User\\AppData\\Local\\Temp\\shawaf-reset-test.sh", "postgres:/tmp/shawaf-reset-helper.sh"]
+["compose", "-f", "C:\\Users\\Demo User\\Shawaf AI\\deploy\\docker-compose.local.yml", "exec", "-T", "postgres", "sh", "/tmp/shawaf-reset-helper.sh", "ready"]
+["compose", "-f", "C:\\Users\\Demo User\\Shawaf AI\\deploy\\docker-compose.local.yml", "exec", "-T", "postgres", "sh", "/tmp/shawaf-reset-helper.sh", "dump"]
+["compose", "-f", "C:\\Users\\Demo User\\Shawaf AI\\deploy\\docker-compose.local.yml", "exec", "-T", "postgres", "sh", "/tmp/shawaf-reset-helper.sh", "sql"]
+["run", "--rm", "--mount", "type=volume,src=shawaf_evidence_data,dst=/evidence", "--mount", "type=bind,src=C:\\Users\\Demo User\\AppData\\Local\\Temp\\shawaf-reset-test.sh,dst=/reset-helper.sh,readonly", "--entrypoint", "sh", "postgres:16-alpine", "/reset-helper.sh", "evidence"]

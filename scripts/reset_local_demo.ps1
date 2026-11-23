@@ -1,6 +1,7 @@
 # Destructive LOCAL demo reset. Never uses down -v, prune, or deletes host directories.
 [CmdletBinding()]
 param([switch]$ConfirmLocalDataDeletion, [string]$RtspUrl = '', [string]$CameraId = 'real_camera_01', [string]$SiteId = '11111111-1111-1111-1111-111111111111')
+#Requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $compose = Join-Path $root 'deploy/docker-compose.local.yml'
@@ -8,14 +9,24 @@ function Invoke-Docker {
     & docker @args
     if ($LASTEXITCODE -ne 0) { throw "Docker step failed (exit $LASTEXITCODE). Reset stopped." }
 }
+# Keep shell code out of native command arguments (Windows PowerShell 5.1 quoting).
+$containerHelper = '/tmp/shawaf-reset-helper.sh'
+$helperSource = Join-Path $PSScriptRoot 'reset_local_demo_container.sh'
+# Normalize CRLF checkouts to LF without BOM before Docker reads the shell file.
+$helperFile = Join-Path ([IO.Path]::GetTempPath()) ('shawaf-reset-' + [guid]::NewGuid().ToString('N') + '.sh')
+function Copy-ResetHelper {
+    Invoke-Docker compose -f $compose cp $helperFile ('postgres:' + $containerHelper)
+}
 function Invoke-LocalSql([string]$Sql) {
-    $Sql | & docker compose -f $compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+    $Sql | & docker compose -f $compose exec -T postgres sh $containerHelper sql
     if ($LASTEXITCODE -ne 0) { throw 'Database verification/migration failed. Reset stopped.' }
 }
 if (-not $ConfirmLocalDataDeletion) {
     throw 'This deletes local demo operational data and generated evidence. Rerun with -ConfirmLocalDataDeletion only for the local demo.'
 }
 if ($RtspUrl -and -not $RtspUrl.StartsWith('rtsp://') -and -not $RtspUrl.StartsWith('rtsps://')) { throw 'RtspUrl must use rtsp:// or rtsps://. Nothing deleted.' }
+try {
+    [IO.File]::WriteAllText($helperFile, ([IO.File]::ReadAllText($helperSource).Replace("`r`n", "`n")), [Text.UTF8Encoding]::new($false))
 Set-Location $root
 Get-Command docker -ErrorAction Stop | Out-Null
 Invoke-Docker info --format '{{.ServerVersion}}'
@@ -44,14 +55,15 @@ if ($existing -contains $dbVolume) {
     }
     Invoke-Docker compose -f $compose stop edged ai-worker camsim
     Invoke-Docker compose -f $compose up -d --no-deps postgres
+Copy-ResetHelper
     $ready = $false
     for ($i=0; $i -lt 60; $i++) {
-        $probe = & docker compose -f $compose exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>&1
+        $probe = & docker compose -f $compose exec -T postgres sh $containerHelper ready 2>&1
         if ($LASTEXITCODE -eq 0) { $ready=$true; break }
         Start-Sleep -Seconds 2
     }
     if (-not $ready) { throw 'Existing DB did not become ready. Nothing deleted.' }
-    $dumpLines = & docker compose -f $compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --inserts --table=sites --table=users --table=operators'
+    $dumpLines = & docker compose -f $compose exec -T postgres sh $containerHelper dump
     if ($LASTEXITCODE -ne 0 -or -not $dumpLines) { throw 'Configuration preservation failed. Nothing deleted.' }
     $configurationDump = $dumpLines -join "`n"
     $backupDirectory = Join-Path $root '.local-backups'
@@ -70,9 +82,10 @@ Invoke-Docker compose -f $compose down --remove-orphans
 if ($existing -contains $dbVolume) { Invoke-Docker volume rm $dbVolume }
 # Start only the fresh DB. Its init mounts run every migration and existing seed script.
 Invoke-Docker compose -f $compose up -d --no-deps postgres
+Copy-ResetHelper
 $ready = $false
 for ($i=0; $i -lt 90; $i++) {
-    $status = & docker compose -f $compose exec -T postgres sh -c 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>&1
+    $status = & docker compose -f $compose exec -T postgres sh $containerHelper ready 2>&1
     if ($LASTEXITCODE -eq 0) { $ready=$true; break }
     Start-Sleep -Seconds 2
 }
@@ -110,7 +123,7 @@ try {
     $overrides | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $override
     if ($evidenceVolume) {
         # Existing/fresh evidence volume is selected explicitly by the compose configuration.
-        Invoke-Docker run --rm --mount "type=volume,src=$evidenceVolume,dst=/evidence" --entrypoint sh $config.services.postgres.image -c 'find /evidence -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) -delete; test "$(find /evidence -type f | wc -l)" -eq 0'
+        Invoke-Docker run --rm --mount "type=volume,src=$evidenceVolume,dst=/evidence" --mount "type=bind,src=$helperFile,dst=/reset-helper.sh,readonly" --entrypoint sh $config.services.postgres.image /reset-helper.sh evidence
     }
     Invoke-LocalSql (Get-Content -Raw (Join-Path $PSScriptRoot 'verify_empty_local_demo.sql'))
     Invoke-Docker compose -f $compose -f $override build edged ai-worker
@@ -134,3 +147,5 @@ try {
     Write-Host 'CLEAN LOCAL DEMO RESET VERIFIED: tables were empty before worker startup; logins/sites preserved; no simulator. A supplied live stream may now create real events.'
     if ($RtspUrl) { Write-Host ('Worker configured with supplied real RTSP stream. Register camera ID ' + $CameraId + ' under site ' + $SiteId + ' in the UI before expecting persisted detections. Connectivity/model inference still require testing.') } else { Write-Host 'Worker has zero configured streams. Registering a camera in the UI does not start inference; rerun/configure with a real stream before camera testing.' }
 } finally { if (Test-Path $override) { Remove-Item -LiteralPath $override } }
+
+} finally { if (Test-Path -LiteralPath $helperFile) { Remove-Item -LiteralPath $helperFile } }
