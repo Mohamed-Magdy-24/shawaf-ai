@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	_ "github.com/lib/pq"
 )
@@ -104,6 +105,27 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 					confidence = EXCLUDED.confidence,
 					last_seen_at = EXCLUDED.last_seen_at`
 			_, _ = tx.ExecContext(ctx, presenceQuery, event.SiteID, event.EmployeeID, event.CameraID, event.ZoneID, event.Confidence, event.OccurredAt)
+		}
+
+		// 1c. Insert corresponding violation record into violations table (Part 4 requirement)
+		var vID uuid.UUID
+		if parsed, err := uuid.Parse(event.EventID); err == nil {
+			vID = parsed
+		} else {
+			vID = uuid.New()
+		}
+
+		personIDVal := sql.NullString{String: event.EmployeeID, Valid: event.EmployeeID != ""}
+		violationQuery := `
+			INSERT INTO violations (
+				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			ON CONFLICT (id) DO NOTHING`
+		if _, err := tx.ExecContext(ctx, violationQuery,
+			vID, personIDVal, event.CameraID, event.SiteID, event.EventType, event.SnapshotRelPath,
+			"NEW", "Ingested via edge AI worker", event.OccurredAt, event.OccurredAt,
+		); err != nil {
+			return fmt.Errorf("failed to insert violation record: %w", err)
 		}
 
 		// 2. Enqueue in Transactional Outbox (ADR-013)

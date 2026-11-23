@@ -220,11 +220,10 @@ func (s *Server) getActiveSiteIDs(ctx context.Context) []string {
 // handleAnalyticsDashboard returns dense, CRM-grade analytics fed strictly by live database queries
 func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
-	if siteID != "" && siteID != "ALL" {
-		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
-			return
-		}
+	targetSites, err := s.resolveRequestedSites(r, siteID)
+	if err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
 	}
 
 	resp := AnalyticsDashboardResponse{
@@ -246,7 +245,11 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		RecentViolations:       []Violation{},
 	}
 	if resp.SiteID == "" {
-		resp.SiteID = "ALL"
+		if len(targetSites) == 1 {
+			resp.SiteID = targetSites[0]
+		} else {
+			resp.SiteID = "ALL"
+		}
 	}
 
 	// Initialize time buckets to 0
@@ -279,14 +282,6 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	}
 
 	ctx := r.Context()
-
-	// Determine sites to query (either single site or all active sites)
-	var targetSites []string
-	if siteID != "" && siteID != "ALL" {
-		targetSites = []string{siteID}
-	} else {
-		targetSites = s.getActiveSiteIDs(ctx)
-	}
 
 	// Custom Range Selector support
 	customStartDateStr := r.URL.Query().Get("start_date")
@@ -653,11 +648,10 @@ func (s *Server) handleViolations(w http.ResponseWriter, r *http.Request) {
 // handleListViolations returns filtered violations
 func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
-	if siteID != "" && siteID != "ALL" {
-		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
-			return
-		}
+	targetSites, err := s.resolveRequestedSites(r, siteID)
+	if err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
 	}
 
 	if s.db == nil {
@@ -669,12 +663,6 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	var targetSites []string
-	if siteID != "" && siteID != "ALL" {
-		targetSites = []string{siteID}
-	} else {
-		targetSites = s.getActiveSiteIDs(ctx)
-	}
 
 	statusFilter := r.URL.Query().Get("status")
 	typeFilter := r.URL.Query().Get("type")
@@ -934,8 +922,9 @@ func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, viol
 		var pID, ackBy, resBy sql.NullString
 		var ackAt, resAt sql.NullTime
 		var cAt, uAt time.Time
+		found := false
 
-		err := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
@@ -944,14 +933,24 @@ func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, viol
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
 				WHERE v.id = $1`
-			return tx.QueryRowContext(ctx, query, violationID).Scan(
+			err := tx.QueryRowContext(ctx, query, violationID).Scan(
 				&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
 				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
 			)
+			if err == nil {
+				found = true
+			}
+			return err
 		})
 
-		if err == nil {
+		if found {
+			// Check AuthorizeSiteAccess for the target site BEFORE returning data (Part 1 requirement)
+			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
+				s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+				return
+			}
+
 			if pID.Valid {
 				v.PersonID = &pID.String
 			}
@@ -987,111 +986,125 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 		return
 	}
 
-	actor := "operator"
-	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	if claims != nil {
-		if claims.FullName != "" {
-			actor = claims.FullName
-		} else if claims.UserID != "" {
-			actor = claims.UserID
-		}
+	claims, ok := r.Context().Value("user_claims").(*UserClaims)
+	if !ok || claims == nil || claims.UserID == "" {
+		s.writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "authenticated operator required", nil)
+		return
 	}
+
+	// Part 1 Item 2: Derive actor exclusively from immutable authenticated operator ID.
+	// The JSON actor field must never override it.
+	actor := claims.UserID
 
 	var reqBody struct {
 		Notes string `json:"notes"`
 		Actor string `json:"actor"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&reqBody)
-	if reqBody.Actor != "" {
-		actor = reqBody.Actor
-	}
+	// reqBody.Actor is strictly ignored to prevent forgery
 
-	now := time.Now().UTC()
 	ctx := r.Context()
 	targetSites := s.getActiveSiteIDs(ctx)
-	var updatedViolation *Violation
+	now := time.Now().UTC()
 
 	for _, sid := range targetSites {
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			var currStatus, currNotes, siteID, camID, vType, snapPath string
-			var pID, ackBy, resBy sql.NullString
-			var ackAt, resAt sql.NullTime
-			var cAt, uAt time.Time
+		var found bool
+		var currStatus, currNotes, siteID, camID, vType, snapPath string
+		var pID, ackBy, resBy sql.NullString
+		var ackAt, resAt sql.NullTime
+		var cAt, uAt time.Time
 
+		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			checkQ := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
 				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
-				FROM violations WHERE id = $1 FOR UPDATE`
+				FROM violations WHERE id = $1`
 			err := tx.QueryRowContext(ctx, checkQ, violationID).Scan(
 				&violationID, &pID, &camID, &siteID, &vType, &snapPath, &currStatus, &currNotes,
 				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
 			)
-			if err != nil {
-				return err
+			if err == nil {
+				found = true
 			}
-
-			notes := currNotes
-			if reqBody.Notes != "" {
-				if notes != "" {
-					notes += " | " + reqBody.Notes
-				} else {
-					notes = reqBody.Notes
-				}
-			}
-
-			if newStatus == "ACKNOWLEDGED" {
-				updateQ := `UPDATE violations SET status = 'ACKNOWLEDGED', acknowledged_by = $1, acknowledged_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
-				if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
-					return err
-				}
-				ackBy = sql.NullString{String: actor, Valid: true}
-				ackAt = sql.NullTime{Time: now, Valid: true}
-			} else if newStatus == "RESOLVED" {
-				updateQ := `UPDATE violations SET status = 'RESOLVED', resolved_by = $1, resolved_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
-				if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
-					return err
-				}
-				resBy = sql.NullString{String: actor, Valid: true}
-				resAt = sql.NullTime{Time: now, Valid: true}
-			} else {
-				updateQ := `UPDATE violations SET status = $1, notes = $2, updated_at = $3 WHERE id = $4`
-				if _, err := tx.ExecContext(ctx, updateQ, newStatus, notes, now, violationID); err != nil {
-					return err
-				}
-			}
-
-			v := &Violation{
-				ID:           violationID,
-				CameraID:     camID,
-				SiteID:       siteID,
-				Type:         vType,
-				SnapshotPath: snapPath,
-				Status:       newStatus,
-				Notes:        notes,
-				CreatedAt:    cAt.UTC().Format(time.RFC3339),
-				UpdatedAt:    now.Format(time.RFC3339),
-			}
-			if pID.Valid {
-				v.PersonID = &pID.String
-			}
-			if ackBy.Valid {
-				v.AcknowledgedBy = &ackBy.String
-			}
-			if ackAt.Valid {
-				tStr := ackAt.Time.UTC().Format(time.RFC3339)
-				v.AcknowledgedAt = &tStr
-			}
-			if resBy.Valid {
-				v.ResolvedBy = &resBy.String
-			}
-			if resAt.Valid {
-				tStr := resAt.Time.UTC().Format(time.RFC3339)
-				v.ResolvedAt = &tStr
-			}
-			updatedViolation = v
-			return nil
+			return err
 		})
 
-		if updatedViolation != nil {
+		if found {
+			// Part 1 Item 2: Check AuthorizeSiteAccess for the target site BEFORE any mutation!
+			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
+				s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+				return
+			}
+
+			// Authorized: now execute mutation under tenant RLS transaction
+			var updatedViolation *Violation
+			mutationErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+				notes := currNotes
+				if reqBody.Notes != "" {
+					if notes != "" {
+						notes += " | " + reqBody.Notes
+					} else {
+						notes = reqBody.Notes
+					}
+				}
+
+				if newStatus == "ACKNOWLEDGED" {
+					updateQ := `UPDATE violations SET status = 'ACKNOWLEDGED', acknowledged_by = $1, acknowledged_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
+					if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
+						return err
+					}
+					ackBy = sql.NullString{String: actor, Valid: true}
+					ackAt = sql.NullTime{Time: now, Valid: true}
+				} else if newStatus == "RESOLVED" {
+					updateQ := `UPDATE violations SET status = 'RESOLVED', resolved_by = $1, resolved_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
+					if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
+						return err
+					}
+					resBy = sql.NullString{String: actor, Valid: true}
+					resAt = sql.NullTime{Time: now, Valid: true}
+				} else {
+					updateQ := `UPDATE violations SET status = $1, notes = $2, updated_at = $3 WHERE id = $4`
+					if _, err := tx.ExecContext(ctx, updateQ, newStatus, notes, now, violationID); err != nil {
+						return err
+					}
+				}
+
+				v := &Violation{
+					ID:           violationID,
+					CameraID:     camID,
+					SiteID:       siteID,
+					Type:         vType,
+					SnapshotPath: snapPath,
+					Status:       newStatus,
+					Notes:        notes,
+					CreatedAt:    cAt.UTC().Format(time.RFC3339),
+					UpdatedAt:    now.Format(time.RFC3339),
+				}
+				if pID.Valid {
+					v.PersonID = &pID.String
+				}
+				if ackBy.Valid {
+					v.AcknowledgedBy = &ackBy.String
+				}
+				if ackAt.Valid {
+					tStr := ackAt.Time.UTC().Format(time.RFC3339)
+					v.AcknowledgedAt = &tStr
+				}
+				if resBy.Valid {
+					v.ResolvedBy = &resBy.String
+				}
+				if resAt.Valid {
+					tStr := resAt.Time.UTC().Format(time.RFC3339)
+					v.ResolvedAt = &tStr
+				}
+				updatedViolation = v
+				return nil
+			})
+
+			if mutationErr != nil || updatedViolation == nil {
+				s.writeError(w, http.StatusInternalServerError, "UPDATE_FAILED", "failed to update violation", nil)
+				return
+			}
+
 			s.writeJSON(w, http.StatusOK, updatedViolation)
 			return
 		}
@@ -1108,11 +1121,10 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		format = "csv"
 	}
 
-	if siteID != "" && siteID != "ALL" {
-		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
-			return
-		}
+	targetSites, err := s.resolveRequestedSites(r, siteID)
+	if err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
 	}
 
 	// Extract filters
@@ -1145,12 +1157,6 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 
 	if s.db != nil {
 		ctx := r.Context()
-		var targetSites []string
-		if siteID != "" && siteID != "ALL" {
-			targetSites = []string{siteID}
-		} else {
-			targetSites = s.getActiveSiteIDs(ctx)
-		}
 
 		for _, sid := range targetSites {
 			_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
@@ -1385,6 +1391,13 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	siteID := r.URL.Query().Get("site_id")
+	targetSites, err := s.resolveRequestedSites(r, siteID)
+	if err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
+	}
+
 	resp := PersonProfileResponse{
 		PersonID:            personID,
 		FullName:            personID,
@@ -1428,7 +1441,6 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	targetSites := s.getActiveSiteIDs(ctx)
 	sitesMap := make(map[string]bool)
 	camsMap := make(map[string]bool)
 	typeMap := make(map[string]int)

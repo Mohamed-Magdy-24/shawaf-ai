@@ -1023,6 +1023,12 @@ func TestDashboardMetrics_And_Exports(t *testing.T) {
 
 	// 2. Global Dashboard Metrics
 	reqGlobalMetrics := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/metrics", nil)
+	adminClaims := &UserClaims{
+		UserID:  "00000000-0000-0000-0000-000000000001",
+		Role:    "admin",
+		SiteIDs: []string{"11111111-1111-1111-1111-111111111111"},
+	}
+	reqGlobalMetrics = reqGlobalMetrics.WithContext(context.WithValue(reqGlobalMetrics.Context(), "user_claims", adminClaims))
 	recGlobalMetrics := httptest.NewRecorder()
 	server.handleGlobalDashboardMetrics(recGlobalMetrics, reqGlobalMetrics)
 	if recGlobalMetrics.Code != http.StatusOK {

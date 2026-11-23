@@ -1,6 +1,6 @@
 ================================================================================
  SHAWAF AI — LIVE HTTP API WALKTHROUGH & AUDIT LOG (FINAL UI ORDER V2)
- Timestamp: 2026-11-22T15:11:06.841062+00:00
+ Timestamp: 2026-11-23T09:36:30.016911+00:00
  Target Endpoint: http://localhost:8080
 ================================================================================
 
@@ -11,12 +11,12 @@ Status: SERVING, Postgres: UP
 [PHASE 2: OPERATOR AUTHENTICATION]
 POST /api/v1/auth/login -> HTTP 200
 Authenticated as User ID: 10000000-0000-0000-0000-000000000002, Role: security_manager
-JWT Token (truncated): eyJhbGciOiJIUzI1NiIsInR5c...BY8swGQ6VPTbedk
+JWT Token (truncated): eyJhbGciOiJIUzI1NiIsInR5c...ABTWFkp7pTJNtK4
 
 [PHASE 3: BASELINE ANALYTICS DASHBOARD QUERY]
 GET /api/v1/analytics/dashboard?site_id=11111111-1111-1111-1111-111111111111 -> HTTP 200
 Baseline Metrics:
-  - Total Today: 31
+  - Total Today: 27
   - Total 30-Day: 31
   - Resolution Rate: 41.9%
   - Camera Uptime: 0.0%
@@ -28,37 +28,37 @@ Baseline Breakdown by Status:
 [PHASE 4: CREATE WORKPLACE SAFETY VIOLATION]
 POST /api/v1/violations -> HTTP 201
 Created Violation Record:
-  - ID: a859f747-51c0-4276-be03-f9f87d382db8
+  - ID: ea635590-0160-4726-a804-0a8ce6975d45
   - Status: NEW
   - Type: PPE_HELMET_MISSING
   - Camera ID: bnf_cam_01
   - Person ID: EMP-1042
-  - Created At: 2026-11-22T15:11:07Z
+  - Created At: 2026-11-23T09:36:30Z
 
 [PHASE 5: VERIFY VIOLATION APPEARS IN LIVE LIST]
 GET /api/v1/violations?site_id=11111111-1111-1111-1111-111111111111 -> HTTP 200
-Verified: Violation a859f747-51c0-4276-be03-f9f87d382db8 is present in live database list of 32 records.
+Verified: Violation ea635590-0160-4726-a804-0a8ce6975d45 is present in live database list of 32 records.
 
 [PHASE 6: WORKFLOW TRANSITION — ACKNOWLEDGE VIOLATION]
-POST /api/v1/violations/a859f747-51c0-4276-be03-f9f87d382db8/acknowledge -> HTTP 200
+POST /api/v1/violations/ea635590-0160-4726-a804-0a8ce6975d45/acknowledge -> HTTP 200
 Updated Violation State:
   - Status: ACKNOWLEDGED
   - Acknowledged By: sec_mgr_bnf
-  - Acknowledged At: 2026-11-22T15:11:07Z
+  - Acknowledged At: 2026-11-23T09:36:30Z
   - Notes: Live API Walkthrough automated test violation | Operator acknowledged safety alarm via security console
 
 [PHASE 7: WORKFLOW TRANSITION — RESOLVE VIOLATION]
-POST /api/v1/violations/a859f747-51c0-4276-be03-f9f87d382db8/resolve -> HTTP 200
+POST /api/v1/violations/ea635590-0160-4726-a804-0a8ce6975d45/resolve -> HTTP 200
 Updated Violation State:
   - Status: RESOLVED
   - Resolved By: sec_mgr_bnf
-  - Resolved At: 2026-11-22T15:11:07Z
+  - Resolved At: 2026-11-23T09:36:30Z
   - Notes: Live API Walkthrough automated test violation | Operator acknowledged safety alarm via security console | Worker equipped compliant hard hat; verified via video stream
 
 [PHASE 8: VERIFY DASHBOARD COUNTS AND PERCENTAGES MOVED]
 GET /api/v1/analytics/dashboard?site_id=11111111-1111-1111-1111-111111111111 -> HTTP 200
 Updated Metrics:
-  - Total Today: 32 (was 31, delta: +1)
+  - Total Today: 28 (was 27, delta: +1)
   - Total 30-Day: 32 (was 31, delta: +1)
   - Resolution Rate: 43.8%
 Violation Types Breakdown (Sum: 100.0%):
@@ -81,11 +81,11 @@ Person Profile Record:
   - Total Violations: 16
   - Repeat Offender: True
   - Most Common Violation: PPE_HELMET_MISSING
-Verified: Violation a859f747-51c0-4276-be03-f9f87d382db8 is present in EMP-1042's incident history (16 records).
+Verified: Violation ea635590-0160-4726-a804-0a8ce6975d45 is present in EMP-1042's incident history (16 records).
 
 [PHASE 10: REAL SPREADSHEET & CSV EXPORT GENERATION]
-GET /api/v1/reports/export?format=xlsx -> HTTP 200 (9660 bytes written to D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.xlsx)
-GET /api/v1/reports/export?format=csv -> HTTP 200 (9410 bytes written to D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.csv)
+GET /api/v1/reports/export?format=xlsx -> HTTP 200 (9696 bytes written to D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.xlsx)
+GET /api/v1/reports/export?format=csv -> HTTP 200 (9435 bytes written to D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\evidence\sample_violations.csv)
 Verified CSV export: RFC 4180 headers and records validated (33 rows).
 
 ================================================================================

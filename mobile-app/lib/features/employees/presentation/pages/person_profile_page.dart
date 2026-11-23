@@ -24,106 +24,21 @@ class PersonProfilePage extends StatelessWidget {
 
   const PersonProfilePage({
     super.key,
-    this.personId = 'EMP-1042',
-    this.fullName = 'Ahmed Hassan',
-    this.department = 'Logistics & Loading Operations',
-    this.totalViolations = 7,
-    this.violationsPast7Days = 4, // > 3 = Repeat Offender flag
-    this.mostCommonViolation = 'PPE_HELMET_MISSING',
-    this.sitesSeen = const ['BNF Facility', 'RNF Assembly'],
-    this.camerasSeen = const ['North Gate Camera', 'Loading Dock B', 'Perimeter Fence South'],
+    this.personId = 'UNIDENTIFIED',
+    this.fullName = 'Unidentified Personnel',
+    this.department = 'Operations Floor',
+    this.totalViolations = 0,
+    this.violationsPast7Days = 0,
+    this.mostCommonViolation = 'NONE',
+    this.sitesSeen = const [],
+    this.camerasSeen = const [],
     this.incidents = const [],
   });
 
-  bool get isUnidentified => personId == 'unidentified' || personId.isEmpty;
+  bool get isUnidentified => personId.toUpperCase() == 'UNIDENTIFIED' || personId.isEmpty;
   bool get isRepeatOffender => violationsPast7Days > 3;
 
-  List<Map<String, dynamic>> get effectiveIncidents {
-    if (incidents.isNotEmpty) return incidents;
-    if (isUnidentified) {
-      return const [
-        {
-          'id': 'evt-unid-01',
-          'type': 'RESTRICTED_ZONE_INTRUSION',
-          'severity': 'SEV1',
-          'occurred_at': '2026-11-22T06:15:22Z',
-          'camera': 'Wind Turbine Sector B Access Road',
-          'site': 'Ras Ghareb Wind Farm (RNF)',
-          'status': 'ACKNOWLEDGED',
-          'notes': 'Unidentified contractor detected near turbine base; security dispatched.',
-          'updated_by': 'operator_rnf',
-        },
-        {
-          'id': 'evt-unid-02',
-          'type': 'PPE_VEST_MISSING',
-          'severity': 'SEV2',
-          'occurred_at': '2026-11-21T23:10:04Z',
-          'camera': 'Turbine 14 Nacelle Service Platform',
-          'site': 'Ras Ghareb Wind Farm (RNF)',
-          'status': 'RESOLVED',
-          'notes': 'Biometric facial match unresolved; manual verification confirmed contractor.',
-          'updated_by': 'night_guard_sayed',
-        },
-        {
-          'id': 'evt-unid-03',
-          'type': 'LOITERING_AFTER_HOURS',
-          'severity': 'SEV1',
-          'occurred_at': '2026-11-21T19:00:09Z',
-          'camera': 'Substation Bay',
-          'site': 'Benban Solar Park (BNF)',
-          'status': 'RESOLVED',
-          'notes': 'Unregistered worker escorted off-site by field marshal.',
-          'updated_by': 'safety_marshal_omar',
-        },
-      ];
-    }
-    return const [
-      {
-        'id': 'evt-001',
-        'type': 'PPE_HELMET_MISSING',
-        'severity': 'SEV1',
-        'occurred_at': '2026-11-22T01:30:00Z',
-        'camera': 'Loading Dock B',
-        'site': 'BNF Facility',
-        'status': 'NEW',
-        'notes': 'Operator requested supervisor review for safety protocol breach.',
-        'updated_by': 'op_bnf_01',
-      },
-      {
-        'id': 'evt-002',
-        'type': 'RESTRICTED_ZONE_INTRUSION',
-        'severity': 'SEV1',
-        'occurred_at': '2026-11-21T18:45:00Z',
-        'camera': 'North Gate Camera',
-        'site': 'BNF Facility',
-        'status': 'ACKNOWLEDGED',
-        'notes': 'Worker entered crane sweep radius during active lift.',
-        'updated_by': 'sec_mgr_bnf',
-      },
-      {
-        'id': 'evt-003',
-        'type': 'PPE_VEST_MISSING',
-        'severity': 'SEV2',
-        'occurred_at': '2026-11-20T14:15:00Z',
-        'camera': 'Loading Dock B',
-        'site': 'BNF Facility',
-        'status': 'RESOLVED',
-        'notes': 'Issued high-visibility vest from station safety store.',
-        'updated_by': 'sec_mgr_bnf',
-      },
-      {
-        'id': 'evt-004',
-        'type': 'PPE_HELMET_MISSING',
-        'severity': 'SEV1',
-        'occurred_at': '2026-11-19T09:20:00Z',
-        'camera': 'Perimeter Fence South',
-        'site': 'BNF Facility',
-        'status': 'RESOLVED',
-        'notes': 'Operator logged mandatory safety briefing required.',
-        'updated_by': 'op_bnf_01',
-      },
-    ];
-  }
+  List<Map<String, dynamic>> get effectiveIncidents => incidents;
 
   @override
   Widget build(BuildContext context) {
@@ -394,7 +309,18 @@ class PersonProfilePage extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, color: AppColors.borderline),
-          ListView.separated(
+          if (list.isEmpty)
+            Padding(
+              padding: AppSpacing.p24,
+              child: Center(
+                child: Text(
+                  'No recorded safety incidents for this individual.',
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: list.length,

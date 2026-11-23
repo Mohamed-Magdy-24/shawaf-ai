@@ -9,7 +9,9 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,18 +20,51 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// getTestDB connects to real PostgreSQL in Docker (or localhost)
-func getTestDB(t *testing.T) *sql.DB {
-	pw := os.Getenv("POSTGRES_RUNTIME_PASSWORD")
-	if pw == "" {
-		pw = "1c40ded6b06e6352eac14f3f4ef54629a4232bef18bb9925d1c977c64c5f8e55"
+// redactDSN masks credentials in database connection strings for safe error reporting
+func redactDSN(dsn string) string {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return "[REDACTED_DSN]"
 	}
+	if u.User != nil {
+		if _, hasPass := u.User.Password(); hasPass {
+			u.User = url.UserPassword(u.User.Username(), "REDACTED")
+		}
+	}
+	return u.String()
+}
+
+// getTestDB connects to real PostgreSQL in Docker (or localhost) without hardcoded secrets
+func getTestDB(t *testing.T) *sql.DB {
 	dsn := os.Getenv("POSTGRES_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("DATABASE_URL")
 	}
 	if dsn == "" {
-		dsn = fmt.Sprintf("postgres://app_runtime:%s@localhost:5432/surveillance?sslmode=disable", pw)
+		pw := os.Getenv("POSTGRES_RUNTIME_PASSWORD")
+		if pw == "" {
+			pw = os.Getenv("APP_RUNTIME_PASSWORD")
+		}
+		if pw == "" {
+			t.Fatal("POSTGRES_DSN, DATABASE_URL, or POSTGRES_RUNTIME_PASSWORD/APP_RUNTIME_PASSWORD environment variable must be provided for integration tests; hardcoded password fallbacks are forbidden")
+		}
+		host := os.Getenv("POSTGRES_HOST")
+		if host == "" {
+			host = "localhost"
+		}
+		port := os.Getenv("POSTGRES_PORT")
+		if port == "" {
+			port = "5432"
+		}
+		user := os.Getenv("POSTGRES_USER")
+		if user == "" {
+			user = "app_runtime"
+		}
+		dbName := os.Getenv("POSTGRES_DB")
+		if dbName == "" {
+			dbName = "surveillance"
+		}
+		dsn = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, pw, host, port, dbName)
 	}
 
 	db, err := sql.Open("postgres", dsn)
@@ -41,13 +76,17 @@ func getTestDB(t *testing.T) *sql.DB {
 	defer cancel()
 
 	if err := db.PingContext(ctx); err != nil {
-		// Try fallback to container host 'postgres'
-		fallbackDSN := fmt.Sprintf("postgres://app_runtime:%s@postgres:5432/surveillance?sslmode=disable", pw)
-		dbFallback, err2 := sql.Open("postgres", fallbackDSN)
-		if err2 == nil && dbFallback.PingContext(ctx) == nil {
-			return dbFallback
+		// Try fallback to container host 'postgres' or 'surv_postgres' if host was localhost
+		if strings.Contains(dsn, "localhost") {
+			for _, altHost := range []string{"postgres", "surv_postgres"} {
+				fallbackDSN := strings.Replace(dsn, "localhost", altHost, 1)
+				dbFallback, err2 := sql.Open("postgres", fallbackDSN)
+				if err2 == nil && dbFallback.PingContext(ctx) == nil {
+					return dbFallback
+				}
+			}
 		}
-		t.Fatalf("Real PostgreSQL in Docker is not reachable at %s: %v", dsn, err)
+		t.Fatalf("Real PostgreSQL is not reachable at %s: %v", redactDSN(dsn), err)
 	}
 
 	return db
@@ -516,10 +555,10 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 		t.Fatalf("expected initial status 'NEW', got '%s'", created.Status)
 	}
 
-	// 2. Acknowledge Transition
+	// 2. Acknowledge Transition (JSON actor field must never override immutable operator ID)
 	ackPayload := map[string]interface{}{
 		"notes": "Acknowledged by shift lead",
-		"actor": "sec_mgr_bnf",
+		"actor": "forged_super_admin", // Attempt to forge actor
 	}
 	ackBytes, _ := json.Marshal(ackPayload)
 	reqAck := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/acknowledge", bytes.NewReader(ackBytes)), []string{testSiteID}, "security_manager")
@@ -537,17 +576,19 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 	if acked.Status != "ACKNOWLEDGED" {
 		t.Fatalf("expected status 'ACKNOWLEDGED', got '%s'", acked.Status)
 	}
-	if acked.AcknowledgedBy == nil || *acked.AcknowledgedBy != "sec_mgr_bnf" {
-		t.Fatalf("expected AcknowledgedBy='sec_mgr_bnf', got %v", acked.AcknowledgedBy)
+	// Actor must be derived exclusively from immutable authenticated operator ID
+	const expectedOperatorID = "10000000-0000-0000-0000-000000000001"
+	if acked.AcknowledgedBy == nil || *acked.AcknowledgedBy != expectedOperatorID {
+		t.Fatalf("expected AcknowledgedBy='%s', got %v (forged actor must be ignored)", expectedOperatorID, acked.AcknowledgedBy)
 	}
 	if acked.AcknowledgedAt == nil {
 		t.Fatalf("expected non-nil AcknowledgedAt timestamp")
 	}
 
-	// 3. Resolve Transition
+	// 3. Resolve Transition (JSON actor field must never override immutable operator ID)
 	resPayload := map[string]interface{}{
 		"notes": "Employee donned helmet; issue resolved",
-		"actor": "sec_mgr_bnf",
+		"actor": "forged_super_admin",
 	}
 	resBytes, _ := json.Marshal(resPayload)
 	reqRes := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/resolve", bytes.NewReader(resBytes)), []string{testSiteID}, "security_manager")
@@ -565,10 +606,245 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 	if resolved.Status != "RESOLVED" {
 		t.Fatalf("expected status 'RESOLVED', got '%s'", resolved.Status)
 	}
-	if resolved.ResolvedBy == nil || *resolved.ResolvedBy != "sec_mgr_bnf" {
-		t.Fatalf("expected ResolvedBy='sec_mgr_bnf', got %v", resolved.ResolvedBy)
+	if resolved.ResolvedBy == nil || *resolved.ResolvedBy != expectedOperatorID {
+		t.Fatalf("expected ResolvedBy='%s', got %v (forged actor must be ignored)", expectedOperatorID, resolved.ResolvedBy)
 	}
 	if resolved.ResolvedAt == nil {
 		t.Fatalf("expected non-nil ResolvedAt timestamp")
 	}
+}
+
+// TestTenantIsolation_NegativeBoundaryChecks verifies that a site-scoped operator
+// (e.g. BNF-scoped operator) can NEVER reach another tenant's data (RNF),
+// by omission, by ALL, by export, by profile view, or by mutation by ID (Part 1 requirement).
+func TestTenantIsolation_NegativeBoundaryChecks(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+
+	bnfSiteID := "11111111-1111-1111-1111-111111111111" // BNF site
+	rnfSiteID := "22222222-2222-2222-2222-222222222222" // RNF site
+
+	ctx := context.Background()
+
+	// Seed an RNF violation in PostgreSQL
+	rnfViolationID := uuid.New().String()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("failed to begin tx: %v", err)
+	}
+	_, _ = tx.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", rnfSiteID)
+	_, err = tx.ExecContext(ctx, `INSERT INTO violations 
+		(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at)
+		VALUES ($1, 'EMP-RNF-999', 'rnf_cam_01', $2, 'RESTRICTED_ZONE_INTRUSION', 'rnf_snap.jpg', 'NEW', 'RNF proprietary event', NOW(), NOW())
+		ON CONFLICT (id) DO NOTHING`, rnfViolationID, rnfSiteID)
+	if err != nil {
+		tx.Rollback()
+		t.Fatalf("failed to seed RNF violation: %v", err)
+	}
+	_ = tx.Commit()
+
+	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+
+	// BNF-scoped operator claims: allowed ONLY BNF
+	bnfClaims := func(req *http.Request) *http.Request {
+		return withClaims(req, []string{bnfSiteID}, "operator")
+	}
+
+	// 1. Dashboard Metrics: Omitted site_id, ALL, and RNF must fail with HTTP 403
+	t.Run("DashboardMetrics_Omitted_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/metrics", nil))
+		rec := httptest.NewRecorder()
+		server.handleGlobalDashboardMetrics(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for omitted site_id on dashboard metrics, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("DashboardMetrics_ALL_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/metrics?site_id=ALL", nil))
+		rec := httptest.NewRecorder()
+		server.handleGlobalDashboardMetrics(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=ALL on dashboard metrics, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("DashboardMetrics_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/metrics?site_id="+rnfSiteID, nil))
+		rec := httptest.NewRecorder()
+		server.handleGlobalDashboardMetrics(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for target RNF on dashboard metrics, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 2. Analytics Dashboard: Omitted, ALL, and RNF must fail with HTTP 403
+	t.Run("AnalyticsDashboard_Omitted_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard", nil))
+		rec := httptest.NewRecorder()
+		server.handleAnalyticsDashboard(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for omitted site_id on analytics dashboard, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("AnalyticsDashboard_ALL_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id=ALL", nil))
+		rec := httptest.NewRecorder()
+		server.handleAnalyticsDashboard(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=ALL on analytics dashboard, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("AnalyticsDashboard_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+rnfSiteID, nil))
+		rec := httptest.NewRecorder()
+		server.handleAnalyticsDashboard(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=RNF on analytics dashboard, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 3. Reports Export: Omitted, ALL, and RNF must fail with HTTP 403
+	t.Run("ReportsExport_Omitted_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=csv", nil))
+		rec := httptest.NewRecorder()
+		server.handleReportsExport(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for omitted site_id on reports export, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("ReportsExport_ALL_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?site_id=ALL&format=csv", nil))
+		rec := httptest.NewRecorder()
+		server.handleReportsExport(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=ALL on reports export, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("ReportsExport_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?site_id="+rnfSiteID+"&format=csv", nil))
+		rec := httptest.NewRecorder()
+		server.handleReportsExport(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=RNF on reports export, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 4. Person Profile: Omitted, ALL, and RNF must fail with HTTP 403
+	t.Run("PersonProfile_Omitted_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/EMP-RNF-999", nil))
+		rec := httptest.NewRecorder()
+		server.handlePersonProfile(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for omitted site_id on person profile, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("PersonProfile_ALL_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/EMP-RNF-999?site_id=ALL", nil))
+		rec := httptest.NewRecorder()
+		server.handlePersonProfile(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=ALL on person profile, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("PersonProfile_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/EMP-RNF-999?site_id="+rnfSiteID, nil))
+		rec := httptest.NewRecorder()
+		server.handlePersonProfile(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=RNF on person profile, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 5. Violations List: Omitted, ALL, and RNF must fail with HTTP 403
+	t.Run("ViolationsList_Omitted_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations", nil))
+		rec := httptest.NewRecorder()
+		server.handleViolations(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for omitted site_id on violations list, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("ViolationsList_ALL_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations?site_id=ALL", nil))
+		rec := httptest.NewRecorder()
+		server.handleViolations(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=ALL on violations list, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("ViolationsList_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations?site_id="+rnfSiteID, nil))
+		rec := httptest.NewRecorder()
+		server.handleViolations(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for site_id=RNF on violations list, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 6. Accessing RNF Violation by ID must fail with HTTP 403 Forbidden
+	t.Run("GetViolationByID_RNF_Fails403", func(t *testing.T) {
+		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations/"+rnfViolationID, nil))
+		rec := httptest.NewRecorder()
+		server.handleViolationItemSubRoutes(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for reading RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 7. Mutating RNF Violation by ID (transitionViolation) must fail with HTTP 403 Forbidden
+	t.Run("MutateViolationByID_Acknowledge_RNF_Fails403", func(t *testing.T) {
+		reqBody := bytes.NewReader([]byte(`{"notes":"Attempting unauthorized cross-tenant acknowledge"}`))
+		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/acknowledge", reqBody))
+		rec := httptest.NewRecorder()
+		server.handleViolationItemSubRoutes(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for acknowledging RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("MutateViolationByID_Resolve_RNF_Fails403", func(t *testing.T) {
+		reqBody := bytes.NewReader([]byte(`{"notes":"Attempting unauthorized cross-tenant resolve"}`))
+		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/resolve", reqBody))
+		rec := httptest.NewRecorder()
+		server.handleViolationItemSubRoutes(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for resolving RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("MutateViolationByID_Action_RNF_Fails403", func(t *testing.T) {
+		reqBody := bytes.NewReader([]byte(`{"action":"RESOLVE","notes":"Attempting unauthorized cross-tenant action"}`))
+		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/action", reqBody))
+		rec := httptest.NewRecorder()
+		server.handleViolationItemSubRoutes(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected HTTP 403 Forbidden for action on RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	// 8. Authorized access to BNF succeeds with HTTP 200 OK
+	t.Run("AuthorizedAccess_BNF_Succeeds200", func(t *testing.T) {
+		reqDash := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+bnfSiteID, nil))
+		recDash := httptest.NewRecorder()
+		server.handleAnalyticsDashboard(recDash, reqDash)
+		if recDash.Code != http.StatusOK {
+			t.Fatalf("expected HTTP 200 OK for authorized BNF analytics dashboard, got %d: %s", recDash.Code, recDash.Body.String())
+		}
+
+		reqExp := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?site_id="+bnfSiteID+"&format=csv", nil))
+		recExp := httptest.NewRecorder()
+		server.handleReportsExport(recExp, reqExp)
+		if recExp.Code != http.StatusOK {
+			t.Fatalf("expected HTTP 200 OK for authorized BNF reports export, got %d: %s", recExp.Code, recExp.Body.String())
+		}
+	})
 }

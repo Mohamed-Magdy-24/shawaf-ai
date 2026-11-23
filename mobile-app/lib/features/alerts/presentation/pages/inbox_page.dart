@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -11,6 +13,7 @@ import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
+import '../../../../services/api_service.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
@@ -28,6 +31,49 @@ class InboxPage extends StatefulWidget {
 
 class _InboxPageState extends State<InboxPage> {
   String _selectedSeverity = 'ALL';
+  bool _isExporting = false;
+
+  Future<void> _exportFile(Site site, String format) async {
+    setState(() => _isExporting = true);
+    try {
+      final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final bytes = await apiService.downloadReportExport(site.id, format);
+      final filename = 'violations_${site.code.toLowerCase()}_${DateFormat("yyyyMMdd_HHmmss").format(DateTime.now().toUtc())}.$format';
+      final savedPath = await apiService.saveExportFile(filename, bytes);
+
+      if (mounted) {
+        setState(() => _isExporting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
+                AppSpacing.hGap12,
+                Expanded(
+                  child: Text(
+                    'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath',
+                    style: AppTypography.tabularMonoSmall.copyWith(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: AppColors.primary,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isExporting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: AppColors.crimson,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -178,14 +224,7 @@ class _InboxPageState extends State<InboxPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Downloading violations export: violations_bnf.csv'),
-                    backgroundColor: AppColors.primary,
-                  ),
-                );
-              },
+              onPressed: _isExporting ? null : () => _exportFile(site, 'csv'),
             ),
             AppSpacing.hGap8,
             ElevatedButton.icon(
@@ -197,14 +236,7 @@ class _InboxPageState extends State<InboxPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Downloading Power BI workbook: violations_bnf.xlsx'),
-                    backgroundColor: AppColors.primary,
-                  ),
-                );
-              },
+              onPressed: _isExporting ? null : () => _exportFile(site, 'xlsx'),
             ),
             AppSpacing.hGap8,
             IconButton(

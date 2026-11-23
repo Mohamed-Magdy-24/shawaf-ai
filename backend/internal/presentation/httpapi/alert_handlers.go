@@ -137,11 +137,13 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 	}
 	userID := claims.UserID
 
-	if req.SiteID != "" {
-		if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
-			return
-		}
+	if req.SiteID == "" {
+		s.writeError(w, http.StatusBadRequest, "BAD_REQUEST", "site_id is required", nil)
+		return
+	}
+	if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		return
 	}
 
 	occurredAt := time.Now().UTC()

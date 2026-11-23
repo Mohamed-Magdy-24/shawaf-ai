@@ -1,13 +1,19 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/sparkline_widget.dart';
+import '../../../../models/models.dart';
+import '../../../../services/api_service.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
+import '../../../sites/presentation/cubit/site_cubit.dart';
 
 /// Analytics & Safety Intelligence Page: Light, dense B2B SaaS planner design.
 /// - 4-card KPI strip with first card dark inverted (#1C1D1F) with sparkline.
@@ -26,114 +32,102 @@ class AiAnalyticsPage extends StatefulWidget {
 class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
   String _selectedRange = '7D'; // 'TODAY', '7D', '30D', 'CUSTOM'
   bool _isExporting = false;
+  bool _isLoading = false;
+  String? _errorMessage;
 
-  late final Map<String, dynamic> data;
+  Map<String, dynamic>? _data;
+
+  static Map<String, dynamic> _emptyDashboardData() {
+    return {
+      'total_today': 0,
+      'total_week': 0,
+      'total_month': 0,
+      'camera_uptime_percentage': 100.0,
+      'by_type': <Map<String, dynamic>>[],
+      'by_camera': <Map<String, dynamic>>[],
+      'by_site': <Map<String, dynamic>>[],
+      'over_time_today': <Map<String, dynamic>>[],
+      'over_time_7d': <Map<String, dynamic>>[],
+      'over_time_30d': <Map<String, dynamic>>[],
+      'over_time_custom': <Map<String, dynamic>>[],
+      'repeat_offenders': <Map<String, dynamic>>[],
+    };
+  }
+
+  Map<String, dynamic> get data => _data ?? _emptyDashboardData();
 
   @override
   void initState() {
     super.initState();
-    data = widget.initialData ??
-        {
-          'total_today': 12,
-          'total_week': 48,
-          'total_month': 184,
-          'camera_uptime_percentage': 98.4,
-          'by_type': [
-            {'type': 'PPE_HELMET_MISSING', 'count': 46, 'percentage': 38.3, 'color': const Color(0xFF2563EB)},
-            {'type': 'RESTRICTED_ZONE_INTRUSION', 'count': 32, 'percentage': 26.7, 'color': const Color(0xFFDC2626)},
-            {'type': 'PPE_VEST_MISSING', 'count': 24, 'percentage': 20.0, 'color': const Color(0xFFD97706)},
-            {'type': 'LOITERING_AFTER_HOURS', 'count': 12, 'percentage': 10.0, 'color': const Color(0xFF8B5CF6)},
-            {'type': 'EQUIPMENT_CLEARANCE_VIOLATION', 'count': 6, 'percentage': 5.0, 'color': const Color(0xFF16A34A)},
-          ],
-          'by_camera': [
-            {'camera_id': 'bnf_cam_01', 'camera_name': 'BNF Loading Dock B', 'count': 38, 'uptime_percentage': 99.4},
-            {'camera_id': 'bnf_cam_02', 'camera_name': 'BNF Perimeter North Fence', 'count': 26, 'uptime_percentage': 98.7},
-            {'camera_id': 'rnf_cam_01', 'camera_name': 'RNF Assembly Line A', 'count': 22, 'uptime_percentage': 100.0},
-            {'camera_id': 'rnf_cam_02', 'camera_name': 'RNF Hazardous Chemical Store', 'count': 14, 'uptime_percentage': 97.2},
-          ],
-          'by_site': [
-            {'site_id': '11111111-1111-1111-1111-111111111111', 'site_name': 'BNF Facility', 'count': 74, 'uptime_percentage': 99.1},
-            {'site_id': '22222222-2222-2222-2222-222222222222', 'site_name': 'RNF Facility', 'count': 46, 'uptime_percentage': 98.6},
-          ],
-          'over_time_today': [
-            {'label': '00:00', 'count': 0},
-            {'label': '02:00', 'count': 0},
-            {'label': '04:00', 'count': 0},
-            {'label': '06:00', 'count': 1},
-            {'label': '08:00', 'count': 3},
-            {'label': '10:00', 'count': 4},
-            {'label': '12:00', 'count': 2},
-            {'label': '14:00', 'count': 1},
-            {'label': '16:00', 'count': 1},
-            {'label': '18:00', 'count': 0},
-            {'label': '20:00', 'count': 0},
-            {'label': '22:00', 'count': 0},
-          ],
-          'over_time_7d': [
-            {'label': 'Mon', 'count': 6},
-            {'label': 'Tue', 'count': 9},
-            {'label': 'Wed', 'count': 8},
-            {'label': 'Thu', 'count': 7},
-            {'label': 'Fri', 'count': 10},
-            {'label': 'Sat', 'count': 5},
-            {'label': 'Sun', 'count': 3},
-          ],
-          'over_time_30d': [
-            {'label': 'W1', 'count': 42},
-            {'label': 'W2', 'count': 56},
-            {'label': 'W3', 'count': 48},
-            {'label': 'W4', 'count': 38},
-          ],
-          'over_time_custom': [
-            {'label': '11/08', 'count': 4},
-            {'label': '11/10', 'count': 7},
-            {'label': '11/12', 'count': 5},
-            {'label': '11/14', 'count': 9},
-            {'label': '11/16', 'count': 8},
-            {'label': '11/18', 'count': 6},
-            {'label': '11/20', 'count': 11},
-            {'label': '11/22', 'count': 4},
-          ],
-          'repeat_offenders': [
-            {
-              'person_id': 'EMP-1042',
-              'person_name': 'Ahmed Hassan',
-              'department': 'Logistics',
-              'violation_count': 7,
-              'violations_7d': 4,
-              'is_repeat_offender': true,
-            },
-            {
-              'person_id': 'EMP-2089',
-              'person_name': 'Tarek Mahmoud',
-              'department': 'Security & Patrol',
-              'violation_count': 5,
-              'violations_7d': 4,
-              'is_repeat_offender': true,
-            },
-            {
-              'person_id': 'EMP-3011',
-              'person_name': 'Mahmoud Saeed',
-              'department': 'Assembly Line',
-              'violation_count': 3,
-              'violations_7d': 1,
-              'is_repeat_offender': false,
-            },
-            {
-              'person_id': 'unidentified',
-              'person_name': 'Unidentified Worker #108',
-              'department': 'Loading Bay',
-              'violation_count': 2,
-              'violations_7d': 2,
-              'is_repeat_offender': false,
-            },
-          ]
-        };
+    if (widget.initialData != null) {
+      _data = widget.initialData;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadLiveAnalytics();
+      });
+    }
   }
 
-  void _triggerExport(String format) {
+  Future<void> _loadLiveAnalytics() async {
+    if (widget.initialData != null) return;
+    String siteId = '11111111-1111-1111-1111-111111111111';
+    try {
+      final siteState = context.read<SiteCubit>().state;
+      if (siteState is SiteLoaded) {
+        siteId = siteState.selectedSite.id;
+      }
+    } catch (_) {}
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final res = await apiService.getAnalyticsDashboard(siteId, range: _selectedRange);
+      if (mounted) {
+        final Map<String, dynamic> normalized = Map<String, dynamic>.from(res);
+        if (res['over_time'] is Map) {
+          final ot = res['over_time'] as Map<String, dynamic>;
+          normalized['over_time_today'] = ot['hourly_today'] ?? [];
+          normalized['over_time_7d'] = ot['daily_7d'] ?? [];
+          normalized['over_time_30d'] = ot['daily_30d'] ?? [];
+          normalized['over_time_custom'] = ot['custom'] ?? [];
+        }
+        setState(() {
+          _data = normalized;
+          _isLoading = false;
+        });
+      }
+    } catch (err) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = err.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _triggerExport(String format) async {
     setState(() => _isExporting = true);
-    Future.delayed(const Duration(milliseconds: 600), () {
+    String siteId = '11111111-1111-1111-1111-111111111111';
+    String siteCode = 'BNF';
+    try {
+      final siteState = context.read<SiteCubit>().state;
+      if (siteState is SiteLoaded) {
+        siteId = siteState.selectedSite.id;
+        siteCode = siteState.selectedSite.code;
+      }
+    } catch (_) {}
+
+    try {
+      final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final bytes = await apiService.downloadReportExport(siteId, format);
+      final filename = 'violations_export_${siteCode.toLowerCase()}_${DateFormat("yyyyMMdd_HHmmss").format(DateTime.now().toUtc())}.$format';
+      final savedPath = await apiService.saveExportFile(filename, bytes);
+
       if (mounted) {
         setState(() => _isExporting = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -142,22 +136,54 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               children: [
                 const Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
                 AppSpacing.hGap12,
-                Text(
-                  'Power BI Export generated: violations_report_${DateFormat("yyyyMMdd_HHmm").format(DateTime.now())}.$format',
-                  style: AppTypography.bodySmall.copyWith(color: Colors.white),
+                Expanded(
+                  child: Text(
+                    'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath',
+                    style: AppTypography.bodySmall.copyWith(color: Colors.white),
+                  ),
                 ),
               ],
             ),
             backgroundColor: AppColors.primary,
-            duration: const Duration(seconds: 3),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
-    });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isExporting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: AppColors.crimson,
+          ),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.canvas,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Scaffold(
+        backgroundColor: AppColors.canvas,
+        body: ErrorStateView(
+          errorMessage: _errorMessage!,
+          actionLabel: 'RETRY',
+          onRetry: _loadLiveAnalytics,
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SingleChildScrollView(
@@ -937,6 +963,15 @@ class _DonutChartPainter extends CustomPainter {
     final radius = size.width / 2 - 12;
     const strokeWidth = 20.0;
     final rect = Rect.fromCircle(center: center, radius: radius);
+
+    if (types.isEmpty) {
+      final emptyPaint = Paint()
+        ..color = AppColors.borderline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth;
+      canvas.drawArc(rect, 0, 2 * math.pi, false, emptyPaint);
+      return;
+    }
 
     double totalPct = 0;
     for (final t in types) {

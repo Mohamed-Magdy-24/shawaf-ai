@@ -46,39 +46,58 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    // Load real TrueType fonts into test engine to prevent default Ahem placeholder grey bars
-    final fontPaths = [
-      'test/assets/fonts/Inter-Regular.ttf',
-      'mobile-app/test/assets/fonts/Inter-Regular.ttf',
-    ];
-    File? fontFile;
-    for (final p in fontPaths) {
-      final f = File(p);
-      if (f.existsSync()) {
-        fontFile = f;
-        break;
+    // Load real TrueType fonts (Regular & Bold) into test engine to prevent Ahem placeholder blocks
+    ByteData? readFont(List<String> relativePaths) {
+      for (final p in relativePaths) {
+        final f = File(p);
+        if (f.existsSync()) {
+          return ByteData.view(f.readAsBytesSync().buffer);
+        }
       }
+      return null;
     }
 
-    if (fontFile != null) {
-      final fontBytes = fontFile.readAsBytesSync();
-      for (final family in [
-        'Inter',
-        'Roboto',
-        'sans-serif',
-        '.SF Pro Text',
-        '.SF UI Text',
-        'JetBrains Mono',
-        'monospace',
-        'Courier New',
-        'Courier',
-        'Arial',
-        'Ahem',
-      ]) {
-        final loader = FontLoader(family);
-        loader.addFont(Future.value(ByteData.view(fontBytes.buffer)));
-        await loader.load();
-      }
+    final interBytes = readFont([
+      'test/assets/fonts/Inter-Regular.ttf',
+      'mobile-app/test/assets/fonts/Inter-Regular.ttf',
+    ]);
+    final jbRegBytes = readFont([
+      'test/assets/fonts/JetBrainsMono-Regular.ttf',
+      'mobile-app/test/assets/fonts/JetBrainsMono-Regular.ttf',
+    ]);
+    final jbBoldBytes = readFont([
+      'test/assets/fonts/JetBrainsMono-Bold.ttf',
+      'mobile-app/test/assets/fonts/JetBrainsMono-Bold.ttf',
+    ]);
+    final arialBoldBytes = readFont([
+      'test/assets/fonts/arialbd.ttf',
+      'mobile-app/test/assets/fonts/arialbd.ttf',
+    ]);
+    final consBoldBytes = readFont([
+      'test/assets/fonts/consolab.ttf',
+      'mobile-app/test/assets/fonts/consolab.ttf',
+    ]);
+
+    for (final family in [
+      'Inter',
+      'Roboto',
+      'sans-serif',
+      '.SF Pro Text',
+      '.SF UI Text',
+      'JetBrains Mono',
+      'monospace',
+      'Courier New',
+      'Courier',
+      'Arial',
+      'Ahem',
+    ]) {
+      final loader = FontLoader(family);
+      if (interBytes != null) loader.addFont(Future.value(interBytes));
+      if (jbRegBytes != null) loader.addFont(Future.value(jbRegBytes));
+      if (jbBoldBytes != null) loader.addFont(Future.value(jbBoldBytes));
+      if (arialBoldBytes != null) loader.addFont(Future.value(arialBoldBytes));
+      if (consBoldBytes != null) loader.addFont(Future.value(consBoldBytes));
+      await loader.load();
     }
 
     final iconPaths = [

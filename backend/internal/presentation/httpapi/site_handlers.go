@@ -218,12 +218,24 @@ func (s *Server) handleSiteDashboardMetrics(w http.ResponseWriter, r *http.Reque
 // handleGlobalDashboardMetrics computes aggregated operational metrics across all accessible sites
 func (s *Server) handleGlobalDashboardMetrics(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
-	if siteID != "" {
+	if siteID != "" && !strings.EqualFold(siteID, "ALL") {
 		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
 			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
 			return
 		}
 		s.handleSiteDashboardMetrics(w, r, siteID)
+		return
+	}
+
+	// Omitted or ALL: Only global administrators (senior_management, admin, corp_admin) may request multi-tenant aggregated metrics
+	claims, ok := r.Context().Value("user_claims").(*UserClaims)
+	if !ok || claims == nil {
+		s.writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing user claims", nil)
+		return
+	}
+	isGlobal := claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin"
+	if !isGlobal {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "forbidden: site-scoped operator must specify an authorized site_id; ALL/omitted not permitted", nil)
 		return
 	}
 

@@ -100,17 +100,13 @@ class SystemDiagnosticsPage extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: isWide ? 2.4 : 1.7,
           children: const [
-            // Card 1: Inverted dark charcoal card (#1C1D1F) with sparkline
+            // Card 1: Inverted dark charcoal card (#1C1D1F)
             KpiCardWidget(
               title: 'Edge Daemon Latency',
-              value: '3.6 ms',
-              subtitle: 'TARGET <=10ms (p95)',
+              value: '< 10 ms',
+              subtitle: 'TARGET <=10ms (p95 SLA)',
               subtitleColor: Color(0xFF34D399),
               isDark: true,
-              sparkline: MiniSparkline(
-                data: [3.8, 3.6, 3.7, 3.5, 3.6, 3.6, 3.5, 3.6],
-                lineColor: Color(0xFF34D399),
-              ),
             ),
             // Card 2: Pale card
             KpiCardWidget(

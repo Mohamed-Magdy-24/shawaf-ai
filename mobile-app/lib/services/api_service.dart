@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -420,6 +421,151 @@ class ApiService {
       throw Exception('Malformed ws-ticket response: missing ticket field');
     } else {
       throw Exception('Failed to request ws-ticket (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Analytics & Dashboard live metrics
+  Future<Map<String, dynamic>> getAnalyticsDashboard(String siteId,
+      {String? range, String? startDate, String? endDate}) async {
+    final queryParams = <String, String>{'site_id': siteId};
+    if (range != null && range.isNotEmpty) queryParams['range'] = range;
+    if (startDate != null && startDate.isNotEmpty) queryParams['start_date'] = startDate;
+    if (endDate != null && endDate.isNotEmpty) queryParams['end_date'] = endDate;
+
+    final uri = Uri.parse('$baseUrl/api/v1/analytics/dashboard').replace(queryParameters: queryParams);
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 8));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception('Failed to load analytics dashboard (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Violations List
+  Future<List<Map<String, dynamic>>> getViolations(String siteId,
+      {String? status, String? type, String? personId, String? cameraId, String? startDate, String? endDate}) async {
+    final queryParams = <String, String>{'site_id': siteId};
+    if (status != null && status.isNotEmpty) queryParams['status'] = status;
+    if (type != null && type.isNotEmpty) queryParams['type'] = type;
+    if (personId != null && personId.isNotEmpty) queryParams['person_id'] = personId;
+    if (cameraId != null && cameraId.isNotEmpty) queryParams['camera_id'] = cameraId;
+    if (startDate != null && startDate.isNotEmpty) queryParams['start_date'] = startDate;
+    if (endDate != null && endDate.isNotEmpty) queryParams['end_date'] = endDate;
+
+    final uri = Uri.parse('$baseUrl/api/v1/violations').replace(queryParameters: queryParams);
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 8));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      if (data is List) {
+        return data.cast<Map<String, dynamic>>();
+      } else if (data is Map && data['violations'] is List) {
+        return (data['violations'] as List).cast<Map<String, dynamic>>();
+      }
+      return [];
+    } else {
+      throw Exception('Failed to load violations (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Single Violation Detail
+  Future<Map<String, dynamic>> getViolationDetail(String violationId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/violations/$violationId');
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception('Failed to load violation detail (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Mutate Violation Workflow State
+  Future<Map<String, dynamic>> transitionViolation(String violationId, String action, {String? notes}) async {
+    final cleanAction = action.toLowerCase().trim();
+    final uri = Uri.parse('$baseUrl/api/v1/violations/$violationId/$cleanAction');
+    final response = await _client
+        .post(uri, headers: _headers(), body: jsonEncode({'notes': notes ?? ''}))
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception('Failed to transition violation (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Person Profile Dossier
+  Future<Map<String, dynamic>> getPersonProfile(String siteId, String personId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/persons/$personId?site_id=$siteId');
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception('Failed to load person profile (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Report Export (CSV or XLSX raw bytes)
+  Future<List<int>> downloadReportExport(String siteId, String format, {String? startDate, String? endDate}) async {
+    final queryParams = <String, String>{
+      'site_id': siteId,
+      'format': format.toLowerCase(),
+    };
+    if (startDate != null && startDate.isNotEmpty) queryParams['start_date'] = startDate;
+    if (endDate != null && endDate.isNotEmpty) queryParams['end_date'] = endDate;
+
+    final uri = Uri.parse('$baseUrl/api/v1/reports/export').replace(queryParameters: queryParams);
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      return response.bodyBytes;
+    } else {
+      throw Exception('Failed to download report export (HTTP ${response.statusCode}): ${response.body}');
+    }
+  }
+
+  /// Real File Saving for Desktop/Local Downloads
+  Future<String> saveExportFile(String filename, List<int> bytes) async {
+    try {
+      String downloadsPath;
+      if (Platform.isWindows) {
+        final profile = Platform.environment['USERPROFILE'] ?? 'C:\\Users\\Default';
+        downloadsPath = '$profile\\Downloads';
+      } else if (Platform.isLinux || Platform.isMacOS) {
+        final home = Platform.environment['HOME'] ?? '.';
+        downloadsPath = '$home/Downloads';
+      } else {
+        downloadsPath = Directory.systemTemp.path;
+      }
+      final targetDir = Directory(downloadsPath);
+      if (!targetDir.existsSync()) {
+        targetDir.createSync(recursive: true);
+      }
+      final filePath = '$downloadsPath\\$filename'.replaceAll('/', '\\');
+      final file = File(filePath);
+      file.writeAsBytesSync(bytes);
+      return file.path;
+    } catch (_) {
+      final tmpFile = File('${Directory.systemTemp.path}/$filename');
+      tmpFile.writeAsBytesSync(bytes);
+      return tmpFile.path;
+    }
+  }
+
+  /// Live roundtrip API latency measurement
+  Future<double> measureApiLatency() async {
+    final sw = Stopwatch()..start();
+    try {
+      final uri = Uri.parse('$baseUrl/healthz');
+      await _client.get(uri).timeout(const Duration(seconds: 3));
+      sw.stop();
+      return sw.elapsedMicroseconds / 1000.0;
+    } catch (_) {
+      sw.stop();
+      return 0.0;
     }
   }
 

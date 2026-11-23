@@ -288,6 +288,33 @@ func (s *Server) AuthorizeSiteAccess(r *http.Request, targetSiteID string) error
 	return fmt.Errorf("forbidden: user not authorized for site %s", targetSiteID)
 }
 
+// resolveRequestedSites resolves the target site(s) for analytical/reporting endpoints.
+// For site-scoped operators (non-admin), omitting site_id or specifying "ALL" is strictly forbidden (HTTP 403).
+// When a specific site is requested, it must be within the operator's authenticated allowed site claims.
+func (s *Server) resolveRequestedSites(r *http.Request, siteID string) ([]string, error) {
+	claims, ok := r.Context().Value("user_claims").(*UserClaims)
+	if !ok || claims == nil {
+		return nil, fmt.Errorf("unauthorized: missing user claims")
+	}
+
+	isGlobal := claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin"
+
+	if siteID == "" || strings.EqualFold(siteID, "ALL") {
+		if !isGlobal {
+			return nil, fmt.Errorf("forbidden: site-scoped operator must specify an authorized site_id; ALL/omitted not permitted")
+		}
+		// Global administrator requesting all active sites
+		return s.getActiveSiteIDs(r.Context()), nil
+	}
+
+	// Specific site requested: verify site authorization
+	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
+		return nil, err
+	}
+
+	return []string{siteID}, nil
+}
+
 type timingResponseWriter struct {
 	http.ResponseWriter
 	start       time.Time
