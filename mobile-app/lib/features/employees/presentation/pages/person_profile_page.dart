@@ -86,8 +86,9 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
 
     try {
       final api = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final siteState = sl.isRegistered<SiteCubit>() ? sl<SiteCubit>().state : null;
       final siteId = widget.siteId ??
-          (sl.isRegistered<SiteCubit>() ? sl<SiteCubit>().state.selectedSite?.id : null) ??
+          (siteState is SiteLoaded ? siteState.selectedSite.id : null) ??
           '11111111-1111-1111-1111-111111111111';
 
       final res = await api.getPersonProfile(siteId, widget.personId);
