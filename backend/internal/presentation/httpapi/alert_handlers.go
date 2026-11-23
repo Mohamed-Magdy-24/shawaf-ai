@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -146,15 +148,18 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	occurredAt := time.Now().UTC()
+	occurredAt := time.Time{}
 	if req.OccurredAt != "" {
-		if t, err := time.Parse(time.RFC3339, req.OccurredAt); err == nil {
-			occurredAt = t
+		t, err := time.Parse(time.RFC3339Nano, req.OccurredAt)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_TIME", "invalid occurred_at", nil)
+			return
 		}
+		occurredAt = t
 	}
 
-	if s.repo != nil {
-		_ = s.repo.UpdateEventState(r.Context(), req.SiteID, req.EventID, occurredAt, targetState, req.Note, userID)
+	if !s.updateIncident(w, r, req.SiteID, req.EventID, occurredAt, targetState, req.Note, userID) {
+		return
 	}
 
 	InvalidateAlertCache(req.SiteID)
@@ -237,8 +242,8 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 		return
 	}
 
-	if s.repo != nil {
-		_ = s.repo.UpdateEventState(r.Context(), siteID, eventID, time.Now().UTC(), targetState, reason, userID)
+	if !s.updateIncident(w, r, siteID, eventID, time.Time{}, targetState, reason, userID) {
+		return
 	}
 
 	InvalidateAlertCache(siteID)
@@ -271,4 +276,23 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 	}
 
 	s.writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) updateIncident(w http.ResponseWriter, r *http.Request, siteID, eventID string, occurredAt time.Time, state domain.EventState, reason, actor string) bool {
+	if s.repo == nil {
+		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "event repository unavailable", nil)
+		return false
+	}
+	if err := s.repo.UpdateEventState(r.Context(), siteID, eventID, occurredAt, state, reason, actor); err != nil {
+		code := http.StatusInternalServerError
+		if errors.Is(err, sql.ErrNoRows) {
+			code = http.StatusNotFound
+		}
+		if errors.Is(err, domain.ErrInvalidState) {
+			code = http.StatusConflict
+		}
+		s.writeError(w, code, "UPDATE_FAILED", "incident update failed", nil)
+		return false
+	}
+	return true
 }

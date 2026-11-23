@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"sort"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -874,18 +877,28 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
 	case "resolve":
 		s.transitionViolation(w, r, violationID, "RESOLVED")
+	case "dismiss", "false_positive":
+		s.transitionViolation(w, r, violationID, "FALSE_POSITIVE")
 	case "action":
 		var body struct {
 			Action string `json:"action"`
 			Notes  string `json:"notes"`
 		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			s.writeError(w, 400, "INVALID_JSON", "invalid action payload", nil)
+			return
+		}
 		targetStatus := "ACKNOWLEDGED"
+		if !strings.EqualFold(body.Action, "ACKNOWLEDGE") && !strings.EqualFold(body.Action, "ESCALATE") && !strings.EqualFold(body.Action, "RESOLVE") && !strings.EqualFold(body.Action, "FALSE_POSITIVE") && !strings.EqualFold(body.Action, "DISMISS") {
+			s.writeError(w, 400, "INVALID_ACTION", "unsupported action", nil)
+			return
+		}
 		if strings.EqualFold(body.Action, "RESOLVE") {
 			targetStatus = "RESOLVED"
 		} else if strings.EqualFold(body.Action, "FALSE_POSITIVE") || strings.EqualFold(body.Action, "DISMISS") {
 			targetStatus = "FALSE_POSITIVE"
 		}
+		r.Body = io.NopCloser(strings.NewReader(string(mustJSON(map[string]string{"notes": body.Notes}))))
 		s.transitionViolation(w, r, violationID, targetStatus)
 	case "":
 		if r.Method == http.MethodGet {
@@ -897,6 +910,7 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if body.Status != "" {
+				r.Body = io.NopCloser(strings.NewReader(string(mustJSON(map[string]string{"notes": body.Notes}))))
 				s.transitionViolation(w, r, violationID, body.Status)
 			} else {
 				s.handleGetViolation(w, r, violationID)
@@ -916,6 +930,8 @@ func (s *Server) handleSiteViolationAction(w http.ResponseWriter, r *http.Reques
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
 	case "resolve":
 		s.transitionViolation(w, r, violationID, "RESOLVED")
+	case "dismiss", "false_positive":
+		s.transitionViolation(w, r, violationID, "FALSE_POSITIVE")
 	case "":
 		if r.Method == http.MethodGet {
 			s.handleGetViolation(w, r, violationID)
@@ -1000,6 +1016,15 @@ func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, viol
 
 // transitionViolation executes workflow status transitions (NEW -> ACKNOWLEDGED -> RESOLVED)
 func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, violationID, newStatus string) {
+	if r.Method != http.MethodPost && r.Method != http.MethodPatch && r.Method != http.MethodPut {
+		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "mutation requires POST, PATCH or PUT", nil)
+		return
+	}
+	newStatus = strings.ToUpper(newStatus)
+	if newStatus != "ACKNOWLEDGED" && newStatus != "RESOLVED" && newStatus != "FALSE_POSITIVE" {
+		s.writeError(w, 400, "INVALID_STATUS", "unsupported violation state", nil)
+		return
+	}
 	if s.db == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database unavailable", nil)
 		return
@@ -1020,6 +1045,10 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 		Actor string `json:"actor"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&reqBody)
+	if newStatus == "FALSE_POSITIVE" && len(strings.TrimSpace(reqBody.Notes)) < 10 {
+		s.writeError(w, 400, "REASON_REQUIRED", "dismissal requires an audit note of at least 10 characters", nil)
+		return
+	}
 	// reqBody.Actor is strictly ignored to prevent forgery
 
 	ctx := r.Context()
@@ -1057,6 +1086,37 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 			// Authorized: now execute mutation under tenant RLS transaction
 			var updatedViolation *Violation
 			mutationErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+				// Lock both records in the same order as event-originated actions.
+				// The event link includes occurred_at because events are partitioned.
+				var eventID sql.NullString
+				var eventAt sql.NullTime
+				if err := tx.QueryRowContext(ctx, `SELECT event_id, event_occurred_at FROM violations WHERE id=$1`, violationID).Scan(&eventID, &eventAt); err != nil {
+					return err
+				}
+				targetState := domain.EventState(newStatus)
+				if newStatus == "FALSE_POSITIVE" {
+					targetState = domain.StateDismissed
+				}
+				if eventID.Valid && eventAt.Valid {
+					var event domain.Event
+					if err := tx.QueryRowContext(ctx, `SELECT state FROM events WHERE site_id=$1 AND event_id=$2 AND occurred_at=$3 FOR UPDATE`, sid, eventID.String, eventAt.Time).Scan(&event.State); err != nil {
+						return err
+					}
+					if err := event.TransitionTo(targetState, reqBody.Notes); err != nil {
+						return err
+					}
+				}
+				if err := tx.QueryRowContext(ctx, `SELECT status, notes FROM violations WHERE id=$1 FOR UPDATE`, violationID).Scan(&currStatus, &currNotes); err != nil {
+					return err
+				}
+				currentState := domain.EventState(currStatus)
+				if currStatus == "FALSE_POSITIVE" {
+					currentState = domain.StateDismissed
+				}
+				current := domain.Event{State: currentState}
+				if err := current.TransitionTo(targetState, reqBody.Notes); err != nil {
+					return err
+				}
 				notes := currNotes
 				if reqBody.Notes != "" {
 					if notes != "" {
@@ -1115,15 +1175,28 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 					tStr := resAt.Time.UTC().Format(time.RFC3339)
 					v.ResolvedAt = &tStr
 				}
+				if eventID.Valid && eventAt.Valid {
+					if _, err := tx.ExecContext(ctx, `UPDATE events SET state=$1, dismissed_reason=$2 WHERE site_id=$3 AND event_id=$4 AND occurred_at=$5`, string(targetState), reqBody.Notes, sid, eventID.String, eventAt.Time); err != nil {
+						return err
+					}
+					if _, err := tx.ExecContext(ctx, `INSERT INTO incident_actions (event_id,site_id,user_id,action_type,note) VALUES ($1,$2,$3,$4,$5)`, eventID.String, sid, actor, string(targetState), reqBody.Notes); err != nil {
+						return err
+					}
+				}
 				updatedViolation = v
 				return nil
 			})
 
 			if mutationErr != nil || updatedViolation == nil {
-				s.writeError(w, http.StatusInternalServerError, "UPDATE_FAILED", "failed to update violation", nil)
+				status := http.StatusInternalServerError
+				if errors.Is(mutationErr, domain.ErrInvalidState) {
+					status = http.StatusConflict
+				}
+				s.writeError(w, status, "UPDATE_FAILED", "failed to update violation", nil)
 				return
 			}
 
+			InvalidateAlertCache(sid)
 			s.writeJSON(w, http.StatusOK, updatedViolation)
 			return
 		}
@@ -1565,3 +1638,5 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	s.writeJSON(w, http.StatusOK, resp)
 }
+
+func mustJSON(value interface{}) []byte { data, _ := json.Marshal(value); return data }

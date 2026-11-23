@@ -48,16 +48,12 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
       final success = await _repository.executeAlertAction(siteId, eventId, action, note);
       if (success) {
         var finalState = action.toUpperCase();
-        if (finalState == 'ACKNOWLEDGE') finalState = 'ACKNOWLEDGED';
+        if (finalState == 'ACKNOWLEDGE' || finalState == 'ESCALATE') finalState = 'ACKNOWLEDGED';
         if (finalState == 'RESOLVE') finalState = 'RESOLVED';
         if (finalState == 'DISMISS') finalState = 'DISMISSED';
-
-        _cache = _cache.map((evt) {
-          if (evt.id == eventId) {
-            return evt.copyWith(state: finalState);
-          }
-          return evt;
-        }).toList();
+        // Only update after the repository validates the server's persisted response.
+        _cache = _cache.map((event) => event.id == eventId
+            ? event.copyWith(state: finalState) : event).toList();
         emit(AlertInboxLoaded(_cache));
         return true;
       }

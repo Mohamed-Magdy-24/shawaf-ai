@@ -21,6 +21,8 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00003_operators_and_sessions.sql:/docker-entrypoint-initdb.d/04-operators.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00004_audit_actor_type.sql:/docker-entrypoint-initdb.d/04b-audit-actor-type.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00005_violations.sql:/docker-entrypoint-initdb.d/04c-violations.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00006_violation_event_link.sql:/docker-entrypoint-initdb.d/04d-violation-event-link.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00007_incident_operator_actor.sql:/docker-entrypoint-initdb.d/04e-incident-operator.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

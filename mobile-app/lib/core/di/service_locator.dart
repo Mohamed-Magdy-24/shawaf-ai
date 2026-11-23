@@ -43,7 +43,7 @@ void setupServiceLocator() {
   // 2. Repositories
   final authRepo = AuthRepositoryImpl(apiClient: sl<IApiClient>(), tokenStorage: sl<ITokenStorage>());
   final siteRepo = SiteRepositoryImpl(apiClient: sl<IApiClient>());
-  final alertRepo = AlertRepositoryImpl(apiClient: sl<IApiClient>(), wsClient: sl<IWsClient>());
+  final alertRepo = AlertRepositoryImpl(apiService: sl<ApiService>());
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>());
 

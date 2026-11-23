@@ -681,7 +681,7 @@ func TestTokenSigningKey_Isolation(t *testing.T) {
 }
 
 func TestIncidentMutation_OperatorAuditBinding(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(nil, &incidentRecordingRepo{}, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	claims := &UserClaims{
 		UserID:   "op_uuid_9999",

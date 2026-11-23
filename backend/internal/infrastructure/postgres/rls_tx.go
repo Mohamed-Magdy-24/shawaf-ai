@@ -118,12 +118,12 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 		personIDVal := sql.NullString{String: event.EmployeeID, Valid: event.EmployeeID != ""}
 		violationQuery := `
 			INSERT INTO violations (
-				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at, event_id, event_occurred_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			ON CONFLICT (id) DO NOTHING`
 		if _, err := tx.ExecContext(ctx, violationQuery,
 			vID, personIDVal, event.CameraID, event.SiteID, event.EventType, event.SnapshotRelPath,
-			"NEW", "Ingested via edge AI worker", event.OccurredAt, event.OccurredAt,
+			string(event.State), "Ingested via edge AI worker", event.OccurredAt, event.OccurredAt, event.EventID, event.OccurredAt,
 		); err != nil {
 			return fmt.Errorf("failed to insert violation record: %w", err)
 		}
@@ -203,27 +203,37 @@ func (d *DB) GetEvents(ctx context.Context, siteID string, limit int, offset int
 
 func (d *DB) UpdateEventState(ctx context.Context, siteID, eventID string, occurredAt time.Time, newState domain.EventState, reason, userID string) error {
 	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		var res sql.Result
-		var err error
-		if occurredAt.IsZero() {
-			query := `
-				UPDATE events
-				SET state = $1, dismissed_reason = $2
-				WHERE event_id = $3 AND site_id = $4`
-			res, err = tx.ExecContext(ctx, query, string(newState), reason, eventID, siteID)
-		} else {
-			query := `
-				UPDATE events
-				SET state = $1, dismissed_reason = $2
-				WHERE event_id = $3 AND site_id = $4 AND occurred_at = $5`
-			res, err = tx.ExecContext(ctx, query, string(newState), reason, eventID, siteID, occurredAt)
+		// Lock the actual event key. Never substitute the action's wall-clock time.
+		var event domain.Event
+		var query = `SELECT occurred_at, state FROM events WHERE site_id = $1 AND event_id = $2`
+		args := []interface{}{siteID, eventID}
+		if !occurredAt.IsZero() {
+			query += " AND occurred_at = $3"
+			args = append(args, occurredAt)
 		}
-		if err != nil {
+		query += " ORDER BY occurred_at DESC LIMIT 1 FOR UPDATE"
+		if err := tx.QueryRowContext(ctx, query, args...).Scan(&event.OccurredAt, &event.State); err != nil {
 			return err
 		}
-		rows, _ := res.RowsAffected()
-		if rows == 0 {
-			return sql.ErrNoRows
+		if err := event.TransitionTo(newState, reason); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE events SET state=$1, dismissed_reason=$2
+            WHERE site_id=$3 AND event_id=$4 AND occurred_at=$5`, string(newState), reason, siteID, eventID, event.OccurredAt); err != nil {
+			return err
+		}
+		violationState := string(newState)
+		if newState == domain.StateDismissed {
+			violationState = "FALSE_POSITIVE"
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE violations SET status=$1::varchar, notes=concat_ws(' | ', NULLIF(notes,''), NULLIF($2,'')), updated_at=NOW(),
+            acknowledged_by=CASE WHEN $1::varchar='ACKNOWLEDGED' THEN $3 ELSE acknowledged_by END,
+            acknowledged_at=CASE WHEN $1::varchar='ACKNOWLEDGED' THEN NOW() ELSE acknowledged_at END,
+            resolved_by=CASE WHEN $1::varchar='RESOLVED' THEN $3 ELSE resolved_by END,
+            resolved_at=CASE WHEN $1::varchar='RESOLVED' THEN NOW() ELSE resolved_at END
+            WHERE site_id=$4 AND event_id=$5 AND event_occurred_at=$6`, violationState, reason, userID, siteID, eventID, event.OccurredAt)
+		if err != nil {
+			return err
 		}
 
 		// Log in incident_actions

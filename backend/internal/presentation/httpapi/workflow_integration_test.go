@@ -1,0 +1,115 @@
+package httpapi
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/application"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
+)
+
+// A real database test, not a fake repository or manually created violation.
+func TestWorkerViolationWorkflowIntegration(t *testing.T) {
+	db := getTestDB(t)
+	repo := postgres.NewDBFromPool(db)
+	svc := application.NewIngestionService(repo)
+	site := "11111111-1111-1111-1111-111111111111"
+	id := "worker-" + uuid.NewString()
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	event, err := svc.SubmitEvent(context.Background(), &application.SubmitEventRequest{EventID: id, SiteID: site, CameraID: "bnf_cam_01", EventType: "NO_HELMET", Severity: "WARNING", OccurredAt: at, Confidence: .91})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewServer(db, repo, svc, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	var violationID string
+	err = s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		return tx.QueryRow(`SELECT id FROM violations WHERE site_id=$1 AND event_id=$2 AND event_occurred_at=$3`, site, id, event.OccurredAt).Scan(&violationID)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		for _, q := range []string{`DELETE FROM violations WHERE event_id=$1`, `DELETE FROM incident_actions WHERE event_id=$1`, `DELETE FROM outbox WHERE event_id=$1`, `DELETE FROM events WHERE event_id=$1`} {
+			if _, e := tx.Exec(q, id); e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	claims := &UserClaims{UserID: "10000000-0000-0000-0000-000000000002", Role: "factory_operator", SiteIDs: []string{site}}
+	request := func(path, body string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	}
+	w := httptest.NewRecorder()
+	s.transitionViolation(w, request("/", `{"notes":"checked camera","actor":"forged"}`), violationID, "ACKNOWLEDGED")
+	if w.Code != 200 {
+		t.Fatalf("ack: %d %s", w.Code, w.Body.String())
+	}
+	var detail Violation
+	json.Unmarshal(w.Body.Bytes(), &detail)
+	if detail.AcknowledgedBy == nil || *detail.AcknowledgedBy != "10000000-0000-0000-0000-000000000002" {
+		t.Fatal("actor not immutable")
+	}
+	// Resolve through the compatibility event action; both models must move.
+	w = httptest.NewRecorder()
+	s.handleIncidentAction(w, request("/", `{"note":"area safe"}`), site, id, "RESOLVE")
+	if w.Code != 200 {
+		t.Fatalf("resolve: %d %s", w.Code, w.Body.String())
+	}
+	err = s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		var state, status string
+		err := tx.QueryRow(`SELECT e.state,v.status FROM events e JOIN violations v ON v.site_id=e.site_id AND v.event_id=e.event_id AND v.event_occurred_at=e.occurred_at WHERE e.site_id=$1 AND e.event_id=$2`, site, id).Scan(&state, &status)
+		if err == nil && (state != "RESOLVED" || status != "RESOLVED") {
+			t.Fatalf("diverged: %s %s", state, status)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A stale transition fails and must not undo the resolved state.
+	w = httptest.NewRecorder()
+	s.transitionViolation(w, request("/", `{}`), violationID, "ACKNOWLEDGED")
+	if w.Code != 409 {
+		t.Fatalf("expected conflict, got %d %s", w.Code, w.Body.String())
+	}
+	// Capture the real handler response and exports for the optional widget evidence run.
+	if dir := os.Getenv("SHAWAF_EVIDENCE_DIR"); dir != "" {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		r := request("/api/v1/analytics/dashboard?site_id="+site+"&range=7D", "")
+		r.Method = http.MethodGet
+		w = httptest.NewRecorder()
+		s.handleAnalyticsDashboard(w, r)
+		if w.Code != 200 {
+			t.Fatal(w.Body.String())
+		}
+		if err := os.WriteFile(filepath.Join(dir, "analytics.json"), w.Body.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, format := range []string{"csv", "xlsx"} {
+			r = request("/api/v1/reports/export?site_id="+site+"&format="+format, "")
+			r.Method = http.MethodGet
+			w = httptest.NewRecorder()
+			s.handleReportsExport(w, r)
+			if w.Code != 200 || w.Body.Len() == 0 {
+				t.Fatalf("export failed: %d", w.Code)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "violations."+format), w.Body.Bytes(), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+}

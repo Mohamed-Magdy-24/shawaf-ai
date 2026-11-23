@@ -1,64 +1,61 @@
 import 'package:web_socket_channel/web_socket_channel.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/network/ws_client.dart';
+import '../../../../services/api_service.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/alert_repository.dart';
 
+/// The inbox is a view of persisted violations, not a second event workflow.
 class AlertRepositoryImpl implements IAlertRepository {
-  final IApiClient _apiClient;
+  final ApiService _api;
+  AlertRepositoryImpl({required ApiService apiService}) : _api = apiService;
 
-  AlertRepositoryImpl({
-    required IApiClient apiClient,
-    IWsClient? wsClient,
-  })  : _apiClient = apiClient;
+  SurveillanceEvent _toEvent(Map<String, dynamic> v) => SurveillanceEvent.fromJson({
+    ...v,
+    'event_type': v['type'],
+    'state': v['status'] == 'FALSE_POSITIVE' ? 'DISMISSED' : v['status'],
+    'occurred_at': v['created_at'],
+    'confidence': v['confidence'] ?? 0.0,
+    'metadata': {
+      ...v,
+      'employee_id': v['person_id'],
+      'snapshot_rel_path': v['snapshot_path'],
+    },
+  });
 
   @override
   Future<List<SurveillanceEvent>> getAlertsInbox(String siteId) async {
-    final response = await _apiClient.get('/api/v1/sites/$siteId/alerts');
-    if (response is List) {
-      return response
-          .map((e) => SurveillanceEvent.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (response is Map<String, dynamic>) {
-      final list = (response['data'] ?? response['events'] ?? response['alerts']) as List? ?? [];
-      return list
-          .map((e) => SurveillanceEvent.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    return [];
+    final violations = await _api.getViolations(siteId);
+    return violations.map(_toEvent).toList();
   }
 
   @override
-  Future<bool> executeAlertAction(
-    String siteId,
-    String eventId,
-    String action,
-    String note,
-  ) async {
+  Future<bool> executeAlertAction(String siteId, String eventId, String action, String note) async {
     final cleanAction = action.trim().toUpperCase();
-    final cleanNote = note.trim();
-
-    if (cleanAction == 'DISMISS' && cleanNote.length < 10) {
+    if (cleanAction == 'DISMISS' && note.trim().length < 10) {
       throw ArgumentError('Audit note must be at least 10 characters for DISMISS action');
     }
-
-    final response = await _apiClient.post(
-      '/api/v1/sites/$siteId/alerts/$eventId/actions',
-      body: {
-        'action': cleanAction,
-        'note': cleanNote,
-      },
-    );
-    return response != null;
+    // Verify detail and tenant before dispatching a mutation by global violation ID.
+    final detail = await _api.getViolationDetail(eventId);
+    if (detail['site_id'] != siteId) {
+      throw StateError('Violation does not belong to the selected site');
+    }
+    final route = switch (cleanAction) {
+      'ACKNOWLEDGE' || 'ESCALATE' => 'acknowledge',
+      'RESOLVE' => 'resolve',
+      'DISMISS' => 'dismiss',
+      _ => throw ArgumentError('Unsupported alert action'),
+    };
+    final updated = await _api.transitionViolation(eventId, route, notes: note.trim());
+    final expected = switch (route) {
+      'acknowledge' => 'ACKNOWLEDGED',
+      'resolve' => 'RESOLVED',
+      _ => 'FALSE_POSITIVE',
+    };
+    if (updated['id'] != eventId || updated['status'] != expected) {
+      throw StateError('Server did not confirm the requested violation state');
+    }
+    return true;
   }
 
   @override
-  WebSocketChannel? connectWebSocket(
-    String siteId,
-    Function(SurveillanceEvent) onEvent,
-  ) {
-    // Falls back or delegates to ws client
-    return null;
-  }
+  WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
 }
