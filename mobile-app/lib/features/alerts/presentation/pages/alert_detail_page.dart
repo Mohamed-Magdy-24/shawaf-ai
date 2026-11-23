@@ -28,7 +28,7 @@ class AlertDetailPage extends StatelessWidget {
 
   void _execute(BuildContext context, String action) async {
     final note = noteController.text.trim();
-    if (action == 'DISMISS' && note.length < 10) {
+    if ((action == 'DISMISS' || action == 'DISMISSED') && note.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('FR-ALT-008: Mandatory audit note required (min 10 characters).'),

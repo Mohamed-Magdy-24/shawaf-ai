@@ -352,7 +352,8 @@ class ApiService {
     final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/employees');
     final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
     if (response.statusCode == 200) {
-      final list = jsonDecode(response.body) as List<dynamic>;
+      final decoded = jsonDecode(response.body);
+      final list = (decoded is List ? decoded : decoded['employees'] ?? decoded['data']) as List<dynamic>;
       return list.map((e) => Employee.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       throw Exception('Failed to load employees (HTTP ${response.statusCode}): ${response.body}');
@@ -396,7 +397,8 @@ class ApiService {
     final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/presence');
     final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 5));
     if (response.statusCode == 200) {
-      final list = jsonDecode(response.body) as List<dynamic>;
+      final decoded = jsonDecode(response.body);
+      final list = (decoded is List ? decoded : decoded['presence'] ?? decoded['data']) as List<dynamic>;
       return list.map((e) => EmployeePresence.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       throw Exception('Failed to load presence radar (HTTP ${response.statusCode}): ${response.body}');

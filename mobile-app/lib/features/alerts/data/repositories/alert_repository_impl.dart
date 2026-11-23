@@ -33,7 +33,7 @@ class AlertRepositoryImpl implements IAlertRepository {
   @override
   Future<bool> executeAlertAction(String siteId, String eventId, String action, String note) async {
     final cleanAction = action.trim().toUpperCase();
-    if (cleanAction == 'DISMISS' && note.trim().length < 10) {
+    if ((cleanAction == 'DISMISS' || cleanAction == 'DISMISSED') && note.trim().length < 10) {
       throw ArgumentError('Audit note must be at least 10 characters for DISMISS action');
     }
     // Verify detail and tenant before dispatching a mutation by global violation ID.
@@ -42,9 +42,9 @@ class AlertRepositoryImpl implements IAlertRepository {
       throw StateError('Violation does not belong to the selected site');
     }
     final route = switch (cleanAction) {
-      'ACKNOWLEDGE' || 'ESCALATE' => 'acknowledge',
-      'RESOLVE' => 'resolve',
-      'DISMISS' => 'dismiss',
+      'ACKNOWLEDGE' || 'ACKNOWLEDGED' || 'ESCALATE' => 'acknowledge',
+      'RESOLVE' || 'RESOLVED' => 'resolve',
+      'DISMISS' || 'DISMISSED' => 'dismiss',
       _ => throw ArgumentError('Unsupported alert action'),
     };
     final updated = await _api.transitionViolation(eventId, route, notes: note.trim());

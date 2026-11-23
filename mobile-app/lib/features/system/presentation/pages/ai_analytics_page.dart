@@ -585,7 +585,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               ),
               // Range pills
               Row(
-                children: ['TODAY', '7D', '30D', 'CUSTOM'].map((r) {
+                children: ['TODAY', '7D', '30D'].map((r) {
                   final isSel = _selectedRange == r;
                   return Padding(
                     padding: const EdgeInsets.only(left: 4),

@@ -1,0 +1,24 @@
+Back
+Violation Record: 9086136c-f986-501a-b0ba-650e89e36520
+UNKNOWN
+STATE: NEW
+2026-11-23 16:41:17 UTC
+restricted zone.entry.detected
+Site: BNF
+Camera: 000 Current browser RTSP proof
+Zone: Unknown
+Unidentified Worker (unidentified) View Dossier >
+Surveillance Snapshot
+CONFIDENCE: UNKNOWN
+Persisted Workflow State
+CURRENT STATE: NEW
+2026-11-23 16:41:17 UTC
+Actor: Unknown / not recorded
+Ingested via edge AI worker
+AUDIT & RESOLUTION DECISION PANEL (FR-ALT-008)
+AUDIT SIGNATURE
+Enter mandatory action justification details. Min 10 characters required for dismissal transition.
+ACKNOWLEDGE
+DISMISS
+RESOLVE
+FR-ALT-008: Mandatory audit note required (min 10 characters).

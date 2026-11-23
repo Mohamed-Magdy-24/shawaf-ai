@@ -34,7 +34,7 @@ class EmployeeRepositoryImpl implements IEmployeeRepository {
       final data = response.containsKey('data')
           ? response['data'] as Map<String, dynamic>
           : response;
-      return Employee.fromJson(data);
+      return Employee.fromJson((data['employee'] ?? data) as Map<String, dynamic>);
     }
     throw Exception('Failed to register employee');
   }
@@ -44,7 +44,7 @@ class EmployeeRepositoryImpl implements IEmployeeRepository {
     final response = await _apiClient
         .post('/api/v1/sites/$siteId/employees/import', body: csvOrJson);
     if (response is Map<String, dynamic>) {
-      return (response['imported'] ?? response['count'] ?? 0) as int;
+      return (response['imported'] ?? response['created'] ?? response['count'] ?? 0) as int;
     }
     throw Exception('Failed to bulk import employees');
   }

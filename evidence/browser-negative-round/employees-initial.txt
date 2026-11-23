@@ -1,0 +1,17 @@
+Employees & Live Presence
+Stored employee records. Real face recognition is not implemented.
+BNF
++ ENROLL EMPLOYEE
+IMPORT CSV
+EMPLOYEE ID
+NAME
+DEPARTMENT
+LAST SEEN (WHERE)
+MATCH CONF.
+SOURCE
+IMPORT-2710b7 Browser Imported Operations — — CSV_IMPORT
+IMPORT-2de597 Browser Imported Operations — — CSV_IMPORT
+IMPORT-59c8f8 Browser Imported Operations — — CSV_IMPORT
+BROWSE-306f25 Browser Real Employee Operations — — MANUAL_UPLOAD
+BROWSE-763328 Browser Real Employee Operations — — MANUAL_UPLOAD
+BROWSE-e650eb Browser Real Employee Operations — — MANUAL_UPLOAD

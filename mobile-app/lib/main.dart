@@ -6,6 +6,8 @@ import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/sites/presentation/cubit/site_cubit.dart';
 import 'features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import 'features/cameras/domain/repositories/camera_repository.dart';
+import 'features/alerts/domain/repositories/alert_repository.dart';
+import 'features/employees/domain/repositories/employee_repository.dart';
 import 'features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'features/employees/presentation/cubit/employee_cubit.dart';
@@ -82,7 +84,7 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
           BlocProvider<SiteCubit>(
               create: (_) => SiteCubit(repository: _repo)..loadSites()),
           BlocProvider<AlertInboxCubit>(
-              create: (_) => AlertInboxCubit(repository: _repo)),
+              create: (_) => AlertInboxCubit(repository: sl.isRegistered<IAlertRepository>() ? sl<IAlertRepository>() : _repo)),
           BlocProvider<CameraStreamCubit>(
               create: (_) => sl.isRegistered<ICameraRepository>()
                   ? CameraStreamCubit(repository: sl<ICameraRepository>())
@@ -90,7 +92,7 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
           BlocProvider<CameraManagementCubit>(
               create: (_) => CameraManagementCubit(repository: _repo)),
           BlocProvider<EmployeeCubit>(
-              create: (_) => EmployeeCubit(repository: _repo)),
+              create: (_) => EmployeeCubit(repository: sl.isRegistered<IEmployeeRepository>() ? sl<IEmployeeRepository>() : _repo)),
           BlocProvider<ConnectivityCubit>(create: (_) => ConnectivityCubit()),
         ],
         child: widget.homeOverride != null

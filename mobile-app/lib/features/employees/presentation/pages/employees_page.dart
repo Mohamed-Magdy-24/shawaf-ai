@@ -96,19 +96,25 @@ class EmployeesPage extends StatelessWidget {
           AppButton(
             label: 'SAVE & ENROLL',
             variant: ButtonVariant.primary,
-            onPressed: () {
+            onPressed: () async {
               final empId = idCtrl.text.trim();
               final name = nameCtrl.text.trim();
               final dept = deptCtrl.text.trim().isEmpty
                   ? 'Operations'
                   : deptCtrl.text.trim();
-              if (empId.isNotEmpty && name.isNotEmpty) {
-                context.read<EmployeeCubit>().enrollEmployee(siteId, {
+              if (empId.isEmpty || name.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Employee ID and full name are required.')));
+                return;
+              }
+              try {
+                await context.read<EmployeeCubit>().enrollEmployee(siteId, {
                   'employee_id': empId,
                   'full_name': name,
                   'department': dept,
                 });
-                Navigator.pop(ctx);
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
               }
             },
           ),
@@ -137,7 +143,7 @@ class EmployeesPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Paste CSV lines: employee_id,full_name,department',
+                'Paste CSV rows, optional header: employee_id,full_name,department',
                 style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
               ),
               AppSpacing.vGap12,
@@ -164,11 +170,18 @@ class EmployeesPage extends StatelessWidget {
           AppButton(
             label: 'IMPORT ROWS',
             variant: ButtonVariant.primary,
-            onPressed: () {
+            onPressed: () async {
               final text = csvCtrl.text.trim();
-              if (text.isNotEmpty) {
-                context.read<EmployeeCubit>().bulkImport(siteId, text);
-                Navigator.pop(ctx);
+              if (text.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Paste at least one CSV row.')));
+                return;
+              }
+              try {
+                final count = await context.read<EmployeeCubit>().bulkImport(siteId, text);
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported $count employee records. Existing IDs and invalid rows are skipped.')));
+              } catch (e) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Import failed: $e')));
               }
             },
           ),
@@ -307,7 +320,7 @@ class EmployeesPage extends StatelessWidget {
               ),
               AppSpacing.vGap4,
               const Text(
-                'Authorized ONNX identity matching: who was detected, on which camera, and in which zone.',
+                'Stored employee records. Real face recognition is not implemented.',
                 style: AppTypography.bodySmall,
               ),
             ],

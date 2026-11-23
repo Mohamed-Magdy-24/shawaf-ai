@@ -229,8 +229,12 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		if len(records) > 0 {
-			headers = records[0]
-			for i, record := range records[1:] {
+			start := 0
+			if len(records[0]) > 0 && strings.EqualFold(strings.TrimSpace(records[0][0]), "employee_id") {
+				headers = records[0]
+				start = 1
+			}
+			for i, record := range records[start:] {
 				if len(record) == 0 {
 					continue
 				}
@@ -248,7 +252,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 					role = strings.TrimSpace(record[3])
 				}
 				rows = append(rows, ParsedRow{
-					RowNumber:  i + 2,
+					RowNumber:  i + start + 1,
 					EmployeeID: empID,
 					FullName:   fullName,
 					Department: dept,
@@ -354,9 +358,9 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"data": map[string]interface{}{
-			"created":            created,
+			"created":           created,
 			"skipped_conflicts": conflictInDB,
-			"failed":             failed + len(invalidRows),
+			"failed":            failed + len(invalidRows),
 		},
 		"imported": created,
 	})
