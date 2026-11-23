@@ -9,7 +9,6 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/sparkline_widget.dart';
-import '../../../../models/models.dart';
 import '../../../../services/api_service.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
@@ -42,7 +41,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
       'total_today': 0,
       'total_week': 0,
       'total_month': 0,
-      'camera_uptime_percentage': 100.0,
+      'camera_uptime_percentage': null,
       'by_type': <Map<String, dynamic>>[],
       'by_camera': <Map<String, dynamic>>[],
       'by_site': <Map<String, dynamic>>[],
@@ -60,7 +59,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
   void initState() {
     super.initState();
     if (widget.initialData != null) {
-      _data = widget.initialData;
+      _data = _normalize(widget.initialData!);
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _loadLiveAnalytics();
@@ -68,9 +67,21 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
     }
   }
 
+  Map<String, dynamic> _normalize(Map<String, dynamic> res) {
+    final normalized = Map<String, dynamic>.from(res);
+    if (res['over_time'] is Map) {
+      final ot = res['over_time'] as Map;
+      normalized['over_time_today'] = ot['hourly_today'] ?? [];
+      normalized['over_time_7d'] = ot['daily_7d'] ?? [];
+      normalized['over_time_30d'] = ot['daily_30d'] ?? [];
+      normalized['over_time_custom'] = ot['custom'] ?? [];
+    }
+    return normalized;
+  }
+
   Future<void> _loadLiveAnalytics() async {
     if (widget.initialData != null) return;
-    String siteId = '11111111-1111-1111-1111-111111111111';
+    String siteId = '';
     try {
       final siteState = context.read<SiteCubit>().state;
       if (siteState is SiteLoaded) {
@@ -87,14 +98,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
       final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
       final res = await apiService.getAnalyticsDashboard(siteId, range: _selectedRange);
       if (mounted) {
-        final Map<String, dynamic> normalized = Map<String, dynamic>.from(res);
-        if (res['over_time'] is Map) {
-          final ot = res['over_time'] as Map<String, dynamic>;
-          normalized['over_time_today'] = ot['hourly_today'] ?? [];
-          normalized['over_time_7d'] = ot['daily_7d'] ?? [];
-          normalized['over_time_30d'] = ot['daily_30d'] ?? [];
-          normalized['over_time_custom'] = ot['custom'] ?? [];
-        }
+        final normalized = _normalize(res);
         setState(() {
           _data = normalized;
           _isLoading = false;
@@ -112,8 +116,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
 
   Future<void> _triggerExport(String format) async {
     setState(() => _isExporting = true);
-    String siteId = '11111111-1111-1111-1111-111111111111';
-    String siteCode = 'BNF';
+    String siteId = '';
+    String siteCode = 'authorized_sites';
     try {
       final siteState = context.read<SiteCubit>().state;
       if (siteState is SiteLoaded) {
@@ -299,7 +303,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
     final totalToday = data['total_today'] as int? ?? 0;
     final totalWeek = data['total_week'] as int? ?? 0;
     final totalMonth = data['total_month'] as int? ?? 0;
-    final uptime = (data['camera_uptime_percentage'] as num?)?.toDouble() ?? 100.0;
+    final uptime = (data['camera_uptime_percentage'] as num?)?.toDouble();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -319,8 +323,9 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               subtitle: '00:00 - NOW UTC',
               subtitleColor: const Color(0xFF34D399),
               isDark: true,
-              sparkline: const MiniSparkline(
-                data: [0, 0, 0, 1, 3, 4, 2, 1, 1, 0, 0, 0],
+              sparkline: MiniSparkline(
+                data: ((data['over_time_today'] as List?) ?? [])
+                    .map((bucket) => (bucket['count'] as num).toDouble()).toList(),
                 lineColor: Color(0xFF34D399),
               ),
             ),
@@ -340,10 +345,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             ),
             // Card 4: Pale white card
             KpiCardWidget(
-              title: 'Camera Uptime',
-              value: '${uptime.toStringAsFixed(1)}%',
+              title: 'Cameras Online',
+              value: uptime == null ? 'Unknown' : '${uptime.toStringAsFixed(1)}%',
               valueColor: AppColors.emerald,
-              subtitle: 'SLA >=95%',
+              subtitle: 'LATEST HEARTBEATS',
               subtitleColor: AppColors.emerald,
             ),
           ],
@@ -726,9 +731,9 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               final isRepeat = o['is_repeat_offender'] as bool;
               final personId = o['person_id'] as String;
               final personName = o['person_name'] as String;
-              final dept = o['department'] as String;
+              final dept = (o['department'] as String?)?.trim().isNotEmpty == true ? o['department'] as String : 'Department unavailable';
               final count = o['violation_count'] as int;
-              final past7d = o['violations_7d'] as int;
+              final past7d = (o['violations_7d'] as int?) ?? 0;
 
               return InkWell(
                 onTap: () {
@@ -858,7 +863,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                   final name = c['camera_name'] as String;
                   final cid = c['camera_id'] as String;
                   final count = c['count'] as int;
-                  final uptime = (c['uptime_percentage'] as num).toDouble();
+                  final uptime = (c['uptime_percentage'] as num?)?.toDouble();
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -884,7 +889,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                                 border: Border.all(color: AppColors.borderline),
                               ),
                               child: Text(
-                                '${uptime.toStringAsFixed(1)}% UP',
+                                uptime == null ? 'UNKNOWN' : '${uptime.toStringAsFixed(1)}% ONLINE',
                                 style: AppTypography.tabularMonoSmall.copyWith(fontSize: 9.5, color: AppColors.emerald, fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -913,7 +918,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                 ...bySite.map((s) {
                   final sname = s['site_name'] as String;
                   final count = s['count'] as int;
-                  final uptime = (s['uptime_percentage'] as num).toDouble();
+                  final uptime = (s['uptime_percentage'] as num?)?.toDouble();
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -931,7 +936,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                                 border: Border.all(color: AppColors.borderline),
                               ),
                               child: Text(
-                                '${uptime.toStringAsFixed(1)}% UP',
+                                uptime == null ? 'UNKNOWN' : '${uptime.toStringAsFixed(1)}% ONLINE',
                                 style: AppTypography.tabularMonoSmall.copyWith(fontSize: 9.5, color: AppColors.emerald, fontWeight: FontWeight.bold),
                               ),
                             ),

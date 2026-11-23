@@ -52,19 +52,19 @@ type ViolationStatusStat struct {
 
 // CameraViolationStat holds camera-specific incident counts, hit rate, and uptime percentage
 type CameraViolationStat struct {
-	CameraID         string  `json:"camera_id"`
-	CameraName       string  `json:"camera_name"`
-	Count            int     `json:"count"`
-	HitRate          float64 `json:"hit_rate"`
-	UptimePercentage float64 `json:"uptime_percentage"`
+	CameraID         string   `json:"camera_id"`
+	CameraName       string   `json:"camera_name"`
+	Count            int      `json:"count"`
+	HitRate          float64  `json:"hit_rate"`
+	UptimePercentage *float64 `json:"uptime_percentage"`
 }
 
 // SiteViolationStat holds site-specific incident counts and uptime percentage
 type SiteViolationStat struct {
-	SiteID           string  `json:"site_id"`
-	SiteName         string  `json:"site_name"`
-	Count            int     `json:"count"`
-	UptimePercentage float64 `json:"uptime_percentage"`
+	SiteID           string   `json:"site_id"`
+	SiteName         string   `json:"site_name"`
+	Count            int      `json:"count"`
+	UptimePercentage *float64 `json:"uptime_percentage"`
 }
 
 // TimeBucket holds time-series chart points
@@ -77,6 +77,8 @@ type TimeBucket struct {
 type RepeatOffenderStat struct {
 	PersonID         string `json:"person_id"`
 	PersonName       string `json:"person_name"`
+	Department       string `json:"department"`
+	Violations7d     int    `json:"violations_7d"`
 	ViolationCount   int    `json:"violation_count"`
 	IsRepeatOffender bool   `json:"is_repeat_offender"` // > 3 violations in 7 days
 }
@@ -91,7 +93,7 @@ type AnalyticsDashboardResponse struct {
 	DetectionRate          float64               `json:"detection_rate"`
 	FalsePositiveRate      float64               `json:"false_positive_rate"`
 	ResolutionRate         float64               `json:"resolution_rate"`
-	CameraUptimePercentage float64               `json:"camera_uptime_percentage"`
+	CameraUptimePercentage *float64              `json:"camera_uptime_percentage"`
 	ByType                 []ViolationTypeStat   `json:"by_type"`
 	ByStatus               []ViolationStatusStat `json:"by_status"`
 	ByCamera               []CameraViolationStat `json:"by_camera"`
@@ -235,7 +237,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		DetectionRate:          0.0,
 		FalsePositiveRate:      0.0,
 		ResolutionRate:         0.0,
-		CameraUptimePercentage: 100.0,
+		CameraUptimePercentage: nil,
 		ByType:                 []ViolationTypeStat{},
 		ByStatus:               []ViolationStatusStat{},
 		ByCamera:               []CameraViolationStat{},
@@ -363,7 +365,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 
 	// Query each site with tenant transaction to enforce RLS
 	for _, sid := range targetSites {
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			// Query violations for this site
 			vQuery := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
 				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
@@ -455,6 +457,10 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			}
 			return nil
 		})
+		if queryErr != nil {
+			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
+			return
+		}
 	}
 
 	resp.TotalToday = totalToday
@@ -522,9 +528,9 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	onlineSystemCams := 0
 
 	for _, sid := range targetSites {
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			cQuery := `SELECT c.camera_id, c.name,
-				COALESCE((SELECT ch.online FROM camera_health ch WHERE ch.site_id = c.site_id AND ch.camera_id = c.camera_id LIMIT 1), true) as is_online
+				(SELECT ch.online FROM camera_health ch WHERE ch.site_id = c.site_id AND ch.camera_id = c.camera_id AND ch.last_heartbeat_at > NOW() - INTERVAL '60 seconds' LIMIT 1) as is_online
 				FROM cameras c WHERE c.site_id = $1 ORDER BY c.camera_id`
 			cRows, err := tx.QueryContext(ctx, cQuery, sid)
 			if err != nil {
@@ -534,14 +540,17 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 
 			for cRows.Next() {
 				var cid, cname string
-				var isOnline bool
+				var isOnline sql.NullBool
 				if err := cRows.Scan(&cid, &cname, &isOnline); err == nil {
-					totalSystemCams++
-					uptime := 100.0
-					if isOnline {
-						onlineSystemCams++
-					} else {
-						uptime = 0.0
+					var uptime *float64
+					if isOnline.Valid {
+						totalSystemCams++
+						value := 0.0
+						if isOnline.Bool {
+							onlineSystemCams++
+							value = 100.0
+						}
+						uptime = &value
 					}
 
 					cnt := camCountMap[cid]
@@ -563,12 +572,17 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			}
 			return nil
 		})
+		if queryErr != nil {
+			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
+			return
+		}
 	}
 
 	if totalSystemCams > 0 {
-		resp.CameraUptimePercentage = math.Round((float64(onlineSystemCams)/float64(totalSystemCams))*1000.0) / 10.0
+		value := math.Round((float64(onlineSystemCams)/float64(totalSystemCams))*1000.0) / 10.0
+		resp.CameraUptimePercentage = &value
 	} else {
-		resp.CameraUptimePercentage = 100.0
+		resp.CameraUptimePercentage = nil
 	}
 
 	// Site Breakdown
@@ -601,6 +615,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			PersonID:         pid,
 			PersonName:       data.name,
 			ViolationCount:   data.total,
+			Violations7d:     data.seven7d,
 			IsRepeatOffender: data.seven7d > 3,
 		})
 	}
@@ -672,7 +687,7 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	results := []Violation{}
 
 	for _, sid := range targetSites {
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
@@ -757,6 +772,10 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil
 		})
+		if queryErr != nil {
+			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
+			return
+		}
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{

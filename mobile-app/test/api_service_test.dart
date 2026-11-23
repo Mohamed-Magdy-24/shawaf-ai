@@ -12,6 +12,27 @@ import 'package:shawaf_ai_mobile/services/api_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('analytics sends the selected site, range and operator bearer token',
+      () async {
+    final api = ApiService(
+        baseUrl: 'http://localhost:8080',
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/v1/analytics/dashboard');
+          expect(request.url.queryParameters,
+              {'site_id': 'site-selected', 'range': '7D'});
+          expect(request.headers['Authorization'], 'Bearer operator-session');
+          return http.Response(
+              jsonEncode({
+                'total_today': 2,
+                'over_time': {'daily_7d': []}
+              }),
+              200);
+        }));
+    api.setAuthToken('operator-session');
+    final data = await api.getAnalyticsDashboard('site-selected', range: '7D');
+    expect(data['total_today'], 2);
+  });
+
   group('ApiService & FR-ALT-008 Workflow Validation', () {
     late ApiService apiService;
 

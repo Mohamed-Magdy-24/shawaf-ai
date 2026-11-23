@@ -224,7 +224,7 @@ class _OverviewPageState extends State<OverviewPage> {
                         ),
                         // Card 4: Pale white card
                         KpiCardWidget(
-                          title: 'Edge API Latency (p95)',
+                          title: 'Edge API Roundtrip',
                           value: _latencyMs != null
                               ? (_latencyMs! < 1 ? '< 1 ms' : '${_latencyMs!.toStringAsFixed(1)} ms')
                               : '-- ms',

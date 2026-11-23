@@ -34,7 +34,6 @@ import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employee_
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/nvr_management_page.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/sites_facilities_page.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/safety_zones_page.dart';
-import 'package:shawaf_ai_mobile/features/system/presentation/pages/ai_analytics_page.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/system_diagnostics_page.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/audit_trail_page.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/pages/security_page.dart';
@@ -450,7 +449,6 @@ void main() {
         '15_nvr_management': const NvrManagementPage(),
         '16_sites_facilities': const SitesFacilitiesPage(),
         '17_safety_zones': const SafetyZonesPage(),
-        '18_ai_analytics': const AiAnalyticsPage(),
         '19_system_diagnostics': const SystemDiagnosticsPage(),
         '20_audit_trail': const AuditTrailPage(),
         '21_security_compliance': const SecurityPage(),
