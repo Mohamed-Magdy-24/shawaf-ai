@@ -2,6 +2,7 @@ import os
 import time
 import logging
 import threading
+from pathlib import Path
 from typing import List, Dict, Optional, Tuple
 
 import numpy as np
@@ -152,7 +153,7 @@ class CameraPipeline:
                 generated_events.append(event_id)
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
-        if self.sampler.should_sample("ppe", now_mono):
+        if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
             if cached_detections is None:
                 cached_detections = self.detector.detect(frame)
 

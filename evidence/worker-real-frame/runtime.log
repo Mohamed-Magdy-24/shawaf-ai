@@ -1,0 +1,2 @@
+restricted_zone.entry.detected|ADVISORY_PENDING_REVIEW|NEW|11111111-1111-1111-1111-111111111111/2026/11/23/64e146a8-9eca-5edc-a7cb-ebe367f28124.jpg
+PASS: real person frame -> actual ONNX -> whole-frame rule -> gRPC -> Postgres event+violation -> nonempty snapshot; no PPE emitted

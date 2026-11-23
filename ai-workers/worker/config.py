@@ -47,7 +47,7 @@ try:
         ffmpeg_bin: str = Field(default_factory=lambda: os.getenv("FFMPEG_BIN", "ffmpeg"))
         cooldown_sec: float = Field(default_factory=lambda: float(os.getenv("EVENT_COOLDOWN_SEC", "5.0")))
         confidence_threshold: float = Field(default_factory=lambda: float(os.getenv("CONFIDENCE_THRESHOLD", "0.50")))
-        model_path: str = Field(default_factory=lambda: os.getenv("MODEL_PATH", ""))
+        model_path: str = Field(default_factory=lambda: os.getenv("MODEL_PATH") or os.getenv("ONNX_MODEL_PATH", ""))
         ppe_model_path: str = Field(default_factory=lambda: os.getenv("PPE_MODEL_PATH", ""))
         shadow_mode: bool = Field(default_factory=lambda: os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes"))
 except ImportError:
@@ -87,7 +87,7 @@ except ImportError:
             self.ffmpeg_bin = ffmpeg_bin if ffmpeg_bin is not None else os.getenv("FFMPEG_BIN", "ffmpeg")
             self.cooldown_sec = float(cooldown_sec) if cooldown_sec is not None else float(os.getenv("EVENT_COOLDOWN_SEC", "5.0"))
             self.confidence_threshold = float(confidence_threshold) if confidence_threshold is not None else float(os.getenv("CONFIDENCE_THRESHOLD", "0.50"))
-            self.model_path = model_path if model_path is not None else os.getenv("MODEL_PATH", "")
+            self.model_path = model_path if model_path is not None else os.getenv("MODEL_PATH") or os.getenv("ONNX_MODEL_PATH", "")
             self.ppe_model_path = ppe_model_path if ppe_model_path is not None else os.getenv("PPE_MODEL_PATH", "")
             if shadow_mode is not None:
                 self.shadow_mode = shadow_mode

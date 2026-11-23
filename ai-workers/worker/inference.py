@@ -1,4 +1,5 @@
 import os
+import hashlib
 import logging
 from dataclasses import dataclass
 from typing import List, Tuple, Optional
@@ -57,6 +58,8 @@ class ONNXDetector:
         input_size: Tuple[int, int] = (640, 640)
     ):
         self.model_path = model_path
+        self.is_coco_yolox = False
+        self.supports_ppe = True
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.input_width, self.input_height = input_size
@@ -97,6 +100,25 @@ class ONNXDetector:
             if len(inp_shape) == 4 and isinstance(inp_shape[2], int) and isinstance(inp_shape[3], int):
                 self.input_height = inp_shape[2]
                 self.input_width = inp_shape[3]
+            # Pin preprocessing and labels to the verified bundled COCO model, not a filename guess.
+            with open(self.model_path, "rb") as model_file:
+                digest = hashlib.sha256(model_file.read()).hexdigest()
+            if digest == "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d":
+                if inp_shape != [1, 3, 416, 416] or self.session.get_outputs()[0].shape != [1, 3549, 85]:
+                    raise ValueError("Bundled YOLOX model signature mismatch")
+                self.is_coco_yolox = True
+                self.supports_ppe = False
+                self.labels = [
+                    "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
+                    "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
+                    "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+                    "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket", "bottle",
+                    "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange",
+                    "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch", "potted plant", "bed",
+                    "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave", "oven",
+                    "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"
+                ]
+                logger.info("Verified COCO YOLOX: raw BGR pixels; 80 classes; PPE disabled")
         except Exception as e:
             logger.error("Failed to initialize ONNX session for %s: %s", self.model_path, e)
             raise
@@ -126,8 +148,11 @@ class ONNXDetector:
         canvas[pad_y:pad_y + new_h, pad_x:pad_x + new_w] = resized
 
         # BGR to RGB, normalize, transpose to (1, 3, H, W)
-        rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
-        tensor = rgb.astype(np.float32) / 255.0
+        if self.is_coco_yolox:
+            tensor = canvas.astype(np.float32)
+        else:
+            rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
+            tensor = rgb.astype(np.float32) / 255.0
         tensor = np.transpose(tensor, (2, 0, 1))
         tensor = np.expand_dims(tensor, axis=0)
 
