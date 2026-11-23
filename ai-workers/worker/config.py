@@ -105,7 +105,8 @@ def scrub_credentials(text: str) -> str:
             return f"{prefix}***:***@"
         return f"{prefix}***@"
 
-    return re.sub(r'(rtsps?://)([^/@]+)@', _repl, str(text))
+    sanitized = re.sub(r'(rtsps?://)([^/@]+)@', _repl, str(text))
+    return re.sub(r'(rtsps?://[^\s?]+)\?[^\s]+', r'\1?REDACTED', sanitized)
 
 def validate_rtsp_url(url: str) -> bool:
     """Enforces strict allowlist validation on RTSP URLs per Anti-Failure Law 9 and ADR-012."""

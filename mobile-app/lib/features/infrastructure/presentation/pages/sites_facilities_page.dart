@@ -22,10 +22,11 @@ class SitesFacilitiesPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Sites & Facilities Management', style: AppTypography.titleLarge),
+                const Text('Sites & Facilities Management',
+                    style: AppTypography.titleLarge),
                 AppSpacing.vGap4,
                 const Text(
-                  'Enterprise physical infrastructure hierarchy. Strict multi-tenant isolation enforced via PostgreSQL 16 RLS.',
+                  'Site records returned by the authenticated backend. This page does not edit site configuration.',
                   style: AppTypography.bodySmall,
                 ),
                 AppSpacing.vGap20,
@@ -46,37 +47,59 @@ class SitesFacilitiesPage extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         color: AppColors.elevated,
                                         borderRadius: AppSpacing.roundedXs,
-                                        border: Border.all(color: AppColors.borderline),
+                                        border: Border.all(
+                                            color: AppColors.borderline),
                                       ),
-                                      child: const Icon(Icons.factory_outlined, color: AppColors.cobalt, size: 20),
+                                      child: const Icon(Icons.factory_outlined,
+                                          color: AppColors.cobalt, size: 20),
                                     ),
                                     AppSpacing.hGap12,
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text('Site Code: ${s.code}', style: AppTypography.titleMedium),
-                                        Text(s.name, style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
+                                        Text('Site Code: ${s.code}',
+                                            style: AppTypography.titleMedium),
+                                        Text(s.name,
+                                            style: AppTypography.bodySmall
+                                                .copyWith(
+                                                    color: AppColors.muted)),
                                       ],
                                     ),
                                   ],
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: AppColors.emerald.withValues(alpha: 0.15),
+                                    color: AppColors.emerald
+                                        .withValues(alpha: 0.15),
                                     borderRadius: AppSpacing.roundedXs,
-                                    border: Border.all(color: AppColors.emerald),
+                                    border:
+                                        Border.all(color: AppColors.emerald),
                                   ),
-                                  child: const Text('ACTIVE FACILITY', style: TextStyle(color: AppColors.emerald, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'JetBrains Mono')),
+                                  child: Text(
+                                      s.isActive
+                                          ? 'ACTIVE SITE RECORD'
+                                          : 'INACTIVE SITE RECORD',
+                                      style: TextStyle(
+                                          color: AppColors.emerald,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'JetBrains Mono')),
                                 ),
                               ],
                             ),
                             AppSpacing.vGap16,
                             const Divider(color: AppColors.borderline),
                             AppSpacing.vGap12,
-                            Text('UUID: ${s.id}', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.dim, fontSize: 11)),
+                            Text('UUID: ${s.id}',
+                                style: AppTypography.tabularMonoSmall.copyWith(
+                                    color: AppColors.dim, fontSize: 11)),
                             AppSpacing.vGap4,
-                            Text('Timezone: ${s.timezone}', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.dim, fontSize: 11)),
+                            Text('Timezone: ${s.timezone}',
+                                style: AppTypography.tabularMonoSmall.copyWith(
+                                    color: AppColors.dim, fontSize: 11)),
                           ],
                         ),
                       ),

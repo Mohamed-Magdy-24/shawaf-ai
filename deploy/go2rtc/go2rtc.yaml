@@ -1,13 +1,6 @@
+# No preloaded streams. Camera inventory is entered by the operator.
 api:
   listen: ":1984"
 webrtc:
   listen: ":8555"
 streams:
-  bnf_cam_01: rtsp://mediamtx:8554/bnf_cam_01
-  bnf_cam_01_sub: rtsp://mediamtx:8554/bnf_cam_01
-  bnf_cam_02: rtsp://mediamtx:8554/bnf_cam_01
-  bnf_cam_02_sub: rtsp://mediamtx:8554/bnf_cam_01
-  rnf_cam_01: rtsp://mediamtx:8554/bnf_cam_01
-  rnf_cam_01_sub: rtsp://mediamtx:8554/bnf_cam_01
-  rnf_cam_02: rtsp://mediamtx:8554/bnf_cam_01
-  rnf_cam_02_sub: rtsp://mediamtx:8554/bnf_cam_01

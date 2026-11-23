@@ -31,7 +31,7 @@ class PersonProfilePage extends StatefulWidget {
     super.key,
     this.personId = 'UNIDENTIFIED',
     this.fullName = 'Unidentified Personnel',
-    this.department = 'Operations Floor',
+    this.department = 'Unknown',
     this.totalViolations = 0,
     this.violationsPast7Days = 0,
     this.mostCommonViolation = 'NONE',
@@ -58,7 +58,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
   String? _errorMessage;
 
   bool get isUnidentified =>
-      widget.personId.toUpperCase() == 'UNIDENTIFIED' || widget.personId.isEmpty;
+      widget.personId.toUpperCase() == 'UNIDENTIFIED' ||
+      widget.personId.isEmpty;
   bool get isRepeatOffender => _violationsPast7Days > 3;
 
   @override
@@ -85,28 +86,38 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
     });
 
     try {
-      final api = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-      final siteState = sl.isRegistered<SiteCubit>() ? sl<SiteCubit>().state : null;
+      final api =
+          sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final siteState =
+          sl.isRegistered<SiteCubit>() ? sl<SiteCubit>().state : null;
       final siteId = widget.siteId ??
           (siteState is SiteLoaded ? siteState.selectedSite.id : null) ??
-          '11111111-1111-1111-1111-111111111111';
+          '';
+      if (siteId.isEmpty)
+        throw StateError('Select a site before loading a profile');
 
       final res = await api.getPersonProfile(siteId, widget.personId);
       if (mounted) {
         setState(() {
           _fullName = res['full_name'] as String? ?? _fullName;
           _department = res['department'] as String? ?? _department;
-          _totalViolations = res['total_violations'] as int? ?? _totalViolations;
-          _violationsPast7Days = res['violations_7_days'] as int? ?? _violationsPast7Days;
-          _mostCommonViolation = res['most_common_violation'] as String? ?? _mostCommonViolation;
+          _totalViolations =
+              res['total_violations'] as int? ?? _totalViolations;
+          _violationsPast7Days =
+              res['violations_7_days'] as int? ?? _violationsPast7Days;
+          _mostCommonViolation =
+              res['most_common_violation'] as String? ?? _mostCommonViolation;
           if (res['sites_seen'] is List) {
-            _sitesSeen = (res['sites_seen'] as List).map((e) => e.toString()).toList();
+            _sitesSeen =
+                (res['sites_seen'] as List).map((e) => e.toString()).toList();
           }
           if (res['cameras_seen'] is List) {
-            _camerasSeen = (res['cameras_seen'] as List).map((e) => e.toString()).toList();
+            _camerasSeen =
+                (res['cameras_seen'] as List).map((e) => e.toString()).toList();
           }
           if (res['incident_history'] is List) {
-            _incidents = (res['incident_history'] as List).cast<Map<String, dynamic>>();
+            _incidents =
+                (res['incident_history'] as List).cast<Map<String, dynamic>>();
           }
           _isLoading = false;
         });
@@ -127,11 +138,13 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        title: Text('Personnel Safety Dossier: ${widget.personId}', style: AppTypography.titleMedium),
+        title: Text('Personnel Safety Dossier: ${widget.personId}',
+            style: AppTypography.titleMedium),
         elevation: 0,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.primary))
           : _errorMessage != null && _incidents.isEmpty
               ? ErrorStateView(
                   errorMessage: _errorMessage!,
@@ -166,10 +179,13 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: isRepeatOffender ? AppColors.sev1RedGlow : AppColors.surfaceLight,
+              color: isRepeatOffender
+                  ? AppColors.sev1RedGlow
+                  : AppColors.surfaceLight,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isRepeatOffender ? AppColors.sev1Red : AppColors.borderline,
+                color:
+                    isRepeatOffender ? AppColors.sev1Red : AppColors.borderline,
                 width: 1.5,
               ),
             ),
@@ -186,10 +202,12 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               children: [
                 Row(
                   children: [
-                    Text(isUnidentified ? 'Unidentified Personnel' : _fullName, style: AppTypography.titleLarge),
+                    Text(isUnidentified ? 'Unidentified Personnel' : _fullName,
+                        style: AppTypography.titleLarge),
                     AppSpacing.hGap8,
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: const BoxDecoration(
                         color: AppColors.pillActiveBg,
                         borderRadius: AppSpacing.roundedFull,
@@ -206,7 +224,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                     if (isRepeatOffender) ...[
                       AppSpacing.hGap8,
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: const BoxDecoration(
                           color: AppColors.sev1Red,
                           borderRadius: AppSpacing.roundedFull,
@@ -255,11 +274,15 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               title: 'Repeat Offender Risk',
               value: '$_violationsPast7Days in 7d',
               subtitle: isRepeatOffender ? 'THRESHOLD EXCEEDED' : 'COMPLIANT',
-              subtitleColor: isRepeatOffender ? const Color(0xFFF87171) : const Color(0xFF34D399),
+              subtitleColor: isRepeatOffender
+                  ? const Color(0xFFF87171)
+                  : const Color(0xFF34D399),
               isDark: true,
               sparkline: MiniSparkline(
                 data: const [1, 0, 2, 1, 3, 2, 4],
-                lineColor: isRepeatOffender ? AppColors.sev1Red : const Color(0xFF34D399),
+                lineColor: isRepeatOffender
+                    ? AppColors.sev1Red
+                    : const Color(0xFF34D399),
               ),
             ),
             // Card 2: Pale white card
@@ -295,7 +318,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Surveillance Coverage & Presence Locations', style: AppTypography.titleSmall),
+          const Text('Surveillance Coverage & Presence Locations',
+              style: AppTypography.titleSmall),
           AppSpacing.vGap12,
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,24 +328,31 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Facilities Observed', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                    Text('Facilities Observed',
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.textMuted)),
                     AppSpacing.vGap8,
                     Wrap(
                       spacing: 8,
                       children: _sitesSeen
                           .map((s) => Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: AppColors.canvas,
                                   borderRadius: AppSpacing.roundedFull,
-                                  border: Border.all(color: AppColors.borderline),
+                                  border:
+                                      Border.all(color: AppColors.borderline),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.location_on_outlined, size: 12, color: AppColors.cobalt),
+                                    const Icon(Icons.location_on_outlined,
+                                        size: 12, color: AppColors.cobalt),
                                     AppSpacing.hGap4,
-                                    Text(s, style: AppTypography.bodySmall.copyWith(fontSize: 11)),
+                                    Text(s,
+                                        style: AppTypography.bodySmall
+                                            .copyWith(fontSize: 11)),
                                   ],
                                 ),
                               ))
@@ -335,24 +366,31 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Associated Cameras', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                    Text('Associated Cameras',
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.textMuted)),
                     AppSpacing.vGap8,
                     Wrap(
                       spacing: 8,
                       children: _camerasSeen
                           .map((c) => Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: AppColors.canvas,
                                   borderRadius: AppSpacing.roundedFull,
-                                  border: Border.all(color: AppColors.borderline),
+                                  border:
+                                      Border.all(color: AppColors.borderline),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.videocam_outlined, size: 12, color: AppColors.emerald),
+                                    const Icon(Icons.videocam_outlined,
+                                        size: 12, color: AppColors.emerald),
                                     AppSpacing.hGap4,
-                                    Text(c, style: AppTypography.bodySmall.copyWith(fontSize: 11)),
+                                    Text(c,
+                                        style: AppTypography.bodySmall
+                                            .copyWith(fontSize: 11)),
                                   ],
                                 ),
                               ))
@@ -381,9 +419,11 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Historical Safety Incident Records', style: AppTypography.titleSmall),
+                const Text('Historical Safety Incident Records',
+                    style: AppTypography.titleSmall),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.canvas,
                     borderRadius: AppSpacing.roundedFull,
@@ -391,7 +431,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                   ),
                   child: Text(
                     '${list.length} INCIDENTS RECORDED',
-                    style: AppTypography.tabularMonoSmall.copyWith(fontSize: 9.5, fontWeight: FontWeight.bold),
+                    style: AppTypography.tabularMonoSmall
+                        .copyWith(fontSize: 9.5, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -404,7 +445,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               child: Center(
                 child: Text(
                   'No recorded safety incidents for this individual.',
-                  style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                  style: AppTypography.bodySmall
+                      .copyWith(color: AppColors.textMuted),
                 ),
               ),
             )
@@ -413,16 +455,25 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: list.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderline),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: AppColors.borderline),
               itemBuilder: (context, index) {
                 final inc = list[index];
-                final type = ((inc['type'] as String?) ?? 'SAFETY_VIOLATION').replaceAll('_', ' ');
+                final type = ((inc['type'] as String?) ?? 'SAFETY_VIOLATION')
+                    .replaceAll('_', ' ');
                 final sev = (inc['severity'] as String?) ?? 'SEV1';
-                final status = ((inc['status'] as String?) ?? 'NEW').toUpperCase();
+                final status =
+                    ((inc['status'] as String?) ?? 'NEW').toUpperCase();
                 final isNew = status == 'NEW';
-                final time = (inc['occurred_at'] as String?) ?? (inc['created_at'] as String?) ?? '';
-                final camera = (inc['camera_name'] as String?) ?? (inc['camera'] as String?) ?? (inc['camera_id'] as String?) ?? 'Floor Camera';
-                final notes = (inc['notes'] as String?) ?? 'Logged via edge surveillance node.';
+                final time = (inc['occurred_at'] as String?) ??
+                    (inc['created_at'] as String?) ??
+                    '';
+                final camera = (inc['camera_name'] as String?) ??
+                    (inc['camera'] as String?) ??
+                    (inc['camera_id'] as String?) ??
+                    'Floor Camera';
+                final notes = (inc['notes'] as String?) ??
+                    'Logged via edge surveillance node.';
 
                 return Padding(
                   padding: AppSpacing.p16,
@@ -441,19 +492,27 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                                 Text(type, style: AppTypography.titleSmall),
                                 // Status pill: Black pill for NEW, muted for acknowledged/resolved
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isNew ? AppColors.pillActiveBg : AppColors.pillInactiveBg,
+                                    color: isNew
+                                        ? AppColors.pillActiveBg
+                                        : AppColors.pillInactiveBg,
                                     borderRadius: AppSpacing.roundedFull,
                                     border: Border.all(
-                                      color: isNew ? AppColors.pillActiveBg : AppColors.border,
+                                      color: isNew
+                                          ? AppColors.pillActiveBg
+                                          : AppColors.border,
                                     ),
                                   ),
                                   child: Text(
                                     status,
-                                    style: AppTypography.tabularMonoSmall.copyWith(
+                                    style:
+                                        AppTypography.tabularMonoSmall.copyWith(
                                       fontSize: 9.5,
-                                      color: isNew ? AppColors.pillActiveFg : AppColors.pillInactiveFg,
+                                      color: isNew
+                                          ? AppColors.pillActiveFg
+                                          : AppColors.pillInactiveFg,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -462,7 +521,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                             ),
                             AppSpacing.vGap4,
                             Text('Camera: $camera · Time: $time',
-                                style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textMuted)),
+                                style: AppTypography.tabularMonoSmall
+                                    .copyWith(color: AppColors.textMuted)),
                             AppSpacing.vGap6,
                             Text(notes, style: AppTypography.bodySmall),
                           ],

@@ -3,8 +3,10 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/network"
 	"io"
 	"net/http"
 	"os"
@@ -14,7 +16,8 @@ import (
 
 func (s *Server) workerRequest(ctx context.Context, method, path string, payload interface{}) (map[string]interface{}, int) {
 	target := strings.TrimRight(os.Getenv("WORKER_CONTROL_URL"), "/")
-	if target == "" || s.sharedToken == "" {
+	token := os.Getenv("WORKER_CONTROL_TOKEN")
+	if target == "" || token == "" {
 		return map[string]interface{}{"status": "not_started", "error": "Worker control is not configured"}, 503
 	}
 	var body io.Reader
@@ -26,7 +29,7 @@ func (s *Server) workerRequest(ctx context.Context, method, path string, payload
 	if err != nil {
 		return map[string]interface{}{"status": "not_started", "error": "Invalid worker control configuration"}, 503
 	}
-	req.Header.Set("Authorization", "Bearer "+s.sharedToken)
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
@@ -57,5 +60,43 @@ func (s *Server) handleWorkerRuntime(w http.ResponseWriter, r *http.Request, sit
 		s.writeError(w, 503, "WORKER_SITE_MISMATCH", "No worker configured for selected site", nil)
 		return
 	}
+	s.writeJSON(w, status, result)
+}
+
+// Explicit operator action. Inventory registration never starts inference.
+func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, site, cameraID string) {
+	if r.Method != "POST" {
+		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "POST required", nil)
+		return
+	}
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+		s.writeError(w, 403, "FORBIDDEN", "Camera management permission required", nil)
+		return
+	}
+	if s.db == nil {
+		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "Camera registry unavailable", nil)
+		return
+	}
+	var input struct {
+		Action string `json:"action"`
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&input) != nil || (input.Action != "start" && input.Action != "stop") {
+		s.writeError(w, 400, "INVALID_ACTION", "Use start or stop", nil)
+		return
+	}
+	var stream string
+	err := s.withSiteTx(r.Context(), site, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(r.Context(), `SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, cameraID).Scan(&stream)
+	})
+	if err != nil {
+		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
+		return
+	}
+	if input.Action == "start" && network.ValidateCameraTarget(r.Context(), stream) != nil {
+		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
+		return
+	}
+	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream})
 	s.writeJSON(w, status, result)
 }

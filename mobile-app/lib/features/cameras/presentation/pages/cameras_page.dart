@@ -196,17 +196,30 @@ class CamerasPage extends StatelessWidget {
                                 KpiCardWidget(
                                   title: 'Active RTSP Streams',
                                   value: '$onlineCams / $totalCams',
-                                  subtitle: onlineCams == totalCams && totalCams > 0 ? '100% HEALTHY' : '$onlineCams ONLINE',
+                                  subtitle:
+                                      onlineCams == totalCams && totalCams > 0
+                                          ? '100% HEALTHY'
+                                          : '$onlineCams ONLINE',
                                   subtitleColor: const Color(0xFF34D399),
                                   isDark: true,
                                   sparkline: const MiniSparkline(
-                                    data: [14.8, 15.0, 14.9, 15.0, 15.0, 15.1, 15.0, 15.0],
+                                    data: [
+                                      14.8,
+                                      15.0,
+                                      14.9,
+                                      15.0,
+                                      15.0,
+                                      15.1,
+                                      15.0,
+                                      15.0
+                                    ],
                                     lineColor: Color(0xFF34D399),
                                   ),
                                 ),
                                 KpiCardWidget(
                                   title: 'Aggregate Ingest FPS',
-                                  value: '${(onlineCams * 15.0).toStringAsFixed(0)} FPS',
+                                  value:
+                                      '${cameras.fold<double>(0, (sum, c) => sum + c.currentFPS).toStringAsFixed(1)} FPS',
                                   subtitle: '15.0 FPS / CHANNEL',
                                   subtitleColor: AppColors.emerald,
                                 ),
@@ -227,7 +240,8 @@ class CamerasPage extends StatelessWidget {
                           },
                         ),
                         AppSpacing.vGap20,
-                        if (cameraState is CameraStreamInitial || cameraState is CameraStreamLoading)
+                        if (cameraState is CameraStreamInitial ||
+                            cameraState is CameraStreamLoading)
                           ListView.builder(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
@@ -270,12 +284,14 @@ class CamerasPage extends StatelessWidget {
                                 itemBuilder: (context, index) {
                                   final cam = cameras[index];
                                   final isHealthy =
-                                      cam.healthStatus.toUpperCase() == 'HEALTHY' ||
+                                      cam.healthStatus.toUpperCase() ==
+                                              'HEALTHY' ||
                                           cam.isActive;
                                   return AppCard(
                                     padding: AppSpacing.p16,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
@@ -290,27 +306,33 @@ class CamerasPage extends StatelessWidget {
                                                 children: [
                                                   Text(
                                                     cam.name,
-                                                    style: AppTypography.titleSmall,
-                                                    overflow: TextOverflow.ellipsis,
+                                                    style: AppTypography
+                                                        .titleSmall,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
                                                   Text(
                                                     cam.id,
                                                     style: AppTypography
                                                         .tabularMonoSmall
                                                         .copyWith(
-                                                            color: AppColors.muted),
+                                                            color: AppColors
+                                                                .muted),
                                                   ),
                                                 ],
                                               ),
                                             ),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8, vertical: 3),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3),
                                               decoration: BoxDecoration(
                                                 color: isHealthy
                                                     ? AppColors.pillActiveBg
                                                     : AppColors.pillInactiveBg,
-                                                borderRadius: AppSpacing.roundedFull,
+                                                borderRadius:
+                                                    AppSpacing.roundedFull,
                                                 border: Border.all(
                                                   color: isHealthy
                                                       ? AppColors.pillActiveBg
@@ -332,14 +354,19 @@ class CamerasPage extends StatelessWidget {
                                                   ),
                                                   AppSpacing.hGap6,
                                                   Text(
-                                                    isHealthy ? 'STREAMING' : 'LOST',
+                                                    isHealthy
+                                                        ? 'STREAMING'
+                                                        : 'LOST',
                                                     style: AppTypography
                                                         .tabularMonoSmall
                                                         .copyWith(
                                                       color: isHealthy
-                                                          ? AppColors.pillActiveFg
-                                                          : AppColors.pillInactiveFg,
-                                                      fontWeight: FontWeight.bold,
+                                                          ? AppColors
+                                                              .pillActiveFg
+                                                          : AppColors
+                                                              .pillInactiveFg,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                       fontSize: 9.5,
                                                     ),
                                                   ),
@@ -373,7 +400,8 @@ class CamerasPage extends StatelessWidget {
                                                   '${cam.fpsTarget} FPS · RTSP/WebRTC Proxy',
                                                   style: AppTypography
                                                       .tabularMonoSmall
-                                                      .copyWith(color: AppColors.dim),
+                                                      .copyWith(
+                                                          color: AppColors.dim),
                                                 ),
                                               ],
                                             ),
@@ -386,7 +414,8 @@ class CamerasPage extends StatelessWidget {
                                                 label: 'VIEW STREAM',
                                                 variant: ButtonVariant.outlined,
                                                 onPressed: () =>
-                                                    _showStreamDialog(context, cam),
+                                                    _showStreamDialog(
+                                                        context, cam),
                                               ),
                                             ),
                                           ],

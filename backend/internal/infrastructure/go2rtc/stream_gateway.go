@@ -19,7 +19,8 @@ func NewStreamGateway(baseURL string) *StreamGateway {
 	return &StreamGateway{
 		baseURL: baseURL,
 		httpClient: &http.Client{
-			Timeout: 4 * time.Second,
+			Timeout:       4 * time.Second,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 }
@@ -40,7 +41,7 @@ func (g *StreamGateway) RegisterLiveStream(ctx context.Context, streamName, rtsp
 	resp, err := g.httpClient.Do(req)
 	if err != nil {
 		// In local simulation where go2rtc may not have reached healthy state yet, log and return error
-		return fmt.Errorf("go2rtc: registration call failed: %w", err)
+		return fmt.Errorf("go2rtc: registration service unreachable")
 	}
 	defer resp.Body.Close()
 

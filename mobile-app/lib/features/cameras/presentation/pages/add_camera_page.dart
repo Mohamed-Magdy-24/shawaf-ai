@@ -201,7 +201,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             Text('Network Camera Configuration',
                                 style: AppTypography.titleMedium),
                             Text(
-                                'Credentials are entered at runtime. Probe runs from the backend network.',
+                                'Credentials entered here are currently stored in the local database URL. Disk/database encryption is not established. Keep this deployment private.',
                                 style: AppTypography.bodySmall),
                           ],
                         ),
@@ -377,8 +377,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
                       ),
                       AppSpacing.hGap12,
                       AppButton(
-                        label:
-                            _isSaving ? 'SAVING...' : 'SAVE & REQUEST AI START',
+                        label: _isSaving
+                            ? 'SAVING...'
+                            : 'SAVE CAMERA (NO AUTO-START)',
                         variant: ButtonVariant.primary,
                         onPressed: _isSaving ? null : _saveCamera,
                       ),

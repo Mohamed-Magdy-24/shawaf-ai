@@ -7,6 +7,7 @@ import shutil
 from typing import List, Optional, Tuple
 import numpy as np
 
+from worker.target_policy import validate_camera_target
 from worker.config import scrub_credentials, validate_rtsp_url
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class RTSPStreamDecoder:
         ffmpeg_bin: str = "ffmpeg",
         max_queue_size: int = 2
     ):
+        validate_camera_target(rtsp_url)
         if not validate_rtsp_url(rtsp_url):
             raise ValueError(f"Invalid RTSP URL format: {scrub_credentials(rtsp_url)}")
         self.camera_id = camera_id
@@ -68,6 +70,7 @@ class RTSPStreamDecoder:
         return [
             bin_path,
             "-loglevel", "error",
+            "-protocol_whitelist", "rtsp,rtsps,tcp,tls,rtp,udp",
             "-rtsp_transport", "tcp",
             "-i", self.rtsp_url,
             "-vf", f"scale={self.width}:{self.height}",

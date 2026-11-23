@@ -48,10 +48,18 @@ type Camera struct {
 
 // SanitizeRTSPURL removes credentials from the RTSP connection string to prevent leaks
 func SanitizeRTSPURL(rawURL string) string {
-	if credScrubber.MatchString(rawURL) {
-		return credScrubber.ReplaceAllString(rawURL, "${1}***:***@")
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "[invalid RTSP URL]"
 	}
-	return rawURL
+	if u.User != nil {
+		u.User = url.UserPassword("REDACTED", "REDACTED")
+	}
+	if u.RawQuery != "" {
+		u.RawQuery = "REDACTED"
+	}
+	u.Fragment = ""
+	return u.String()
 }
 
 // ValidateRTSPURL checks whether the URL conforms to RTSP / RTSPS standards

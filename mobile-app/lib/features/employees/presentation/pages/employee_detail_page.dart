@@ -20,7 +20,11 @@ class EmployeeDetailPage extends StatelessWidget {
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
         backgroundColor: AppColors.panel,
-        title: Text(emp != null ? 'Employee Profile: ${emp.fullName}' : 'Employee Profile', style: AppTypography.titleMedium),
+        title: Text(
+            emp != null
+                ? 'Employee Profile: ${emp.fullName}'
+                : 'Employee Profile',
+            style: AppTypography.titleMedium),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/employees'),
@@ -46,17 +50,21 @@ class EmployeeDetailPage extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: const Icon(Icons.person, size: 36, color: AppColors.cobalt),
+                        child: const Icon(Icons.person,
+                            size: 36, color: AppColors.cobalt),
                       ),
                       AppSpacing.hGap16,
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(emp?.fullName ?? 'Unknown Worker', style: AppTypography.titleLarge),
+                            Text(emp?.fullName ?? 'Unknown Worker',
+                                style: AppTypography.titleLarge),
                             AppSpacing.vGap4,
-                            Text('ID: ${emp?.employeeId ?? "—"} · Department: ${emp?.department ?? "—"}',
-                                style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted)),
+                            Text(
+                                'ID: ${emp?.employeeId ?? "—"} · Department: ${emp?.department ?? "—"}',
+                                style: AppTypography.tabularMonoSmall
+                                    .copyWith(color: AppColors.muted)),
                           ],
                         ),
                       ),
@@ -66,9 +74,12 @@ class EmployeeDetailPage extends StatelessWidget {
                   const Divider(color: AppColors.borderline),
                   AppSpacing.vGap16,
                   _buildDetailRow('Site ID', emp?.siteId ?? '—'),
-                  _buildDetailRow('Enrollment Source', emp?.sourceType ?? 'MANUAL_UPLOAD'),
-                  _buildDetailRow('Status', emp?.isActive == true ? 'ACTIVE (ENROLLED)' : 'INACTIVE'),
-                  _buildDetailRow('Face Vector', '512-dim Normalized Cosine Embedding (AES Encrypted)'),
+                  _buildDetailRow(
+                      'Enrollment Source', emp?.sourceType ?? 'MANUAL_UPLOAD'),
+                  _buildDetailRow('Status',
+                      emp?.isActive == true ? 'ACTIVE (ENROLLED)' : 'INACTIVE'),
+                  _buildDetailRow('Face Vector',
+                      '512-dim Normalized Cosine Embedding (AES Encrypted)'),
                   AppSpacing.vGap24,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -95,13 +106,15 @@ class EmployeeDetailPage extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
+          Text(label,
+              style: AppTypography.bodySmall.copyWith(color: AppColors.muted)),
           AppSpacing.hGap12,
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink),
+              style:
+                  AppTypography.tabularMonoSmall.copyWith(color: AppColors.ink),
             ),
           ),
         ],

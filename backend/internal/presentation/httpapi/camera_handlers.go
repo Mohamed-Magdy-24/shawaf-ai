@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/google/uuid"
 	"io"
 	"net/http"
 	"strings"
@@ -165,6 +166,10 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if network.ValidateCameraTarget(r.Context(), rtspURL) != nil {
+		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
+		return
+	}
 	if !ports.ValidateRTSPURL(rtspURL) {
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, ports.ErrInvalidRTSPURL), http.StatusBadRequest)
 		return
@@ -196,11 +201,11 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 	liveStatus := "not_configured"
 	if s.streamGateway != nil {
 		liveStatus = "registered"
-		if err := s.streamGateway.RegisterLiveStream(r.Context(), cam.CameraID, cam.RTSPURL); err != nil {
+		if err := s.streamGateway.RegisterLiveStream(r.Context(), fmt.Sprintf("site_%s_cam_%s", siteID, cam.CameraID), cam.RTSPURL); err != nil {
 			liveStatus = "registration_failed"
 		}
 	}
-	inference := s.startWorkerCamera(r.Context(), cam)
+	inference := map[string]interface{}{"status": "not_started", "note": "Saved as inventory only. Start inference explicitly for this camera."}
 
 	sanitized := *cam
 	sanitized.RTSPURL = ports.SanitizeRTSPURL(cam.RTSPURL)
@@ -208,6 +213,8 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		"ok": true, "camera": sanitized, "live_stream_status": liveStatus, "inference": inference,
 	})
 }
+
+var cameraProbeSlots = make(chan struct{}, 2)
 
 func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Request, siteID string) {
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
@@ -220,6 +227,14 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	select {
+	case cameraProbeSlots <- struct{}{}:
+		defer func() { <-cameraProbeSlots }()
+	default:
+		s.writeError(w, 429, "PROBE_BUSY", "Two camera probes are already running; try again", nil)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 32768)
 	var req struct {
 		RTSPURL    string `json:"rtsp_url"`
 		Vendor     string `json:"vendor"`
@@ -313,6 +328,11 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 	}
 
 	if r.Method == http.MethodPost {
+		claims, _ := r.Context().Value("user_claims").(*UserClaims)
+		if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+			s.writeError(w, 403, "FORBIDDEN", "NVR management permission required", nil)
+			return
+		}
 		var req struct {
 			NVRID    string `json:"nvr_id"`
 			Name     string `json:"name"`
@@ -327,8 +347,19 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 			return
 		}
 
+		if req.HostIP == "" || req.Name == "" || (req.Vendor != "DAHUA" && req.Vendor != "HIKVISION") {
+			s.writeError(w, 400, "INVALID_NVR", "Name, host and supported vendor required", nil)
+			return
+		}
+		if req.Port == 0 {
+			req.Port = 554
+		}
+		if req.Port < 1 || req.Port > 65535 {
+			s.writeError(w, 400, "INVALID_PORT", "Port must be between 1 and 65535", nil)
+			return
+		}
 		if req.NVRID == "" {
-			req.NVRID = fmt.Sprintf("nvr_%d", time.Now().UnixNano()%10000)
+			req.NVRID = "nvr_" + uuid.NewString()
 		}
 		if req.Name == "" {
 			req.Name = req.NVRID

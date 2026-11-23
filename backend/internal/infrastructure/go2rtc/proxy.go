@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 )
@@ -24,7 +25,8 @@ func NewProxy(go2rtcURL string) *Proxy {
 	return &Proxy{
 		go2rtcURL: go2rtcURL,
 		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
 }
@@ -40,26 +42,12 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 		return "", fmt.Errorf("SDP offer cannot be empty")
 	}
 
-	var candidates []string
-	if streamProfile == "sub" {
-		candidates = []string{
-			fmt.Sprintf("%s_sub", cameraID),
-			cameraID,
-			fmt.Sprintf("site_%s_cam_%s_sub", siteID, cameraID),
-			fmt.Sprintf("site_%s_cam_%s", siteID, cameraID),
-		}
-	} else {
-		candidates = []string{
-			cameraID,
-			fmt.Sprintf("%s_sub", cameraID),
-			fmt.Sprintf("site_%s_cam_%s", siteID, cameraID),
-			fmt.Sprintf("site_%s_cam_%s_sub", siteID, cameraID),
-		}
-	}
+	// Never fall back to a global camera ID: IDs may repeat between sites.
+	candidates := []string{fmt.Sprintf("site_%s_cam_%s", siteID, cameraID)}
 
 	var lastErr error
 	for _, streamName := range candidates {
-		targetURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, streamName)
+		targetURL := fmt.Sprintf("%s/api/webrtc?src=%s", p.go2rtcURL, url.QueryEscape(streamName))
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewBufferString(clientSDP))
 		if err != nil {
 			lastErr = err
@@ -73,7 +61,7 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 			continue
 		}
 
-		body, readErr := io.ReadAll(resp.Body)
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
 		if readErr != nil {
 			lastErr = readErr
@@ -84,7 +72,7 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 			return string(body), nil
 		}
 
-		lastErr = fmt.Errorf("go2rtc returned status %d: %s", resp.StatusCode, string(body))
+		lastErr = fmt.Errorf("go2rtc returned status %d", resp.StatusCode)
 	}
 
 	if lastErr != nil {

@@ -52,6 +52,8 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                   return ListView(padding: const EdgeInsets.all(24), children: [
                     const Text(
                         'Read directly from the worker at refresh time. This is not an editor. Polygon coordinates use decoded-frame pixels (currently 640 x 360). Whole-frame polygons cover all detected people and are not a drawn factory boundary.'),
+                    const Text(
+                        'Inference capacity is unmeasured. Enable one camera first and monitor decode FPS and event delivery. No camera starts just because it was saved.'),
                     Text(
                         'Model loaded: ${result['model_loaded'] == true ? 'yes' : 'no'}'),
                     if (cameras.isEmpty)

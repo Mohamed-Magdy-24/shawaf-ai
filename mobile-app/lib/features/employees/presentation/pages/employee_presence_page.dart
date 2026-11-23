@@ -17,7 +17,8 @@ class EmployeePresencePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
-        final siteCode = siteState is SiteLoaded ? siteState.selectedSite.code : 'BNF';
+        final siteCode =
+            siteState is SiteLoaded ? siteState.selectedSite.code : 'BNF';
         final siteId = siteState is SiteLoaded ? siteState.selectedSite.id : '';
 
         return Scaffold(
@@ -35,10 +36,12 @@ class EmployeePresencePage extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            const Text('Employee Presence & Radar', style: AppTypography.titleLarge),
+                            const Text('Employee Presence & Radar',
+                                style: AppTypography.titleLarge),
                             AppSpacing.hGap8,
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: AppColors.elevated,
                                 borderRadius: AppSpacing.roundedXs,
@@ -56,13 +59,14 @@ class EmployeePresencePage extends StatelessWidget {
                         ),
                         AppSpacing.vGap4,
                         const Text(
-                          'Verified on-site worker tracking: who was detected, on which camera, and in which safety zone.',
+                          'Stored presence records only. Real face recognition is not implemented; this is not verified live employee tracking.',
                           style: AppTypography.bodySmall,
                         ),
                       ],
                     ),
                     IconButton(
-                      icon: const Icon(Icons.refresh, size: 20, color: AppColors.muted),
+                      icon: const Icon(Icons.refresh,
+                          size: 20, color: AppColors.muted),
                       onPressed: () {
                         if (siteId.isNotEmpty) {
                           context.read<EmployeeCubit>().load(siteId);
@@ -75,28 +79,36 @@ class EmployeePresencePage extends StatelessWidget {
                 BlocBuilder<EmployeeCubit, EmployeeState>(
                   builder: (context, empState) {
                     if (empState is EmployeeLoading) {
-                      return const Center(child: CircularProgressIndicator(color: AppColors.cobalt));
+                      return const Center(
+                          child: CircularProgressIndicator(
+                              color: AppColors.cobalt));
                     }
                     if (empState is EmployeeError) {
                       return ErrorStateView(
                         errorMessage: empState.message,
-                        onRetry: () => context.read<EmployeeCubit>().load(siteId),
+                        onRetry: () =>
+                            context.read<EmployeeCubit>().load(siteId),
                       );
                     }
 
-                    final presence = empState is EmployeeLoaded ? empState.presence : <EmployeePresence>[];
+                    final presence = empState is EmployeeLoaded
+                        ? empState.presence
+                        : <EmployeePresence>[];
                     if (presence.isEmpty) {
                       return AppCard(
                         padding: AppSpacing.p24,
                         child: Column(
                           children: [
-                            const Icon(Icons.radar_outlined, size: 48, color: AppColors.dim),
+                            const Icon(Icons.radar_outlined,
+                                size: 48, color: AppColors.dim),
                             AppSpacing.vGap12,
-                            const Text('No Active Worker Presence Detected', style: AppTypography.titleMedium),
+                            const Text('No Active Worker Presence Detected',
+                                style: AppTypography.titleMedium),
                             AppSpacing.vGap8,
                             Text(
                               'Identity recognition engine is actively scanning camera feeds. Workers will appear when detected in authorized safety zones.',
-                              style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: AppColors.muted),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -115,18 +127,34 @@ class EmployeePresencePage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
                                 decoration: const BoxDecoration(
                                   color: AppColors.canvas,
-                                  borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-                                  border: Border(bottom: BorderSide(color: AppColors.borderline)),
+                                  borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(8)),
+                                  border: Border(
+                                      bottom: BorderSide(
+                                          color: AppColors.borderline)),
                                 ),
                                 child: const Row(
                                   children: [
-                                    Expanded(flex: 2, child: Text('EMPLOYEE ID', style: _headerStyle)),
-                                    Expanded(flex: 3, child: Text('NAME', style: _headerStyle)),
-                                    Expanded(flex: 3, child: Text('CAMERA / ZONE', style: _headerStyle)),
-                                    Expanded(flex: 2, child: Text('CONFIDENCE', style: _headerStyle)),
+                                    Expanded(
+                                        flex: 2,
+                                        child: Text('EMPLOYEE ID',
+                                            style: _headerStyle)),
+                                    Expanded(
+                                        flex: 3,
+                                        child:
+                                            Text('NAME', style: _headerStyle)),
+                                    Expanded(
+                                        flex: 3,
+                                        child: Text('CAMERA / ZONE',
+                                            style: _headerStyle)),
+                                    Expanded(
+                                        flex: 2,
+                                        child: Text('CONFIDENCE',
+                                            style: _headerStyle)),
                                   ],
                                 ),
                               ),
@@ -134,25 +162,47 @@ class EmployeePresencePage extends StatelessWidget {
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 itemCount: presence.length,
-                                separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderline),
+                                separatorBuilder: (_, __) => const Divider(
+                                    height: 1, color: AppColors.borderline),
                                 itemBuilder: (context, index) {
                                   final p = presence[index];
                                   return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 12),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           flex: 2,
-                                          child: Text(p.employeeId, style: AppTypography.tabularMonoSmall.copyWith(fontWeight: FontWeight.bold)),
+                                          child: Text(p.employeeId,
+                                              style: AppTypography
+                                                  .tabularMonoSmall
+                                                  .copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold)),
                                         ),
-                                        Expanded(flex: 3, child: Text(p.fullName, style: AppTypography.bodySmall)),
+                                        Expanded(
+                                            flex: 3,
+                                            child: Text(p.fullName,
+                                                style:
+                                                    AppTypography.bodySmall)),
                                         Expanded(
                                           flex: 3,
-                                          child: Text('${p.cameraId} · ${p.zoneId ?? "General"}', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted)),
+                                          child: Text(
+                                              '${p.cameraId} · ${p.zoneId ?? "General"}',
+                                              style: AppTypography
+                                                  .tabularMonoSmall
+                                                  .copyWith(
+                                                      color: AppColors.muted)),
                                         ),
                                         Expanded(
                                           flex: 2,
-                                          child: Text('${(p.confidence * 100).toStringAsFixed(1)}%', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald)),
+                                          child: Text(
+                                              '${(p.confidence * 100).toStringAsFixed(1)}%',
+                                              style: AppTypography
+                                                  .tabularMonoSmall
+                                                  .copyWith(
+                                                      color:
+                                                          AppColors.emerald)),
                                         ),
                                       ],
                                     ),

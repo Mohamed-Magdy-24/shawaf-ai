@@ -1,12 +1,20 @@
 """Private Docker-network control API. Never returns stream credentials."""
 import hmac
 import json
+import os
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+from worker.target_policy import validate_camera_target
 
 
-def start_control_server(supervisor, bind='0.0.0.0', port=8091):
+def start_control_server(supervisor, bind=None, port=8091):
+    if bind is None:
+        bind = os.getenv('WORKER_CONTROL_BIND') or socket.gethostbyname(socket.gethostname())
+    capacity = int(os.getenv('WORKER_MAX_PIPELINES', '1'))
+    if capacity < 1:
+        raise ValueError('WORKER_MAX_PIPELINES must be positive')
     lock = threading.RLock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -22,7 +30,7 @@ def start_control_server(supervisor, bind='0.0.0.0', port=8091):
             self.wfile.write(body)
 
         def authorized(self):
-            expected = supervisor.config.shared_secret_token
+            expected = os.getenv('WORKER_CONTROL_TOKEN', '')
             supplied = self.headers.get('Authorization', '')
             return bool(expected) and hmac.compare_digest(supplied, 'Bearer ' + expected)
 
@@ -47,7 +55,7 @@ def start_control_server(supervisor, bind='0.0.0.0', port=8091):
         def do_POST(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
-            if self.path != '/cameras/start':
+            if self.path not in ('/cameras/start', '/cameras/stop'):
                 return self.reply(404, {'error': 'not found'})
             try:
                 size = int(self.headers.get('Content-Length', '0'))
@@ -56,11 +64,17 @@ def start_control_server(supervisor, bind='0.0.0.0', port=8091):
                 data = json.loads(self.rfile.read(size))
                 if data.get('site_id') != supervisor.config.site_id:
                     return self.reply(403, {'error': 'worker belongs to a different site'})
+                cid = data['camera_id']
+                if self.path == '/cameras/stop':
+                    with lock:
+                        old = supervisor.pipelines.pop(cid, None)
+                        if old:
+                            old.stop()
+                    return self.reply(200, {'status': 'stopped'})
                 if not supervisor.detector.is_loaded():
                     return self.reply(503, {'error': 'inference model is not loaded'})
-                cid = data['camera_id']
                 stream = data['rtsp_url']
-                parsed = urlparse(stream)
+                parsed = validate_camera_target(stream)
                 if not cid or parsed.scheme not in ('rtsp', 'rtsps') or not parsed.hostname:
                     raise ValueError('invalid camera')
                 # UI does not invent a polygon. Use the exact default selected at worker startup.
@@ -75,6 +89,8 @@ def start_control_server(supervisor, bind='0.0.0.0', port=8091):
                                                 'polygon': old.restricted_polygon})
                     if old:
                         old.stop()
+                    if old is None and len(supervisor.pipelines) >= capacity:
+                        return self.reply(409, {'error': 'Configured pipeline limit reached; stop another camera or benchmark before increasing WORKER_MAX_PIPELINES'})
                     pipe = supervisor.add_camera_pipeline(cid, stream, zone, polygon)
                     pipe.start()
                 return self.reply(202, {'status': 'pipeline_started', 'zone_id': zone,

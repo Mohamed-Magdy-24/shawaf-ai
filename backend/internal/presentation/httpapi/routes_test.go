@@ -291,8 +291,8 @@ func TestHandleRegisterSiteCamera_Success_Sanitized(t *testing.T) {
 	if strings.Contains(resp.Camera.RTSPURL, "secret123") {
 		t.Fatalf("SECURITY VIOLATION: credentials leaked in camera response: %s", resp.Camera.RTSPURL)
 	}
-	if !strings.Contains(resp.Camera.RTSPURL, "***:***@") {
-		t.Fatalf("expected credentials to be replaced with '***:***@', got: %s", resp.Camera.RTSPURL)
+	if !strings.Contains(resp.Camera.RTSPURL, "REDACTED:REDACTED@") {
+		t.Fatalf("expected credentials to be replaced with 'REDACTED:REDACTED@', got: %s", resp.Camera.RTSPURL)
 	}
 }
 
@@ -391,6 +391,7 @@ func TestHandleSiteNVRs_RegisterAndList(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/nvrs", bytes.NewReader(body))
 	rec := httptest.NewRecorder()
+	req = withClaims(req, []string{"11111111-1111-1111-1111-111111111111"}, "security_manager")
 	server.handleSiteNVRs(rec, req, "11111111-1111-1111-1111-111111111111")
 
 	if rec.Code != http.StatusCreated {
@@ -458,7 +459,7 @@ func TestHandleSiteEmployees_RegisterAndPresence(t *testing.T) {
 	}
 
 	var presResp struct {
-		TotalPresent int                           `json:"total_present"`
+		TotalPresent int                             `json:"total_present"`
 		Presence     []*ports.EmployeePresenceRecord `json:"presence"`
 	}
 	_ = json.Unmarshal(recPres.Body.Bytes(), &presResp)
@@ -640,10 +641,10 @@ func TestTokenSigningKey_Isolation(t *testing.T) {
 
 	// Sign a token using the wrong key (e.g. service_secret_key)
 	claims := &UserClaims{
-		UserID:   "operator_01",
-		FullName: "Test Operator",
-		Role:     "factory_operator",
-		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
+		UserID:    "operator_01",
+		FullName:  "Test Operator",
+		Role:      "factory_operator",
+		SiteIDs:   []string{"11111111-1111-1111-1111-111111111111"},
 		TokenType: "access",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        "token_isolation_test_01",
@@ -864,7 +865,7 @@ func (c *mockAuditConn) Prepare(query string) (driver.Stmt, error) {
 	return &mockAuditStmt{conn: c, query: query}, nil
 }
 
-func (c *mockAuditConn) Close() error { return nil }
+func (c *mockAuditConn) Close() error              { return nil }
 func (c *mockAuditConn) Begin() (driver.Tx, error) { return &mockAuditTx{}, nil }
 
 type mockAuditTx struct{}
@@ -877,7 +878,7 @@ type mockAuditStmt struct {
 	query string
 }
 
-func (s *mockAuditStmt) Close() error { return nil }
+func (s *mockAuditStmt) Close() error  { return nil }
 func (s *mockAuditStmt) NumInput() int { return -1 }
 
 func (s *mockAuditStmt) Exec(args []driver.Value) (driver.Result, error) {

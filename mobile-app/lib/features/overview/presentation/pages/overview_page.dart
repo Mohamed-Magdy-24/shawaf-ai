@@ -43,7 +43,8 @@ class _OverviewPageState extends State<OverviewPage> {
 
   Future<void> _measureLatency() async {
     try {
-      final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
+      final apiService =
+          sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
       final lat = await apiService.measureApiLatency();
       if (mounted) {
         setState(() {
@@ -67,9 +68,10 @@ class _OverviewPageState extends State<OverviewPage> {
         }
 
         if (siteState is SiteError) {
-          final isAuthError = siteState.message.toLowerCase().contains('unauthorized') ||
-              siteState.message.toLowerCase().contains('401') ||
-              siteState.message.toLowerCase().contains('session expired');
+          final isAuthError =
+              siteState.message.toLowerCase().contains('unauthorized') ||
+                  siteState.message.toLowerCase().contains('401') ||
+                  siteState.message.toLowerCase().contains('session expired');
           return ErrorStateView(
             errorMessage: siteState.message,
             actionLabel: isAuthError ? 'SIGN IN' : 'RETRY',
@@ -123,10 +125,12 @@ class _OverviewPageState extends State<OverviewPage> {
             children: [
               Row(
                 children: [
-                  const Text('Floor Operations & Incident Planner', style: AppTypography.titleLarge),
+                  const Text('Floor Operations & Incident Planner',
+                      style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: const BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
@@ -175,18 +179,30 @@ class _OverviewPageState extends State<OverviewPage> {
           builder: (context, alertState) {
             return BlocBuilder<EmployeeCubit, EmployeeState>(
               builder: (context, empState) {
-                final totalCams = camState is CameraStreamLoaded ? camState.cameras.length : 0;
+                final totalCams = camState is CameraStreamLoaded
+                    ? camState.cameras.length
+                    : 0;
                 final onlineCams = camState is CameraStreamLoaded
-                    ? camState.cameras.where((c) => c.healthStatus.toUpperCase() == 'HEALTHY' || c.isActive).length
+                    ? camState.cameras
+                        .where(
+                            (c) => c.healthStatus.toUpperCase() == 'STREAMING')
+                        .length
                     : 0;
                 final lostCams = totalCams - onlineCams;
 
                 final alerts = alertState is AlertInboxLoaded
                     ? alertState.alerts
-                    : (alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[]);
-                final sev1Count = alerts.where((a) => a.severity.toUpperCase() == 'SEV1' && a.state.toUpperCase() != 'RESOLVED').length;
+                    : (alertState is AlertInboxDegradedOffline
+                        ? alertState.cachedAlerts
+                        : <SurveillanceEvent>[]);
+                final sev1Count = alerts
+                    .where((a) =>
+                        a.severity.toUpperCase() == 'SEV1' &&
+                        a.state.toUpperCase() != 'RESOLVED')
+                    .length;
 
-                final staffCount = empState is EmployeeLoaded ? empState.presence.length : 0;
+                final staffCount =
+                    empState is EmployeeLoaded ? empState.presence.length : 0;
 
                 return LayoutBuilder(
                   builder: (context, constraints) {
@@ -203,33 +219,49 @@ class _OverviewPageState extends State<OverviewPage> {
                         KpiCardWidget(
                           title: 'Active Streams',
                           value: '$onlineCams / $totalCams',
-                          subtitle: lostCams > 0 ? '$lostCams LOST' : (totalCams > 0 ? '100% HEALTHY' : 'NO CAMERAS'),
-                          subtitleColor: lostCams > 0 ? AppColors.amber : const Color(0xFF34D399),
+                          subtitle: lostCams > 0
+                              ? '$lostCams LOST'
+                              : (totalCams > 0
+                                  ? 'NO REPORTED COVERAGE LOSS'
+                                  : 'NO CAMERAS'),
+                          subtitleColor: lostCams > 0
+                              ? AppColors.amber
+                              : const Color(0xFF34D399),
                           isDark: true,
                         ),
                         // Card 2: Pale white card
                         KpiCardWidget(
                           title: 'Open SEV1 Alerts',
                           value: '$sev1Count',
-                          valueColor: sev1Count > 0 ? AppColors.crimson : AppColors.textPrimary,
-                          subtitle: sev1Count > 0 ? 'CRITICAL ACTION' : 'ZERO UNRESOLVED',
-                          subtitleColor: sev1Count > 0 ? AppColors.crimson : AppColors.textMuted,
+                          valueColor: sev1Count > 0
+                              ? AppColors.crimson
+                              : AppColors.textPrimary,
+                          subtitle: sev1Count > 0
+                              ? 'CRITICAL ACTION'
+                              : 'ZERO UNRESOLVED',
+                          subtitleColor: sev1Count > 0
+                              ? AppColors.crimson
+                              : AppColors.textMuted,
                         ),
                         // Card 3: Pale white card
                         KpiCardWidget(
                           title: 'Identified Staff',
                           value: '$staffCount',
-                          subtitle: 'ON-SITE VERIFIED',
+                          subtitle: 'PERSISTED PRESENCE RECORDS',
                           subtitleColor: AppColors.emerald,
                         ),
                         // Card 4: Pale white card
                         KpiCardWidget(
                           title: 'Edge API Roundtrip',
                           value: _latencyMs != null
-                              ? (_latencyMs! < 1 ? '< 1 ms' : '${_latencyMs!.toStringAsFixed(1)} ms')
+                              ? (_latencyMs! < 1
+                                  ? '< 1 ms'
+                                  : '${_latencyMs!.toStringAsFixed(1)} ms')
                               : '-- ms',
-                          valueColor: (_latencyMs != null && _latencyMs! > 10.0) ? AppColors.amber : AppColors.emerald,
-                          subtitle: 'TARGET <=10ms (SLA)',
+                          valueColor: (_latencyMs != null && _latencyMs! > 10.0)
+                              ? AppColors.amber
+                              : AppColors.emerald,
+                          subtitle: 'MEASURED API REQUEST',
                           subtitleColor: AppColors.textMuted,
                         ),
                       ],
@@ -249,10 +281,13 @@ class _OverviewPageState extends State<OverviewPage> {
       builder: (context, camState) {
         return BlocBuilder<AlertInboxCubit, AlertInboxState>(
           builder: (context, alertState) {
-            final cameras = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
+            final cameras =
+                camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
             final alerts = alertState is AlertInboxLoaded
                 ? alertState.alerts
-                : (alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[]);
+                : (alertState is AlertInboxDegradedOffline
+                    ? alertState.cachedAlerts
+                    : <SurveillanceEvent>[]);
 
             return CamerasFloorTimelineWidget(
               cameras: cameras,
@@ -302,7 +337,8 @@ class _OverviewPageState extends State<OverviewPage> {
         SurveillanceEvent? latestSev1;
         if (alertState is AlertInboxLoaded && alertState.alerts.isNotEmpty) {
           for (final a in alertState.alerts) {
-            if (a.severity.toUpperCase() == 'SEV1' && a.state.toUpperCase() != 'RESOLVED') {
+            if (a.severity.toUpperCase() == 'SEV1' &&
+                a.state.toUpperCase() != 'RESOLVED') {
               latestSev1 = a;
               break;
             }
@@ -321,7 +357,8 @@ class _OverviewPageState extends State<OverviewPage> {
                     color: AppColors.emerald.withOpacity(0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.shield_outlined, color: AppColors.emerald, size: 28),
+                  child: const Icon(Icons.shield_outlined,
+                      color: AppColors.emerald, size: 28),
                 ),
                 AppSpacing.hGap16,
                 Expanded(
@@ -329,7 +366,7 @@ class _OverviewPageState extends State<OverviewPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ALL MONITORED ZONES SECURE',
+                        'NO OPEN CRITICAL RECORDS',
                         style: AppTypography.labelLarge.copyWith(
                           color: AppColors.emerald,
                           fontWeight: FontWeight.bold,
@@ -339,7 +376,8 @@ class _OverviewPageState extends State<OverviewPage> {
                       AppSpacing.vGap4,
                       Text(
                         'Zero unresolved critical safety incidents across ${site.code} facility floor.',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textOnDarkMuted),
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.textOnDarkMuted),
                       ),
                     ],
                   ),
@@ -349,7 +387,8 @@ class _OverviewPageState extends State<OverviewPage> {
           );
         }
 
-        final eventTitle = '${latestSev1.eventType.replaceAll('_', ' ')}: Active Incident';
+        final eventTitle =
+            '${latestSev1.eventType.replaceAll('_', ' ')}: Active Incident';
         final cameraId = latestSev1.cameraId;
         final alertId = latestSev1.id;
 
@@ -358,16 +397,20 @@ class _OverviewPageState extends State<OverviewPage> {
             ? '${diff.inMinutes}m ago'
             : '${diff.inHours}h ago';
 
-        final personText = (latestSev1.employeeName != null && latestSev1.employeeName!.isNotEmpty)
+        final personText = (latestSev1.employeeName != null &&
+                latestSev1.employeeName!.isNotEmpty)
             ? 'Identified: ${latestSev1.employeeName} (${latestSev1.employeeId ?? "N/A"})'
-            : (latestSev1.employeeId != null && latestSev1.employeeId!.isNotEmpty)
+            : (latestSev1.employeeId != null &&
+                    latestSev1.employeeId!.isNotEmpty)
                 ? 'Subject ID: ${latestSev1.employeeId}'
                 : 'Subject: Unidentified Individual';
         final confText = latestSev1.confidence > 0
             ? 'Detection confidence: ${(latestSev1.confidence * 100).toStringAsFixed(1)}%.'
-            : 'Edge AI optical flow telemetry verified.';
-        final zoneInfo = latestSev1.zoneId != null ? ' in Zone ${latestSev1.zoneId}' : '';
-        final incidentDetails = '$personText\nIncident detected on camera $cameraId$zoneInfo. $confText';
+            : 'Confidence not reported.';
+        final zoneInfo =
+            latestSev1.zoneId.isNotEmpty ? ' in Zone ${latestSev1.zoneId}' : '';
+        final incidentDetails =
+            '$personText\nIncident detected on camera $cameraId$zoneInfo. $confText';
 
         return AppCard(
           isDark: true,
@@ -381,7 +424,8 @@ class _OverviewPageState extends State<OverviewPage> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: const BoxDecoration(
                           color: AppColors.sev1Red,
                           borderRadius: AppSpacing.roundedFull,
@@ -438,17 +482,20 @@ class _OverviewPageState extends State<OverviewPage> {
                 runSpacing: 8,
                 children: [
                   ElevatedButton.icon(
-                    icon: const Icon(Icons.security, size: 16, color: Color(0xFF1C1D1F)),
-                    label: const Text('ACKNOWLEDGE & DISPATCH FIELD SECURITY'),
+                    icon: const Icon(Icons.security,
+                        size: 16, color: Color(0xFF1C1D1F)),
+                    label: const Text('REVIEW INCIDENT'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF1C1D1F),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       textStyle: AppTypography.labelLarge.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 11.5,
                       ),
-                      shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                      shape: const RoundedRectangleBorder(
+                          borderRadius: AppSpacing.roundedSm),
                       elevation: 0,
                     ),
                     onPressed: () {
@@ -459,12 +506,14 @@ class _OverviewPageState extends State<OverviewPage> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Color(0xFF3F3F46)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       textStyle: AppTypography.labelLarge.copyWith(
                         fontWeight: FontWeight.bold,
                         fontSize: 11.5,
                       ),
-                      shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+                      shape: const RoundedRectangleBorder(
+                          borderRadius: AppSpacing.roundedSm),
                     ),
                     onPressed: () => context.go('/camera-wall'),
                     child: const Text('OPEN LIVE WALL'),
@@ -482,12 +531,14 @@ class _OverviewPageState extends State<OverviewPage> {
     return BlocBuilder<CameraStreamCubit, CameraStreamState>(
       builder: (context, state) {
         if (state is CameraStreamLoading || state is CameraStreamInitial) {
-          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+          return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary));
         }
         if (state is CameraStreamError) {
           return ErrorStateView(
             errorMessage: state.message,
-            onRetry: () => context.read<CameraStreamCubit>().loadCameras(site.id),
+            onRetry: () =>
+                context.read<CameraStreamCubit>().loadCameras(site.id),
           );
         }
 
@@ -498,9 +549,11 @@ class _OverviewPageState extends State<OverviewPage> {
             child: Center(
               child: Column(
                 children: [
-                  const Icon(Icons.videocam_off_outlined, size: 40, color: AppColors.dim),
+                  const Icon(Icons.videocam_off_outlined,
+                      size: 40, color: AppColors.dim),
                   AppSpacing.vGap12,
-                  const Text('No Cameras Onboarded for this Site', style: AppTypography.titleSmall),
+                  const Text('No Cameras Onboarded for this Site',
+                      style: AppTypography.titleSmall),
                   AppSpacing.vGap8,
                   AppButton(
                     label: '+ ONBOARD FIRST CAMERA',
@@ -563,7 +616,8 @@ class _OverviewPageState extends State<OverviewPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Recent Site Alerts', style: AppTypography.titleSmall),
+                    const Text('Recent Site Alerts',
+                        style: AppTypography.titleSmall),
                     InkWell(
                       onTap: () => context.go('/inbox'),
                       child: Text(
@@ -582,7 +636,8 @@ class _OverviewPageState extends State<OverviewPage> {
                 const Padding(
                   padding: AppSpacing.p32,
                   child: Center(
-                    child: Text('No active incidents reported', style: AppTypography.bodySmall),
+                    child: Text('No active incidents reported',
+                        style: AppTypography.bodySmall),
                   ),
                 )
               else
@@ -590,7 +645,8 @@ class _OverviewPageState extends State<OverviewPage> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: recentAlerts.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderline),
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 1, color: AppColors.borderline),
                   itemBuilder: (context, index) {
                     final a = recentAlerts[index];
                     return InkWell(

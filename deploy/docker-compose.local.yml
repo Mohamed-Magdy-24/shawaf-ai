@@ -7,11 +7,11 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-surveillance}
       POSTGRES_USER: ${POSTGRES_SUPER_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD:-local_dev_super_secret_change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD:?Set POSTGRES_SUPER_PASSWORD in your local environment}
       POSTGRES_MIGRATOR_USER: ${POSTGRES_MIGRATOR_USER:-app_migrator}
-      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:-local_dev_migrator_secret_change_me}
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?Set POSTGRES_MIGRATOR_PASSWORD in your local environment}
       POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:-app_runtime}
-      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:-local_dev_runtime_secret_change_me}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in your local environment}
     ports:
       - "5432:5432"
     volumes:
@@ -87,20 +87,21 @@ services:
       HTTP_PORT: ${HTTP_PORT:-:8080}
       EDGED_GRPC_ADDR: ${EDGED_GRPC_ADDR:-:50051}
       GRPC_PORT: ${GRPC_PORT:-:50051}
-      EDGED_JWT_SECRET: ${EDGED_JWT_SECRET:-local_dev_jwt_hmac_secret_32bytes_min_0001}
-      JWT_SECRET: ${JWT_SECRET:-local_dev_jwt_hmac_secret_32bytes_min_0001}
-      EDGED_TOKEN_SIGNING_KEY: ${EDGED_TOKEN_SIGNING_KEY:-local_dev_operator_token_signing_key_32bytes_min_04}
-      TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:-local_dev_operator_token_signing_key_32bytes_min_04}
-      EDGED_ENCRYPTION_KEY: ${EDGED_ENCRYPTION_KEY:-local_dev_master_aes256_key_32chars01}
-      EDGED_VIDEO_GRANT_SECRET: ${EDGED_VIDEO_GRANT_SECRET:-local_dev_video_grant_hmac_secret_32bytes_02}
+      EDGED_JWT_SECRET: ${EDGED_JWT_SECRET:?Set EDGED_JWT_SECRET in your local environment}
+      JWT_SECRET: ${EDGED_JWT_SECRET:?Set EDGED_JWT_SECRET in your local environment}
+      EDGED_TOKEN_SIGNING_KEY: ${EDGED_TOKEN_SIGNING_KEY:?Set EDGED_TOKEN_SIGNING_KEY in your local environment}
+      TOKEN_SIGNING_KEY: ${EDGED_TOKEN_SIGNING_KEY:?Set EDGED_TOKEN_SIGNING_KEY in your local environment}
+      EDGED_ENCRYPTION_KEY: ${EDGED_ENCRYPTION_KEY:?Set EDGED_ENCRYPTION_KEY in your local environment}
+      EDGED_VIDEO_GRANT_SECRET: ${EDGED_VIDEO_GRANT_SECRET:?Set EDGED_VIDEO_GRANT_SECRET in your local environment}
       EDGED_WORKER_SHARED_TOKEN: ${EDGED_WORKER_SHARED_TOKEN:-${EDGE_SERVICE_TOKEN}}
       WORKER_TOKEN: ${WORKER_TOKEN:-${EDGE_SERVICE_TOKEN}}
       SHARED_SECRET_TOKEN: ${SHARED_SECRET_TOKEN:-${EDGE_SERVICE_TOKEN}}
       EDGED_EVIDENCE_DIR: ${EDGED_EVIDENCE_DIR:-/var/lib/surveillance/evidence}
       EDGED_COVERAGE_LOST_TIMEOUT_SEC: ${EDGED_COVERAGE_LOST_TIMEOUT_SEC:-15}
       COVERAGE_LOST_TIMEOUT_SECONDS: ${COVERAGE_LOST_TIMEOUT_SECONDS:-15}
-      POSTGRES_DSN: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:-local_dev_runtime_secret_change_me}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
-      DATABASE_URL: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:-local_dev_runtime_secret_change_me}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
+      POSTGRES_DSN: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in your local environment}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
+      DATABASE_URL: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in your local environment}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
+      WORKER_CONTROL_TOKEN: ${WORKER_CONTROL_TOKEN:?Set a dedicated worker control token}
       WORKER_CONTROL_URL: http://ai-worker:8091
       GO2RTC_INTERNAL_URL: ${GO2RTC_INTERNAL_URL:-http://go2rtc:1984}
       GO2RTC_URL: ${GO2RTC_URL:-http://go2rtc:1984}
@@ -141,10 +142,15 @@ services:
       WORKER_TOKEN: ${WORKER_TOKEN:-${EDGE_SERVICE_TOKEN}}
       SHARED_SECRET_TOKEN: ${SHARED_SECRET_TOKEN:-${EDGE_SERVICE_TOKEN}}
       MEDIAMTX_RTSP_BASE: ${MEDIAMTX_RTSP_BASE:-rtsp://mediamtx:8554}
-      CAMERA_SOURCE: rtsp://mediamtx:8554/bnf_cam_01
+      CAMERA_SOURCE: ""
       CAMERA_ID: bnf_cam_01
       SITE_ID: ${SITE_BNF_ID:-11111111-1111-1111-1111-111111111111}
-      CAMERAS: "bnf_cam_01"
+      CAMERAS: ""
+      CAMERA_RTSP_URL: ""
+      CAMERAS_CONFIG: "[]"
+      CAMERAS_JSON: "[]"
+      WORKER_CONTROL_TOKEN: ${WORKER_CONTROL_TOKEN:?Set a dedicated worker control token}
+      WORKER_MAX_PIPELINES: ${WORKER_MAX_PIPELINES:-1}
       WORKER_CONTROL_ENABLED: "true"
       ONNX_MODEL_PATH: "/app/models/yolox_nano_fp32.onnx"
       EVIDENCE_DIR: "/var/lib/surveillance/evidence"

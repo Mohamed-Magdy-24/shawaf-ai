@@ -85,6 +85,9 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 		res.Error = msg
 		return res
 	}
+	if ValidateCameraTarget(ctx, raw) != nil {
+		return fail("dns_resolved", "SSRF_BLOCKED", "Invalid, unresolved or prohibited camera target")
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || (u.Scheme != "rtsp" && u.Scheme != "rtsps") {
 		return fail("dns_resolved", "INVALID_URL", "A valid RTSP URL is required")
@@ -168,7 +171,7 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 	pinned := *u
 	pinned.Host = address
 	var stdout bytes.Buffer
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-rtsp_transport", "tcp", "-i", pinned.String(), "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "rtsp,rtsps,tcp,tls,rtp,udp", "-rtsp_transport", "tcp", "-i", pinned.String(), "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
 	cmd.Stdout = &stdout
 	if err = cmd.Run(); err != nil {
 		return fail("frame_decoded", "DECODE_FAILED", "No frame decoded over RTSP TCP within timeout; check stream/codec or backend ffmpeg installation")

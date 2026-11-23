@@ -28,7 +28,7 @@ class PresenceRadarWidget extends StatelessWidget {
                   style: AppTypography.titleMedium),
               AppSpacing.vGap8,
               Text(
-                'AI worker has not matched facial embeddings in plant zones recently.',
+                'No stored presence records. Real face recognition is not implemented in this build.',
                 textAlign: TextAlign.center,
                 style: AppTypography.bodyMedium,
               ),
@@ -90,7 +90,7 @@ class PresenceRadarWidget extends StatelessWidget {
                         borderRadius: AppSpacing.roundedXs,
                       ),
                       child: Text(
-                        'ACTIVE',
+                        'STORED RECORD',
                         style: AppTypography.labelSmall
                             .copyWith(color: AppColors.successGreen),
                       ),

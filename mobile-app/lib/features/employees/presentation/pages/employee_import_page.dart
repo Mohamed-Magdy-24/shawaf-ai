@@ -26,7 +26,8 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
   void _processPreview() {
     final text = _dataController.text.trim();
     if (text.isEmpty) {
-      setState(() => _statusMessage = 'Please enter or paste CSV/spreadsheet rows to preview.');
+      setState(() => _statusMessage =
+          'Please enter or paste CSV/spreadsheet rows to preview.');
       return;
     }
 
@@ -41,7 +42,9 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
   void _commitImport(String siteId) async {
     setState(() => _isProcessing = true);
     try {
-      final count = await context.read<EmployeeCubit>().bulkImport(siteId, _dataController.text.trim());
+      final count = await context
+          .read<EmployeeCubit>()
+          .bulkImport(siteId, _dataController.text.trim());
       if (mounted) {
         setState(() {
           _isProcessing = false;
@@ -71,7 +74,8 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
           backgroundColor: AppColors.canvas,
           appBar: AppBar(
             backgroundColor: AppColors.panel,
-            title: Text('Employee Import Center · $siteCode', style: AppTypography.titleMedium),
+            title: Text('Employee Import Center · $siteCode',
+                style: AppTypography.titleMedium),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () => context.go('/employees'),
@@ -90,11 +94,22 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildStepIndicator(1, 'Upload / Paste', _currentStep >= 1),
-                          const Expanded(child: Divider(color: AppColors.borderline, indent: 8, endIndent: 8)),
-                          _buildStepIndicator(2, 'Validation Preview', _currentStep >= 2),
-                          const Expanded(child: Divider(color: AppColors.borderline, indent: 8, endIndent: 8)),
-                          _buildStepIndicator(3, 'Commit Results', _currentStep >= 3),
+                          _buildStepIndicator(
+                              1, 'Upload / Paste', _currentStep >= 1),
+                          const Expanded(
+                              child: Divider(
+                                  color: AppColors.borderline,
+                                  indent: 8,
+                                  endIndent: 8)),
+                          _buildStepIndicator(
+                              2, 'Input Preview', _currentStep >= 2),
+                          const Expanded(
+                              child: Divider(
+                                  color: AppColors.borderline,
+                                  indent: 8,
+                                  endIndent: 8)),
+                          _buildStepIndicator(
+                              3, 'Commit Results', _currentStep >= 3),
                         ],
                       ),
                       AppSpacing.vGap24,
@@ -106,24 +121,30 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                             borderRadius: AppSpacing.roundedSm,
                             border: Border.all(color: AppColors.crimson),
                           ),
-                          child: Text(_statusMessage!, style: AppTypography.bodySmall.copyWith(color: AppColors.crimson)),
+                          child: Text(_statusMessage!,
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: AppColors.crimson)),
                         ),
                         AppSpacing.vGap16,
                       ],
                       if (_currentStep == 1) ...[
-                        const Text('Step 1: Input CSV / Spreadsheet Data', style: AppTypography.titleSmall),
+                        const Text('Step 1: Input CSV / Spreadsheet Data',
+                            style: AppTypography.titleSmall),
                         AppSpacing.vGap8,
                         Text(
                           'Format: employee_id, full_name, department\nExample: EMP-101, Ahmed Ali, Operations',
-                          style: AppTypography.tabularMonoSmall.copyWith(fontSize: 11, color: AppColors.muted),
+                          style: AppTypography.tabularMonoSmall
+                              .copyWith(fontSize: 11, color: AppColors.muted),
                         ),
                         AppSpacing.vGap16,
                         TextField(
                           controller: _dataController,
                           maxLines: 8,
-                          style: AppTypography.tabularMonoSmall.copyWith(fontSize: 12),
+                          style: AppTypography.tabularMonoSmall
+                              .copyWith(fontSize: 12),
                           decoration: const InputDecoration(
-                            hintText: 'EMP-101, Ahmed Ali, Operations\nEMP-102, Tarek Omar, Safety',
+                            hintText:
+                                'EMP-101, Ahmed Ali, Operations\nEMP-102, Tarek Omar, Safety',
                           ),
                         ),
                         AppSpacing.vGap24,
@@ -131,14 +152,15 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             AppButton(
-                              label: 'PREVIEW VALIDATION >',
+                              label: 'PREVIEW INPUT >',
                               variant: ButtonVariant.primary,
                               onPressed: _processPreview,
                             ),
                           ],
                         ),
                       ] else if (_currentStep == 2) ...[
-                        const Text('Step 2: Validation Summary & Conflict Check', style: AppTypography.titleSmall),
+                        const Text('Step 2: Input row count, not validation',
+                            style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(
                           padding: AppSpacing.p16,
@@ -150,13 +172,23 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Total Rows Parsed: $_validCount', style: AppTypography.tabularMonoSmall.copyWith(fontWeight: FontWeight.bold)),
+                              Text('Non-empty input rows: $_validCount',
+                                  style: AppTypography.tabularMonoSmall
+                                      .copyWith(fontWeight: FontWeight.bold)),
                               AppSpacing.vGap8,
-                              Text('Conflict Strategy: ON CONFLICT (site_id, employee_id) DO NOTHING',
-                                  style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.muted, fontSize: 11)),
+                              Text(
+                                  'Conflict Strategy: ON CONFLICT (site_id, employee_id) DO NOTHING',
+                                  style: AppTypography.tabularMonoSmall
+                                      .copyWith(
+                                          color: AppColors.muted,
+                                          fontSize: 11)),
                               AppSpacing.vGap8,
-                              Text('Database Isolation: Verified active RLS context for $siteCode.',
-                                  style: const TextStyle(color: AppColors.emerald, fontSize: 11, fontFamily: 'JetBrains Mono')),
+                              Text(
+                                  'No database validation has run yet. The server validates on import.',
+                                  style: const TextStyle(
+                                      color: AppColors.emerald,
+                                      fontSize: 11,
+                                      fontFamily: 'JetBrains Mono')),
                             ],
                           ),
                         ),
@@ -178,7 +210,8 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           ],
                         ),
                       ] else ...[
-                        const Text('Step 3: Import Complete', style: AppTypography.titleSmall),
+                        const Text('Step 3: Import Complete',
+                            style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(
                           padding: AppSpacing.p16,
@@ -192,14 +225,18 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
+                                  const Icon(Icons.check_circle_outline,
+                                      color: AppColors.emerald, size: 20),
                                   AppSpacing.hGap8,
-                                  Text('Successfully imported $_validCount employee records into $siteCode.',
-                                      style: AppTypography.titleSmall.copyWith(color: AppColors.emerald)),
+                                  Text(
+                                      'Successfully imported $_validCount employee records into $siteCode.',
+                                      style: AppTypography.titleSmall
+                                          .copyWith(color: AppColors.emerald)),
                                 ],
                               ),
                               AppSpacing.vGap8,
-                              const Text('All records persisted to PostgreSQL 16 database under active site isolation.',
+                              const Text(
+                                  'All records persisted to PostgreSQL 16 database under active site isolation.',
                                   style: AppTypography.bodySmall),
                             ],
                           ),
@@ -236,7 +273,8 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
           decoration: BoxDecoration(
             color: isActive ? AppColors.cobalt : AppColors.elevated,
             shape: BoxShape.circle,
-            border: Border.all(color: isActive ? AppColors.cobalt : AppColors.borderline),
+            border: Border.all(
+                color: isActive ? AppColors.cobalt : AppColors.borderline),
           ),
           child: Center(
             child: Text(

@@ -150,6 +150,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			})(w, r)
 			return
 		case "cameras":
+			if len(parts) == 7 && parts[6] == "inference" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraInference(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
 			if subSubResource == "test-connection" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 					s.handleCameraTestConnection(w, r, siteID)

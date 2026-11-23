@@ -110,6 +110,36 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 		t.Fatalf("snapshot without claims: %d", w.Code)
 	}
 
+	// Other tenant must not fetch this otherwise valid violation snapshot.
+	other := httptest.NewRequest(http.MethodGet, "/", nil)
+	other = other.WithContext(context.WithValue(other.Context(), "user_claims", &UserClaims{Role: "factory_operator", SiteIDs: []string{"22222222-2222-2222-2222-222222222222"}}))
+	w = httptest.NewRecorder()
+	s.handleViolationSnapshot(w, other, violationID)
+	if w.Code != 404 {
+		t.Fatalf("cross-site snapshot leaked: %d", w.Code)
+	}
+	outside := filepath.Join(root, "outside.jpg")
+	os.WriteFile(outside, imageBytes, 0600)
+	os.Symlink(outside, filepath.Join(root, site, "escape.jpg"))
+	for _, bad := range []string{"../outside.jpg", outside, site + "/../outside.jpg", site + "/escape.jpg", "22222222-2222-2222-2222-222222222222/test.jpg"} {
+		err = s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+			_, e := tx.Exec(`UPDATE violations SET snapshot_path=$1 WHERE id=$2`, bad, violationID)
+			return e
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w = httptest.NewRecorder()
+		s.handleViolationSnapshot(w, r, violationID)
+		if w.Code != 404 {
+			t.Fatalf("unsafe snapshot accepted: %q %d", bad, w.Code)
+		}
+	}
+	s.withSiteTx(context.Background(), site, func(tx *sql.Tx) error {
+		_, e := tx.Exec(`UPDATE violations SET snapshot_path=$1 WHERE id=$2`, site+"/test.jpg", violationID)
+		return e
+	})
+
 	// A stale transition fails and must not undo the resolved state.
 	w = httptest.NewRecorder()
 	s.transitionViolation(w, request("/", `{}`), violationID, "ACKNOWLEDGED")
