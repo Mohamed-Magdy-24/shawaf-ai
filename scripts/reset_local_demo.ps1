@@ -33,8 +33,10 @@ foreach ($migration in $migrations) {
 }
 $existing = & docker volume ls --filter "name=^$dbVolume$" --format '{{.Name}}'
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect volumes. Nothing deleted.' }
-# Preserve only the real site/login configuration in memory. Never print credentials/hashes.
+# Preserve site/login configuration both in memory and on disk before deleting data.
+# Backup contains login hashes: keep it private and never commit or print its contents.
 $configurationDump = $null
+$configurationBackup = $null
 if ($existing -contains $dbVolume) {
     $volumeInfo = (& docker volume inspect $dbVolume | ConvertFrom-Json)[0]
     if ($LASTEXITCODE -ne 0 -or $volumeInfo.Labels.'com.docker.compose.volume' -ne 'pg_data' -or $volumeInfo.Labels.'com.docker.compose.project' -ne $config.name) {
@@ -52,6 +54,17 @@ if ($existing -contains $dbVolume) {
     $dumpLines = & docker compose -f $compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --inserts --table=sites --table=users --table=operators'
     if ($LASTEXITCODE -ne 0 -or -not $dumpLines) { throw 'Configuration preservation failed. Nothing deleted.' }
     $configurationDump = $dumpLines -join "`n"
+    $backupDirectory = Join-Path $root '.local-backups'
+    [IO.Directory]::CreateDirectory($backupDirectory) | Out-Null
+    $configurationBackup = Join-Path $backupDirectory ('demo-config-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + [guid]::NewGuid().ToString('N') + '.sql')
+    $backupBytes = [Text.UTF8Encoding]::new($false).GetBytes($configurationDump)
+    $backupStream = [IO.File]::Open($configurationBackup, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        $backupStream.Write($backupBytes, 0, $backupBytes.Length)
+        $backupStream.Flush($true)
+    } finally { $backupStream.Dispose() }
+    if ([IO.File]::ReadAllText($configurationBackup) -cne $configurationDump) { throw 'Durable backup verification failed. Nothing deleted.' }
+    Write-Host ('CONFIGURATION BACKUP (contains login hashes, keep private): ' + $configurationBackup)
 }
 Invoke-Docker compose -f $compose down --remove-orphans
 if ($existing -contains $dbVolume) { Invoke-Docker volume rm $dbVolume }
@@ -117,6 +130,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or $running -notcontains 'edged' -or $running -notcontains 'ai-worker' -or $running -contains 'camsim') { throw 'Required containers not running, or simulator running.' }
     Invoke-Docker compose -f $compose -f $override ps
     Write-Host 'SNAPSHOT FILE CHECK: generated image files removed from app-owned evidence volume.'
+    if ($configurationBackup) { Write-Host ('PRESERVED CONFIGURATION BACKUP: ' + $configurationBackup) }
     Write-Host 'CLEAN LOCAL DEMO RESET VERIFIED: tables were empty before worker startup; logins/sites preserved; no simulator. A supplied live stream may now create real events.'
     if ($RtspUrl) { Write-Host ('Worker configured with supplied real RTSP stream. Register camera ID ' + $CameraId + ' under site ' + $SiteId + ' in the UI before expecting persisted detections. Connectivity/model inference still require testing.') } else { Write-Host 'Worker has zero configured streams. Registering a camera in the UI does not start inference; rerun/configure with a real stream before camera testing.' }
 } finally { if (Test-Path $override) { Remove-Item -LiteralPath $override } }

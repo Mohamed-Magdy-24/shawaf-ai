@@ -23,3 +23,6 @@ deploy/certs/
 *.dump
 soak_test_report.json
 
+
+# Local reset recovery backups contain site configuration and login hashes.
+/.local-backups/
