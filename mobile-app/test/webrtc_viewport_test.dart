@@ -94,7 +94,7 @@ void main() {
 
     // Initial connecting state & HUD text verified
     expect(find.textContaining('BNF LOADING BAY'), findsOneWidget);
-    expect(find.textContaining('360p SUB'), findsOneWidget);
+    expect(find.textContaining('SUB REQUEST'), findsOneWidget);
     expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
   });
 
@@ -170,7 +170,7 @@ void main() {
     expect(find.text('RECONNECT NOW'), findsOneWidget);
   });
 
-  testWidgets('WebRtcViewport displays 1080p MAIN in inspection view profile', (tester) async {
+  testWidgets('WebRtcViewport displays MAIN REQUEST in inspection view profile', (tester) async {
     final mockRepo = MockCameraRepository();
     final cubit = CameraStreamCubit(repository: mockRepo);
 
@@ -189,7 +189,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('1080p MAIN'), findsOneWidget);
+    expect(find.textContaining('MAIN REQUEST'), findsOneWidget);
   });
 
   testWidgets('WebRtcViewport manual reconnect button triggers re-init attempt', (tester) async {

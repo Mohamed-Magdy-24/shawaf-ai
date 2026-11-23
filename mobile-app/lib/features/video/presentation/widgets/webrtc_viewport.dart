@@ -371,7 +371,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                               AppSpacing.hGap6,
                               Flexible(
                                 child: Text(
-                                  '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "360p SUB" : "1080p MAIN"}',
+                                  '${camera.name.toUpperCase()} · ${widget.streamProfile == "sub" ? "SUB REQUEST" : "MAIN REQUEST"}',
                                   overflow: TextOverflow.ellipsis,
                                   style:
                                       AppTypography.tabularMonoSmall.copyWith(

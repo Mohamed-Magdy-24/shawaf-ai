@@ -30,7 +30,13 @@ foreach ($key in $aliases.Keys) { if (-not $values[$key] -and $values[$aliases[$
 foreach ($key in @('POSTGRES_SUPER_PASSWORD','POSTGRES_MIGRATOR_PASSWORD','POSTGRES_RUNTIME_PASSWORD','EDGED_JWT_SECRET','EDGED_TOKEN_SIGNING_KEY','EDGED_ENCRYPTION_KEY','EDGED_VIDEO_GRANT_SECRET','EDGE_SERVICE_TOKEN')) { Assert-Secret $key $values[$key] }
 foreach ($key in @('WORKER_CONTROL_TOKEN','POSTGRES_DISPATCHER_PASSWORD')) { if (-not $values[$key]) { $values[$key]=New-LocalSecret; $changed[$key]=$true }; Assert-Secret $key $values[$key] }
 if ($values.WORKER_CONTROL_TOKEN -eq $values.EDGE_SERVICE_TOKEN) { throw 'Worker control must use an independent token.' }
-if ($ValidateOnly) { Write-Host 'Input checks passed. No file, role or container was changed.'; return }
+if ($ValidateOnly) {
+    & python (Join-Path $root 'scripts/check_local_secrets.py') $envPath
+    if($LASTEXITCODE -ne 0){throw 'Existing on-disk .env failed validation. No changes made.'}
+    Invoke-Compose config --quiet
+    Write-Host 'Existing on-disk .env and Compose config passed. No file, role or container changed.'
+    return
+}
 # Back up before writing. Backup contains secrets; never commit or share it.
 $backupDir=Join-Path $root '.local-backups'
 [IO.Directory]::CreateDirectory($backupDir) | Out-Null
@@ -57,7 +63,7 @@ if($append.Count -gt 0){
 if ($LASTEXITCODE -ne 0) { throw 'Secret checker failed; backup retained. No containers recreated.' }
 Invoke-Compose config --quiet
 # Existing database is used as-is. Never down -v, initdb or reset.
-Invoke-Compose up -d --no-deps postgres
+Invoke-Compose up -d --no-deps --force-recreate postgres
 # Disable the unused default dispatcher login, without passing a password as SQL.
 $sql=@'
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='outbox_dispatcher') THEN ALTER ROLE outbox_dispatcher NOLOGIN; END IF; END $$;
