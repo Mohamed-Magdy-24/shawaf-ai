@@ -79,3 +79,17 @@ but NVR whole-flow and changed-screen pixel inspection remain pending.
   video. Downloaded go2rtc 1.9.15, not the user's pinned Docker deployment.
 - Flutter player buttons and every control's good/bad browser behavior remain
   incomplete. Detailed caveats are in browser/README.md. No overall demo pass.
+
+## Visible player and provisioning continuation
+- Flutter viewport pixels now visibly show the live RTSP test image after video
+  readiness; current-camera ID asserted. Good-path buttons START/STOP/reconnect
+  exercised with actual runtime checks. Failure combinations still incomplete.
+- NVR spacing desktop screenshot inspected, readable separated fields/buttons.
+- Provisioning draft reviewed: preserve unchanged env lines, alias only missing
+  canonical keys; dispatcher disable tolerates absent role; uses LF SQL helper
+  instead of native nested shell quoting; waits for DB/API readiness; flags
+  known seeded login names. Does not audit arbitrary default password hashes.
+- PowerShell parser and Linux PowerShell ValidateOnly tests pass with legacy
+  fixture and missing/placeholder negative; no file mutation in ValidateOnly.
+- Actual Windows PowerShell 5.1/Docker provisioning not verified. Commands and
+  limitations in deploy/windows/README.md. No automatic operational-data reset.

@@ -7,6 +7,7 @@ Set-Location $root
 $envPath = Join-Path $root '.env'
 if (-not (Test-Path $envPath)) { throw 'Existing .env is required. Nothing changed.' }
 $values = @{}
+$changed = @{}
 $lines = [IO.File]::ReadAllLines($envPath)
 foreach ($line in $lines) {
     if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$') { $values[$matches[1]] = $matches[2].Trim().Trim([char]34).Trim([char]39) }
@@ -25,9 +26,9 @@ function Invoke-Compose {
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose failed. No automatic database reset is performed.' }
 }
 $aliases = @{ EDGED_JWT_SECRET='JWT_SECRET'; EDGED_TOKEN_SIGNING_KEY='TOKEN_SIGNING_KEY'; EDGED_ENCRYPTION_KEY='ENCRYPTION_KEY' }
-foreach ($key in $aliases.Keys) { if (-not $values[$key] -and $values[$aliases[$key]]) { $values[$key]=$values[$aliases[$key]] } }
+foreach ($key in $aliases.Keys) { if (-not $values[$key] -and $values[$aliases[$key]]) { $values[$key]=$values[$aliases[$key]]; $changed[$key]=$true } }
 foreach ($key in @('POSTGRES_SUPER_PASSWORD','POSTGRES_MIGRATOR_PASSWORD','POSTGRES_RUNTIME_PASSWORD','EDGED_JWT_SECRET','EDGED_TOKEN_SIGNING_KEY','EDGED_ENCRYPTION_KEY','EDGED_VIDEO_GRANT_SECRET','EDGE_SERVICE_TOKEN')) { Assert-Secret $key $values[$key] }
-foreach ($key in @('WORKER_CONTROL_TOKEN','POSTGRES_DISPATCHER_PASSWORD')) { if (-not $values[$key]) { $values[$key]=New-LocalSecret }; Assert-Secret $key $values[$key] }
+foreach ($key in @('WORKER_CONTROL_TOKEN','POSTGRES_DISPATCHER_PASSWORD')) { if (-not $values[$key]) { $values[$key]=New-LocalSecret; $changed[$key]=$true }; Assert-Secret $key $values[$key] }
 if ($values.WORKER_CONTROL_TOKEN -eq $values.EDGE_SERVICE_TOKEN) { throw 'Worker control must use an independent token.' }
 if ($ValidateOnly) { Write-Host 'Input checks passed. No file, role or container was changed.'; return }
 # Back up before writing. Backup contains secrets; never commit or share it.
@@ -35,24 +36,49 @@ $backupDir=Join-Path $root '.local-backups'
 [IO.Directory]::CreateDirectory($backupDir) | Out-Null
 $backup=Join-Path $backupDir ('env-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N') + '.bak')
 [IO.File]::Copy($envPath,$backup,$false)
-$out=New-Object 'System.Collections.Generic.List[string]'
-$seen=@{}
-foreach ($line in $lines) {
-    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=') { $key=$matches[1]; $out.Add($key + '=' + $values[$key]); $seen[$key]=$true } else { $out.Add($line) }
+# Existing bytes are never rewritten. Only missing canonical keys are appended.
+$existingBytes=[IO.File]::ReadAllBytes($envPath)
+$append=New-Object 'System.Collections.Generic.List[string]'
+foreach($key in $values.Keys){
+    if($changed[$key]){
+        # Single-quoted dotenv values keep dollar/hash/backslash literal.
+        $encoded=$values[$key].Replace("'","\'")
+        $append.Add($key + "='" + $encoded + "'")
+    }
 }
-foreach ($key in $values.Keys) { if (-not $seen[$key]) { $out.Add($key + '=' + $values[$key]) } }
-$tmp=$envPath+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
-[IO.File]::WriteAllLines($tmp,$out,[Text.UTF8Encoding]::new($false))
-Move-Item -Force $tmp $envPath
+if($append.Count -gt 0){
+    $suffix=[Text.UTF8Encoding]::new($false).GetBytes("`r`n" + ($append -join "`r`n") + "`r`n")
+    $tmp=$envPath+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+    $stream=[IO.File]::Open($tmp,[IO.FileMode]::CreateNew)
+    try{$stream.Write($existingBytes,0,$existingBytes.Length);$stream.Write($suffix,0,$suffix.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+    Move-Item -Force $tmp $envPath
+}
 & python (Join-Path $root 'scripts/check_local_secrets.py') $envPath
 if ($LASTEXITCODE -ne 0) { throw 'Secret checker failed; backup retained. No containers recreated.' }
 Invoke-Compose config --quiet
 # Existing database is used as-is. Never down -v, initdb or reset.
 Invoke-Compose up -d --no-deps postgres
 # Disable the unused default dispatcher login, without passing a password as SQL.
-$sql="ALTER ROLE outbox_dispatcher NOLOGIN;"
-$sql | & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-if ($LASTEXITCODE -ne 0) { throw 'Could not disable dispatcher role. Stopped before app recreation.' }
+$sql=@'
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='outbox_dispatcher') THEN ALTER ROLE outbox_dispatcher NOLOGIN; END IF; END $$;
+SELECT 'REVIEW SEEDED LOGIN: ' || username FROM operators WHERE username IN ('admin_corp','sec_mgr_bnf','sec_mgr_rnf','op_bnf_01')
+UNION SELECT 'REVIEW SEEDED LOGIN: ' || username FROM users WHERE username IN ('admin_corp','sec_mgr_bnf','sec_mgr_rnf','op_bnf_01');
+'@
+$helper=Join-Path $root 'scripts/reset_local_demo_container.sh'
+$helperTmp=Join-Path ([IO.Path]::GetTempPath()) ('shawaf-provision-'+[guid]::NewGuid().ToString('N')+'.sh')
+try {
+    [IO.File]::WriteAllText($helperTmp,([IO.File]::ReadAllText($helper).Replace("`r`n","`n")),[Text.UTF8Encoding]::new($false))
+    Invoke-Compose cp $helperTmp postgres:/tmp/shawaf-provision.sh
+    $ready=$false
+    for($i=0;$i -lt 60;$i++) {
+        & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') exec -T postgres sh /tmp/shawaf-provision.sh ready 2>&1 | ForEach-Object { $null = $_ }
+        if($LASTEXITCODE -eq 0){$ready=$true;break}
+        Start-Sleep -Seconds 2
+    }
+    if(-not $ready){throw 'Database did not become ready. No database reset performed.'}
+    $sql | & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') exec -T postgres sh /tmp/shawaf-provision.sh sql
+    if($LASTEXITCODE -ne 0){throw 'Could not disable dispatcher/check logins. Stopped before app recreation.'}
+} finally {Remove-Item -Force -ErrorAction SilentlyContinue $helperTmp}
 Write-Warning 'Existing operator passwords are not rotated. Seed/default operator logins must be changed before use on any untrusted network.'
 Invoke-Compose build edged ai-worker
 Invoke-Compose up -d --no-deps --force-recreate edged ai-worker go2rtc
@@ -63,6 +89,12 @@ foreach ($line in $configText) {
     $objects=$line | ConvertFrom-Json
     foreach ($obj in $objects) { foreach ($port in $obj.Publishers) { if ($port.PublishedPort -gt 0 -and $port.URL -ne '127.0.0.1' -and $port.URL -ne '::1') { throw ('Non-local published port detected on ' + $obj.Service) } } }
 }
-$health=Invoke-RestMethod 'http://127.0.0.1:8080/healthz' -TimeoutSec 10
-if ($health.status -ne 'SERVING' -or $health.components.postgres -ne 'UP') { throw 'API/database health check failed.' }
+$healthy=$false
+for($i=0;$i -lt 60;$i++) {
+    try {$health=Invoke-RestMethod 'http://127.0.0.1:8080/healthz' -TimeoutSec 5
+      if($health.status -eq 'SERVING' -and $health.components.postgres -eq 'UP'){$healthy=$true;break}
+    } catch {}
+    Start-Sleep -Seconds 2
+}
+if(-not $healthy){throw 'API/database health check failed.'}
 Write-Host 'Local provisioning complete. Secrets were not printed. No camera inference was started. Operator password review remains required.'

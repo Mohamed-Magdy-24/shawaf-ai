@@ -39,3 +39,14 @@ inference-buttons.json, but bad-state combinations remain incomplete.
 Windows provision-local.ps1 is a draft: ASCII/parser checked only, no real Windows
 or Docker execution. Do not run until its follow-up review is complete.
 NVR added spacing is built but not yet visually inspected in this checkpoint.
+
+## Visible Flutter player result, 17:30 checkpoint
+A subsequent current-camera run waited for actual video readiness before capture.
+`app-camera-detail.png` was directly inspected: the real Flutter viewport shows
+the bus/person frame, not a helper overlay. Video element reports 640x360 and
+readyState 4; current-camera ID matched. STOP gave empty runtime, START restored
+the selected camera, and reconnect produced successful SDP. These are good-path
+checks. Wrong-role/unavailable-worker player-button combinations remain partial.
+`nvr-spacing.png` was inspected after the spacing change: fields are separated,
+all labels/buttons readable at desktop width. Physical NVR and mobile layout are
+not verified. UI manual two-channel save remains the earlier separate proof.
