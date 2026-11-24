@@ -48,6 +48,10 @@ void main() {
             '${Platform.environment['FLUTTER_ROOT'] ?? '/tmp/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')
         .readAsBytesSync())));
     await icons.load();
+    // Font loading notifies listeners and schedules a frame callback; flush it so no
+    // transient callback outlives the widget tree.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
     tester.view.physicalSize = const Size(960, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
