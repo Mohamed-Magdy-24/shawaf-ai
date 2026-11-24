@@ -6,7 +6,6 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
-import '../../../../core/widgets/sparkline_widget.dart';
 import '../../../../services/api_service.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';

@@ -25,7 +25,7 @@ void main() {
             400)));
     await expectLater(
         c400.post('/api/v1/sites/s/cameras', body: {}),
-        throwsA(isA<ServerException>().having((e) => (e as ServerException).message, 'message',
+        throwsA(isA<ServerException>().having((e) => e.message, 'message',
             contains('fps_target is required'))));
     final c500 = ApiClient(
         baseUrl: 'http://x',
@@ -34,6 +34,6 @@ void main() {
     await expectLater(
         c500.post('/x', body: {}),
         throwsA(isA<ServerException>().having(
-            (e) => (e as ServerException).message, "message", isNot(contains('leaked')))));
+            (e) => e.message, "message", isNot(contains('leaked')))));
   });
 }

@@ -43,11 +43,11 @@ jobs:
           POSTGRES_DB: surveillance
           PGPASSWORD: postgres_master_dev_pass
           POSTGRES_MIGRATOR_USER: app_migrator
-          POSTGRES_MIGRATOR_PASSWORD: migrator_secret_dev_pass
+          POSTGRES_MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
           POSTGRES_RUNTIME_USER: app_runtime
-          POSTGRES_RUNTIME_PASSWORD: runtime_secret_dev_pass
+          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
           POSTGRES_DISPATCHER_USER: outbox_dispatcher
-          POSTGRES_DISPATCHER_PASSWORD: dispatcher_secret_dev_pass
+          POSTGRES_DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
         run: |
           bash deploy/postgres/init-roles.sh
           for f in backend/internal/infrastructure/postgres/migrations/*.sql; do
@@ -73,10 +73,10 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USER: app_runtime
           POSTGRES_DB: surveillance
-          POSTGRES_RUNTIME_PASSWORD: runtime_secret_dev_pass
-          APP_RUNTIME_PASSWORD: runtime_secret_dev_pass
-          POSTGRES_DSN: postgres://app_runtime:runtime_secret_dev_pass@127.0.0.1:5432/surveillance?sslmode=disable
-          DATABASE_URL: postgres://app_runtime:runtime_secret_dev_pass@127.0.0.1:5432/surveillance?sslmode=disable
+          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          APP_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          POSTGRES_DSN: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
+          DATABASE_URL: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
         run: |
           go test -v -race ./...
 
@@ -147,11 +147,11 @@ jobs:
           POSTGRES_DB: surveillance_dev
           PGPASSWORD: postgres_master_dev_pass
           POSTGRES_MIGRATOR_USER: app_migrator
-          POSTGRES_MIGRATOR_PASSWORD: migrator_secret_dev_pass
+          POSTGRES_MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
           POSTGRES_RUNTIME_USER: app_runtime
-          POSTGRES_RUNTIME_PASSWORD: runtime_secret_dev_pass
+          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
           POSTGRES_DISPATCHER_USER: outbox_dispatcher
-          POSTGRES_DISPATCHER_PASSWORD: dispatcher_secret_dev_pass
+          POSTGRES_DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
         run: |
           bash deploy/postgres/init-roles.sh
           psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f tests/security/test_rls_isolation.sql
@@ -167,11 +167,11 @@ jobs:
           PGHOST: 127.0.0.1
           PGPORT: 5432
           POSTGRES_PASSWORD: postgres_master_dev_pass
-          POSTGRES_RUNTIME_PASSWORD: runtime_secret_dev_pass
-          APP_RUNTIME_PASSWORD: runtime_secret_dev_pass
-          DISPATCHER_PASSWORD: dispatcher_secret_dev_pass
-          MIGRATOR_PASSWORD: migrator_secret_dev_pass
-          POSTGRES_DSN: postgres://app_runtime:runtime_secret_dev_pass@127.0.0.1:5432/surveillance_dev?sslmode=disable
-          DATABASE_URL: postgres://app_runtime:runtime_secret_dev_pass@127.0.0.1:5432/surveillance_dev?sslmode=disable
+          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          APP_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
+          MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
+          POSTGRES_DSN: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance_dev?sslmode=disable
+          DATABASE_URL: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance_dev?sslmode=disable
         run: |
           python scripts/run_ci.py
