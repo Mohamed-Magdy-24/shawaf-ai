@@ -12,6 +12,7 @@ import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/sites/presentation/cubit/site_cubit.dart';
+import '../../features/sites/presentation/widgets/site_error_view.dart';
 
 /// Navigation Shell: Compact top nav (brand left, pill tabs in center, search/operator profile on right).
 /// Follows light, dense B2B SaaS planner design language.
@@ -284,6 +285,33 @@ class _NavigationShellState extends State<NavigationShell> {
                       for (final site in siteState.sites)
                         _buildSitePill(context, site.code,
                             site.code == activeSiteCode, siteState),
+                    if (siteState is SiteLoaded &&
+                        context.watch<AuthCubit>().state is AuthAuthenticated &&
+                        (context.watch<AuthCubit>().state as AuthAuthenticated)
+                                .role ==
+                            'admin')
+                      Tooltip(
+                        message: 'Add a site (factory)',
+                        child: InkWell(
+                          key: const Key('add-site-pill'),
+                          borderRadius: AppSpacing.roundedFull,
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => Dialog(
+                              child: CreateSiteForm(
+                                title: 'Add a site',
+                                onCreated: () => Navigator.of(dialogContext).pop(),
+                              ),
+                            ),
+                          ),
+                          child: const Padding(
+                            padding:
+                                EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            child: Icon(Icons.add,
+                                size: 14, color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

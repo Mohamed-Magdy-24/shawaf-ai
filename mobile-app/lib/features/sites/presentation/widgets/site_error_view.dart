@@ -53,7 +53,14 @@ class SiteErrorView extends StatelessWidget {
 
 /// Creates a site from typed values only. No name, code or timezone is pre-filled.
 class CreateSiteForm extends StatefulWidget {
-  const CreateSiteForm({super.key});
+  /// Title shown above the form. Defaults to the first-site wording.
+  final String title;
+
+  /// Called after the site was created (used to close the dialog).
+  final VoidCallback? onCreated;
+
+  const CreateSiteForm(
+      {super.key, this.title = 'Create your first site', this.onCreated});
 
   @override
   State<CreateSiteForm> createState() => _CreateSiteFormState();
@@ -101,6 +108,7 @@ class _CreateSiteFormState extends State<CreateSiteForm> {
       _saving = false;
       _error = problem;
     });
+    if (problem == null) widget.onCreated?.call();
   }
 
   Widget _field(TextEditingController controller, String label, {String? hint}) {
@@ -125,7 +133,7 @@ class _CreateSiteFormState extends State<CreateSiteForm> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Create your first site', style: AppTypography.titleLarge),
+              Text(widget.title, style: AppTypography.titleLarge),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'A site is one factory or building. Cameras, people and alerts belong to a site.',
