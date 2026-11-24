@@ -44,7 +44,7 @@ void main() {
     expect(probe['failed_stage'], 'tcp_connected');
     expect(probe['probe_latency_ms'], 42.7);
     final cam = await repo.registerCamera('test-site',
-        name: 'Test camera', rtspUrl: 'rtsp://127.0.0.1/live');
+        name: 'Test camera', rtspUrl: 'rtsp://127.0.0.1/live', fpsTarget: 10);
     expect(cam.id, 'test-cam');
     expect(cam.inferenceStatus, 'not_started');
     expect(cam.inferenceMessage, 'worker unavailable');

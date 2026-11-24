@@ -467,7 +467,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                         borderRadius: AppSpacing.roundedXs,
                       ),
                       child: Text(
-                        'FPS: ${camera.currentFPS > 0 ? camera.currentFPS.toStringAsFixed(1) : camera.fpsTarget} / ${camera.fpsTarget}',
+                        'FPS: ${camera.currentFPS > 0 ? camera.currentFPS.toStringAsFixed(1) : camera.fpsTargetLabel} / ${camera.fpsTargetLabel}',
                         style: AppTypography.tabularMonoSmall.copyWith(
                           color: AppColors.muted,
                           fontSize: 8,

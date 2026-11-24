@@ -24,6 +24,10 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 | Events carry only the reported model identity | Data provenance practice | Backend no longer defaults to a named model/version | n/a | `TestSubmitEventDoesNotInventModelIdentity` |
 | Tenant-scoped lookup by id | OWASP ASVS V4 | Violation get/transition search only the caller's sites; other sites return 404 (was 403 after a cross-site scan) | n/a | `TestGetViolationIsScopedToCallerSites` |
 | Bounded, invalidated cache | Cache design practice | Presence cache capped at 256 entries, purged on employee changes; TTL 500 ms | n/a | `TestPresenceCacheStaysBounded` |
+| No built-in operator inputs | Review finding | Add-camera form has no prefilled FPS, vendor, channel or path; server requires fps 1-60 and a stream path; no `COALESCE(...,15)`; migration 00011 drops the column default; legacy NULL shows "not set" | n/a | `camera_input_requirements_test.go`, `camera_fps_not_set_test.dart` |
+| Admin-only probe, bounded | OWASP SSRF | Probe needs admin, numeric port 1-65535, 6 s timeout | n/a | `TestProbeIsAdminOnlyAndValidatesPort` |
+| Recurring partition maintenance | PostgreSQL partitioning docs | `ensure_event_partitions(n)` SECURITY DEFINER function (00011); edged calls it on start and daily; 36 months ahead | Concept only | `partitions_test.go` |
+| Bench has no implicit site | Twelve-Factor | `-site-id` or `BENCH_SITE_ID` required | n/a | build |
 
 ## Left out on purpose
 - Copying code from Frigate (MIT), ZoneMinder (GPL) or Shinobi: not needed and GPL would infect the project.

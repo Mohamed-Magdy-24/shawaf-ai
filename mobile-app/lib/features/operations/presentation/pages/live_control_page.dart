@@ -397,7 +397,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                 ),
                               ),
                               Text(
-                                '${c.id} · ${c.fpsTarget} FPS',
+                                '${c.id} · ${c.fpsTargetLabel} FPS',
                                 style: AppTypography.tabularMonoSmall.copyWith(
                                     fontSize: 10, color: AppColors.muted),
                               ),

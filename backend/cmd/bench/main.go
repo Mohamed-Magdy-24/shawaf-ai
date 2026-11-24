@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,6 +28,14 @@ func main() {
 	baseURL := os.Getenv("BENCH_BASE_URL")
 	if baseURL == "" {
 		fmt.Fprintln(os.Stderr, "BENCH_BASE_URL is required (no implicit target)")
+		os.Exit(2)
+	}
+
+	siteFlag := flag.String("site-id", os.Getenv("BENCH_SITE_ID"), "site id to benchmark (or BENCH_SITE_ID)")
+	flag.Parse()
+	siteID := *siteFlag
+	if siteID == "" {
+		fmt.Fprintln(os.Stderr, "a site id is required: pass -site-id or set BENCH_SITE_ID (no implicit site)")
 		os.Exit(2)
 	}
 
@@ -84,8 +93,8 @@ func main() {
 	}{
 		{Name: "Health Check (/healthz)", Path: "/healthz"},
 		{Name: "Sites Directory (/api/v1/sites)", Path: "/api/v1/sites"},
-		{Name: "Alerts Inbox (/api/v1/sites/{id}/alerts/inbox)", Path: "/api/v1/sites/11111111-1111-1111-1111-111111111111/alerts/inbox"},
-		{Name: "Presence Radar (/api/v1/sites/{id}/presence)", Path: "/api/v1/sites/11111111-1111-1111-1111-111111111111/presence"},
+		{Name: "Alerts Inbox (/api/v1/sites/{id}/alerts/inbox)", Path: "/api/v1/sites/" + siteID + "/alerts/inbox"},
+		{Name: "Presence Radar (/api/v1/sites/{id}/presence)", Path: "/api/v1/sites/" + siteID + "/presence"},
 	}
 
 	var results []BenchmarkResult

@@ -3,12 +3,14 @@ package httpapi
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -32,7 +34,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := `
-		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status, COALESCE(c.fps_target, 15),
+		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status, COALESCE(c.fps_target, 0),
 		       COALESCE(h.online, false) AS online,
 		       COALESCE(h.fps_decoded, 0.0) AS fps_decoded,
 		       h.last_heartbeat_at
@@ -63,11 +65,15 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 			} else if status == "COVERAGE_LOST" {
 				healthStatus = "COVERAGE_LOST"
 			}
+			var fpsOut interface{} // null means "not set"
+			if fpsTarget > 0 {
+				fpsOut = fpsTarget
+			}
 			cameras = append(cameras, map[string]interface{}{
 				"id":             cid,
 				"site_id":        sid,
 				"name":           name,
-				"fps_target":     fpsTarget,
+				"fps_target":     fpsOut,
 				"is_active":      status == "ACTIVE",
 				"health_status":  healthStatus,
 				"current_fps":    fps,
@@ -215,6 +221,14 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if req.TargetFPS < minTargetFPS || req.TargetFPS > maxTargetFPS {
+		s.writeError(w, 400, "INVALID_FPS", "fps_target is required: a whole number from 1 to 60", nil)
+		return
+	}
+	if err := validateStreamURLShape(rtspURL); err != nil {
+		s.writeError(w, 400, "INVALID_STREAM_URL", err.Error(), nil)
+		return
+	}
 	if network.ValidateCameraTarget(r.Context(), rtspURL) != nil {
 		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
 		return
@@ -257,13 +271,39 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 	})
 }
 
+const (
+	minTargetFPS = 1
+	maxTargetFPS = 60
+	probeTimeout = 6 * time.Second
+)
+
+// validateStreamURLShape requires an rtsp URL with an explicit numeric port in 1-65535 (when a
+// port is written) and a non-empty stream path. Nothing is filled in on the user's behalf.
+func validateStreamURLShape(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return errors.New("The camera address is not valid")
+	}
+	if p := u.Port(); p != "" {
+		n, convErr := strconv.Atoi(p)
+		if convErr != nil || n < 1 || n > 65535 {
+			return errors.New("Port must be a number from 1 to 65535")
+		}
+	}
+	if strings.Trim(u.Path, "/") == "" && u.RawQuery == "" {
+		return errors.New("The RTSP stream path is required")
+	}
+	return nil
+}
+
 var probeLimiter = NewRateLimiter(1, 2)
 var cameraProbeSlots = make(chan struct{}, 2)
 
 func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Request, siteID string) {
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
-		s.writeError(w, 403, "FORBIDDEN", "Camera probe requires camera-management permission", nil)
+	// Probing opens network connections from the server, so only administrators may do it.
+	if claims == nil || claims.Role != "admin" {
+		s.writeError(w, 403, "FORBIDDEN", "Camera probe requires an administrator", nil)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -303,12 +343,20 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 		targetURL = ports.BuildVendorRTSPURL(req.Vendor, req.HostIP, req.Port, req.Channel, req.Username, req.Password, req.CustomPath)
 	}
 
+	if req.Port < 0 || req.Port > 65535 {
+		s.writeError(w, 400, "INVALID_PORT", "Port must be between 1 and 65535", nil)
+		return
+	}
 	if targetURL == "" || !ports.ValidateRTSPURL(targetURL) {
 		http.Error(w, `{"error":"invalid or missing rtsp url"}`, http.StatusBadRequest)
 		return
 	}
+	if err := validateStreamURLShape(targetURL); err != nil {
+		s.writeError(w, 400, "INVALID_STREAM_URL", err.Error(), nil)
+		return
+	}
 
-	probeRes := network.TestRTSPConnection(r.Context(), targetURL, 15*time.Second)
+	probeRes := network.TestRTSPConnection(r.Context(), targetURL, probeTimeout)
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"data":          probeRes.Data,
 		"reachable":     probeRes.Reachable,

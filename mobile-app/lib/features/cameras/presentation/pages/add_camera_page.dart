@@ -21,12 +21,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
   final _portController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _fpsController = TextEditingController(text: '15');
+  final _fpsController = TextEditingController();
 
-  final _pathController =
-      TextEditingController(text: '/Streaming/Channels/102');
-  final _channelController = TextEditingController(text: '1');
-  String _vendor = 'HIKVISION';
+  final _pathController = TextEditingController();
   bool _isSaving = false;
   String _rtspUrl() {
     final host = _hostIpController.text.trim();
@@ -65,8 +62,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
       _usernameController,
       _passwordController,
       _fpsController,
-      _pathController,
-      _channelController
+      _pathController
     ]) {
       c.dispose();
     }
@@ -85,6 +81,11 @@ class _AddCameraPageState extends State<AddCameraPage> {
     final ip = _hostIpController.text.trim();
     if (ip.isEmpty) {
       setState(() => _errorMessage = 'Please enter an IP address or hostname.');
+      return;
+    }
+
+    if (_pathController.text.trim().replaceAll('/', '').isEmpty) {
+      setState(() => _errorMessage = 'Enter the RTSP stream path first.');
       return;
     }
 
@@ -125,9 +126,18 @@ class _AddCameraPageState extends State<AddCameraPage> {
       setState(() => _errorMessage = 'Camera Name and IP are required.');
       return;
     }
+    if (_pathController.text.trim().replaceAll('/', '').isEmpty) {
+      setState(() => _errorMessage = 'The RTSP stream path is required.');
+      return;
+    }
+    final fps = int.tryParse(_fpsController.text.trim());
+    if (fps == null || fps < 1 || fps > 60) {
+      setState(() =>
+          _errorMessage = 'FPS target is required (whole number 1 to 60).');
+      return;
+    }
 
     final rtspUrl = _rtspUrl();
-    final fps = int.tryParse(_fpsController.text.trim()) ?? 15;
     setState(() => _isSaving = true);
     try {
       final camera = await context.read<CameraManagementCubit>().addCamera(
@@ -237,44 +247,6 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           ),
                         ),
                       ),
-                      AppSpacing.hGap12,
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _vendor,
-                          dropdownColor: AppColors.panel,
-                          style: AppTypography.tabularMonoSmall
-                              .copyWith(color: AppColors.ink),
-                          decoration:
-                              const InputDecoration(labelText: 'Vendor Preset'),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'HIKVISION', child: Text('Hikvision')),
-                            DropdownMenuItem(
-                                value: 'DAHUA', child: Text('Dahua')),
-                            DropdownMenuItem(
-                                value: 'TIANDY', child: Text('Tiandy')),
-                            DropdownMenuItem(
-                                value: 'RTSP', child: Text('Generic RTSP')),
-                          ],
-                          onChanged: (val) {
-                            if (val != null)
-                              setState(() {
-                                _vendor = val;
-                                final channel =
-                                    int.tryParse(_channelController.text) ?? 1;
-                                _pathController.text = val == 'HIKVISION'
-                                    ? '/Streaming/Channels/${channel}02'
-                                    : val == 'DAHUA'
-                                        ? '/cam/realmonitor?channel=$channel&subtype=0'
-                                        : val == 'TIANDY'
-                                            ? '/video2'
-                                            : '/live/ch0';
-                                _probeResult = null;
-                              });
-                          },
-                        ),
-                      ),
                     ],
                   ),
                   AppSpacing.vGap16,
@@ -313,8 +285,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
                           decoration: const InputDecoration(
-                            labelText: 'FPS Target',
-                            hintText: '15',
+                            labelText: 'FPS Target *',
+                            hintText: '1 to 60',
                           ),
                         ),
                       ),
@@ -351,17 +323,13 @@ class _AddCameraPageState extends State<AddCameraPage> {
                   ),
                   AppSpacing.vGap24,
                   TextField(
-                      controller: _channelController,
-                      decoration: const InputDecoration(
-                          labelText:
-                              'NVR channel (update path after changing)')),
-                  AppSpacing.vGap12,
-                  TextField(
                       controller: _pathController,
                       decoration: const InputDecoration(
-                          labelText: 'RTSP path, used for BOTH test and save',
+                          labelText:
+                              'RTSP stream path * (used for BOTH test and save)',
+                          hintText: 'Copy it from the camera or NVR manual',
                           helperText:
-                              'Hikvision: /Streaming/Channels/102 or /101, /1, /h264/ch1/main/av_stream. Dahua: /cam/realmonitor?channel=1&subtype=0 or 1',
+                              'Required. Examples only, not defaults: Hikvision /Streaming/Channels/102, Dahua /cam/realmonitor?channel=1&subtype=1',
                           helperMaxLines: 4)),
                   AppSpacing.vGap16,
                   _buildDiagnosticProbeSection(),

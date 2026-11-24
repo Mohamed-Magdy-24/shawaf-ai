@@ -1,4 +1,5 @@
 -- 00009: sites are defined by the IT admin, not by the schema.
+-- RUNS AS THE DATABASE SUPERUSER (provisioning script / docker init), not as app_runtime.
 -- Migration 00001 (already applied on existing installs, so never edited) seeded two
 -- factory sites and defaulted every new site code to 'BNF'. This forward migration:
 --   1. removes the schema defaults so a site must always state its own code/timezone;

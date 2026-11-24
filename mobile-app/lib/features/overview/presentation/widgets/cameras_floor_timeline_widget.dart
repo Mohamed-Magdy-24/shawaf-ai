@@ -232,7 +232,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      '${cam.id} · target ${cam.fpsTarget} FPS',
+                                      '${cam.id} · target ${cam.fpsTargetLabel} FPS',
                                       style: AppTypography.tabularMonoSmall.copyWith(
                                         fontSize: 9.5,
                                         color: AppColors.textMuted,

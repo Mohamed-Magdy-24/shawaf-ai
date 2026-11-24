@@ -103,6 +103,13 @@ The demo worker uses the whole frame as its configured restricted area. Check Ac
 
 Compare the timestamp/camera/site and actual picture. Do not infer success just from a green health badge. COCO person detection is not PPE detection, identity recognition or a security certification. Staff enrollment saves a photo and employee record only. Camera-to-person recognition is not built, and no placeholder vectors are stored. Multi-camera capacity has not been measured.
 
+## 6b. Adding a camera: what you must enter, and who can test it
+
+- Add camera has no prefilled values. You must type the device address, the RTSP stream path and the FPS target (a whole number from 1 to 60). The server rejects a camera without them. The hints on screen are examples only.
+- Only an administrator can press TEST CONNECTION. An operator gets "requires an administrator". Operators can still save a camera, but a camera should be tested by an administrator first. The test allows ports 1 to 65535 and gives up after 6 seconds.
+- Existing cameras (for example cam_d51) keep the FPS target already stored for them and need no change. A camera that has no stored target shows "not set".
+- The database now keeps future event partitions ready: edged creates the next 36 months on start and once a day. No manual step is needed. Provisioning applies migration 00011 once as the database superuser.
+
 ## 7. If video or inference does not work
 
 ### The AI worker needs a real model file

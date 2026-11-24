@@ -27,6 +27,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00008_local_accounts.sql:/docker-entrypoint-initdb.d/04f-local-accounts.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00009_sites_defined_by_user.sql:/docker-entrypoint-initdb.d/04g-sites-defined-by-user.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00010_indexes_and_partitions.sql:/docker-entrypoint-initdb.d/04h-indexes-and-partitions.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00011_camera_fps_unset_and_partition_maintenance.sql:/docker-entrypoint-initdb.d/04i-camera-fps-and-partitions.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

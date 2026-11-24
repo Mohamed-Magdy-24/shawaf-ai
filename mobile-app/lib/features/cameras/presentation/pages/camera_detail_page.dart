@@ -52,7 +52,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
           else ...[
             Text('Camera ID: ${cam.id} | Site: ${cam.siteId}'),
             Text(
-                'Target FPS: ${cam.fpsTarget}. Last stored health: ${cam.healthStatus}, measured decode FPS: ${cam.currentFPS}. This record may be stale; player and worker runtime provide separate current states.'),
+                'Target FPS: ${cam.fpsTargetLabel}. Last stored health: ${cam.healthStatus}, measured decode FPS: ${cam.currentFPS}. This record may be stale; player and worker runtime provide separate current states.'),
             const SizedBox(height: 16),
             WebRtcViewport(
                 key: ValueKey('${cam.id}-$_playerVersion'),

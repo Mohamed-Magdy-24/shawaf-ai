@@ -270,6 +270,7 @@ void main() {
         '11111111-1111-1111-1111-111111111111',
         name: 'Gate 2 Camera',
         rtspUrl: 'rtsp://mediamtx:8554/bnf_cam_02',
+        fpsTarget: 10,
       );
       expect(registered, isTrue);
       final afterReg = cubit.state as CameraStreamLoaded;
@@ -306,6 +307,7 @@ void main() {
         '11111111-1111-1111-1111-111111111111',
         name: 'BNF North Perimeter',
         rtspUrl: 'rtsp://10.0.1.20:554/live',
+        fpsTarget: 10,
       );
       expect(cam.name, 'BNF North Perimeter');
     });

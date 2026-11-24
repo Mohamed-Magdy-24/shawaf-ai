@@ -42,9 +42,10 @@ func (d *DB) RegisterCamera(ctx context.Context, cam *ports.Camera) error {
 		if status == "" {
 			status = "ACTIVE"
 		}
-		targetFPS := cam.TargetFPS
-		if targetFPS <= 0 {
-			targetFPS = 15
+		// No stored default: an unset target is NULL ("not set").
+		var targetFPS interface{}
+		if cam.TargetFPS > 0 {
+			targetFPS = cam.TargetFPS
 		}
 
 		_, err := tx.ExecContext(ctx, query,
@@ -58,7 +59,7 @@ func (d *DB) GetCameras(ctx context.Context, siteID string) ([]*ports.Camera, er
 	var cameras []*ports.Camera
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		query := `
-			SELECT site_id, camera_id, COALESCE(nvr_id, ''), name, rtsp_sub_url, COALESCE(onvif_host, ''), COALESCE(fps_target, 15), COALESCE(zones, '{}'), status
+			SELECT site_id, camera_id, COALESCE(nvr_id, ''), name, rtsp_sub_url, COALESCE(onvif_host, ''), COALESCE(fps_target, 0), COALESCE(zones, '{}'), status
 			FROM cameras
 			WHERE site_id = $1
 			ORDER BY camera_id ASC`
@@ -87,7 +88,7 @@ func (d *DB) GetCamera(ctx context.Context, siteID, cameraID string) (*ports.Cam
 	var c ports.Camera
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		query := `
-			SELECT site_id, camera_id, COALESCE(nvr_id, ''), name, rtsp_sub_url, COALESCE(onvif_host, ''), COALESCE(fps_target, 15), COALESCE(zones, '{}'), status
+			SELECT site_id, camera_id, COALESCE(nvr_id, ''), name, rtsp_sub_url, COALESCE(onvif_host, ''), COALESCE(fps_target, 0), COALESCE(zones, '{}'), status
 			FROM cameras
 			WHERE site_id = $1 AND camera_id = $2`
 		var zones pq.StringArray

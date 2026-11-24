@@ -1,4 +1,5 @@
 -- 00010_indexes_and_partitions.sql
+-- RUNS AS THE DATABASE SUPERUSER (provisioning script / docker init), not as app_runtime.
 -- Forward-only and idempotent. Adds indexes for queries that already exist in the code
 -- (incident history by event, audit trail by time, ticket and dead-letter cleanup) and
 -- creates the monthly event partitions for the next 24 months so rows never pile up in

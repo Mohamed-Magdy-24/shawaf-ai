@@ -131,7 +131,7 @@ class CameraWallPage extends StatelessWidget {
                                           ],
                                         ),
                                         Text(
-                                          'CH ${index + 1} · ${cam.fpsTarget} FPS target',
+                                          'CH ${index + 1} · ${cam.fpsTargetLabel} FPS target',
                                           style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),
                                         ),
                                       ],

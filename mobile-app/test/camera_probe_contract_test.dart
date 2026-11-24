@@ -77,7 +77,16 @@ void main() {
             home: RepaintBoundary(key: key, child: const AddCameraPage()))));
     await tester.enterText(
         find.widgetWithText(TextField, 'Device IP / Host *'), '127.0.0.1');
+    // No prefilled stream path: probing without one is refused with a clear message.
     await tester.ensureVisible(find.text('TEST CONNECTION'));
+    await tester.tap(find.text('TEST CONNECTION'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the RTSP stream path first.'), findsOneWidget);
+    expect(find.text('NOT VERIFIED'), findsNothing);
+    await tester.enterText(
+        find.widgetWithText(
+            TextField, 'RTSP stream path * (used for BOTH test and save)'),
+        '/live/test');
     await tester.tap(find.text('TEST CONNECTION'));
     await tester.pumpAndSettle();
     expect(find.text('ALL STAGES VERIFIED'), findsNothing);

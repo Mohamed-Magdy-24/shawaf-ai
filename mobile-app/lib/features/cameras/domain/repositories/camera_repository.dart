@@ -6,7 +6,7 @@ abstract class ICameraRepository {
     String siteId, {
     required String name,
     required String rtspUrl,
-    int fpsTarget = 15,
+    required int fpsTarget,
     String? nvrId,
     String? onvifHost,
     List<Map<String, dynamic>>? zones,

@@ -39,7 +39,7 @@ abstract class SurveillanceRepository
     String siteId, {
     required String name,
     required String rtspUrl,
-    int fpsTarget = 15,
+    required int fpsTarget,
     String? nvrId,
     String? onvifHost,
     List<Map<String, dynamic>>? zones,
@@ -132,7 +132,7 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
     String siteId, {
     required String name,
     required String rtspUrl,
-    int fpsTarget = 15,
+    required int fpsTarget,
     String? nvrId,
     String? onvifHost,
     List<Map<String, dynamic>>? zones,

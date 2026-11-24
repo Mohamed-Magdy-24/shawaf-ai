@@ -267,7 +267,7 @@ class CamerasPage extends StatelessWidget {
                                                 ),
                                                 AppSpacing.hGap8,
                                                 Text(
-                                                  'Configured target: ${cam.fpsTarget} FPS',
+                                                  'Configured target: ${cam.fpsTargetLabel} FPS',
                                                   style: AppTypography
                                                       .tabularMonoSmall
                                                       .copyWith(

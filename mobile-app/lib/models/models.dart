@@ -42,7 +42,9 @@ class Camera extends Equatable {
   final String id;
   final String siteId;
   final String name;
+  /// 0 means the camera has no stored target ('not set').
   final int fpsTarget;
+  String get fpsTargetLabel => fpsTarget > 0 ? '$fpsTarget' : 'not set';
   final bool isActive;
   final String healthStatus;
   final double currentFPS;
@@ -74,7 +76,7 @@ class Camera extends Equatable {
       id: json['id'] ?? json['camera_id'] ?? '',
       siteId: json['site_id'] ?? '',
       name: json['name'] ?? '',
-      fpsTarget: json['fps_target'] ?? 15,
+      fpsTarget: (json['fps_target'] as num?)?.toInt() ?? 0,
       isActive: json['is_active'] ?? true,
       healthStatus: json['health_status'] ?? 'DISCONNECTED',
       currentFPS: (json['current_fps'] as num?)?.toDouble() ?? 0.0,

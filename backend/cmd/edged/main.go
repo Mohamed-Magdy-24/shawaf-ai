@@ -68,6 +68,8 @@ func main() {
 		log.Fatal("Camera inventory encryption failed. Check the existing encryption key. No camera service started.")
 	}
 
+	go postgres.RunPartitionMaintenance(ctx, db, 24*time.Hour)
+
 	// 3. Domain Repositories & Application Services
 	pgRepo := postgres.NewPostgresRepo(db)
 	ingestionSvc := application.NewIngestionService(pgRepo)

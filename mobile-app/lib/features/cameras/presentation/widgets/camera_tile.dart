@@ -63,7 +63,7 @@ class CameraTile extends StatelessWidget {
             AppSpacing.vGap12,
             Row(
               children: [
-                Text('FPS: ${camera.currentFPS.toStringAsFixed(1)} / ${camera.fpsTarget}',
+                Text('FPS: ${camera.currentFPS.toStringAsFixed(1)} / ${camera.fpsTargetLabel}',
                     style: AppTypography.monospace),
                 const Spacer(),
                 AppButton(

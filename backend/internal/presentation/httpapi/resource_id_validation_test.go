@@ -59,7 +59,7 @@ func TestRegisterCameraRejectsUnsafeIDAndDuplicateNameKeepsBoth(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		rec = httptest.NewRecorder()
 		server.handleRegisterSiteCamera(rec, adminReq(http.MethodPost, "/x", map[string]interface{}{
-			"name": "Dock", "rtsp_sub_url": "rtsp://192.168.1.50/sub"}), idTestSite)
+			"name": "Dock", "fps_target": 10, "rtsp_sub_url": "rtsp://192.168.1.50/sub"}), idTestSite)
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("register %d: %d %s", i, rec.Code, rec.Body.String())
 		}

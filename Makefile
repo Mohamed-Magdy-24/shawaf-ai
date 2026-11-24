@@ -11,7 +11,7 @@ up:
 	docker compose --env-file .env -f deploy/docker-compose.local.yml up -d
 
 down:
-	docker compose -f deploy/docker-compose.local.yml down -v
+	docker compose -f deploy/docker-compose.local.yml down
 
 test:
 	python tests/arch_test.py
