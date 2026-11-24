@@ -208,6 +208,11 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if !validCustomPath(req.CustomPath) {
+		s.writeError(w, 400, "INVALID_PATH", "The stream path must not contain spaces or control characters.", nil)
+		return
+	}
+
 	rtspURL := req.RTSPURL
 	if rtspURL == "" {
 		rtspURL = req.RTSPSub
@@ -335,6 +340,11 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid test payload"}`, http.StatusBadRequest)
+		return
+	}
+
+	if !validCustomPath(req.CustomPath) {
+		s.writeError(w, 400, "INVALID_PATH", "The stream path must not contain spaces or control characters.", nil)
 		return
 	}
 
@@ -735,4 +745,15 @@ func generatedCameraID(name string) string {
 		slug = strings.Trim(slug[:40], "_")
 	}
 	return "cam_" + slug + "_" + uuid.NewString()[:8]
+}
+
+// validCustomPath rejects stream paths that carry whitespace or control characters. Such a path is
+// never valid in an RTSP URL and could smuggle extra tokens to a downstream media tool.
+func validCustomPath(p string) bool {
+	for _, r := range p {
+		if r <= 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+			return false
+		}
+	}
+	return true
 }

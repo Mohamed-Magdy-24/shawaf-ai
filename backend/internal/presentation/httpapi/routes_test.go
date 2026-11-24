@@ -967,6 +967,7 @@ func TestAuditLogging_SystemAndOperatorActors(t *testing.T) {
 
 	// Verify /metrics endpoint surfaces platform_audit_failures_total
 	reqMetrics := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	reqMetrics = reqMetrics.WithContext(context.WithValue(reqMetrics.Context(), "user_claims", &UserClaims{UserID: "admin-1", Role: "admin"}))
 	recMetrics := httptest.NewRecorder()
 	server.handleMetrics(recMetrics, reqMetrics)
 	if !strings.Contains(recMetrics.Body.String(), "platform_audit_failures_total 1") {

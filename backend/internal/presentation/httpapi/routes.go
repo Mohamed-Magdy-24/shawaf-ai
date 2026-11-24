@@ -9,7 +9,7 @@ import (
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// Operational & Observability
 	mux.HandleFunc("/healthz", s.handleHealthz)
-	mux.HandleFunc("/metrics", s.handleMetrics)
+	mux.HandleFunc("/metrics", s.authMiddleware(s.handleMetrics))
 
 	// Auth
 	mux.HandleFunc("/api/v1/admin/accounts", s.authMiddleware(s.handleAccounts))
