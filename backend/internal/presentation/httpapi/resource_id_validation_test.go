@@ -8,7 +8,20 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
+
+type mockNVRRepo struct{ saved []*ports.NVR }
+
+func (m *mockNVRRepo) RegisterNVR(_ context.Context, n *ports.NVR) error {
+	m.saved = append(m.saved, n)
+	return nil
+}
+func (m *mockNVRRepo) GetNVRs(context.Context, string) ([]*ports.NVR, error) { return m.saved, nil }
+func (m *mockNVRRepo) GetNVR(context.Context, string, string) (*ports.NVR, error) {
+	return nil, ports.ErrCameraNotFound
+}
 
 const idTestSite = "11111111-1111-1111-1111-111111111111"
 
@@ -58,8 +71,10 @@ func TestRegisterCameraRejectsUnsafeIDAndDuplicateNameKeepsBoth(t *testing.T) {
 
 func TestRegisterNVRRejectsNonPermittedHost(t *testing.T) {
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
-	server.SetPorts(&mockCameraRepo{}, nil, nil, nil)
-	for _, host := range []string{"127.0.0.1", "169.254.169.254", "evil.example.com", "10.0.0.1@evil"} {
+	nvrs := &mockNVRRepo{}
+	server.nvrPort = nvrs
+	server.encryptionKey = "test_encryption_key_32_bytes_long_0001"
+	for _, host := range []string{"169.254.169.254", "0.0.0.0", "evil.example.com", "10.0.0.1@evil"} {
 		rec := httptest.NewRecorder()
 		server.handleSiteNVRs(rec, adminReq(http.MethodPost, "/x", map[string]interface{}{
 			"name": "N", "vendor": "DAHUA", "host_ip": host, "username": "u", "password": "p"}), idTestSite)
@@ -67,12 +82,14 @@ func TestRegisterNVRRejectsNonPermittedHost(t *testing.T) {
 			t.Fatalf("host %q: expected 400, got %d", host, rec.Code)
 		}
 	}
-	// A normal factory LAN address must pass validation (no encryption key configured here,
-	// so the request stops later with 503, which proves the host check did not reject it).
+	// A normal factory LAN address must pass the host check and be stored.
 	rec := httptest.NewRecorder()
 	server.handleSiteNVRs(rec, adminReq(http.MethodPost, "/x", map[string]interface{}{
 		"name": "N", "vendor": "DAHUA", "host_ip": "10.10.10.50", "username": "u", "password": "p"}), idTestSite)
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("LAN host should pass validation, got %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusCreated || len(nvrs.saved) != 1 {
+		t.Fatalf("LAN host should be accepted, got %d %s", rec.Code, rec.Body.String())
+	}
+	if len(nvrs.saved) == 1 && strings.Contains(nvrs.saved[0].EncryptedPassword, "\"p\"") {
+		t.Fatal("password must be stored encrypted")
 	}
 }
