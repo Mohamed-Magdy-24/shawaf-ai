@@ -20,7 +20,7 @@ class ShimmerSkeleton extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFEAE9E4),
+        color: AppColors.pillInactiveBg,
         borderRadius: borderRadius,
       ),
     );

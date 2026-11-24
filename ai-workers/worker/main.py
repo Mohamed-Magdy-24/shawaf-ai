@@ -36,7 +36,7 @@ def parse_polygon(poly_str: str):
 
 def main():
     parser = argparse.ArgumentParser(description="Industrial AI Surveillance Computer Vision Worker")
-    parser.add_argument("--site-id", default=None, help="Site UUID or code (e.g. BNF)")
+    parser.add_argument("--site-id", default=None, help="Site UUID or site code as created in the platform")
     parser.add_argument("--worker-id", default=None, help="Worker ID")
     parser.add_argument("--grpc-target", default=None, help="Edged gRPC target endpoint (host:port)")
     parser.add_argument("--model-path", default=None, help="Path to ONNX object detection model")

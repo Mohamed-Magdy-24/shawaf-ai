@@ -86,7 +86,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
           children: [
             _buildLegendItem('Active (NEW)', AppColors.pillActiveBg, AppColors.pillActiveFg),
             _buildLegendItem('Acknowledged', AppColors.pillInactiveBg, AppColors.pillInactiveFg),
-            _buildLegendItem('Streaming', const Color(0xFFDCFCE7), const Color(0xFF16A34A)),
+            _buildLegendItem('Streaming', AppColors.successGlow, AppColors.emerald),
           ],
         ),
       ],
@@ -256,7 +256,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                 Container(
                                   height: 40,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF9F9F7),
+                                    color: AppColors.elevated,
                                     borderRadius: AppSpacing.roundedSm,
                                     border: Border.all(color: AppColors.borderline),
                                   ),
@@ -268,7 +268,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                           decoration: const BoxDecoration(
                                             border: Border(
                                               right: BorderSide(
-                                                color: Color(0xFFEDECE6),
+                                                color: AppColors.surfaceSunken,
                                                 width: 1.0,
                                               ),
                                             ),
@@ -286,7 +286,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                   child: Container(
                                     height: 4,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFBBF7D0),
+                                      color: AppColors.successSoft,
                                       borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
@@ -309,7 +309,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         color: AppColors.successGlow,
                                         borderRadius: AppSpacing.roundedFull,
-                                        border: Border.all(color: const Color(0xFFBBF7D0), width: 0.5),
+                                        border: Border.all(color: AppColors.successSoft, width: 0.5),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -369,7 +369,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                               ),
                                               boxShadow: const [
                                                 BoxShadow(
-                                                  color: Color(0x10000000),
+                                                  color: AppColors.shadowSoft,
                                                   blurRadius: 3,
                                                   offset: Offset(0, 1),
                                                 ),

@@ -35,7 +35,7 @@ class AppCard extends StatelessWidget {
         : (backgroundColor ?? AppColors.surface);
 
     final effectiveBorder = isDark
-        ? const Color(0xFF2C2D30)
+        ? AppColors.darkSurfaceHover
         : (borderColor ?? AppColors.border);
 
     final effectiveShadow = isDark
@@ -43,7 +43,7 @@ class AppCard extends StatelessWidget {
         : (boxShadow ??
             const [
               BoxShadow(
-                color: Color(0x06000000),
+                color: AppColors.shadowFaint,
                 blurRadius: 8,
                 offset: Offset(0, 2),
               ),

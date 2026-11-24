@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shawaf_ai_mobile/core/theme/app_colors.dart';
 
 /// Lightweight custom-painted sparkline for KPI cards in B2B SaaS Planner.
 class MiniSparkline extends StatelessWidget {
@@ -13,7 +14,7 @@ class MiniSparkline extends StatelessWidget {
   const MiniSparkline({
     super.key,
     required this.data,
-    this.lineColor = const Color(0xFF10B981),
+    this.lineColor = AppColors.emeraldBright,
     this.fillColor,
     this.strokeWidth = 2.0,
     this.width = 72.0,

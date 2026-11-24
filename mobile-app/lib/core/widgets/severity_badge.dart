@@ -26,14 +26,14 @@ class SeverityBadge extends StatelessWidget {
       case 'CRITICAL':
         bg = AppColors.sev1RedGlow;
         fg = AppColors.sev1Red;
-        border = const Color(0xFFFECACA);
+        border = AppColors.sev1RedSoft;
         icon = isFireAlarm ? Icons.local_fire_department : Icons.warning_rounded;
         break;
       case 'SEV2':
       case 'HIGH':
         bg = AppColors.sev2AmberGlow;
         fg = AppColors.sev2Amber;
-        border = const Color(0xFFFDE68A);
+        border = AppColors.sev2AmberSoft;
         icon = Icons.error_outline_rounded;
         break;
       case 'SEV3':
@@ -41,7 +41,7 @@ class SeverityBadge extends StatelessWidget {
       default:
         bg = AppColors.sev3BlueGlow;
         fg = AppColors.sev3Blue;
-        border = const Color(0xFFBFDBFE);
+        border = AppColors.sev3BlueSoft;
         icon = Icons.info_outline_rounded;
         break;
     }

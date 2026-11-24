@@ -399,7 +399,7 @@ class _InboxPageState extends State<InboxPage> {
                             decoration: BoxDecoration(
                               color: isNew
                                   ? AppColors.pillActiveBg
-                                  : (isAck ? AppColors.pillInactiveBg : const Color(0xFFDCFCE7)),
+                                  : (isAck ? AppColors.pillInactiveBg : AppColors.successGlow),
                               borderRadius: AppSpacing.roundedFull,
                               border: Border.all(
                                 color: isNew ? AppColors.pillActiveBg : AppColors.border,
@@ -412,7 +412,7 @@ class _InboxPageState extends State<InboxPage> {
                                 fontSize: 9.5,
                                 color: isNew
                                   ? AppColors.pillActiveFg
-                                  : (isAck ? AppColors.pillInactiveFg : const Color(0xFF16A34A)),
+                                  : (isAck ? AppColors.pillInactiveFg : AppColors.emerald),
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

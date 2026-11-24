@@ -75,4 +75,26 @@ class AppColors {
   // Overlays
   static const Color overlayDark = Color(0x66000000);
   static const Color transparent = Colors.transparent;
+
+  // Palette entries used by feature screens (previously inline literals).
+  static const Color mintOnDark = Color(0xFF34D399);
+  static const Color darkBorder = Color(0xFF3F3F46);
+  static const Color sev1RedSoft = Color(0xFFFECACA);
+  static const Color successSoft = Color(0xFFBBF7D0);
+  static const Color darkSurfaceRaised = Color(0xFF27272A);
+  static const Color sev2AmberSoft = Color(0xFFFDE68A);
+  static const Color textOnDarkSecondary = Color(0xFFD4D4D8);
+  static const Color borderStrong = Color(0xFFD4D3CB);
+  static const Color cobaltLight = Color(0xFF60A5FA);
+  static const Color crimsonLight = Color(0xFFF87171);
+  static const Color surfaceSunken = Color(0xFFEDECE6);
+  static const Color sev3BlueSoft = Color(0xFFBFDBFE);
+  static const Color violet = Color(0xFF8B5CF6);
+  static const Color textOnDarkDim = Color(0xFF71717A);
+  static const Color darkSurfaceHover = Color(0xFF2C2D30);
+  static const Color darkSurfaceDeep = Color(0xFF141517);
+  static const Color emeraldBright = Color(0xFF10B981);
+  static const Color skyBlue = Color(0xFF0284C7);
+  static const Color shadowFaint = Color(0x06000000);
+  static const Color shadowSoft = Color(0x10000000);
 }

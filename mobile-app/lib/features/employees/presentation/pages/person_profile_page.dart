@@ -275,8 +275,8 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               value: '$_violationsPast7Days in 7d',
               subtitle: isRepeatOffender ? 'THRESHOLD EXCEEDED' : 'COMPLIANT',
               subtitleColor: isRepeatOffender
-                  ? const Color(0xFFF87171)
-                  : const Color(0xFF34D399),
+                  ? AppColors.crimsonLight
+                  : AppColors.mintOnDark,
               isDark: true,
             ),
             // Card 2: Pale white card

@@ -213,7 +213,7 @@ class _OverviewPageState extends State<OverviewPage> {
                                   : 'NO CAMERAS'),
                           subtitleColor: lostCams > 0
                               ? AppColors.amber
-                              : const Color(0xFF34D399),
+                              : AppColors.mintOnDark,
                           isDark: true,
                         ),
                         // Card 2: Pale white card
@@ -440,7 +440,7 @@ class _OverviewPageState extends State<OverviewPage> {
                   Text(
                     cameraId,
                     style: AppTypography.tabularMonoSmall.copyWith(
-                      color: const Color(0xFF60A5FA),
+                      color: AppColors.cobaltLight,
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
                     ),
@@ -459,7 +459,7 @@ class _OverviewPageState extends State<OverviewPage> {
               Text(
                 incidentDetails,
                 style: AppTypography.bodySmall.copyWith(
-                  color: const Color(0xFFD4D4D8),
+                  color: AppColors.textOnDarkSecondary,
                   height: 1.4,
                 ),
               ),
@@ -470,11 +470,11 @@ class _OverviewPageState extends State<OverviewPage> {
                 children: [
                   ElevatedButton.icon(
                     icon: const Icon(Icons.security,
-                        size: 16, color: Color(0xFF1C1D1F)),
+                        size: 16, color: AppColors.surfaceDark),
                     label: const Text('REVIEW INCIDENT'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF1C1D1F),
+                      foregroundColor: AppColors.surfaceDark,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       textStyle: AppTypography.labelLarge.copyWith(
@@ -492,7 +492,7 @@ class _OverviewPageState extends State<OverviewPage> {
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFF3F3F46)),
+                      side: const BorderSide(color: AppColors.darkBorder),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       textStyle: AppTypography.labelLarge.copyWith(

@@ -84,7 +84,7 @@ class CamerasPage extends StatelessWidget {
                                       onlineCams == totalCams && totalCams > 0
                                           ? '100% HEALTHY'
                                           : '$onlineCams ONLINE',
-                                  subtitleColor: const Color(0xFF34D399),
+                                  subtitleColor: AppColors.mintOnDark,
                                   isDark: true,
                                 ),
                                 KpiCardWidget(

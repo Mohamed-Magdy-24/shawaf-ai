@@ -239,7 +239,7 @@ class _NavigationShellState extends State<NavigationShell> {
             Border(bottom: BorderSide(color: AppColors.borderline, width: 1.0)),
         boxShadow: [
           BoxShadow(
-            color: Color(0x06000000),
+            color: AppColors.shadowFaint,
             blurRadius: 6,
             offset: Offset(0, 1),
           ),
@@ -364,8 +364,8 @@ class _NavigationShellState extends State<NavigationShell> {
                   borderRadius: AppSpacing.roundedFull,
                   border: Border.all(
                     color: isOffline
-                        ? const Color(0xFFFECACA)
-                        : const Color(0xFFBBF7D0),
+                        ? AppColors.sev1RedSoft
+                        : AppColors.successSoft,
                   ),
                 ),
                 child: Row(
@@ -407,7 +407,7 @@ class _NavigationShellState extends State<NavigationShell> {
                       width: 20,
                       height: 20,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFE5E4DE),
+                        color: AppColors.borderline,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,

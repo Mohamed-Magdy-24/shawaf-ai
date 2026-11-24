@@ -27,19 +27,19 @@ class StatusPill extends StatelessWidget {
       case SystemStatus.online:
         dotColor = AppColors.successGreen;
         bgColor = AppColors.successGlow;
-        borderColor = const Color(0xFFBBF7D0);
+        borderColor = AppColors.successSoft;
         labelText = customLabel ?? 'ONLINE';
         break;
       case SystemStatus.degraded:
         dotColor = AppColors.sev2Amber;
         bgColor = AppColors.sev2AmberGlow;
-        borderColor = const Color(0xFFFDE68A);
+        borderColor = AppColors.sev2AmberSoft;
         labelText = customLabel ?? 'DEGRADED';
         break;
       case SystemStatus.offline:
         dotColor = AppColors.sev1Red;
         bgColor = AppColors.sev1RedGlow;
-        borderColor = const Color(0xFFFECACA);
+        borderColor = AppColors.sev1RedSoft;
         labelText = customLabel ?? 'OFFLINE';
         break;
     }

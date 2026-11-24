@@ -302,14 +302,14 @@ class AlertDetailPage extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF27272A),
+                          color: AppColors.darkSurfaceRaised,
                           borderRadius: AppSpacing.roundedFull,
-                          border: Border.all(color: const Color(0xFF3F3F46)),
+                          border: Border.all(color: AppColors.darkBorder),
                         ),
                         child: Text(
                           'AUDIT SIGNATURE',
                           style: AppTypography.tabularMonoSmall.copyWith(
-                            color: const Color(0xFF34D399),
+                            color: AppColors.mintOnDark,
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -320,14 +320,14 @@ class AlertDetailPage extends StatelessWidget {
                   AppSpacing.vGap12,
                   Text(
                     'Enter mandatory action justification details. Min 10 characters required for dismissal transition.',
-                    style: AppTypography.bodySmall.copyWith(color: const Color(0xFFA1A1AA)),
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textOnDarkMuted),
                   ),
                   AppSpacing.vGap12,
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF141517),
+                      color: AppColors.darkSurfaceDeep,
                       borderRadius: AppSpacing.roundedMd,
-                      border: Border.all(color: const Color(0xFF3F3F46)),
+                      border: Border.all(color: AppColors.darkBorder),
                     ),
                     child: TextField(
                       controller: noteController,
@@ -339,7 +339,7 @@ class AlertDetailPage extends StatelessWidget {
                       ),
                       decoration: const InputDecoration(
                         hintText: 'Enter reason or action details...',
-                        hintStyle: TextStyle(color: Color(0xFF71717A), fontSize: 13),
+                        hintStyle: TextStyle(color: AppColors.textOnDarkDim, fontSize: 13),
                         contentPadding: EdgeInsets.all(12),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -355,8 +355,8 @@ class AlertDetailPage extends StatelessWidget {
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            backgroundColor: const Color(0xFF27272A),
-                            side: const BorderSide(color: Color(0xFF3F3F46)),
+                            backgroundColor: AppColors.darkSurfaceRaised,
+                            side: const BorderSide(color: AppColors.darkBorder),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
                           ),
@@ -383,7 +383,7 @@ class AlertDetailPage extends StatelessWidget {
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF1C1D1F),
+                            foregroundColor: AppColors.surfaceDark,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),

@@ -247,7 +247,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: const BoxDecoration(
-                  color: Color(0xFF2563EB),
+                  color: AppColors.cobalt,
                   borderRadius: AppSpacing.roundedFull,
                 ),
                 child: Text(
@@ -263,7 +263,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               Text(
                 camera.id,
                 style: AppTypography.tabularMonoSmall.copyWith(
-                  color: const Color(0xFF60A5FA),
+                  color: AppColors.cobaltLight,
                   fontWeight: FontWeight.bold,
                   fontSize: 10,
                 ),
@@ -282,7 +282,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           Text(
             'WebRTC displays video. Inference is a separate worker pipeline. Check worker runtime zones and event inbox for verified detection evidence.',
             style: AppTypography.bodySmall.copyWith(
-              color: const Color(0xFFD4D4D8),
+              color: AppColors.textOnDarkSecondary,
               height: 1.4,
             ),
           ),
@@ -293,11 +293,11 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             children: [
               ElevatedButton.icon(
                 icon: const Icon(Icons.fullscreen,
-                    size: 16, color: Color(0xFF1C1D1F)),
+                    size: 16, color: AppColors.surfaceDark),
                 label: const Text('CAMERA DETAILS'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF1C1D1F),
+                  foregroundColor: AppColors.surfaceDark,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(
@@ -317,7 +317,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 label: const Text('WORKER ZONES'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFF3F3F46)),
+                  side: const BorderSide(color: AppColors.darkBorder),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(

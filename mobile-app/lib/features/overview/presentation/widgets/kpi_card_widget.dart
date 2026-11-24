@@ -64,14 +64,14 @@ class KpiCardWidget extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF27272A),
+                    color: AppColors.darkSurfaceRaised,
                     borderRadius: AppSpacing.roundedXs,
-                    border: Border.all(color: const Color(0xFF3F3F46)),
+                    border: Border.all(color: AppColors.darkBorder),
                   ),
                   child: Text(
                     subtitle,
                     style: AppTypography.tabularMonoSmall.copyWith(
-                      color: subtitleColor ?? const Color(0xFF34D399),
+                      color: subtitleColor ?? AppColors.mintOnDark,
                       fontSize: 9.5,
                       fontWeight: FontWeight.bold,
                     ),

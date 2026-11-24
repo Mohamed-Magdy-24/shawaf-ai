@@ -230,7 +230,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                     decoration: BoxDecoration(
                       color: AppColors.successGlow,
                       borderRadius: AppSpacing.roundedFull,
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: AppColors.successSoft),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -321,12 +321,12 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               title: 'Violations Today',
               value: '$totalToday',
               subtitle: '00:00 - NOW UTC',
-              subtitleColor: const Color(0xFF34D399),
+              subtitleColor: AppColors.mintOnDark,
               isDark: true,
               sparkline: MiniSparkline(
                 data: ((data['over_time_today'] as List?) ?? [])
                     .map((bucket) => (bucket['count'] as num).toDouble()).toList(),
-                lineColor: Color(0xFF34D399),
+                lineColor: AppColors.mintOnDark,
               ),
             ),
             // Card 2: Pale white card
@@ -652,7 +652,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                           decoration: BoxDecoration(
                             color: count > 8
                                 ? AppColors.sev1Red
-                                : (count > 4 ? AppColors.primary : const Color(0xFFD4D3CB)),
+                                : (count > 4 ? AppColors.primary : AppColors.borderStrong),
                             borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
                           ),
                         ),
@@ -764,7 +764,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                                 color: isRepeat ? AppColors.sev1RedGlow : AppColors.canvas,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: isRepeat ? const Color(0xFFFECACA) : AppColors.borderline,
+                                  color: isRepeat ? AppColors.sev1RedSoft : AppColors.borderline,
                                 ),
                               ),
                               child: Icon(
