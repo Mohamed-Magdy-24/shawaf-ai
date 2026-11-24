@@ -5,6 +5,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../models/models.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
 import '../widgets/camera_admin_actions.dart';
+import '../widgets/zone_editor.dart';
 
 class CameraDetailPage extends StatefulWidget {
   final Camera? camera;
@@ -18,6 +19,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
   bool _busy = false;
   int _playerVersion = 0;
   bool _overlayOn = false;
+  bool _zoneMode = false;
   Future<void> _inference(String action) async {
     final cam = widget.camera;
     if (cam == null) return;
@@ -57,7 +59,10 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             Text(
                 'Target FPS: ${cam.fpsTargetLabel}. Last stored health: ${cam.healthStatus}, measured decode FPS: ${cam.currentFPS}. This record may be stale; player and worker runtime provide separate current states.'),
             const SizedBox(height: 16),
-            WebRtcViewport(
+            if (_zoneMode)
+              ZoneEditor(camera: cam)
+            else
+              WebRtcViewport(
                 key: ValueKey('${cam.id}-$_playerVersion'),
                 camera: cam,
                 streamProfile: _overlayOn ? 'sub' : 'main',
@@ -82,8 +87,11 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   onPressed: _busy ? null : () => _inference('stop'),
                   child: const Text('STOP INFERENCE')),
               OutlinedButton(
+                  onPressed: () => setState(() => _zoneMode = !_zoneMode),
+                  child: Text(_zoneMode ? 'BACK TO LIVE VIEW' : 'DRAW RESTRICTED ZONE')),
+              OutlinedButton(
                   onPressed: () => context.go('/zones'),
-                  child: const Text('ACTUAL WORKER ZONES')),
+                  child: const Text('ALL SAVED ZONES')),
               CameraAdminActions(
                   camera: cam,
                   compact: true,

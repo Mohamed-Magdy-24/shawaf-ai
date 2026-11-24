@@ -163,7 +163,13 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 			stream = lease.URL
 		}
 	}
-	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream})
+	startBody := map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream}
+	if input.Action == "start" {
+		for k, v := range s.workerZoneFields(r, site, cameraID) {
+			startBody[k] = v
+		}
+	}
+	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, startBody)
 	if lease != nil {
 		if status >= 300 {
 			lease.Release()

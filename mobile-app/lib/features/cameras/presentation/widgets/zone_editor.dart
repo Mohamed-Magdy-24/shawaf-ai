@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../models/models.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../video/presentation/widgets/detection_overlay.dart';
+import '../../../video/presentation/widgets/webrtc_viewport.dart';
+
+/// Converts a tap inside [box] to 0..1 coordinates of the real video frame, or null when the
+/// tap landed on the black letterbox bars outside the video.
+Offset? tapToNormalized(Offset tap, Size box, Size video) {
+  final r = containedVideoRect(box, video.width.round(), video.height.round());
+  if (!r.contains(tap)) return null;
+  return Offset(((tap.dx - r.left) / r.width).clamp(0.0, 1.0), ((tap.dy - r.top) / r.height).clamp(0.0, 1.0));
+}
+
+class _ZonePainter extends CustomPainter {
+  final List<Offset> saved, draft;
+  final Size video;
+  const _ZonePainter(this.saved, this.draft, this.video);
+
+  void _draw(Canvas canvas, Rect r, List<Offset> pts, Color color, bool close) {
+    if (pts.isEmpty) return;
+    Offset m(Offset p) => Offset(r.left + p.dx * r.width, r.top + p.dy * r.height);
+    final path = Path()..moveTo(m(pts[0]).dx, m(pts[0]).dy);
+    for (final p in pts.skip(1)) {
+      path.lineTo(m(p).dx, m(p).dy);
+    }
+    if (close && pts.length >= 3) {
+      path.close();
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.18));
+    }
+    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2);
+    for (final p in pts) {
+      canvas.drawCircle(m(p), 5, Paint()..color = color);
+      canvas.drawCircle(m(p), 5, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = containedVideoRect(size, video.width.round(), video.height.round());
+    _draw(canvas, r, saved, AppColors.crimson, true);
+    _draw(canvas, r, draft, Colors.amber, draft.length >= 3);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ZonePainter old) => true;
+}
+
+/// Draw, save and clear the restricted zone of one camera on the live video. The zone is stored
+/// per camera in the database and pushed to the running worker. No zone = no intrusion alerts.
+class ZoneEditor extends StatefulWidget {
+  final Camera camera;
+
+  /// Replaces the live player (tests only). Must report the video size through the notifier.
+  final Widget Function(BuildContext, ValueNotifier<Size?>)? playerBuilder;
+  const ZoneEditor({super.key, required this.camera, this.playerBuilder});
+  @override
+  State<ZoneEditor> createState() => _ZoneEditorState();
+}
+
+class _ZoneEditorState extends State<ZoneEditor> {
+  final ValueNotifier<Size?> _video = ValueNotifier<Size?>(null);
+  List<Offset> _saved = [];
+  final List<Offset> _draft = [];
+  bool _loading = true, _busy = false;
+  String? _message;
+
+  String get _path => '/api/v1/sites/${widget.camera.siteId}/cameras/${widget.camera.id}/zone';
+
+  @override
+  void initState() {
+    super.initState();
+    _video.addListener(() => mounted ? setState(() {}) : null);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _video.dispose();
+    super.dispose();
+  }
+
+  List<Offset> _parse(dynamic res) => [
+        if (res is Map)
+          for (final p in (res['polygon'] as List? ?? const []))
+            if (p is List && p.length == 2) Offset((p[0] as num).toDouble(), (p[1] as num).toDouble())
+      ];
+
+  Future<void> _load() async {
+    try {
+      final res = await sl<IApiClient>().get(_path);
+      if (mounted) setState(() { _saved = _parse(res); _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _loading = false; _message = 'Could not load the saved zone: $e'; });
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      final res = await sl<IApiClient>().put(_path, body: {
+        'polygon': [for (final p in _draft) [p.dx, p.dy]]
+      });
+      final worker = res is Map ? res['worker'] : null;
+      if (!mounted) return;
+      setState(() {
+        _saved = List.of(_draft);
+        _draft.clear();
+        _message = worker == 'applied_to_running_camera'
+            ? 'Zone saved and applied to the running camera.'
+            : 'Zone saved. It applies when inference is started for this camera.';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Zone was NOT saved: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove() async {
+    setState(() { _busy = true; _message = null; });
+    try {
+      await sl<IApiClient>().delete(_path);
+      if (mounted) setState(() { _saved = []; _draft.clear(); _message = 'Zone removed. No intrusion alerts will be raised for this camera.'; });
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Zone was NOT removed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AuthCubit, AuthState>(builder: (context, auth) {
+      final canEdit = auth is AuthAuthenticated && (auth.role == 'admin' || auth.role == 'operator');
+      final video = _video.value;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('RESTRICTED ZONE', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(_loading
+            ? 'Loading saved zone...'
+            : _saved.isEmpty
+                ? 'No zone drawn: NO intrusion alerts are raised for this camera. ${canEdit ? 'Click on the video to place the corners of the area, then SAVE ZONE.' : 'An admin or operator can draw one.'}'
+                : 'A zone is saved (red). Anyone whose feet are inside it raises an intrusion alert.'),
+        const SizedBox(height: 8),
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: LayoutBuilder(builder: (context, c) {
+            final box = Size(c.maxWidth, c.maxHeight);
+            return Stack(fit: StackFit.expand, children: [
+              widget.playerBuilder != null
+                  ? widget.playerBuilder!(context, _video)
+                  : WebRtcViewport(
+                      key: ValueKey('zone-${widget.camera.id}'),
+                      camera: widget.camera,
+                      streamProfile: 'sub',
+                      showBoundingBoxes: false,
+                      showTelemetryHud: false,
+                      videoSize: _video),
+              if (video != null)
+                IgnorePointer(child: CustomPaint(painter: _ZonePainter(_saved, _draft, video))),
+              if (canEdit)
+                GestureDetector(
+                  key: const ValueKey('zone-draw-surface'),
+                  behavior: HitTestBehavior.translucent,
+                  onTapUp: (d) {
+                    final v = _video.value;
+                    if (v == null) return;
+                    final p = tapToNormalized(d.localPosition, box, v);
+                    if (p != null && _draft.length < 64) setState(() => _draft.add(p));
+                  },
+                ),
+            ]);
+          }),
+        ),
+        const SizedBox(height: 8),
+        if (canEdit)
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton(
+                onPressed: _busy || _draft.isEmpty ? null : () => setState(() => _draft.removeLast()),
+                child: const Text('UNDO POINT')),
+            OutlinedButton(
+                onPressed: _busy || _draft.isEmpty ? null : () => setState(_draft.clear),
+                child: const Text('CLEAR DRAWING')),
+            ElevatedButton(
+                onPressed: _busy || _draft.length < 3 ? null : _save,
+                child: Text(_busy ? 'SAVING...' : 'SAVE ZONE (${_draft.length} points)')),
+            OutlinedButton(
+                onPressed: _busy || _saved.isEmpty ? null : _remove,
+                child: const Text('REMOVE SAVED ZONE')),
+          ]),
+        if (canEdit && video == null) const Text('Waiting for the video before points can be placed.'),
+        if (_message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_message!)),
+      ]);
+    });
+  }
+}

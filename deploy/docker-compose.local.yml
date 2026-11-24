@@ -155,7 +155,7 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx", "--polygon", "0,0;99999,0;99999,99999;0,99999"]
+    command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx"]
     restart: unless-stopped
     mem_limit: 1536m
     env_file:

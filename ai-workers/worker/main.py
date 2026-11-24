@@ -43,7 +43,6 @@ def main():
     parser.add_argument("--rtsp-url", default=None, help="RTSP sub-stream URL for single-camera mode")
     parser.add_argument("--camera-id", default="cam-01", help="Camera ID")
     parser.add_argument("--zone-id", default="zone-restricted-01", help="Zone ID")
-    parser.add_argument("--polygon", default="100,100;300,100;300,300;100,300", help="Restricted polygon")
     parser.add_argument("--cameras-config", default=None, help="Path to JSON file or JSON string defining multiple cameras for multi-stream supervision")
 
     args = parser.parse_args()
@@ -116,9 +115,10 @@ def main():
                 cid = c.get("camera_id") or c.get("id")
                 curl = c.get("rtsp_url") or c.get("url")
                 czone = c.get("zone_id", "zone-default")
-                cpoly_str = c.get("polygon", args.polygon)
+                cpoly_str = c.get("polygon", [])  # normalised 0..1 points; empty = no zone
                 if cid and curl:
-                    poly = parse_polygon(cpoly_str) if isinstance(cpoly_str, str) else [tuple(pt) for pt in cpoly_str]
+                    from worker.control import parse_zone
+                    poly = parse_zone(cpoly_str if isinstance(cpoly_str, list) else [])
                     supervisor.add_camera_pipeline(
                         camera_id=cid,
                         rtsp_url=curl,
@@ -132,17 +132,14 @@ def main():
     if cameras_added == 0:
         rtsp_url = args.rtsp_url or os.getenv("CAMERA_RTSP_URL")
         if rtsp_url:
-            poly = parse_polygon(args.polygon)
             supervisor.add_camera_pipeline(
                 camera_id=args.camera_id,
                 rtsp_url=rtsp_url,
                 zone_id=args.zone_id,
-                polygon=poly
+                polygon=[]
             )
             cameras_added += 1
 
-    supervisor.control_default_polygon = parse_polygon(args.polygon)
-    supervisor.control_default_zone = args.zone_id
     control_server = None
     if os.getenv("WORKER_CONTROL_ENABLED", "false").lower() == "true":
         from worker.control import start_control_server

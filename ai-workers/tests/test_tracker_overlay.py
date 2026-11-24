@@ -34,7 +34,7 @@ class FakeDetector:
 def make(dets):
     cfg = WorkerConfig()
     cfg.site_id = "s"
-    return CameraPipeline("cam", "rtsp://127.0.0.1:58556/token/live", "zone-1", [(0, 0), (99999, 0), (99999, 99999), (0, 99999)], cfg, FakeDetector(dets), None)
+    return CameraPipeline("cam", "rtsp://127.0.0.1:58556/token/live", "zone-1", [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], cfg, FakeDetector(dets), None)
 
 
 def test_overlay_is_none_before_any_inference():
@@ -50,6 +50,14 @@ def test_overlay_normalised_people_only_and_polygon_clamped():
     assert abs(o["detections"][0]["x1"] - 0.0994) < 0.001
     assert o["detections"][0]["in_zone"] is True
     assert all(0 <= v <= 1 for pt in o["polygon"] for v in pt)
+
+
+def test_no_zone_marks_nobody_in_zone_and_publishes_empty_polygon():
+    p = make([det(70, 57, 352, 288)])
+    p.set_zone([])
+    p._detect(np.zeros((576, 704, 3), dtype=np.uint8))
+    o = p.get_overlay()
+    assert o["polygon"] == [] and o["detections"][0]["in_zone"] is False
 
 
 def test_empty_detections_give_empty_but_fresh_overlay():

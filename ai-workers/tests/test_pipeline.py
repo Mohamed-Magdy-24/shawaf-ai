@@ -26,7 +26,7 @@ class TestCameraPipeline(unittest.TestCase):
         self.detector = ONNXDetector(model_path)
 
         # Polygon containing the synthetic detection footpoint (200, 120)
-        self.polygon = [(100.0, 50.0), (300.0, 50.0), (300.0, 200.0), (100.0, 200.0)]
+        self.polygon = [(100.0 / 640, 50.0 / 360), (300.0 / 640, 50.0 / 360), (300.0 / 640, 200.0 / 360), (100.0 / 640, 200.0 / 360)]  # normalised
 
         self.pipeline = CameraPipeline(
             camera_id="cam-test-01",
@@ -40,6 +40,11 @@ class TestCameraPipeline(unittest.TestCase):
 
     def tearDown(self):
         self.tmp_dir.cleanup()
+
+    def test_no_zone_means_no_intrusion_events(self):
+        self.pipeline.set_zone([])
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        self.assertEqual(self.pipeline.process_frame(frame, timestamp_ms=1731945000000, now_mono=1.0), [])
 
     def test_pipeline_frame_processing_generates_snapshot_and_events(self):
         dummy_frame = np.zeros((360, 640, 3), dtype=np.uint8)

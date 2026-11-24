@@ -115,10 +115,10 @@ try {
     # Docker Compose override disables every synthetic input and automatic dependencies.
     $overrides = @{ services = @{ 'ai-worker' = @{ environment = @{ CAMERA_SOURCE=''; CAMERA_RTSP_URL=''; CAMERAS=''; CAMERAS_CONFIG='[]'; CAMERAS_JSON='[]' } } } }
     if ($RtspUrl) {
-        $cameraConfig = '[' + (@{ camera_id=$CameraId; rtsp_url=$RtspUrl; polygon='0,0;99999,0;99999,99999;0,99999' } | ConvertTo-Json -Compress) + ']'
+        $cameraConfig = '[' + (@{ camera_id=$CameraId; rtsp_url=$RtspUrl } | ConvertTo-Json -Compress) + ']'
         $overrides.services.'ai-worker'.environment.CAMERAS_CONFIG = $cameraConfig
         $overrides.services.'ai-worker'.environment.SITE_ID = $SiteId
-        $overrides.services.'ai-worker'.command = @('python', '-m', 'worker.main', '--model-path', '/app/models/yolox_nano_fp32.onnx', '--polygon', '0,0;99999,0;99999,99999;0,99999')
+        $overrides.services.'ai-worker'.command = @('python', '-m', 'worker.main', '--model-path', '/app/models/yolox_nano_fp32.onnx')
     }
     $overrides | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $override
     if ($evidenceVolume) {

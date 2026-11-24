@@ -50,7 +50,9 @@ class CameraPipeline:
         self.camera_id = camera_id
         self.rtsp_url = rtsp_url
         self.zone_id = zone_id
-        self.restricted_polygon = restricted_polygon
+        # Restricted zone in NORMALISED 0..1 coordinates, drawn by the operator and stored per
+        # camera in the database. Empty means no zone: no intrusion alerts are raised.
+        self.restricted_polygon = [tuple(pt) for pt in (restricted_polygon or [])]
         self.config = config
         self.detector = detector
         self.grpc_client = grpc_client
@@ -71,7 +73,7 @@ class CameraPipeline:
             site_id=config.site_id,
             camera_id=camera_id,
             zone_id=zone_id,
-            polygon=restricted_polygon,
+            polygon=[],
             cooldown_sec=config.cooldown_sec
         )
 
@@ -87,6 +89,16 @@ class CameraPipeline:
         self._overlay: Optional[dict] = None
         self._overlay_lock = threading.Lock()
 
+    def set_zone(self, polygon, zone_id: Optional[str] = None) -> None:
+        """Replaces the restricted zone while the camera keeps running. Empty clears it."""
+        self.restricted_polygon = [tuple(pt) for pt in (polygon or [])]
+        if zone_id is not None:
+            self.zone_id = zone_id
+            self.intrusion_evaluator.zone_id = zone_id
+
+    def _pixel_zone(self, w: int, h: int):
+        return [(x * w, y * h) for x, y in self.restricted_polygon]
+
     def _detect(self, frame: np.ndarray) -> List[Detection]:
         """Runs the detector, gives each person a track id and publishes the live overlay."""
         detections = self.detector.detect(frame)
@@ -97,7 +109,8 @@ class CameraPipeline:
         return detections
 
     def _publish_overlay(self, people: List[Detection], w: int, h: int) -> None:
-        poly = [[min(max(x / w, 0.0), 1.0), min(max(y / h, 0.0), 1.0)] for x, y in self.restricted_polygon]
+        poly = [[min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)] for x, y in self.restricted_polygon]
+        px_poly = self._pixel_zone(w, h)
         items = []
         for d in people:
             items.append({
@@ -105,7 +118,7 @@ class CameraPipeline:
                 "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
                 "label": "person", "confidence": round(float(d.confidence), 3),
                 "track_id": int(d.track_id),
-                "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), self.restricted_polygon),
+                "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly) if len(px_poly) >= 3 else False,
             })
         with self._overlay_lock:
             self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
@@ -144,7 +157,10 @@ class CameraPipeline:
             if cached_detections is None:
                 cached_detections = self._detect(frame)
 
-            intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono)
+            fh, fw = frame.shape[:2]
+            self.intrusion_evaluator.polygon = self._pixel_zone(fw, fh)
+            # No zone drawn (fewer than 3 points) means no intrusion alerts at all.
+            intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono) if len(self.restricted_polygon) >= 3 else []
             if intruders:
                 event_id = None
                 rel_path = generate_relative_snapshot_path(self.config.site_id, "placeholder")
@@ -170,7 +186,7 @@ class CameraPipeline:
                     base_dir=self.config.snapshot_base_dir,
                     rel_path=rel_path,
                     detections=intruders,
-                    polygon=self.restricted_polygon
+                    polygon=self._pixel_zone(fw, fh)
                 )
 
                 req = create_intrusion_event_request(

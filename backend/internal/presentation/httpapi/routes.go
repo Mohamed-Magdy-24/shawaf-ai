@@ -151,6 +151,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			})(w, r)
 			return
 		case "cameras":
+			if len(parts) == 7 && parts[6] == "zone" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraZone(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
 			if len(parts) == 7 && parts[6] == "detections" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraDetections(w, r, siteID, subSubResource) })(w, r)
 				return

@@ -9,6 +9,30 @@ from urllib.parse import urlparse, parse_qs
 from worker.target_policy import validate_camera_target
 
 
+def parse_zone(raw):
+    """Normalised polygon from the API: list of [x, y] in 0..1, 3..64 points, or empty (no zone)."""
+    if raw is None or raw == []:
+        return []
+    if not isinstance(raw, list) or not 3 <= len(raw) <= 64:
+        raise ValueError('zone needs 3 to 64 points')
+    pts = []
+    for p in raw:
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            raise ValueError('zone point must be [x, y]')
+        x, y = float(p[0]), float(p[1])
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            raise ValueError('zone point outside the frame')
+        pts.append((x, y))
+    area = 0.0
+    for i in range(len(pts)):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % len(pts)]
+        area += x1 * y2 - x2 * y1
+    if abs(area) / 2 < 0.0005:
+        raise ValueError('zone has no area')
+    return pts
+
+
 def start_control_server(supervisor, bind=None, port=8091):
     if bind is None:
         bind = os.getenv('WORKER_CONTROL_BIND') or socket.gethostbyname(socket.gethostname())
@@ -64,7 +88,7 @@ def start_control_server(supervisor, bind=None, port=8091):
         def do_POST(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
-            if self.path not in ('/cameras/start', '/cameras/stop'):
+            if self.path not in ('/cameras/start', '/cameras/stop', '/cameras/zone'):
                 return self.reply(404, {'error': 'not found'})
             try:
                 size = int(self.headers.get('Content-Length', '0'))
@@ -83,6 +107,14 @@ def start_control_server(supervisor, bind=None, port=8091):
                 if requested_site != supervisor.config.site_id:
                     return self.reply(403, {'error': 'worker belongs to a different site'})
                 cid = data['camera_id']
+                if self.path == '/cameras/zone':
+                    zone_poly = parse_zone(data.get('polygon'))
+                    with lock:
+                        pipe = supervisor.pipelines.get(cid)
+                        if pipe is not None:
+                            pipe.set_zone(zone_poly, data.get('zone_id') or None)
+                    return self.reply(200, {'status': 'zone_applied' if pipe is not None else 'camera_not_running',
+                                            'polygon': [list(p) for p in zone_poly]})
                 if self.path == '/cameras/stop':
                     with lock:
                         old = supervisor.pipelines.pop(cid, None)
@@ -95,14 +127,14 @@ def start_control_server(supervisor, bind=None, port=8091):
                 parsed = validate_camera_target(stream)
                 if not cid or parsed.scheme not in ('rtsp', 'rtsps') or not parsed.hostname:
                     raise ValueError('invalid camera')
-                # UI does not invent a polygon. Use the exact default selected at worker startup.
-                polygon = supervisor.control_default_polygon
-                zone = supervisor.control_default_zone
-                if len(polygon) < 3:
-                    return self.reply(503, {'error': 'worker has no valid startup polygon'})
+                # The zone comes from the database through edged (drawn by the operator).
+                # No zone means no intrusion alerts; the worker never invents one.
+                polygon = parse_zone(data.get('polygon'))
+                zone = data.get('zone_id') or ''
                 with lock:
                     old = supervisor.pipelines.get(cid)
                     if old and old.rtsp_url == stream and old._running:
+                        old.set_zone(polygon, zone)
                         return self.reply(200, {'status': 'already_running', 'zone_id': old.zone_id,
                                                 'polygon': old.restricted_polygon})
                     if old:

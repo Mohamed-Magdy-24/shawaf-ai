@@ -26,6 +26,9 @@ class WebRtcViewport extends StatefulWidget {
   final VoidCallback? onSnapshot;
   final VoidCallback? onToggleFullscreen;
 
+  /// Receives the real decoded video size once the stream reports it (used to map clicks).
+  final ValueNotifier<Size?>? videoSize;
+
   const WebRtcViewport({
     super.key,
     required this.camera,
@@ -35,6 +38,7 @@ class WebRtcViewport extends StatefulWidget {
     this.showTelemetryHud = true,
     this.onSnapshot,
     this.onToggleFullscreen,
+    this.videoSize,
   });
 
   @override
@@ -103,6 +107,10 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     if (!_isRendererInitialized) {
       await _renderer.initialize();
       _isRendererInitialized = true;
+      _renderer.onResize = () {
+        final w = _renderer.videoWidth, h = _renderer.videoHeight;
+        if (w > 0 && h > 0) widget.videoSize?.value = Size(w.toDouble(), h.toDouble());
+      };
     }
   }
 
