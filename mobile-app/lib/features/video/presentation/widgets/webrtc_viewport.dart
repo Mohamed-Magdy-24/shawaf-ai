@@ -81,14 +81,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     }
   }
 
+  // Live viewing is on demand: the relay opens the camera itself. A missing or
+  // stale worker heartbeat only means inference is not running, so it must not
+  // block the player. Only a disabled camera or an explicit watchdog
+  // COVERAGE_LOST flag does.
   bool _isCoverageLost(Camera camera) {
     if (!camera.isActive) return true;
-    final status = camera.healthStatus.toUpperCase();
-    return status == 'OFFLINE' ||
-        status == 'COVERAGE_LOST' ||
-        status == 'DISCONNECTED' ||
-        status == 'STALE' ||
-        status == 'UNREACHABLE';
+    return camera.healthStatus.toUpperCase() == 'COVERAGE_LOST';
   }
 
   void _startClock() {

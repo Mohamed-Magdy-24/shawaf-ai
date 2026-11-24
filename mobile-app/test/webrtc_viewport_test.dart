@@ -247,7 +247,7 @@ void main() {
       name: 'BNF Loading Bay',
       fpsTarget: 15,
       isActive: true,
-      healthStatus: 'STALE',
+      healthStatus: 'COVERAGE_LOST',
       currentFPS: 0.0,
     );
 
