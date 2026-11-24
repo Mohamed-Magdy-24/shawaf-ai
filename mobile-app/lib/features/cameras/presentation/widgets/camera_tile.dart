@@ -25,15 +25,19 @@ class CameraTile extends StatelessWidget {
         return SystemStatus.online;
       case 'DEGRADED':
         return SystemStatus.degraded;
-      default:
+      case 'COVERAGE_LOST':
         return SystemStatus.offline;
+      default:
+        // No worker heartbeat is not proof the camera is down.
+        return SystemStatus.unknown;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
       child: AppCard(
         padding: AppSpacing.p16,
         child: Column(
@@ -45,25 +49,30 @@ class CameraTile extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.videocam_outlined, color: AppColors.primary, size: 20),
+                      const Icon(Icons.videocam_outlined,
+                          color: AppColors.primary, size: 20),
                       AppSpacing.hGap8,
                       Expanded(
                         child: Text(
                           camera.name,
-                          style: AppTypography.titleSmall.copyWith(fontWeight: FontWeight.bold),
+                          style: AppTypography.titleSmall
+                              .copyWith(fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ),
-                StatusPill(status: _mapStatus(camera.healthStatus), customLabel: camera.healthStatus),
+                StatusPill(
+                    status: _mapStatus(camera.healthStatus),
+                    customLabel: camera.healthLabel),
               ],
             ),
             AppSpacing.vGap12,
             Row(
               children: [
-                Text('FPS: ${camera.currentFPS.toStringAsFixed(1)} / ${camera.fpsTargetLabel}',
+                Text(
+                    'FPS: ${camera.currentFPS.toStringAsFixed(1)} / ${camera.fpsTargetLabel}',
                     style: AppTypography.monospace),
                 const Spacer(),
                 AppButton(

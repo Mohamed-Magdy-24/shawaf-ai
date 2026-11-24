@@ -272,9 +272,29 @@ class ApiClient implements IApiClient {
           'Access denied by system governance policy');
     } else {
       throw ServerException(
-        friendlyHttpError(response.statusCode),
+        _serverMessage(response) ?? friendlyHttpError(response.statusCode),
         response.statusCode,
       );
     }
+  }
+
+  /// The server's own explanation for a rejected request (4xx only), e.g.
+  /// "fps_target is required: a whole number from 1 to 60". 5xx stay generic.
+  String? _serverMessage(http.Response response) {
+    if (response.statusCode < 400 || response.statusCode >= 500) return null;
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map<String, dynamic>) {
+        final err = body['error'];
+        if (err is String && err.trim().isNotEmpty) return err.trim();
+        if (err is Map<String, dynamic>) {
+          final m = err['message'];
+          if (m is String && m.trim().isNotEmpty) return m.trim();
+        }
+        final m = body['message'];
+        if (m is String && m.trim().isNotEmpty) return m.trim();
+      }
+    } catch (_) {}
+    return null;
   }
 }

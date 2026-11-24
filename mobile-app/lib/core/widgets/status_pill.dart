@@ -3,7 +3,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 
-enum SystemStatus { online, degraded, offline }
+enum SystemStatus { online, degraded, offline, unknown }
 
 /// Standard status pill with dot indicator.
 class StatusPill extends StatelessWidget {
@@ -35,6 +35,12 @@ class StatusPill extends StatelessWidget {
         bgColor = AppColors.sev2AmberGlow;
         borderColor = AppColors.sev2AmberSoft;
         labelText = customLabel ?? 'DEGRADED';
+        break;
+      case SystemStatus.unknown:
+        dotColor = AppColors.muted;
+        bgColor = AppColors.pillInactiveBg;
+        borderColor = AppColors.border;
+        labelText = customLabel ?? 'NO SIGNAL';
         break;
       case SystemStatus.offline:
         dotColor = AppColors.sev1Red;

@@ -226,7 +226,7 @@ class CamerasPage extends StatelessWidget {
                                                   Text(
                                                     isHealthy
                                                         ? 'STREAMING'
-                                                        : 'LOST',
+                                                        : cam.healthLabel,
                                                     style: AppTypography
                                                         .tabularMonoSmall
                                                         .copyWith(

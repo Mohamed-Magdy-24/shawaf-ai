@@ -548,7 +548,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     color: AppColors.crimson, size: 28),
                 AppSpacing.vGap8,
                 Text(
-                  'STREAM OFFLINE · COVERAGE LOST',
+                  _isCoverageLost(widget.camera)
+                      ? 'STREAM OFFLINE · COVERAGE LOST'
+                      : 'LIVE VIEW UNAVAILABLE',
                   style: AppTypography.tabularMonoSmall.copyWith(
                     color: AppColors.crimson,
                     fontWeight: FontWeight.bold,

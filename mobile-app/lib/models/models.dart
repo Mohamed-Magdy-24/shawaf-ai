@@ -42,11 +42,34 @@ class Camera extends Equatable {
   final String id;
   final String siteId;
   final String name;
+
   /// 0 means the camera has no stored target ('not set').
   final int fpsTarget;
   String get fpsTargetLabel => fpsTarget > 0 ? '$fpsTarget' : 'not set';
   final bool isActive;
   final String healthStatus;
+
+  /// Honest label for the stored health signal. DISCONNECTED only means the
+  /// worker has sent no heartbeat (inference not running); it does not mean
+  /// the camera or its live view is down.
+  String get healthLabel {
+    switch (healthStatus.toUpperCase()) {
+      case 'STREAMING':
+        return 'STREAMING';
+      case 'COVERAGE_LOST':
+        return 'COVERAGE LOST';
+      case 'DEGRADED':
+        return 'DEGRADED';
+      default:
+        return 'NO WORKER SIGNAL';
+    }
+  }
+
+  bool get hasLiveHealthSignal {
+    final h = healthStatus.toUpperCase();
+    return h == 'STREAMING' || h == 'COVERAGE_LOST' || h == 'DEGRADED';
+  }
+
   final double currentFPS;
   final String? lastHeartbeat;
   final String? rtspUrl;

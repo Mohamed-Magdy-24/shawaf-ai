@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -8,6 +9,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/camera_management_cubit.dart';
+import '../cubit/camera_stream_cubit.dart';
 
 class AddCameraPage extends StatefulWidget {
   const AddCameraPage({super.key});
@@ -26,6 +28,12 @@ class _AddCameraPageState extends State<AddCameraPage> {
 
   final _pathController = TextEditingController();
   bool _isSaving = false;
+  final _scrollController = ScrollController();
+  String? _nameError, _hostError, _pathError, _fpsError;
+  void _clearFieldErrors() {
+    _nameError = _hostError = _pathError = _fpsError = null;
+  }
+
   String _rtspUrl() {
     final host = _hostIpController.text.trim();
     final user = _usernameController.text;
@@ -41,6 +49,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
   void initState() {
     super.initState();
     for (final controller in [
+      _nameController,
+      _fpsController,
       _hostIpController,
       _portController,
       _usernameController,
@@ -48,8 +58,17 @@ class _AddCameraPageState extends State<AddCameraPage> {
       _pathController
     ]) {
       controller.addListener(() {
-        if (mounted && _probeResult != null)
-          setState(() => _probeResult = null);
+        if (mounted &&
+            (_probeResult != null ||
+                _nameError != null ||
+                _hostError != null ||
+                _pathError != null ||
+                _fpsError != null)) {
+          setState(() {
+            _probeResult = null;
+            _clearFieldErrors();
+          });
+        }
       });
     }
   }
@@ -67,6 +86,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
     ]) {
       c.dispose();
     }
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -81,12 +101,20 @@ class _AddCameraPageState extends State<AddCameraPage> {
 
     final ip = _hostIpController.text.trim();
     if (ip.isEmpty) {
-      setState(() => _errorMessage = 'Please enter an IP address or hostname.');
+      setState(() {
+        _clearFieldErrors();
+        _hostError = 'Required';
+        _errorMessage = 'Please enter an IP address or hostname.';
+      });
       return;
     }
 
     if (_pathController.text.trim().replaceAll('/', '').isEmpty) {
-      setState(() => _errorMessage = 'Enter the RTSP stream path first.');
+      setState(() {
+        _clearFieldErrors();
+        _pathError = 'Required';
+        _errorMessage = 'Enter the RTSP stream path first.';
+      });
       return;
     }
 
@@ -116,7 +144,24 @@ class _AddCameraPageState extends State<AddCameraPage> {
     }
   }
 
+  String _saveErrorText(Object e) {
+    if (e is ServerException) {
+      return 'Camera was not saved: ${e.message}';
+    }
+    if (e is ForbiddenException) {
+      return 'Camera was not saved: your account is not allowed to add cameras.';
+    }
+    if (e is AuthException) {
+      return 'Camera was not saved: your session expired. Sign in again.';
+    }
+    if (e is NetworkException) {
+      return 'No confirmation from the server (${e.message}). The camera may already be saved: check the Cameras list before saving again, or you will create a duplicate.';
+    }
+    return 'Camera was not saved. Check that the server is running and try again.';
+  }
+
   void _saveCamera() async {
+    if (_isSaving) return; // one save at a time
     final siteCubit = context.read<SiteCubit>();
     if (siteCubit.state is! SiteLoaded) return;
     final siteId = (siteCubit.state as SiteLoaded).selectedSite.id;
@@ -124,22 +169,38 @@ class _AddCameraPageState extends State<AddCameraPage> {
     final name = _nameController.text.trim();
     final ip = _hostIpController.text.trim();
     if (name.isEmpty || ip.isEmpty) {
-      setState(() => _errorMessage = 'Camera Name and IP are required.');
+      setState(() {
+        _clearFieldErrors();
+        if (name.isEmpty) _nameError = 'Required';
+        if (ip.isEmpty) _hostError = 'Required';
+        _errorMessage = 'Camera Name and IP are required.';
+      });
       return;
     }
     if (_pathController.text.trim().replaceAll('/', '').isEmpty) {
-      setState(() => _errorMessage = 'The RTSP stream path is required.');
+      setState(() {
+        _clearFieldErrors();
+        _pathError = 'Required';
+        _errorMessage = 'The RTSP stream path is required.';
+      });
       return;
     }
     final fps = int.tryParse(_fpsController.text.trim());
     if (fps == null || fps < 1 || fps > 60) {
-      setState(() =>
-          _errorMessage = 'FPS target is required (whole number 1 to 60).');
+      setState(() {
+        _clearFieldErrors();
+        _fpsError = 'Whole number 1 to 60';
+        _errorMessage = 'FPS target is required (whole number 1 to 60).';
+      });
       return;
     }
 
     final rtspUrl = _rtspUrl();
-    setState(() => _isSaving = true);
+    setState(() {
+      _clearFieldErrors();
+      _errorMessage = null;
+      _isSaving = true;
+    });
     try {
       final camera = await context.read<CameraManagementCubit>().addCamera(
             siteId,
@@ -148,6 +209,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
             fpsTarget: fps,
           );
       if (mounted) {
+        // The Camera Wall and Cameras list read a separate cubit; refresh it so
+        // the new camera shows up without a manual reload.
+        context.read<CameraStreamCubit>().loadCameras(siteId);
         await showDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
@@ -165,8 +229,10 @@ class _AddCameraPageState extends State<AddCameraPage> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage =
-            'Failed to register camera. Check backend availability.');
+        if (e is NetworkException) {
+          context.read<CameraStreamCubit>().loadCameras(siteId);
+        }
+        setState(() => _errorMessage = _saveErrorText(e));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -183,6 +249,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
             const Text('Add NVR / IP Camera', style: AppTypography.titleMedium),
       ),
       body: SingleChildScrollView(
+        controller: _scrollController,
         padding: AppSpacing.p24,
         child: Center(
           child: ConstrainedBox(
@@ -220,20 +287,6 @@ class _AddCameraPageState extends State<AddCameraPage> {
                     ],
                   ),
                   AppSpacing.vGap24,
-                  if (_errorMessage != null) ...[
-                    Container(
-                      padding: AppSpacing.p12,
-                      decoration: BoxDecoration(
-                        color: AppColors.crimson.withValues(alpha: 0.15),
-                        borderRadius: AppSpacing.roundedSm,
-                        border: Border.all(color: AppColors.crimson),
-                      ),
-                      child: Text(_errorMessage!,
-                          style: AppTypography.bodySmall
-                              .copyWith(color: AppColors.crimson)),
-                    ),
-                    AppSpacing.vGap16,
-                  ],
                   Row(
                     children: [
                       Expanded(
@@ -242,7 +295,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           controller: _nameController,
                           style: AppTypography.bodySmall
                               .copyWith(color: AppColors.ink),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
+                            errorText: _nameError,
                             labelText: 'Camera Name *',
                             hintText: 'e.g. Gate 1 Entry',
                           ),
@@ -259,7 +313,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           controller: _hostIpController,
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
+                            errorText: _hostError,
                             labelText: 'Device IP / Host *',
                             hintText: 'e.g. 192.168.1.100',
                           ),
@@ -285,7 +340,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           controller: _fpsController,
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
+                            errorText: _fpsError,
                             labelText: 'FPS Target *',
                             hintText: '1 to 60',
                           ),
@@ -325,7 +381,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                   AppSpacing.vGap24,
                   TextField(
                       controller: _pathController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
+                          errorText: _pathError,
                           labelText:
                               'RTSP stream path * (used for BOTH test and save)',
                           hintText: 'Copy it from the camera or NVR manual',
@@ -334,12 +391,27 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           helperMaxLines: 4)),
                   AppSpacing.vGap16,
                   BlocBuilder<AuthCubit, AuthState>(
-                    builder: (context, auth) =>
-                        auth is AuthAuthenticated && auth.role == 'admin'
-                            ? _buildDiagnosticProbeSection()
-                            : const Text(
-                                'Only an administrator can test the connection. You can still save the camera; ask an administrator to test it.'),
+                    builder: (context, auth) => auth is AuthAuthenticated &&
+                            auth.role == 'admin'
+                        ? _buildDiagnosticProbeSection()
+                        : const Text(
+                            'Only an administrator can test the connection. You can still save the camera; ask an administrator to test it.'),
                   ),
+                  AppSpacing.vGap16,
+                  if (_errorMessage != null) ...[
+                    Container(
+                      padding: AppSpacing.p12,
+                      decoration: BoxDecoration(
+                        color: AppColors.crimson.withValues(alpha: 0.15),
+                        borderRadius: AppSpacing.roundedSm,
+                        border: Border.all(color: AppColors.crimson),
+                      ),
+                      child: Text(_errorMessage!,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: AppColors.crimson)),
+                    ),
+                    AppSpacing.vGap16,
+                  ],
                   AppSpacing.vGap24,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

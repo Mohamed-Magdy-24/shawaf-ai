@@ -22,7 +22,11 @@ class CameraFeedCardWidget extends StatelessWidget {
     // Measured state only: a saved camera is not "streaming" until the worker
     // reports it, and the FPS shown is the measured decode rate, not the target.
     final isStreaming = camera.healthStatus.toUpperCase() == 'STREAMING';
-    final statusColor = isStreaming ? AppColors.emerald : AppColors.crimson;
+    final statusColor = isStreaming
+        ? AppColors.emerald
+        : (camera.healthStatus.toUpperCase() == 'COVERAGE_LOST'
+            ? AppColors.crimson
+            : AppColors.muted);
     final fpsText =
         isStreaming ? '${camera.currentFPS.toStringAsFixed(1)} FPS' : '0.0 FPS';
 
@@ -68,7 +72,7 @@ class CameraFeedCardWidget extends StatelessWidget {
                         ),
                         AppSpacing.hGap4,
                         Text(
-                          camera.healthStatus.toUpperCase(),
+                          camera.healthLabel,
                           style: AppTypography.tabularMonoSmall.copyWith(
                               color: statusColor, fontWeight: FontWeight.bold),
                         ),
