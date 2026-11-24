@@ -108,7 +108,11 @@ class TestFailureInjectionRecovery(unittest.TestCase):
         self.assertIn("***@", scrubbed_url)
 
         # 2. Live decoder connection failure on unreachable port
+        # The worker only accepts the guarded relay address, so aim the relay setting at a dead port.
         unreachable_url = "rtsp://127.0.0.1:59998/live/dead_stream"
+        prev_port = os.environ.get("RTSP_GUARD_PORT")
+        os.environ["RTSP_GUARD_PORT"] = "59998"
+        self.addCleanup(lambda: os.environ.pop("RTSP_GUARD_PORT", None) if prev_port is None else os.environ.__setitem__("RTSP_GUARD_PORT", prev_port))
         decoder = RTSPStreamDecoder(
             camera_id="cam_unreachable",
             rtsp_url=unreachable_url,

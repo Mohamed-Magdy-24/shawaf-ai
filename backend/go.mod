@@ -2,6 +2,8 @@ module github.com/industrial-ai/surveillance/backend
 
 go 1.26.0
 
+toolchain go1.26.11
+
 require (
 	github.com/bluenviron/gortsplib/v4 v4.13.1
 	github.com/golang-jwt/jwt/v5 v5.3.1
