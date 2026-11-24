@@ -80,6 +80,12 @@ services:
       - "127.0.0.1:8555:8555/udp"
     environment:
       GO2RTC_WEBRTC_CANDIDATE: ${GO2RTC_WEBRTC_CANDIDATE:-127.0.0.1:8555}
+    # go2rtc 1.9.15 answers HTTP 400 ("permission denied") to every stream PUT/DELETE when its
+    # FIRST config file cannot be written. The read-only seed config stays second; the writable
+    # first file lives on a tmpfs, so session streams never touch the repo and reset on restart.
+    command: ["go2rtc", "-config", "/tmp/go2rtc-state.yaml", "-config", "/config/go2rtc.yaml"]
+    tmpfs:
+      - /tmp
     volumes:
       - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
     depends_on:

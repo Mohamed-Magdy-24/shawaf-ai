@@ -102,6 +102,7 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 	}
 	res.Body.Close()
 	if res.StatusCode != 200 && res.StatusCode != 201 {
+		log.Printf("[Video] relay refused session stream registration: HTTP %d", res.StatusCode)
 		return "", fmt.Errorf("live stream registration unavailable")
 	}
 	req, e = http.NewRequestWithContext(ctx, http.MethodPost, p.go2rtcURL+"/api/webrtc?src="+url.QueryEscape(name), bytes.NewBufferString(offer))
