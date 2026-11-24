@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/refresh_icon_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
@@ -134,7 +135,7 @@ class _NavigationShellState extends State<NavigationShell> {
       },
       builder: (context, siteState) {
         final activeSiteCode =
-            siteState is SiteLoaded ? siteState.selectedSite.code : 'BNF';
+            siteState is SiteLoaded ? siteState.selectedSite.code : '';
 
         return BlocBuilder<ConnectivityCubit, ConnectivityState>(
           builder: (context, connState) {
@@ -278,10 +279,11 @@ class _NavigationShellState extends State<NavigationShell> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildSitePill(
-                        context, 'BNF', activeSiteCode == 'BNF', siteState),
-                    _buildSitePill(
-                        context, 'RNF', activeSiteCode == 'RNF', siteState),
+                    // Sites come from the database, never a hard-coded list.
+                    if (siteState is SiteLoaded)
+                      for (final site in siteState.sites)
+                        _buildSitePill(context, site.code,
+                            site.code == activeSiteCode, siteState),
                   ],
                 ),
               ),
@@ -429,22 +431,25 @@ class _NavigationShellState extends State<NavigationShell> {
                 ),
               ),
               AppSpacing.hGap6,
-              IconButton(
-                icon: const Icon(Icons.refresh,
-                    size: 16, color: AppColors.textMuted),
+              RefreshIconButton(
+                size: 16,
+                color: AppColors.textMuted,
                 tooltip: 'Refresh Sites & Cache',
-                onPressed: () {
-                  context.read<SiteCubit>().loadSites();
+                onRefresh: () async {
+                  final keep = siteState is SiteLoaded
+                      ? siteState.selectedSite.code
+                      : null;
+                  await context
+                      .read<SiteCubit>()
+                      .loadSites(preferredSiteCode: keep);
+                  if (!context.mounted) return;
                   if (siteState is SiteLoaded) {
-                    context
-                        .read<AlertInboxCubit>()
-                        .loadAlerts(siteState.selectedSite.id);
-                    context
-                        .read<CameraStreamCubit>()
-                        .loadCameras(siteState.selectedSite.id);
-                    context
-                        .read<EmployeeCubit>()
-                        .load(siteState.selectedSite.id);
+                    final id = siteState.selectedSite.id;
+                    await Future.wait([
+                      context.read<AlertInboxCubit>().loadAlerts(id),
+                      context.read<CameraStreamCubit>().loadCameras(id),
+                      context.read<EmployeeCubit>().load(id),
+                    ]);
                   }
                 },
               ),

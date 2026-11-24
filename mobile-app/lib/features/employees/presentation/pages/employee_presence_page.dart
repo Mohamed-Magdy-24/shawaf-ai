@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../../core/widgets/refresh_icon_button.dart';
 import '../cubit/employee_cubit.dart';
 import '../widgets/presence_radar_widget.dart';
 
@@ -18,7 +19,7 @@ class EmployeePresencePage extends StatelessWidget {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
         final siteCode =
-            siteState is SiteLoaded ? siteState.selectedSite.code : 'BNF';
+            siteState is SiteLoaded ? siteState.selectedSite.code : '—';
         final siteId = siteState is SiteLoaded ? siteState.selectedSite.id : '';
 
         return Scaffold(
@@ -64,12 +65,12 @@ class EmployeePresencePage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh,
-                          size: 20, color: AppColors.muted),
-                      onPressed: () {
+                    RefreshIconButton(
+                      size: 20,
+                      color: AppColors.muted,
+                      onRefresh: () async {
                         if (siteId.isNotEmpty) {
-                          context.read<EmployeeCubit>().load(siteId);
+                          await context.read<EmployeeCubit>().load(siteId);
                         }
                       },
                     ),

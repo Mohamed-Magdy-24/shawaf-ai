@@ -11,6 +11,7 @@ import '../../../../core/widgets/degraded_banner.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
+import '../../../../core/widgets/refresh_icon_button.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
 import '../../../../services/api_service.dart';
@@ -239,10 +240,10 @@ class _InboxPageState extends State<InboxPage> {
               onPressed: _isExporting ? null : () => _exportFile(site, 'xlsx'),
             ),
             AppSpacing.hGap8,
-            IconButton(
-              icon: const Icon(Icons.refresh, size: 18, color: AppColors.textMuted),
+            RefreshIconButton(
+              color: AppColors.textMuted,
               tooltip: 'Refresh Alerts',
-              onPressed: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
+              onRefresh: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
             ),
           ],
         ),

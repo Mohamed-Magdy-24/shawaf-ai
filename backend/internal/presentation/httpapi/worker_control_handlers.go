@@ -46,6 +46,25 @@ func (s *Server) workerRequest(ctx context.Context, method, path string, payload
 	}
 	return out, resp.StatusCode
 }
+
+// InferenceRunning reports whether the AI worker is actually running a pipeline
+// for this camera (authoritative worker runtime, not a stored flag).
+func (s *Server) InferenceRunning(site, cameraID string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	runtime, status := s.workerRequest(ctx, "GET", "/runtime", nil)
+	if status != 200 || runtime["site_id"] != site {
+		return false
+	}
+	cams, _ := runtime["cameras"].([]interface{})
+	for _, raw := range cams {
+		c, ok := raw.(map[string]interface{})
+		if ok && c["camera_id"] == cameraID && c["running"] == true {
+			return true
+		}
+	}
+	return false
+}
 func (s *Server) startWorkerCamera(ctx context.Context, camera *ports.Camera) map[string]interface{} {
 	result, status := s.workerRequest(ctx, "POST", "/cameras/start", map[string]interface{}{"site_id": camera.SiteID, "camera_id": camera.CameraID, "rtsp_url": camera.RTSPURL})
 	if status >= 300 {
@@ -127,22 +146,7 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		if existing := workerLeases.m[key]; existing != nil {
 			stream = existing.URL
 		} else {
-			runtimeCheck := func() bool {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				defer cancel()
-				runtime, status := s.workerRequest(ctx, "GET", "/runtime", nil)
-				if status != 200 || runtime["site_id"] != site {
-					return false
-				}
-				cams, _ := runtime["cameras"].([]interface{})
-				for _, raw := range cams {
-					c, ok := raw.(map[string]interface{})
-					if ok && c["camera_id"] == cameraID && c["running"] == true {
-						return true
-					}
-				}
-				return false
-			}
+			runtimeCheck := func() bool { return s.InferenceRunning(site, cameraID) }
 			// Worker start must complete before runtime checks begin.
 			startedAt := time.Now()
 			lease, err = rtspguard.NewLease(stream, func() bool {

@@ -29,7 +29,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := `
-		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status,
+		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status, COALESCE(c.fps_target, 15),
 		       COALESCE(h.online, false) AS online,
 		       COALESCE(h.fps_decoded, 0.0) AS fps_decoded,
 		       h.last_heartbeat_at
@@ -48,10 +48,11 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	var cameras []map[string]interface{}
 	for rows.Next() {
 		var cid, sid, name, rtsp, status string
+		var fpsTarget int
 		var online bool
 		var fps float64
 		var lastHb *time.Time
-		if err := rows.Scan(&cid, &sid, &name, &rtsp, &status, &online, &fps, &lastHb); err == nil {
+		if err := rows.Scan(&cid, &sid, &name, &rtsp, &status, &fpsTarget, &online, &fps, &lastHb); err == nil {
 			healthStatus := "DISCONNECTED"
 			if online {
 				healthStatus = "STREAMING"
@@ -63,7 +64,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 				"id":             cid,
 				"site_id":        sid,
 				"name":           name,
-				"fps_target":     15,
+				"fps_target":     fpsTarget,
 				"is_active":      status == "ACTIVE",
 				"health_status":  healthStatus,
 				"current_fps":    fps,

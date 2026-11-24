@@ -4,7 +4,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../../models/models.dart';
 
-/// Reusable banner for switching between plant sites BNF and RNF.
+/// Reusable banner for switching between the sites stored in the database.
 /// 100% StatelessWidget, animated transition (250ms), zero business logic.
 class SiteSwitcherBanner extends StatelessWidget {
   final String? activeSiteCode;
@@ -20,7 +20,7 @@ class SiteSwitcherBanner extends StatelessWidget {
     required this.onSiteSelected,
   });
 
-  String get _code => currentSite?.code ?? activeSiteCode ?? 'BNF';
+  String get _code => currentSite?.code ?? activeSiteCode ?? '';
 
   void _handleTap(String targetCode) {
     if (availableSites != null && availableSites!.isNotEmpty) {
@@ -66,17 +66,14 @@ class SiteSwitcherBanner extends StatelessWidget {
           ),
           Row(
             children: [
-              _SiteChip(
-                code: 'BNF',
-                isActive: code == 'BNF',
-                onTap: () => _handleTap('BNF'),
-              ),
-              AppSpacing.hGap8,
-              _SiteChip(
-                code: 'RNF',
-                isActive: code == 'RNF',
-                onTap: () => _handleTap('RNF'),
-              ),
+              for (final site in availableSites ?? const <Site>[]) ...[
+                _SiteChip(
+                  code: site.code,
+                  isActive: code == site.code,
+                  onTap: () => _handleTap(site.code),
+                ),
+                AppSpacing.hGap8,
+              ],
             ],
           ),
         ],

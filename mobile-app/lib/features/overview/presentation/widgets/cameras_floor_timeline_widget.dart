@@ -86,7 +86,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
           children: [
             _buildLegendItem('Active (NEW)', AppColors.pillActiveBg, AppColors.pillActiveFg),
             _buildLegendItem('Acknowledged', AppColors.pillInactiveBg, AppColors.pillInactiveFg),
-            _buildLegendItem('Live 15 FPS', const Color(0xFFDCFCE7), const Color(0xFF16A34A)),
+            _buildLegendItem('Streaming', const Color(0xFFDCFCE7), const Color(0xFF16A34A)),
           ],
         ),
       ],
@@ -232,7 +232,7 @@ class CamerasFloorTimelineWidget extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      '${cam.id} · ${cam.fpsTarget.toStringAsFixed(0)} FPS',
+                                      '${cam.id} · target ${cam.fpsTarget} FPS',
                                       style: AppTypography.tabularMonoSmall.copyWith(
                                         fontSize: 9.5,
                                         color: AppColors.textMuted,

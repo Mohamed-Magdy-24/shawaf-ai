@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,6 +19,25 @@ type CoverageWatchdog struct {
 	timeoutSec     float64
 	tickerInterval time.Duration
 	stopCh         chan struct{}
+	probeMu        sync.RWMutex
+	inferenceProbe func(siteID, cameraID string) bool
+}
+
+// SetInferenceProbe tells the watchdog whether inference is really running for a
+// camera. A camera that is only saved (no inference started) has no heartbeat to
+// miss, so it must never raise COVERAGE_LOST. Without a probe the watchdog cannot
+// establish that inference runs and stays silent (fail closed).
+func (w *CoverageWatchdog) SetInferenceProbe(fn func(siteID, cameraID string) bool) {
+	w.probeMu.Lock()
+	w.inferenceProbe = fn
+	w.probeMu.Unlock()
+}
+
+func (w *CoverageWatchdog) shouldAlert(siteID, cameraID string) bool {
+	w.probeMu.RLock()
+	fn := w.inferenceProbe
+	w.probeMu.RUnlock()
+	return fn != nil && fn(siteID, cameraID)
 }
 
 // NewCoverageWatchdog creates an operational health monitor
@@ -127,6 +147,11 @@ func (w *CoverageWatchdog) scanStaleCamerasForSite(ctx context.Context, siteID s
 	rows.Close()
 
 	for _, cam := range staleList {
+		if !w.shouldAlert(siteID, cam.CameraID) {
+			// Saved camera with no running inference: just clear the stale flag.
+			_, _ = tx.ExecContext(ctx, `UPDATE camera_health SET online = false WHERE site_id = $1 AND camera_id = $2`, siteID, cam.CameraID)
+			continue
+		}
 		log.Printf("[CoverageWatchdog] NFR-OBS-002 ALERT: Camera %s at site %s missed heartbeat (>%.1fs). Marking offline and raising COVERAGE_LOST.",
 			cam.CameraID, siteID, w.timeoutSec)
 

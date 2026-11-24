@@ -278,12 +278,6 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                   ? const Color(0xFFF87171)
                   : const Color(0xFF34D399),
               isDark: true,
-              sparkline: MiniSparkline(
-                data: const [1, 0, 2, 1, 3, 2, 4],
-                lineColor: isRepeatOffender
-                    ? AppColors.sev1Red
-                    : const Color(0xFF34D399),
-              ),
             ),
             // Card 2: Pale white card
             KpiCardWidget(

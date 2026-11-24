@@ -30,7 +30,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
         final site = siteState is SiteLoaded ? siteState.selectedSite : null;
-        final siteCode = site?.code ?? 'BNF';
+        final siteCode = site?.code ?? '—';
 
         return Scaffold(
           backgroundColor: AppColors.canvas,

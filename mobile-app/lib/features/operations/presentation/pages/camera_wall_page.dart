@@ -17,7 +17,7 @@ class CameraWallPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
-        final siteCode = siteState is SiteLoaded ? siteState.selectedSite.code : 'BNF';
+        final siteCode = siteState is SiteLoaded ? siteState.selectedSite.code : '—';
 
         return Scaffold(
           backgroundColor: AppColors.canvas,

@@ -67,7 +67,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
         final site = siteState is SiteLoaded ? siteState.selectedSite : null;
-        final siteCode = site?.code ?? 'BNF';
+        final siteCode = site?.code ?? '—';
         final siteId = site?.id ?? '';
 
         return Scaffold(

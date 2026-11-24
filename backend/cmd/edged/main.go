@@ -106,6 +106,7 @@ func main() {
 	apiServer.SetEncryptionKey(cfg.EncryptionKey)
 	apiServer.SetEvidenceDir(cfg.EvidenceDir)
 	apiServer.SetPorts(pgRepo, streamGateway, identityAdapter, identityAdapter)
+	watchdog.SetInferenceProbe(apiServer.InferenceRunning)
 	// Live producers are created only for authenticated viewing sessions.
 
 	mux := http.NewServeMux()

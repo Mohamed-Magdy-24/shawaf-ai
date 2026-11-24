@@ -19,11 +19,12 @@ class CameraFeedCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isStreaming =
-        camera.healthStatus.toUpperCase() == 'HEALTHY' || camera.isActive;
+    // Measured state only: a saved camera is not "streaming" until the worker
+    // reports it, and the FPS shown is the measured decode rate, not the target.
+    final isStreaming = camera.healthStatus.toUpperCase() == 'STREAMING';
     final statusColor = isStreaming ? AppColors.emerald : AppColors.crimson;
     final fpsText =
-        isStreaming ? '${camera.fpsTarget.toStringAsFixed(1)} FPS' : '0.0 FPS';
+        isStreaming ? '${camera.currentFPS.toStringAsFixed(1)} FPS' : '0.0 FPS';
 
     return AppCard(
       padding: AppSpacing.p12,
