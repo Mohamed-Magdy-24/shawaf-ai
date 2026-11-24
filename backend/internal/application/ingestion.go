@@ -86,14 +86,10 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 		eventID = uuid.New().String()
 	}
 
+	// Model identity comes only from the worker that ran the model. If it sends
+	// none we store none, rather than labelling events with a model that may not have run.
 	modelID := req.ModelID
-	if modelID == "" {
-		modelID = "cleanroom_yolox_nano_fp32"
-	}
 	modelVersion := req.ModelVersion
-	if modelVersion == "" {
-		modelVersion = "v1.0"
-	}
 	ruleID := req.RuleID
 	if ruleID == "" {
 		ruleID = "spatial_polygon_v1"

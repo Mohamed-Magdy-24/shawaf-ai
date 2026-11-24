@@ -27,10 +27,33 @@ type presenceCacheEntry struct {
 	timestamp time.Time
 }
 
+const (
+	presenceCacheTTL = 500 * time.Millisecond
+	presenceCacheMax = 256
+)
+
 var (
 	presenceCacheMu sync.RWMutex
 	presenceCache   = make(map[string]presenceCacheEntry)
 )
+
+// storePresence caches a result and drops expired entries so the map cannot grow without bound.
+func storePresence(siteID string, presence []*ports.EmployeePresenceRecord) {
+	now := time.Now()
+	presenceCacheMu.Lock()
+	defer presenceCacheMu.Unlock()
+	if len(presenceCache) >= presenceCacheMax {
+		for k, v := range presenceCache {
+			if now.Sub(v.timestamp) >= presenceCacheTTL {
+				delete(presenceCache, k)
+			}
+		}
+		if len(presenceCache) >= presenceCacheMax {
+			presenceCache = make(map[string]presenceCacheEntry)
+		}
+	}
+	presenceCache[siteID] = presenceCacheEntry{presence: presence, timestamp: now}
+}
 
 // InvalidatePresenceCache purges cached presence data for a site
 func InvalidatePresenceCache(siteID string) {
@@ -40,6 +63,9 @@ func InvalidatePresenceCache(siteID string) {
 }
 
 func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, siteID string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		defer InvalidatePresenceCache(siteID)
+	}
 	if s.employeePort == nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -171,6 +197,9 @@ func (s *Server) handleEmployeesImportTemplate(w http.ResponseWriter, r *http.Re
 }
 
 func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Request, siteID string, action string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		defer InvalidatePresenceCache(siteID)
+	}
 	if s.employeePort == nil {
 		http.Error(w, `{"error":"employee registry port not configured"}`, http.StatusServiceUnavailable)
 		return
@@ -406,7 +435,7 @@ func (s *Server) handleSitePresence(w http.ResponseWriter, r *http.Request, site
 	}
 
 	presenceCacheMu.RLock()
-	if cached, ok := presenceCache[siteID]; ok && time.Since(cached.timestamp) < 500*time.Millisecond {
+	if cached, ok := presenceCache[siteID]; ok && time.Since(cached.timestamp) < presenceCacheTTL {
 		presenceCacheMu.RUnlock()
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{
 			"site_id":       siteID,
@@ -426,9 +455,7 @@ func (s *Server) handleSitePresence(w http.ResponseWriter, r *http.Request, site
 		presence = []*ports.EmployeePresenceRecord{}
 	}
 
-	presenceCacheMu.Lock()
-	presenceCache[siteID] = presenceCacheEntry{presence: presence, timestamp: time.Now()}
-	presenceCacheMu.Unlock()
+	storePresence(siteID, presence)
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"site_id":       siteID,

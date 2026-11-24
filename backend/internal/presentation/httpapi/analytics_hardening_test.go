@@ -217,3 +217,62 @@ func TestDashboardResolvesRepeatOffenderNameUnderRLS(t *testing.T) {
 	}
 	t.Fatal("offender missing from dashboard")
 }
+
+// A violation id must only be found in sites the caller may access; another site's violation is
+// reported as not found, never as forbidden, so its existence is not revealed.
+func TestGetViolationIsScopedToCallerSites(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+	ensureTestCamera(t, db, hardeningSite, "fx_cam_scope")
+	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	b, _ := json.Marshal(map[string]string{"site_id": hardeningSite, "camera_id": "fx_cam_scope", "type": "ZONE_INTRUSION"})
+	rec := httptest.NewRecorder()
+	server.handleViolations(rec, withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(b)), nil, "admin"))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	if created.ID == "" {
+		t.Fatalf("no id in %s", rec.Body.String())
+	}
+	get := func(role string, sites []string) int {
+		rr := httptest.NewRecorder()
+		server.handleGetViolation(rr, withClaims(httptest.NewRequest(http.MethodGet, "/x", nil), sites, role), created.ID)
+		return rr.Code
+	}
+	if c := get("operator", []string{hardeningSite}); c != http.StatusOK {
+		t.Errorf("own site: %d", c)
+	}
+	if c := get("admin", nil); c != http.StatusOK {
+		t.Errorf("admin: %d", c)
+	}
+	if c := get("operator", []string{"22222222-2222-2222-2222-222222222222"}); c != http.StatusNotFound {
+		t.Errorf("other site must be 404, got %d", c)
+	}
+}
+
+func TestPresenceCacheStaysBounded(t *testing.T) {
+	presenceCacheMu.Lock()
+	presenceCache = make(map[string]presenceCacheEntry)
+	presenceCacheMu.Unlock()
+	for i := 0; i < presenceCacheMax*3; i++ {
+		storePresence(strings.Repeat("a", 1)+string(rune('A'+i%26))+strings.Repeat("b", i), nil)
+	}
+	presenceCacheMu.RLock()
+	n := len(presenceCache)
+	presenceCacheMu.RUnlock()
+	if n > presenceCacheMax {
+		t.Fatalf("cache grew to %d", n)
+	}
+	storePresence("site-x", nil)
+	InvalidatePresenceCache("site-x")
+	presenceCacheMu.RLock()
+	_, ok := presenceCache["site-x"]
+	presenceCacheMu.RUnlock()
+	if ok {
+		t.Fatal("invalidate did not purge")
+	}
+}

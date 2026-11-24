@@ -805,44 +805,44 @@ func TestTenantIsolation_NegativeBoundaryChecks(t *testing.T) {
 		}
 	})
 
-	// 6. Accessing RNF Violation by ID must fail with HTTP 403 Forbidden
-	t.Run("GetViolationByID_RNF_Fails403", func(t *testing.T) {
+	// 6. Accessing RNF Violation by ID must fail with HTTP 404 (existence not revealed)
+	t.Run("GetViolationByID_RNF_Hidden404", func(t *testing.T) {
 		req := bnfClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations/"+rnfViolationID, nil))
 		rec := httptest.NewRecorder()
 		server.handleViolationItemSubRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected HTTP 403 Forbidden for reading RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected HTTP 404 (cross-tenant id is not revealed) for reading RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
 	// 7. Mutating RNF Violation by ID (transitionViolation) must fail with HTTP 403 Forbidden
-	t.Run("MutateViolationByID_Acknowledge_RNF_Fails403", func(t *testing.T) {
+	t.Run("MutateViolationByID_Acknowledge_RNF_Hidden404", func(t *testing.T) {
 		reqBody := bytes.NewReader([]byte(`{"notes":"Attempting unauthorized cross-tenant acknowledge"}`))
 		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/acknowledge", reqBody))
 		rec := httptest.NewRecorder()
 		server.handleViolationItemSubRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected HTTP 403 Forbidden for acknowledging RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected HTTP 404 (cross-tenant id is not revealed) for acknowledging RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
-	t.Run("MutateViolationByID_Resolve_RNF_Fails403", func(t *testing.T) {
+	t.Run("MutateViolationByID_Resolve_RNF_Hidden404", func(t *testing.T) {
 		reqBody := bytes.NewReader([]byte(`{"notes":"Attempting unauthorized cross-tenant resolve"}`))
 		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/resolve", reqBody))
 		rec := httptest.NewRecorder()
 		server.handleViolationItemSubRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected HTTP 403 Forbidden for resolving RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected HTTP 404 (cross-tenant id is not revealed) for resolving RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
-	t.Run("MutateViolationByID_Action_RNF_Fails403", func(t *testing.T) {
+	t.Run("MutateViolationByID_Action_RNF_Hidden404", func(t *testing.T) {
 		reqBody := bytes.NewReader([]byte(`{"action":"RESOLVE","notes":"Attempting unauthorized cross-tenant action"}`))
 		req := bnfClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+rnfViolationID+"/action", reqBody))
 		rec := httptest.NewRecorder()
 		server.handleViolationItemSubRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected HTTP 403 Forbidden for action on RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected HTTP 404 (cross-tenant id is not revealed) for action on RNF violation by ID, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 
