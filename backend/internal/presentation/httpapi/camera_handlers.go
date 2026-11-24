@@ -27,7 +27,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -41,28 +41,28 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 		WHERE c.site_id = $1
 		ORDER BY c.name
 	`
-	rows, err := s.db.QueryContext(r.Context(), query, siteID)
-	if err != nil {
-		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
-		return
-	}
-	defer rows.Close()
-
-	var cameras []map[string]interface{}
-	for rows.Next() {
-		var cid, sid, name, rtsp, status string
-		var fpsTarget int
-		var online bool
-		var fps float64
-		var lastHb *time.Time
-		if err := rows.Scan(&cid, &sid, &name, &rtsp, &status, &fpsTarget, &online, &fps, &lastHb); err == nil {
+	cameras := []map[string]interface{}{}
+	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(r.Context(), query, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var cid, sid, name, rtsp, status string
+			var fpsTarget int
+			var online bool
+			var fps float64
+			var lastHb *time.Time
+			if err := rows.Scan(&cid, &sid, &name, &rtsp, &status, &fpsTarget, &online, &fps, &lastHb); err != nil {
+				return err
+			}
 			healthStatus := "DISCONNECTED"
 			if online {
 				healthStatus = "STREAMING"
 			} else if status == "COVERAGE_LOST" {
 				healthStatus = "COVERAGE_LOST"
 			}
-
 			cameras = append(cameras, map[string]interface{}{
 				"id":             cid,
 				"site_id":        sid,
@@ -74,6 +74,11 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 				"last_heartbeat": lastHb,
 			})
 		}
+		return rows.Err()
+	})
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
+		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"cameras": cameras})
 }
@@ -539,7 +544,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 
 	// Authorize operator access to target siteID
 	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 

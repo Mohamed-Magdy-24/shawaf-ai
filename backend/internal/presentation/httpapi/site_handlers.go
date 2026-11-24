@@ -159,7 +159,7 @@ func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -245,7 +245,7 @@ func (s *Server) handleGlobalDashboardMetrics(w http.ResponseWriter, r *http.Req
 	siteID := r.URL.Query().Get("site_id")
 	if siteID != "" && !strings.EqualFold(siteID, "ALL") {
 		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 			return
 		}
 		s.handleSiteDashboardMetrics(w, r, siteID)

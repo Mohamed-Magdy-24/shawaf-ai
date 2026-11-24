@@ -64,7 +64,7 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		withSiteAuth := func(next func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 			return s.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
 				if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-					s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+					s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 					return
 				}
 				next(w, r)

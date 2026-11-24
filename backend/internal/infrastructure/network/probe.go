@@ -53,12 +53,16 @@ func isIPv6UniqueLocal(ip net.IP) bool {
 	return ip.To4() == nil && len(ip) == net.IPv6len && ip[0]&0xfe == 0xfc
 }
 
+// AllowLoopbackTargets lets tests point probes at local fake servers. It is false in production,
+// where a loopback target is never a real camera and would expose services inside the container.
+var AllowLoopbackTargets = false
+
 func isSafeTargetHost(host string) error {
 	h := strings.ToLower(strings.TrimSpace(host))
-	if h == "" || h == "metadata.google.internal" {
+	if h == "" || h == "metadata.google.internal" || (h == "localhost" && !AllowLoopbackTargets) {
 		return fmt.Errorf("prohibited target")
 	}
-	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || isIPv6UniqueLocal(ip)) {
+	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || (ip.IsLoopback() && !AllowLoopbackTargets) || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || isIPv6UniqueLocal(ip)) {
 		return fmt.Errorf("prohibited target")
 	}
 	return nil

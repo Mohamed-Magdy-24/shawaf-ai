@@ -78,8 +78,8 @@ class EmployeeDetailPage extends StatelessWidget {
                       'Enrollment Source', emp?.sourceType ?? 'MANUAL_UPLOAD'),
                   _buildDetailRow('Status',
                       emp?.isActive == true ? 'ACTIVE (ENROLLED)' : 'INACTIVE'),
-                  _buildDetailRow('Face Vector',
-                      '512-dim Normalized Cosine Embedding (AES Encrypted)'),
+                  _buildDetailRow('Face Matching',
+                      'Not built yet. Only the profile photo is stored.'),
                   AppSpacing.vGap24,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

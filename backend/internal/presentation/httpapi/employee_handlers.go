@@ -120,24 +120,20 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 		}
 
 		var photoRelPath string
-		var photoSHA string
-		var embeddingBytes []byte
 
+		// Face matching is not built. Nothing is derived from the photo: no placeholder
+		// "embedding" is generated or stored. Only the photo itself is kept for the person profile.
 		if len(photoBytes) > 0 {
-			h := sha256.Sum256(photoBytes)
-			photoSHA = hex.EncodeToString(h[:])
 			photoRelPath = fmt.Sprintf("evidence/%s/employees/%s.jpg", siteID, empID)
-
 			fullPath := filepath.Join(s.evidenceDir, siteID, "employees", fmt.Sprintf("%s.jpg", empID))
-			_ = os.MkdirAll(filepath.Dir(fullPath), 0755)
-			_ = os.WriteFile(fullPath, photoBytes, 0644)
-
-			embeddingBytes = crypto.GenerateNormalizedEmbedding512(photoBytes)
-		} else {
-			syntheticSeed := []byte(fmt.Sprintf("%s:%s", siteID, empID))
-			embeddingBytes = crypto.GenerateNormalizedEmbedding512(syntheticSeed)
-			h := sha256.Sum256(syntheticSeed)
-			photoSHA = hex.EncodeToString(h[:])
+			if err := os.MkdirAll(filepath.Dir(fullPath), 0755); err != nil {
+				s.fail(w, http.StatusInternalServerError, "The photo could not be stored.", err)
+				return
+			}
+			if err := os.WriteFile(fullPath, photoBytes, 0644); err != nil {
+				s.fail(w, http.StatusInternalServerError, "The photo could not be stored.", err)
+				return
+			}
 		}
 
 		emp := &ports.Employee{
@@ -150,7 +146,7 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			IsActive:     true,
 		}
 
-		if err := s.employeePort.RegisterEmployee(r.Context(), emp, embeddingBytes, photoSHA); err != nil {
+		if err := s.employeePort.RegisterEmployee(r.Context(), emp, nil, ""); err != nil {
 			s.fail(w, http.StatusInternalServerError, "Employee could not be saved.", err)
 			return
 		}
@@ -416,38 +412,9 @@ func (s *Server) handleSitePresence(w http.ResponseWriter, r *http.Request, site
 	})
 }
 
+// handleSiteEmbeddings is intentionally not implemented: face recognition is not built, so no real
+// embeddings exist and the system must not export placeholder biometric data.
 func (s *Server) handleSiteEmbeddings(w http.ResponseWriter, r *http.Request, siteID string) {
-	if s.employeePort == nil {
-		http.Error(w, `{"error":"employee registry port not configured"}`, http.StatusServiceUnavailable)
-		return
-	}
-	embeddings, err := s.employeePort.GetEmployeeEmbeddings(r.Context(), siteID)
-	if err != nil {
-		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
-		return
-	}
-	type ExportedEmbedding struct {
-		SiteID       string    `json:"site_id"`
-		EmployeeID   string    `json:"employee_id"`
-		FullName     string    `json:"full_name"`
-		ModelVersion string    `json:"model_version"`
-		Embedding    []float32 `json:"embedding"`
-		PhotoSHA256  string    `json:"photo_sha256"`
-	}
-	var out []ExportedEmbedding
-	for _, rec := range embeddings {
-		floats := crypto.Float32sFromBytes(rec.EmbeddingFp32Bytes)
-		out = append(out, ExportedEmbedding{
-			SiteID:       rec.SiteID,
-			EmployeeID:   rec.EmployeeID,
-			FullName:     rec.FullName,
-			ModelVersion: rec.ModelVersion,
-			Embedding:    floats,
-			PhotoSHA256:  rec.PhotoSHA256,
-		})
-	}
-	s.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"site_id":    siteID,
-		"embeddings": out,
-	})
+	s.writeError(w, http.StatusNotImplemented, "NOT_IMPLEMENTED",
+		"Face matching is not built yet, so there are no embeddings to export.", nil)
 }

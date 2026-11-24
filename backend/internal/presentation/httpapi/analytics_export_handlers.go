@@ -227,7 +227,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	siteID := r.URL.Query().Get("site_id")
 	targetSites, err := s.resolveRequestedSites(r, siteID)
 	if err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -668,7 +668,7 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
 	targetSites, err := s.resolveRequestedSites(r, siteID)
 	if err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -815,7 +815,7 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -986,7 +986,7 @@ func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, viol
 		if found {
 			// Check AuthorizeSiteAccess for the target site BEFORE returning data (Part 1 requirement)
 			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
-				s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+				s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 				return
 			}
 
@@ -1083,7 +1083,7 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 		if found {
 			// Part 1 Item 2: Check AuthorizeSiteAccess for the target site BEFORE any mutation!
 			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
-				s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+				s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 				return
 			}
 
@@ -1219,7 +1219,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 
 	targetSites, err := s.resolveRequestedSites(r, siteID)
 	if err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -1490,7 +1490,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	siteID := r.URL.Query().Get("site_id")
 	targetSites, err := s.resolveRequestedSites(r, siteID)
 	if err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 

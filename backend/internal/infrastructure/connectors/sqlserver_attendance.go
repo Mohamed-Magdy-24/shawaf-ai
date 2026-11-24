@@ -12,9 +12,9 @@ import (
 
 // SqlServerAttendanceAdapter connects to enterprise attendance databases (SPK-04)
 type SqlServerAttendanceAdapter struct {
-	dsn        string
-	db         *sql.DB
-	fallback   ports.AttendanceEmployeeReader
+	dsn      string
+	db       *sql.DB
+	fallback ports.AttendanceEmployeeReader
 }
 
 // NewSqlServerAttendanceAdapter creates a new attendance adapter

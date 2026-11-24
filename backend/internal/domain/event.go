@@ -103,23 +103,23 @@ func (e *Event) TransitionTo(newState EventState, reason string) error {
 }
 
 type Camera struct {
-	SiteID     string    `json:"site_id"`
-	CameraID   string    `json:"camera_id"`
-	Name       string    `json:"name"`
-	RTSPURL    string    `json:"rtsp_sub_url"`
-	Status     string    `json:"status"`
-	CreatedAt  time.Time `json:"created_at"`
+	SiteID    string    `json:"site_id"`
+	CameraID  string    `json:"camera_id"`
+	Name      string    `json:"name"`
+	RTSPURL   string    `json:"rtsp_sub_url"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Zone struct {
-	SiteID          string    `json:"site_id"`
-	ZoneID          string    `json:"zone_id"`
-	CameraID        string    `json:"camera_id"`
-	Name            string    `json:"name"`
-	PolygonGeoJSON  string    `json:"polygon_geojson"`
-	RiskType        string    `json:"risk_type"`
-	ScheduleCron    string    `json:"schedule_cron"`
-	CreatedAt       time.Time `json:"created_at"`
+	SiteID         string    `json:"site_id"`
+	ZoneID         string    `json:"zone_id"`
+	CameraID       string    `json:"camera_id"`
+	Name           string    `json:"name"`
+	PolygonGeoJSON string    `json:"polygon_geojson"`
+	RiskType       string    `json:"risk_type"`
+	ScheduleCron   string    `json:"schedule_cron"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 type CameraHealth struct {
@@ -132,16 +132,16 @@ type CameraHealth struct {
 }
 
 type OutboxItem struct {
-	ID                 int64     `json:"id"`
-	EventID            string    `json:"event_id"`
-	SiteID             string    `json:"site_id"`
-	Priority           string    `json:"priority"`
-	DestinationChannel string    `json:"destination_channel"`
-	PayloadJSON        string    `json:"payload_json"`
-	Status             string    `json:"status"`
-	Attempts           int       `json:"attempts"`
-	NextAttemptAt      time.Time `json:"next_attempt_at"`
+	ID                 int64      `json:"id"`
+	EventID            string     `json:"event_id"`
+	SiteID             string     `json:"site_id"`
+	Priority           string     `json:"priority"`
+	DestinationChannel string     `json:"destination_channel"`
+	PayloadJSON        string     `json:"payload_json"`
+	Status             string     `json:"status"`
+	Attempts           int        `json:"attempts"`
+	NextAttemptAt      time.Time  `json:"next_attempt_at"`
 	LockedUntil        *time.Time `json:"locked_until,omitempty"`
-	IdempotencyKey     string    `json:"idempotency_key"`
-	CreatedAt          time.Time `json:"created_at"`
+	IdempotencyKey     string     `json:"idempotency_key"`
+	CreatedAt          time.Time  `json:"created_at"`
 }

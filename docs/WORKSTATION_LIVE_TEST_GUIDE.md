@@ -109,10 +109,9 @@ curl -X POST http://localhost:8080/api/v1/sites/11111111-1111-1111-1111-11111111
 ```
 
 The system:
-1. Calculates SHA-256 of the photo bytes.
+1. Accepts a JPEG or PNG photo, up to 5 MB.
 2. Securely persists photo to `/var/lib/surveillance/evidence/{site_id}/employees/{employee_id}.jpg`.
-3. Computes a 512-dimensional $L_2$-normalized float32 face embedding (`mobilefacenet-v1`).
-4. Persists the vector into PostgreSQL `employee_embeddings` under multi-site tenant isolation.
+3. Does not compute or store any face embedding. Face matching is not built yet, and the embeddings export returns HTTP 501.
 
 ### 3.2 Bulk CSV Import
 

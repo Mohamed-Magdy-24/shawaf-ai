@@ -350,7 +350,7 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	if siteID != "" {
 		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 			return
 		}
 	}

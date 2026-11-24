@@ -127,3 +127,12 @@ func TestEmployeePhotoMustBeAnImage(t *testing.T) {
 		t.Fatal("rejected photo must not create an employee")
 	}
 }
+
+func TestEmbeddingsExportIsNotImplemented(t *testing.T) {
+	s := &Server{}
+	rec := httptest.NewRecorder()
+	s.handleSiteEmbeddings(rec, httptest.NewRequest(http.MethodGet, "/x", nil), "site")
+	if rec.Code != http.StatusNotImplemented {
+		t.Fatalf("want 501, got %d", rec.Code)
+	}
+}

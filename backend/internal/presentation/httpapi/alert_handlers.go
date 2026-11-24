@@ -37,7 +37,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -57,7 +57,7 @@ func (s *Server) handleAlertsInbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -143,7 +143,7 @@ func (s *Server) handleAlertAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.AuthorizeSiteAccess(r, req.SiteID); err != nil {
-		s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 		return
 	}
 
@@ -197,7 +197,7 @@ func (s *Server) handleIncidentAction(w http.ResponseWriter, r *http.Request, si
 
 	if siteID != "" {
 		if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
-			s.writeError(w, http.StatusForbidden, "FORBIDDEN", err.Error(), nil)
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 			return
 		}
 	}
