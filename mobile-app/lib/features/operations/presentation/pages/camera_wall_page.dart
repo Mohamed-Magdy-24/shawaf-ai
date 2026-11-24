@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../cameras/presentation/widgets/camera_admin_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -146,6 +147,10 @@ class CameraWallPage extends StatelessWidget {
                                       showTelemetryHud: true,
                                       onToggleFullscreen: () => context.push('/cameras/${cam.id}', extra: cam),
                                     ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: CameraAdminActions(camera: cam, compact: true),
                                   ),
                                 ],
                               ),

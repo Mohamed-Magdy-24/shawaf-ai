@@ -76,6 +76,12 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
               OutlinedButton(
                   onPressed: () => context.go('/zones'),
                   child: const Text('ACTUAL WORKER ZONES')),
+              CameraAdminActions(
+                  camera: cam,
+                  compact: true,
+                  onDeleted: () {
+                    if (mounted) context.go('/cameras');
+                  }),
             ]),
             const SizedBox(height: 12),
             const Text(

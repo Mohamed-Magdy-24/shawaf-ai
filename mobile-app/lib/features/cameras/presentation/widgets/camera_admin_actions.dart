@@ -20,13 +20,44 @@ String cameraAdminErrorText(Object e) {
 /// Edit and Delete for one camera. Shown to administrators only; the server enforces it too.
 class CameraAdminActions extends StatelessWidget {
   final Camera camera;
-  const CameraAdminActions({super.key, required this.camera});
+
+  /// Compact buttons for tiles and headers (no Expanded, small).
+  final bool compact;
+
+  /// Called after the camera was deleted on the server.
+  final VoidCallback? onDeleted;
+  const CameraAdminActions(
+      {super.key, required this.camera, this.compact = false, this.onDeleted});
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthCubit, AuthState>(builder: (context, auth) {
       if (auth is! AuthAuthenticated || auth.role != 'admin') {
         return const SizedBox.shrink();
+      }
+      if (compact) {
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          OutlinedButton(
+              key: const Key('camera-edit'),
+              style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10)),
+              onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _EditCameraDialog(camera: camera)),
+              child: const Text('EDIT')),
+          const SizedBox(width: 8),
+          OutlinedButton(
+              key: const Key('camera-delete'),
+              style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10)),
+              onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _DeleteCameraDialog(
+                      camera: camera, onDeleted: onDeleted)),
+              child: const Text('DELETE')),
+        ]);
       }
       return Row(children: [
         Expanded(
@@ -43,7 +74,8 @@ class CameraAdminActions extends StatelessWidget {
                 variant: ButtonVariant.outlined,
                 onPressed: () => showDialog<void>(
                     context: context,
-                    builder: (_) => _DeleteCameraDialog(camera: camera)))),
+                    builder: (_) => _DeleteCameraDialog(
+                        camera: camera, onDeleted: onDeleted)))),
       ]);
     });
   }
@@ -51,7 +83,8 @@ class CameraAdminActions extends StatelessWidget {
 
 class _DeleteCameraDialog extends StatefulWidget {
   final Camera camera;
-  const _DeleteCameraDialog({required this.camera});
+  final VoidCallback? onDeleted;
+  const _DeleteCameraDialog({required this.camera, this.onDeleted});
   @override
   State<_DeleteCameraDialog> createState() => _DeleteCameraDialogState();
 }
@@ -70,7 +103,9 @@ class _DeleteCameraDialogState extends State<_DeleteCameraDialog> {
       await sl<IApiClient>().delete(
           '/api/v1/sites/${widget.camera.siteId}/cameras/${widget.camera.id}');
       cubit.loadCameras(widget.camera.siteId);
+      final done = widget.onDeleted;
       if (mounted) Navigator.of(context).pop();
+      done?.call();
     } catch (e) {
       if (mounted) {
         setState(() {
