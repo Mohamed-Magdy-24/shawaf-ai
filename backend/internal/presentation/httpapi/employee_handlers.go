@@ -108,6 +108,17 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			return
 		}
 
+		if len(photoBytes) > 0 {
+			if len(photoBytes) > 5<<20 {
+				s.writeError(w, http.StatusRequestEntityTooLarge, "PHOTO_TOO_LARGE", "Photo must be 5 MB or smaller", nil)
+				return
+			}
+			if ct := http.DetectContentType(photoBytes); ct != "image/jpeg" && ct != "image/png" {
+				s.writeError(w, http.StatusBadRequest, "INVALID_PHOTO", "Photo must be a JPEG or PNG image", nil)
+				return
+			}
+		}
+
 		var photoRelPath string
 		var photoSHA string
 		var embeddingBytes []byte

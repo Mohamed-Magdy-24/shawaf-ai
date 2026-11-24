@@ -93,3 +93,37 @@ func TestRegisterNVRRejectsNonPermittedHost(t *testing.T) {
 		t.Fatal("password must be stored encrypted")
 	}
 }
+
+type employeeSpy struct{ saved int }
+
+func (e *employeeSpy) RegisterEmployee(context.Context, *ports.Employee, []byte, string) error {
+	e.saved++
+	return nil
+}
+func (e *employeeSpy) GetEmployees(context.Context, string) ([]*ports.Employee, error) {
+	return nil, nil
+}
+func (e *employeeSpy) GetEmployee(context.Context, string, string) (*ports.Employee, error) {
+	return nil, ports.ErrCameraNotFound
+}
+func (e *employeeSpy) GetEmployeePresence(context.Context, string) ([]*ports.EmployeePresenceRecord, error) {
+	return nil, nil
+}
+func (e *employeeSpy) GetEmployeeEmbeddings(context.Context, string) ([]*ports.EmployeeEmbeddingRecord, error) {
+	return nil, nil
+}
+
+func TestEmployeePhotoMustBeAnImage(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	spy := &employeeSpy{}
+	server.employeePort = spy
+	rec := httptest.NewRecorder()
+	server.handleSiteEmployees(rec, adminReq(http.MethodPost, "/x", map[string]interface{}{
+		"employee_id": "emp1", "full_name": "A B", "photo_base64": "PD9waHAgZWNobyAxOyA/Pg=="}), idTestSite)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("non-image upload must be rejected, got %d %s", rec.Code, rec.Body.String())
+	}
+	if spy.saved != 0 {
+		t.Fatal("rejected photo must not create an employee")
+	}
+}
