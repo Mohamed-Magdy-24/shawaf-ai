@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_colors.dart';
 import '../../constants/app_typography.dart';
 
 /// Formatted monospace telemetry text with tabular digits

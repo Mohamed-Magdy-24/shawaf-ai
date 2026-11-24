@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
 import '../../constants/app_typography.dart';
 import '../atoms/telemetry_text.dart';
@@ -85,7 +85,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
       decoration: BoxDecoration(
         color: AppColors.surfacePanel,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
-        border: Border.all(color: AppColors.borderSubtle),
+        border: Border.all(color: AppColors.borderline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -124,7 +124,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
                     decoration: BoxDecoration(
                       color: AppColors.surfaceCanvas,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      border: Border.all(color: AppColors.borderline),
                     ),
                     child: const Center(
                       child: Icon(Icons.videocam, size: 20.0, color: AppColors.textSecondary),

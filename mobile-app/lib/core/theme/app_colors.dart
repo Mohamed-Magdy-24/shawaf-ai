@@ -97,4 +97,16 @@ class AppColors {
   static const Color skyBlue = Color(0xFF0284C7);
   static const Color shadowFaint = Color(0x06000000);
   static const Color shadowSoft = Color(0x10000000);
+
+  // Status and surface aliases formerly in core/constants/app_colors.dart (merged here).
+  static const Color surfaceCanvas = canvas;
+  static const Color surfacePanel = panel;
+  static const Color surfaceRaised = elevated;
+  static const Color statusCritical = crimson;
+  static const Color statusWarning = amber;
+  static const Color statusNormal = emerald;
+  static const Color statusInfo = cobalt;
+  static const Color statusStale = textMuted;
+  static const Color statusPurple = violet;
+  static const Color accentCyan = skyBlue;
 }

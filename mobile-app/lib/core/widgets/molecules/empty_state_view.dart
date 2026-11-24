@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
 import '../../constants/app_typography.dart';
 import '../atoms/touch_target.dart';
@@ -35,7 +35,7 @@ class EmptyStateView extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.surfaceRaised,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.borderSubtle),
+                border: Border.all(color: AppColors.borderline),
               ),
               child: Icon(icon, size: 40.0, color: AppColors.textSecondary),
             ),

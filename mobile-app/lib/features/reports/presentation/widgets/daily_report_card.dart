@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../domain/daily_report.dart';
@@ -26,7 +26,7 @@ class DailyReportCard extends StatelessWidget {
         color: AppColors.surfacePanel,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMedium),
         border: Border.all(
-          color: compliant ? AppColors.borderSubtle : AppColors.statusCritical.withValues(alpha: 0.5),
+          color: compliant ? AppColors.borderline : AppColors.statusCritical.withValues(alpha: 0.5),
           width: 1.5,
         ),
       ),
@@ -86,7 +86,7 @@ class DailyReportCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppDimensions.spacing16),
-          const Divider(color: AppColors.borderSubtle, height: 1),
+          const Divider(color: AppColors.borderline, height: 1),
           const SizedBox(height: AppDimensions.spacing12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,

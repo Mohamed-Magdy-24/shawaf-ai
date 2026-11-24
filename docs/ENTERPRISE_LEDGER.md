@@ -22,5 +22,4 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 - The Docker hardening was not run under Docker in this environment.
 - `govulncheck` reports standard library advisories fixed in a newer Go 1.26 patch than the one in this sandbox; the Docker builder image must be rebuilt on the latest 1.26 patch (CI now fails on this).
 - Real Dahua camera, Windows, WebRTC/ICE: only the user's machine can prove these.
-- Two `AppColors` classes exist (`core/theme` and `core/constants`); merging them is a follow-up.
 - Old demo data and unverifiable reports were removed from `evidence/` and `VERIFICATION_EVIDENCE/`. `evidence/` keeps only the camera-runtime, reset and worker-frame captures (no seeded BNF rows).

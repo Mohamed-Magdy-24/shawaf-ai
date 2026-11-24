@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../domain/incident.dart';
@@ -99,7 +99,7 @@ class IncidentFilterBar extends StatelessWidget {
           color: isSelected ? activeColor.withValues(alpha: 0.2) : AppColors.surfaceRaised,
           borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
           border: Border.all(
-            color: isSelected ? activeColor : AppColors.borderSubtle,
+            color: isSelected ? activeColor : AppColors.borderline,
             width: 1.0,
           ),
         ),

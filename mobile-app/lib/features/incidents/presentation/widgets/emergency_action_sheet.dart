@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -163,7 +163,7 @@ class _EmergencyActionSheetState extends State<EmergencyActionSheet> {
                 ),
               ],
             ),
-            const Divider(color: AppColors.borderSubtle, height: AppDimensions.spacing24),
+            const Divider(color: AppColors.borderline, height: AppDimensions.spacing24),
 
             // Incident Metadata Inspector
             Container(
@@ -171,7 +171,7 @@ class _EmergencyActionSheetState extends State<EmergencyActionSheet> {
               decoration: BoxDecoration(
                 color: AppColors.surfaceRaised,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
-                border: Border.all(color: AppColors.borderSubtle),
+                border: Border.all(color: AppColors.borderline),
               ),
               child: Column(
                 children: [

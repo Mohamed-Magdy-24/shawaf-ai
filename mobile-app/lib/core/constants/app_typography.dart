@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
+import '../theme/app_colors.dart';
 
 /// Industrial Typography Specification
 /// Conforms to Section 2.2 of PROPOSED_PRODUCT_UX_BLUEPRINT.md

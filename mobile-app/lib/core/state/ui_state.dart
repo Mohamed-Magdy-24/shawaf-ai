@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_colors.dart';
 
 /// The 10 Mandatory Industrial UI States
 /// Defined in Section 1 of docs/design/PROPOSED_PRODUCT_UX_BLUEPRINT.md

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
 
 /// Subtle Industrial Skeletal Shimmer Loader
@@ -55,7 +55,7 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
             color: AppColors.borderStrong.withValues(alpha: _animation.value),
             borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(
-              color: AppColors.borderSubtle.withValues(alpha: 0.5),
+              color: AppColors.borderline.withValues(alpha: 0.5),
               width: 1.0,
             ),
           ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_typography.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -39,7 +39,7 @@ class IncidentCard extends StatelessWidget {
         ? AppColors.statusCritical
         : (incident.status == IncidentStatus.newStatus
             ? AppColors.borderStrong
-            : AppColors.borderSubtle);
+            : AppColors.borderline);
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -100,7 +100,7 @@ class IncidentCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.surfaceRaised,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      border: Border.all(color: AppColors.borderline),
                     ),
                     child: Center(
                       child: Icon(
