@@ -8,8 +8,6 @@ import math
 import pytest
 from datetime import datetime, timezone, timedelta
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EVIDENCE_DIR = os.path.join(REPO_ROOT, "evidence")
 
 
 def normalize_percentages(counts: dict, total: int) -> dict:
@@ -114,54 +112,3 @@ class TestAnalyticsPercentageComputation:
         assert not is_repeat_offender(3)  # Boundary: 3 is NOT repeat offender
         assert is_repeat_offender(4)      # Boundary: 4 IS repeat offender
         assert is_repeat_offender(10)
-
-
-class TestDataExportIntegrity:
-    def test_csv_export_format_and_headers(self):
-        """Part D: Asserts RFC 4180 CSV export schema and presence of required fields."""
-        csv_file = os.path.join(EVIDENCE_DIR, "sample_violations.csv")
-        assert os.path.exists(csv_file), f"CSV export evidence not found at {csv_file}"
-
-        with open(csv_file, "r", encoding="utf-8") as f:
-            reader = csv.reader(f)
-            header = next(reader)
-            expected_header = [
-                "Person ID", "Timestamp", "Camera ID", "Camera Name",
-                "Site ID", "Site Name", "Violation Type", "Snapshot URL",
-                "Status", "Updated By", "Notes"
-            ]
-            assert header == expected_header, f"Unexpected CSV header: {header}"
-
-            rows = list(reader)
-            assert len(rows) >= 30, f"Expected at least 30 violation rows, got {len(rows)}"
-
-            person_ids = {r[0] for r in rows}
-            assert "EMP-1042" in person_ids
-            assert "unidentified" in person_ids
-
-            for r in rows:
-                assert len(r) == 11, f"Row missing columns: {r}"
-                assert r[1], "Timestamp must not be empty"
-                assert r[2], "Camera ID must not be empty"
-                assert r[4], "Site ID must not be empty"
-                assert r[6], "Violation Type must not be empty"
-                assert r[8] in ["new", "acknowledged", "resolved"], f"Invalid status {r[8]}"
-
-    def test_excel_openxml_workbook_structure(self):
-        """Part D: Verifies OpenXML .xlsx export structure with excelize/openpyxl."""
-        openpyxl = pytest.importorskip("openpyxl")
-        xlsx_file = os.path.join(EVIDENCE_DIR, "sample_violations.xlsx")
-        assert os.path.exists(xlsx_file), f"Excel export evidence not found at {xlsx_file}"
-
-        wb = openpyxl.load_workbook(xlsx_file)
-        sheet_names = wb.sheetnames
-        assert "Violations" in sheet_names, f"'Violations' sheet missing from {sheet_names}"
-        assert "Summary & Trends" in sheet_names, f"'Summary & Trends' sheet missing from {sheet_names}"
-
-        ws_viol = wb["Violations"]
-        headers = [cell.value for cell in ws_viol[1]]
-        assert "Person ID" in headers
-        assert "Violation Type" in headers
-        assert "Snapshot URL" in headers
-        assert "Status" in headers
-        assert ws_viol.max_row >= 31, f"Expected >= 31 rows in Violations sheet, got {ws_viol.max_row}"

@@ -326,7 +326,7 @@ func (s *Server) handleSiteActiveStreams(w http.ResponseWriter, r *http.Request,
 			streams = append(streams, ActiveStream{
 				CameraID:  c.CameraID,
 				Name:      c.Name,
-				StreamURL: c.RTSPURL,
+				StreamURL: ports.SanitizeRTSPURL(c.RTSPURL),
 				FPSTarget: c.TargetFPS,
 				Zones:     c.Zones,
 				Status:    c.Status,
