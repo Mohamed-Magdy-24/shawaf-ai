@@ -26,7 +26,8 @@ type BenchmarkResult struct {
 func main() {
 	baseURL := os.Getenv("BENCH_BASE_URL")
 	if baseURL == "" {
-		baseURL = "http://localhost:8080"
+		fmt.Fprintln(os.Stderr, "BENCH_BASE_URL is required (no implicit target)")
+		os.Exit(2)
 	}
 
 	client := &http.Client{

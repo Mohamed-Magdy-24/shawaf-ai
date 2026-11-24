@@ -2,7 +2,7 @@ name: CI Quality Gates
 
 on:
   push:
-    branches: [ main, "wp4-*" ]
+    branches: [ main, "wp4-*", "fix/**" ]
   pull_request:
     branches: [ main ]
 
@@ -29,7 +29,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Go 1.23
+      - name: Setup Go (version from go.mod)
         uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
@@ -55,6 +55,16 @@ jobs:
             psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance -f "$f"
           done
           psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance -f deploy/postgres/seed-data.sql
+
+      - name: Static analysis (go vet)
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Known-vulnerability scan (govulncheck)
+        working-directory: backend
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
 
       - name: Run Go Unit & Integration Handler Tests
         working-directory: backend
@@ -86,6 +96,10 @@ jobs:
       - name: Install Dependencies
         working-directory: mobile-app
         run: flutter pub get
+
+      - name: Static analysis (flutter analyze)
+        working-directory: mobile-app
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter Tests
         working-directory: mobile-app

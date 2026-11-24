@@ -66,16 +66,20 @@ func Load() (*Config, error) {
 		"",
 	)
 
+	dbHost := getEnvFirst([]string{"POSTGRES_HOST"}, "")
 	hasPasswordFile := os.Getenv("POSTGRES_RUNTIME_PASSWORD_FILE") != "" || os.Getenv("POSTGRES_PASSWORD_FILE") != ""
 	dbURL := getEnvFirst([]string{"POSTGRES_DSN", "DATABASE_URL"}, "")
 	if dbURL == "" || hasPasswordFile {
 		if dbPassword == "" {
 			return nil, fmt.Errorf("database credential required; set POSTGRES_DSN or runtime password")
 		}
+		if dbHost == "" {
+			return nil, fmt.Errorf("database host required; set POSTGRES_DSN or POSTGRES_HOST (no implicit localhost fallback)")
+		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),
 			dbPassword,
-			getEnvFirst([]string{"POSTGRES_HOST"}, "localhost"),
+			dbHost,
 			getEnvFirst([]string{"POSTGRES_PORT"}, "5432"),
 			getEnvFirst([]string{"POSTGRES_DB"}, "surveillance"),
 		)
@@ -92,7 +96,10 @@ func Load() (*Config, error) {
 	}
 	httpAddr := getEnvFirst([]string{"EDGED_HTTP_ADDR", "HTTP_PORT"}, ":8080")
 	grpcAddr := getEnvFirst([]string{"EDGED_GRPC_ADDR", "GRPC_PORT"}, ":50051")
-	go2rtcURL := getEnvFirst([]string{"GO2RTC_INTERNAL_URL", "GO2RTC_URL"}, "http://localhost:1984")
+	go2rtcURL := getEnvFirst([]string{"GO2RTC_INTERNAL_URL", "GO2RTC_URL"}, "")
+	if go2rtcURL == "" {
+		return nil, fmt.Errorf("go2rtc URL required; set GO2RTC_INTERNAL_URL (no implicit localhost fallback)")
+	}
 
 	jwtSecret := getEnvOrFile(
 		[]string{"EDGED_JWT_SECRET", "JWT_SECRET"},

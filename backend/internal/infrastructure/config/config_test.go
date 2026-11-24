@@ -36,6 +36,8 @@ func TestConfig_FileSecrets(t *testing.T) {
 	os.Setenv("WORKER_TOKEN_FILE", workerFile)
 	os.Setenv("EDGED_ENCRYPTION_KEY_FILE", encFile)
 	os.Setenv("POSTGRES_PASSWORD_FILE", pwFile)
+	os.Setenv("POSTGRES_HOST", "db.internal")
+	os.Setenv("GO2RTC_INTERNAL_URL", "http://go2rtc.internal:1984")
 	defer os.Clearenv()
 
 	cfg, err := Load()
@@ -55,7 +57,7 @@ func TestConfig_FileSecrets(t *testing.T) {
 	if cfg.EncryptionKey != "prod_vault_aes256_key_6666666666666666" {
 		t.Errorf("expected file-loaded EncryptionKey, got %s", cfg.EncryptionKey)
 	}
-	expectedDB := "postgres://app_runtime:prod_vault_db_pw_555555555@localhost:5432/surveillance?sslmode=disable"
+	expectedDB := "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=disable"
 	if cfg.DatabaseURL != expectedDB {
 		t.Errorf("expected file-loaded DatabaseURL %s, got %s", expectedDB, cfg.DatabaseURL)
 	}
@@ -85,5 +87,34 @@ func TestEncryptionAliasesUseSameBoundary(t *testing.T) {
 		if ValidateSecret(name, strings.Repeat("x", 31)) == nil || ValidateSecret(name, strings.Repeat("x", 32)) != nil {
 			t.Fatal(name)
 		}
+	}
+}
+
+func TestLoadFailsFastWithoutHostOrGo2RTC(t *testing.T) {
+	tempDir := t.TempDir()
+	write := func(name, v string) string {
+		p := filepath.Join(tempDir, name)
+		os.WriteFile(p, []byte(v+"\n"), 0600)
+		return p
+	}
+	base := func() {
+		os.Clearenv()
+		os.Setenv("EDGED_JWT_SECRET_FILE", write("j", "prod_vault_jwt_secret_99999999"))
+		os.Setenv("TOKEN_SIGNING_KEY_FILE", write("t", "prod_vault_operator_token_key_8888"))
+		os.Setenv("WORKER_TOKEN_FILE", write("w", "prod_vault_worker_token_77777777"))
+		os.Setenv("EDGED_ENCRYPTION_KEY_FILE", write("e", "prod_vault_aes256_key_6666666666666666"))
+		os.Setenv("POSTGRES_PASSWORD_FILE", write("p", "prod_vault_db_pw_555555555"))
+	}
+	defer os.Clearenv()
+
+	base()
+	os.Setenv("GO2RTC_INTERNAL_URL", "http://go2rtc:1984")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected failure without POSTGRES_HOST: no implicit localhost")
+	}
+	base()
+	os.Setenv("POSTGRES_HOST", "db")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected failure without GO2RTC_INTERNAL_URL: no implicit localhost")
 	}
 }

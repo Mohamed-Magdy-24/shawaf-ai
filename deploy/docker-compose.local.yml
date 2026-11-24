@@ -26,6 +26,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00007_incident_operator_actor.sql:/docker-entrypoint-initdb.d/04e-incident-operator.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00008_local_accounts.sql:/docker-entrypoint-initdb.d/04f-local-accounts.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00009_sites_defined_by_user.sql:/docker-entrypoint-initdb.d/04g-sites-defined-by-user.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00010_indexes_and_partitions.sql:/docker-entrypoint-initdb.d/04h-indexes-and-partitions.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -65,6 +66,9 @@ services:
   go2rtc:
     image: alexxit/go2rtc:latest@sha256:e098de5c2f8040dc3d4784ed2d5cfdac3b0979f9349afe587ef6a670a14b9f4d
     container_name: surv_go2rtc
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     mem_limit: 128m
     # Public host ports 1984/8555 strictly removed per ADR-011 Zero-Trust WebRTC RBAC Proxy
@@ -80,6 +84,9 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     container_name: surv_edged
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     mem_limit: 256m
     env_file:
@@ -131,6 +138,9 @@ services:
       context: ../ai-workers
       dockerfile: Dockerfile
     container_name: surv_ai_worker
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx", "--polygon", "0,0;99999,0;99999,99999;0,99999"]
     restart: unless-stopped
     mem_limit: 1536m
@@ -146,7 +156,7 @@ services:
       SHARED_SECRET_TOKEN: ${SHARED_SECRET_TOKEN:-${EDGE_SERVICE_TOKEN}}
       MEDIAMTX_RTSP_BASE: ${MEDIAMTX_RTSP_BASE:-rtsp://mediamtx:8554}
       CAMERA_SOURCE: ""
-      CAMERA_ID: bnf_cam_01
+      CAMERA_ID: ""
       # Empty on purpose: the worker binds to the site of the first camera start request.
       SITE_ID: ${WORKER_SITE_ID:-}
       CAMERAS: ""
