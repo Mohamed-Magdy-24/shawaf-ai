@@ -1,7 +1,9 @@
 package rtspguard
 
 import (
+	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -121,6 +123,40 @@ func TestTraversalRejectedAtLease(t *testing.T) {
 	for _, path := range []string{"/../private", "/%2e%2e/private", "/%252e%252e/private", "/ok/./private", "/ok%5cprivate"} {
 		if _, err := g.Register("rtsp://127.0.0.1" + path); err == nil {
 			t.Fatal("unsafe path accepted", path)
+		}
+	}
+}
+
+func TestVendorTransportVariants(t *testing.T) {
+	for _, raw := range []string{
+		`RTP/AVP/TCP;unicast;interleaved=0;mode="play";source=10.10.10.110;vendor=value;vendor-flag`,
+		`RTP/AVP;unicast;interleaved=0-1;destination=10.10.10.110;x-debug=synthetic-secret`,
+		`RTP/AVP;interleaved=0`,
+	} {
+		out, err := safeTransport(raw)
+		if err != nil || !strings.HasPrefix(out, "RTP/AVP/TCP;") || strings.Contains(out, "10.10.10.110") || strings.Contains(out, "vendor") || strings.Contains(out, "synthetic-secret") {
+			t.Fatal(out, err)
+		}
+	}
+	for _, raw := range []string{`RTP/AVP;unicast;client_port=4000-4001`, `RTP/AVP;interleaved=invalid`, `RTP/AVP/UDP;interleaved=0-1`} {
+		if _, err := safeTransport(raw); err == nil {
+			t.Fatal("non-TCP accepted", raw)
+		}
+	}
+}
+func TestSDPTypeWithParameters(t *testing.T) {
+	for _, value := range []string{"application/sdp; charset=utf-8", "Application/SDP ;charset=UTF-8", "application/sdp"} {
+		out, err := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Type: "+value+"\r\n\r\nv=0\r\ns=Camera\r\nt=0 0\r\n"), "rtsp://10.10.10.110/live", "rtsp://relay/key")
+		if err != nil || !strings.Contains(string(out), "v=0\r\n") || !strings.Contains(string(out), "Content-Type: application/sdp\r\n") {
+			t.Fatal(string(out), err)
+		}
+	}
+}
+func TestRejectionCodesNeverContainExternalText(t *testing.T) {
+	for _, message := range []string{"rtsp://user:synthetic-secret@10.10.10.110/live", "invalid channels", "unsafe media control"} {
+		code := rejectionCode(fmt.Errorf("%s", message))
+		if !regexp.MustCompile(`^[a-z_]+$`).MatchString(code) || strings.Contains(code, "secret") || strings.Contains(code, "10.10") {
+			t.Fatal("unsafe diagnostic", code)
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/bluenviron/gortsplib/v4/pkg/auth"
 	"github.com/bluenviron/gortsplib/v4/pkg/base"
 	"io"
+	"log"
 	"net"
 	"net/url"
 	"os"
@@ -218,14 +219,19 @@ func (g *Guard) handle(down net.Conn) {
 	reader := bufio.NewReader(down)
 	first, e := readPacket(reader)
 	if e != nil {
+		if e != io.EOF {
+			logReject(rejectionCode(e))
+		}
 		return
 	}
 	parts := strings.SplitN(string(first), " ", 3)
 	if len(parts) != 3 {
+		logReject("request_invalid")
 		return
 	}
 	u, e := url.Parse(parts[1])
 	if e != nil {
+		logReject("request_target_rejected")
 		return
 	}
 	p := strings.SplitN(strings.TrimPrefix(u.Path, "/"), "/", 2)
@@ -236,6 +242,7 @@ func (g *Guard) handle(down net.Conn) {
 	g.mu.Lock()
 	v := g.targets[key]
 	if v == nil || time.Now().After(v.expires) || len(v.conns) >= 4 {
+		logReject("lease_unavailable")
 		g.mu.Unlock()
 		return
 	}
@@ -256,6 +263,7 @@ func (g *Guard) handle(down net.Conn) {
 		g.mu.Unlock()
 	}()
 	if check != nil && !check() {
+		logReject("authorization_rejected")
 		g.release(key)
 		return
 	}
@@ -266,6 +274,7 @@ func (g *Guard) handle(down net.Conn) {
 	dialer := net.Dialer{Timeout: 5 * time.Second}
 	up, e := dialer.DialContext(context.Background(), "tcp", address)
 	if e != nil {
+		logReject("upstream_connect_failed")
 		return
 	}
 	defer up.Close()
@@ -350,9 +359,11 @@ func (g *Guard) handle(down net.Conn) {
 	}
 	data, e := rewriteRequest(first)
 	if e != nil {
+		logReject(rejectionCode(e))
 		return
 	}
 	if _, e = up.Write(data); e != nil {
+		logReject("upstream_write_failed")
 		return
 	}
 	down.SetDeadline(time.Time{})
@@ -367,6 +378,7 @@ func (g *Guard) handle(down net.Conn) {
 			}
 			d, e = rewriteRequest(d)
 			if e != nil {
+				logReject(rejectionCode(e))
 				return
 			}
 			if _, e = up.Write(d); e != nil {
@@ -381,22 +393,28 @@ func (g *Guard) handle(down net.Conn) {
 			up.SetReadDeadline(time.Now().Add(90 * time.Second))
 			d, e := readPacket(r)
 			if e != nil {
+				if e != io.EOF {
+					logReject(rejectionCode(e))
+				}
 				return
 			}
 			if len(d) > 0 && d[0] != '$' {
 				var response base.Response
 				if response.Unmarshal(bufio.NewReader(bytes.NewReader(d))) != nil {
+					logReject("upstream_response_invalid")
 					return
 				}
 				if response.StatusCode == 401 && target.User != nil {
 					authMu.Lock()
 					if retried {
+						logReject("camera_auth_rejected")
 						authMu.Unlock()
 						return
 					}
 					pass, _ := target.User.Password()
 					se := &auth.Sender{WWWAuth: response.Header["WWW-Authenticate"], User: target.User.Username(), Pass: pass}
 					if se.Initialize() != nil {
+						logReject("camera_auth_unsupported")
 						authMu.Unlock()
 						return
 					}
@@ -420,6 +438,7 @@ func (g *Guard) handle(down net.Conn) {
 				}
 				d, e = filterResponseMapped(d, remoteBase, localBase, mapControl)
 				if e != nil {
+					logReject(rejectionCode(e))
 					return
 				}
 			}
@@ -429,6 +448,35 @@ func (g *Guard) handle(down net.Conn) {
 		}
 	}()
 	<-done
+}
+
+// Only fixed reason codes can enter relay diagnostics. Never log errors from
+// URL/protocol parsers directly: they can embed the camera's private data.
+func logReject(code string) { log.Printf("[RTSPGuard] rejected reason=%s", code) }
+func rejectionCode(err error) string {
+	if err == nil {
+		return "protocol_invalid"
+	}
+	switch err.Error() {
+	case "off-origin request blocked", "unknown media control":
+		return "request_target_rejected"
+	case "unsafe media control", "unsafe relative control", "off-origin media control":
+		return "sdp_control_rejected"
+	case "too many media controls":
+		return "sdp_control_limit"
+	case "RTSP redirect blocked", "RTSP location blocked":
+		return "redirect_rejected"
+	case "invalid transport", "invalid channels", "invalid SSRC", "invalid mode", "TCP interleaved transport required":
+		return "transport_rejected"
+	case "invalid SDP", "invalid control", "URL-bearing SDP field blocked":
+		return "sdp_invalid"
+	case "invalid sequence", "invalid session", "invalid status", "invalid header":
+		return "response_header_invalid"
+	case "oversized RTSP header", "invalid RTSP body":
+		return "packet_size_invalid"
+	default:
+		return "protocol_invalid"
+	}
 }
 func readPacket(r *bufio.Reader) ([]byte, error) {
 	first, e := r.Peek(1)
@@ -533,16 +581,18 @@ func validatedControl(raw string, remote *url.URL) (*url.URL, error) {
 
 var sequencePattern = regexp.MustCompile(`^[0-9]{1,10}$`)
 var sessionPattern = regexp.MustCompile(`^[A-Za-z0-9._~+-]{1,256}(;[ ]*timeout=[0-9]{1,6})?$`)
-var channelPattern = regexp.MustCompile(`^[0-9]{1,3}-[0-9]{1,3}$`)
+var channelPattern = regexp.MustCompile(`^[0-9]{1,3}(-[0-9]{1,3})?$`)
 var ssrcPattern = regexp.MustCompile(`^[A-Fa-f0-9]{1,8}$`)
 var rangePattern = regexp.MustCompile(`^npt=[0-9.now-]*$`)
 
 func safeTransport(value string) (string, error) {
 	parts := strings.Split(value, ";")
-	if strings.TrimSpace(parts[0]) != "RTP/AVP/TCP" || len(value) > 1024 {
+	profile := strings.TrimSpace(parts[0])
+	if (profile != "RTP/AVP/TCP" && profile != "RTP/AVP") || len(value) > 1024 {
 		return "", fmt.Errorf("invalid transport")
 	}
 	out := []string{"RTP/AVP/TCP"}
+	hasInterleaved := false
 	for _, part := range parts[1:] {
 		p := strings.SplitN(strings.TrimSpace(part), "=", 2)
 		name := strings.ToLower(p[0])
@@ -551,7 +601,7 @@ func safeTransport(value string) (string, error) {
 			continue
 		}
 		if len(p) != 2 {
-			return "", fmt.Errorf("invalid transport field")
+			continue
 		}
 		switch name {
 		case "source", "destination": // Neither address is needed for interleaved TCP.
@@ -560,6 +610,7 @@ func safeTransport(value string) (string, error) {
 			if !channelPattern.MatchString(p[1]) {
 				return "", fmt.Errorf("invalid channels")
 			}
+			hasInterleaved = true
 			out = append(out, "interleaved="+p[1])
 		case "ssrc":
 			if !ssrcPattern.MatchString(p[1]) {
@@ -572,8 +623,11 @@ func safeTransport(value string) (string, error) {
 			}
 			out = append(out, "mode=play")
 		default:
-			return "", fmt.Errorf("unsupported transport field")
+			continue // Unknown vendor fields are ignored, never forwarded.
 		}
+	}
+	if profile == "RTP/AVP" && !hasInterleaved {
+		return "", fmt.Errorf("TCP interleaved transport required")
 	}
 	return strings.Join(out, ";"), nil
 }
@@ -628,7 +682,7 @@ func filterResponseMapped(data []byte, remote, local string, mapControl func(str
 			}
 			forwarded = append(forwarded, name+": "+local+"/")
 		case "content-type":
-			if strings.EqualFold(value, "application/sdp") {
+			if strings.EqualFold(strings.TrimSpace(strings.SplitN(value, ";", 2)[0]), "application/sdp") {
 				isSDP = true
 			}
 		case "cseq":

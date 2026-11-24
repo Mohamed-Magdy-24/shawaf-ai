@@ -192,9 +192,9 @@ func TestDahuaDigestDescribeSetupPlay(t *testing.T) {
 				body, extra := "", ""
 				if method == "DESCRIBE" {
 					body = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=Dahua\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:" + control + "\r\n"
-					extra = "Content-Type: application/sdp\r\nContent-Base: " + remote + "\r\n"
+					extra = "Content-Type: application/sdp; charset=utf-8\r\nContent-Base: " + remote + "\r\n"
 				} else {
-					extra = "Session: session123\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1;mode=\"play\";source=127.0.0.1\r\n"
+					extra = "Session: session123\r\nTransport: RTP/AVP;unicast;interleaved=0;mode=\"play\";source=127.0.0.1;x-dahua=synthetic-secret;vendor-flag\r\n"
 				}
 				fmt.Fprintf(c, "RTSP/1.0 200 OK\r\nCSeq: %d\r\n%sContent-Length: %d\r\n\r\n%s", i+1, extra, len(body), body)
 			}

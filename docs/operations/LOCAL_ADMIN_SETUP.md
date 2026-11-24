@@ -2,16 +2,29 @@
 
 This update removes all old application accounts once. Old passwords will no longer work. Camera/event/employee records are kept. New installations have no accounts and no sample cameras. There is no public signup, no web bootstrap page and no role editor.
 
-## Before you start
+Paste one command at a time, wait for it to finish, then go to the next step. These are PowerShell commands, not text to paste into the app. Never paste terminal output back into PowerShell.
+
+## 1. Before you start
 
 1. Close Antigravity so it cannot edit files during the update.
 2. Keep Docker Desktop running. Leave existing Docker volumes and the repository's `.env` file alone. Never use `docker compose down -v`.
 3. Ask your IT person to keep a secure backup of the existing database and `.env` before applying the update. The script makes a local `.env` backup, but that is not a separate disaster-recovery backup.
 4. Open the Shawaf project folder in File Explorer. Click the address bar, type `powershell`, then press Enter. The window must open in the project folder.
-5. Run `git status --short`. If there are local changes, stop and ask for help instead of discarding them.
-6. Run `git pull --ff-only`. If it fails, stop. Do not run provisioning on a partial update.
+5. Check for local changes:
 
-## Apply the update
+```powershell
+git status --short
+```
+
+If it prints any changed files, stop and ask for help instead of discarding them. If it prints nothing, download the reviewed update:
+
+```powershell
+git pull --ff-only
+```
+
+If it fails, stop. Do not run provisioning on a partial update.
+
+## 2. Rebuild services and apply the account migration
 
 Paste this into that PowerShell window, then press Enter:
 
@@ -19,9 +32,9 @@ Paste this into that PowerShell window, then press Enter:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\provision-local.ps1
 ```
 
-Wait for `Local provisioning complete`. The script retains existing secrets, applies the one-time account cleanup and encrypted-camera storage upgrade, and rebuilds services. It does not start camera inference. If it stops on a missing key or encryption failure, do not generate a replacement key. Follow the recovery section below.
+Wait for `Local provisioning complete`. The script retains existing secrets, applies migration 00008 (the one-time account cleanup), rebuilds the backend and AI worker, and recreates services. Backend startup upgrades encrypted-camera storage. Existing earlier schema migrations are assumed present from the previous setup; do not manually reset the database. The script checks API and PostgreSQL health before declaring completion. It does not start camera inference. If it stops on a missing key or encryption failure, do not generate a replacement key. Follow the recovery section below.
 
-## Create your IT admin
+## 3. Create your IT admin
 
 Run:
 
@@ -33,14 +46,29 @@ Type a username of 3-64 letters/numbers, dots, underscores or hyphens. The first
 
 The script prints a success message, never the password. Bootstrap is closed after the first success. A second attempt must fail. Docker administrative access on this computer remains powerful: protect the Windows account and Docker access.
 
-## Sign in and create staff accounts
+## 4. Build the console, sign in and create staff accounts
 
-In the same PowerShell window run:
+In the same PowerShell window, enter the console folder:
 
 ```powershell
 cd mobile-app
+```
+
+Build it and wait for the build to finish successfully:
+
+```powershell
 flutter build web --release
+```
+
+Return to the project folder:
+
+```powershell
 cd ..
+```
+
+Start the local web server:
+
+```powershell
 python .\serve_web.py
 ```
 
@@ -50,22 +78,82 @@ Open Accounts. Click CREATE ACCOUNT, choose the staff username, type and repeat 
 
 If login fails, check the generic username/password message. After five wrong attempts the account is locked for 15 minutes. Wait or ask the admin to reset it. A disabled-account message is shown only after the correct password is supplied.
 
-## Add the first camera
+## 5. Add the first Dahua camera
 
 1. Choose the correct factory/site at the top.
 2. Open Cameras, then Add Camera.
-3. Choose the real vendor, enter a useful name, the fixed numeric camera IP, TCP RTSP port (usually 554), channel, username and password. For the tested Dahua use the substream path `/cam/realmonitor?channel=1&subtype=0` if those channel settings match your camera.
-4. Click Test connection. Only treat it as passed when all stages pass, including a decoded frame. A TCP connection or saved record is not a working picture.
-5. Save. Open VIEW STREAM. Wait for an actual picture, not CONNECTING.
-6. Click START INFERENCE only when ready. Check Actual worker zones/runtime and real events. Click STOP INFERENCE to stop the worker.
+3. Choose Dahua in Vendor Preset. Enter a useful name, such as Factory entrance. In Device IP / Host enter `10.10.10.110`, RTSP Port `554`, FPS Target `5`, and channel `1`. Enter the camera's actual username and password locally in the app, never in chat. This is the camera login, not the new Shawaf admin login.
+4. Check RTSP path is exactly `/cam/realmonitor?channel=1&subtype=0`. This is the main stream. If camera IT confirms it uses another channel/substream, use that camera's actual settings instead. Changing channel may require updating the path. The same path is used for test and save.
+5. Click TEST CONNECTION. Only treat it as passed when all stages pass, including a decoded frame. A TCP connection or saved record is not a working picture.
+6. Click SAVE CAMERA (NO AUTO-START). Open VIEW STREAM. Wait for an actual picture, not CONNECTING.
+7. Click START INFERENCE only when ready. Check Actual worker zones/runtime and real events. Click STOP INFERENCE to stop the worker.
 
 Only `rtsp://` with a fixed numeric IP is supported in this hardened local version. Hostnames and RTSPS are deliberately rejected. Redirects, metadata/link-local, multicast and unspecified targets are blocked. The guard uses interleaved RTSP-over-TCP. The known camera IP `10.10.10.110` fits this restriction. Do not expose the internal relay or go2rtc ports to your network.
 
-## Restricted-zone test
+## 6. Prove a real CRITICAL restricted-zone event
 
-The demo worker uses the whole frame as its configured restricted area. Check Actual worker zones before testing. Use one camera first. Have an authorized person enter and leave the frame safely, then check for a real restricted-area event and snapshot. Compare the timestamp/camera/site and actual picture. Do not infer success just from a green health badge. COCO person detection is not PPE detection, identity recognition or a security certification. Staff enrollment currently saves a photo and placeholder vectors, not working camera-to-person recognition. Multi-camera capacity has not been measured.
+The demo worker uses the whole frame as its configured restricted area. Check Actual worker zones before testing. Use one camera first.
 
-## Back up and recover the encryption key
+1. Open the saved camera and wait for a real picture. Click START INFERENCE once.
+2. Click ACTUAL WORKER ZONES. Confirm the camera is running/online, decoded FPS is moving, and the polygon covers the whole frame. If it does not, stop and ask for help. Do not assume the detector is working.
+3. With permission, have one person enter the picture safely, stand clearly visible for several seconds, then leave. Do not enter a dangerous working area for this test.
+4. Open Alerts/Inbox for the same site and open the new alert. It must be a real `restricted_zone.entry.detected` event with severity `CRITICAL`, the correct camera/site/time, and a snapshot of that person. The app may label CRITICAL as SEV1. If there is no new event or snapshot, the test has not passed.
+5. Acknowledge the alert, then resolve it. Refresh the list and confirm its state stays resolved. If an action fails, keep the error and stop calling that action successful.
+6. Return to the camera and click STOP INFERENCE when the trial is finished. Confirm runtime reports stopped. Saving a camera or opening video alone never starts detection.
+
+Compare the timestamp/camera/site and actual picture. Do not infer success just from a green health badge. COCO person detection is not PPE detection, identity recognition or a security certification. Staff enrollment currently saves a photo and placeholder vectors, not working camera-to-person recognition. Multi-camera capacity has not been measured.
+
+## 7. If video or inference does not work
+
+Keep the web-server PowerShell window open. Open a SECOND PowerShell window from the project folder in File Explorer, the same way as step 1. Do not run diagnostics from the `mobile-app` subfolder.
+
+First check the services are running:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.local.yml ps
+```
+
+Then read only the relay rejection lines from the backend container log:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.local.yml logs --tail 200 edged | Select-String -SimpleMatch '[RTSPGuard]'
+```
+
+The relay writes to the backend's normal container log, not a separate file. You can also open Docker Desktop, Containers, `surv_edged`, then Logs and search for RTSPGuard. Repeat TEST CONNECTION once, note the time, then run the command again. A typical safe line is `rejected reason=transport_rejected`. These lines contain fixed reason codes only, never the camera address, URL or password.
+
+| Reason code | What to check |
+|---|---|
+| upstream_connect_failed | Camera power, cable, VPN/routing and port. Test from this PC's network. |
+| camera_auth_rejected | Actual camera username/password and camera lockout. Do not keep guessing. |
+| camera_auth_unsupported | Camera authentication mode needs review. Do not turn authentication off. |
+| sdp_control_rejected or redirect_rejected | Camera returned an unsupported target/control. Do not disable the guard. |
+| transport_rejected | Camera did not return usable TCP interleaved transport. |
+| sdp_invalid or response_header_invalid or protocol_invalid | Camera's reply could not be accepted. Give IT the reason and test time. |
+| request_target_rejected | Decoder used an unknown or unsafe media control. |
+| authorization_rejected or lease_unavailable | Sign in again, reopen the player and retry. Account access or session may have ended. |
+| sdp_control_limit or packet_size_invalid | Reply exceeded the relay safety limits. Ask IT to review it. |
+
+No RTSPGuard line does not prove the camera works. Check the test's five-stage result and actual picture. For other backend failures, read the recent backend log locally:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.local.yml logs --tail 100 edged
+```
+
+If video works but no CRITICAL event appears, read the worker log locally:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.local.yml logs --tail 100 ai-worker
+```
+
+If only the live player fails, read the internal gateway log locally:
+
+```powershell
+docker compose --env-file .env -f deploy/docker-compose.local.yml logs --tail 100 go2rtc
+```
+
+Other services' logs can contain sensitive data. Read them locally; do not paste full logs, camera URLs, tokens or `.env` into chat. Share only the relay reason code, failed test stage and time, or a screenshot with secrets hidden. Do not use `docker compose config` as a diagnostic to share: it can expand secrets. Do not delete volumes, reset accounts or rotate the encryption key to fix video.
+
+## 8. Back up and recover the encryption key
 
 The camera URL and NVR credentials are encrypted using `EDGED_ENCRYPTION_KEY` in the existing `.env`. That key is not in Git. The app needs the same key after a reinstall or restore. The key must contain at least 32 characters. An existing shorter key is rejected, never silently regenerated; ask IT to plan an explicit migration.
 
@@ -79,7 +167,11 @@ If startup reports an encryption/key failure:
 
 If the only admin password is lost, bootstrap does not reopen. There is no backdoor/default login. Ask IT for a deliberate local account recovery procedure. This release does not yet provide a tested lost-admin recovery wizard.
 
-## Verification boundary
+## 9. What is not built or not verified
+
+Built and locally exercised: account bootstrap/administration, manual camera registration, digest-authenticated video decoding, live player, explicit worker START/STOP, person-in-restricted-zone event/snapshot, alert workflow, analytics and web export. Enrollment stores photos and placeholder vectors, not working biometric identity matching.
+
+Not built: face recognition/camera-to-enrolled-person matching, fire/robbery detection, PPE detection, automatic ONVIF discovery, a role editor or a tested lost-only-admin recovery wizard. The restricted zone for this demo is the whole frame, not a finished zone editor.
 
 Linux-hosted PostgreSQL/API/worker/go2rtc and Chromium were tested. PowerShell was parser/fixture tested on PowerShell 7, not executed on Windows 5.1 or your PC. The real factory network/camera and a full Docker Desktop upgrade remain local acceptance checks. Do not deploy this as production-certified software.
 
