@@ -22,6 +22,13 @@ import (
 var errUnknownCamera = errors.New("unknown camera")
 
 // Violation represents a workplace safety / rule violation record in the system
+// The repeat offender rule lives here once; the dashboard response carries it so the UI
+// labels never repeat the numbers.
+const (
+	repeatOffenderThreshold  = 3 // more than this many violations ...
+	repeatOffenderWindowDays = 7 // ... inside this many days
+)
+
 type Violation struct {
 	ID             string  `json:"id"`
 	PersonID       *string `json:"person_id"`
@@ -109,6 +116,10 @@ type AnalyticsDashboardResponse struct {
 		Daily30d    []TimeBucket `json:"daily_30d"`
 		Custom      []TimeBucket `json:"custom,omitempty"`
 	} `json:"over_time"`
+	RepeatOffenderRule struct {
+		Threshold  int `json:"threshold"`
+		WindowDays int `json:"window_days"`
+	} `json:"repeat_offender_rule"`
 	RepeatOffenders   []RepeatOffenderStat  `json:"repeat_offenders"`
 	MostActiveCameras []CameraViolationStat `json:"most_active_cameras"`
 	RecentViolations  []Violation           `json:"recent_violations"`
@@ -266,6 +277,8 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		MostActiveCameras:      []CameraViolationStat{},
 		RecentViolations:       []Violation{},
 	}
+	resp.RepeatOffenderRule.Threshold = repeatOffenderThreshold
+	resp.RepeatOffenderRule.WindowDays = repeatOffenderWindowDays
 	if resp.SiteID == "" {
 		if len(targetSites) == 1 {
 			resp.SiteID = targetSites[0]
@@ -381,7 +394,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 
 	now := time.Now().UTC()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	sevenDaysAgo := now.AddDate(0, 0, -7)
+	sevenDaysAgo := now.AddDate(0, 0, -repeatOffenderWindowDays)
 	thirtyDaysAgo := now.AddDate(0, 0, -30)
 
 	// Query each site with tenant transaction to enforce RLS
@@ -645,7 +658,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			PersonName:       data.name,
 			ViolationCount:   data.total,
 			Violations7d:     data.seven7d,
-			IsRepeatOffender: data.seven7d > 3,
+			IsRepeatOffender: data.seven7d > repeatOffenderThreshold,
 		})
 	}
 
@@ -1627,7 +1640,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	sitesMap := make(map[string]bool)
 	camsMap := make(map[string]bool)
 	typeMap := make(map[string]int)
-	sevenDaysAgo := time.Now().UTC().AddDate(0, 0, -7)
+	sevenDaysAgo := time.Now().UTC().AddDate(0, 0, -repeatOffenderWindowDays)
 
 	for _, sid := range targetSites {
 		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
@@ -1698,7 +1711,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	resp.IsRepeatOffender = resp.Violations7Days > 3
+	resp.IsRepeatOffender = resp.Violations7Days > repeatOffenderThreshold
 
 	for s := range sitesMap {
 		resp.SitesSeen = append(resp.SitesSeen, s)

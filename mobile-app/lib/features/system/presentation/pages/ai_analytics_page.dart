@@ -7,8 +7,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/sparkline_widget.dart';
+import '../../../../core/widgets/error_state_view.dart';
 import '../../../../services/api_service.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
@@ -689,11 +689,11 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Repeat Safety Offenders (Governance Rule >3 / 7d)', style: AppTypography.titleMedium),
+                    Text('Repeat Safety Offenders (more than ${(data['repeat_offender_rule']?['threshold']) ?? '?'} in ${(data['repeat_offender_rule']?['window_days']) ?? '?'} days)', style: AppTypography.titleMedium),
                     AppSpacing.vGap4,
                     Text(
                       'Identified workers accumulating recurring protocol violations requiring proactive workplace retraining.',

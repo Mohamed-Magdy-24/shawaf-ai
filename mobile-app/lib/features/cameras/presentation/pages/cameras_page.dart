@@ -95,17 +95,11 @@ class CamerasPage extends StatelessWidget {
                                   subtitle: 'LAST STORED WORKER MEASUREMENT',
                                   subtitleColor: AppColors.emerald,
                                 ),
-                                const KpiCardWidget(
-                                  title: 'Raw Video Egress',
-                                  value: 'Not measured',
-                                  subtitle: 'NO NETWORK CAPTURE HERE',
+                                KpiCardWidget(
+                                  title: 'Offline Cameras',
+                                  value: '${totalCams - onlineCams}',
+                                  subtitle: 'NOT STREAMING NOW',
                                   subtitleColor: AppColors.emerald,
-                                ),
-                                const KpiCardWidget(
-                                  title: 'RTSP Credential Storage',
-                                  value: 'AES-GCM URL',
-                                  subtitle: 'LOCAL DATABASE LIMITATION',
-                                  subtitleColor: AppColors.cobalt,
                                 ),
                               ],
                             );

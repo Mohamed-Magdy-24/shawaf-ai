@@ -73,7 +73,12 @@ class CameraWallPage extends StatelessWidget {
                             borderRadius: AppSpacing.roundedFull,
                             border: Border.all(color: AppColors.borderline),
                           ),
-                          child: const Text('GRID: 2x2 MATRIX', style: AppTypography.tabularMonoSmall),
+                          child: BlocBuilder<CameraStreamCubit, CameraStreamState>(
+                            builder: (context, camState) {
+                              final n = camState is CameraStreamLoaded ? camState.cameras.length : 0;
+                              return Text('$n CAMERA${n == 1 ? '' : 'S'}', style: AppTypography.tabularMonoSmall);
+                            },
+                          ),
                         ),
                       ],
                     ),
@@ -99,7 +104,7 @@ class CameraWallPage extends StatelessWidget {
 
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 600 ? 2 : 1;
+                        final cols = constraints.maxWidth >= 1200 ? 3 : (constraints.maxWidth >= 600 ? 2 : 1);
                         return GridView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -109,7 +114,7 @@ class CameraWallPage extends StatelessWidget {
                             mainAxisSpacing: 12,
                             childAspectRatio: 1.45,
                           ),
-                          itemCount: cameras.length.clamp(1, 4),
+                          itemCount: cameras.length,
                           itemBuilder: (context, index) {
                             final cam = cameras[index];
                             return AppCard(

@@ -19,8 +19,11 @@ import urllib.error
 import concurrent.futures
 
 EDGED_URL = os.environ.get("EDGED_URL", "http://localhost:8080")
-BNF_SITE_ID = "11111111-1111-1111-1111-111111111111"
-RNF_SITE_ID = "22222222-2222-2222-2222-222222222222"
+# Cameras to benchmark come from the environment, never from built-in ids:
+#   BENCH_CAMERAS="<site_uuid>:<camera_id>,<site_uuid>:<camera_id>"
+BENCH_CAMERAS = [tuple(item.strip().split(":", 1)) for item in os.environ.get("BENCH_CAMERAS", "").split(",") if ":" in item]
+if not BENCH_CAMERAS:
+    sys.exit("Set BENCH_CAMERAS to a comma separated list of site_id:camera_id for cameras that exist.")
 
 RFC_SDP_OFFER = (
     "v=0\r\n"
@@ -97,7 +100,7 @@ def run_benchmark():
     print("\n[1/2] Benchmarking single stream WebRTC SDP proxy exchange (5 runs)...")
     single_timings = []
     for i in range(5):
-        sdp_rt, ans_sdp = exchange_sdp(BNF_SITE_ID, "bnf_cam_01", "main", token)
+        sdp_rt, ans_sdp = exchange_sdp(BENCH_CAMERAS[0][0], BENCH_CAMERAS[0][1], "main", token)
         assert len(ans_sdp) > 50, "Received invalid or empty SDP answer"
         single_timings.append({
             "run": i + 1,
@@ -117,12 +120,7 @@ def run_benchmark():
 
     # 2. Four Concurrent Streams (Camera Wall Grid Mode - 360p sub-streams)
     print("\n[2/2] Benchmarking 4 concurrent streams (Camera Wall Grid - sub-streams)...")
-    cameras_to_test = [
-        (BNF_SITE_ID, "bnf_cam_01"),
-        (BNF_SITE_ID, "bnf_cam_02"),
-        (RNF_SITE_ID, "rnf_cam_01"),
-        (RNF_SITE_ID, "rnf_cam_02")
-    ]
+    cameras_to_test = BENCH_CAMERAS
 
     concurrent_timings = []
     t_start = time.perf_counter()

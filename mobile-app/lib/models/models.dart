@@ -184,7 +184,7 @@ class Zone extends Equatable {
       cameraId: json['camera_id'] ?? '',
       name: json['name'] ?? '',
       zoneType: json['zone_type'] ?? 'INTRUSION',
-      severity: json['severity'] ?? 'SEV1',
+      severity: (json['severity'] as String?) ?? 'UNKNOWN',
       polygon: poly,
       isActive: json['is_active'] ?? true,
     );
@@ -294,7 +294,7 @@ class SurveillanceEvent extends Equatable {
       cameraId: json['camera_id'] ?? '',
       zoneId: json['zone_id'] ?? '',
       eventType: json['event_type'] ?? 'UNKNOWN',
-      severity: json['severity'] ?? 'SEV1',
+      severity: (json['severity'] as String?) ?? 'UNKNOWN',
       state: json['state'] ?? 'NEW',
       confidence: (json['confidence'] as num?)?.toDouble() ?? 1.0,
       trackId: json['track_id'] ?? 0,
