@@ -162,7 +162,10 @@ class EdgeIngestionClient:
                     if failures % 3 == 0:
                         self._reconnect()
                     with self._pending_cv:
-                        self._pending.appendleft(request)
+                        if len(self._pending) >= self.MAX_PENDING_EVENTS:
+                            logger.error("Event queue full (%d): dropping oldest event %s", self.MAX_PENDING_EVENTS, request.event_id)
+                        else:
+                            self._pending.appendleft(request)
                         self._pending_cv.wait(timeout=min(30.0, 0.5 * (2 ** min(failures, 6))))
                 else:
                     logger.error("Event %s dropped, edged refused it permanently [%s]", request.event_id, e.code())
