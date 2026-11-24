@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
-	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 )
 
 type StreamGateway struct {
@@ -26,35 +25,9 @@ func NewStreamGateway(baseURL string) *StreamGateway {
 	}
 }
 
-// RegisterLiveStream dynamically injects an RTSP sub-stream into go2rtc without restarting the container
+// RegisterLiveStream is retained for interface compatibility. Inventory no longer
+// creates producers; authenticated SDP sessions own their producers.
 func (g *StreamGateway) RegisterLiveStream(ctx context.Context, streamName, rtspURL string) error {
-	guarded, e := rtspguard.URL(rtspURL)
-	if e != nil {
-		return e
-	}
-	rtspURL = guarded
-	endpoint := fmt.Sprintf("%s/api/streams?name=%s&src=%s",
-		g.baseURL,
-		url.QueryEscape(streamName),
-		url.QueryEscape(rtspURL),
-	)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, nil)
-	if err != nil {
-		return fmt.Errorf("go2rtc: failed to build stream registration request: %w", err)
-	}
-
-	resp, err := g.httpClient.Do(req)
-	if err != nil {
-		// In local simulation where go2rtc may not have reached healthy state yet, log and return error
-		return fmt.Errorf("go2rtc: registration service unreachable")
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return fmt.Errorf("go2rtc: registration returned non-200 status %d", resp.StatusCode)
-	}
-
 	return nil
 }
 

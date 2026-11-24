@@ -28,4 +28,6 @@ DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='operators_l
 END IF; END $$;
 ALTER TABLE nvrs ALTER COLUMN username TYPE TEXT;
 REVOKE INSERT, DELETE ON account_installation FROM app_runtime;
+-- Remove historical bearer-ticket material without deleting audit history.
+UPDATE audit_logs SET details_json=details_json-'ticket' WHERE action='WS_TICKET_MINTED' AND details_json ? 'ticket';
 COMMIT;

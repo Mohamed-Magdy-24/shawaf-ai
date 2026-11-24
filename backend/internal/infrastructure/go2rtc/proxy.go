@@ -3,8 +3,10 @@ package go2rtc
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -83,6 +85,12 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 
 // ExchangeGuardedSDP creates a separate, revocable producer for one auth session.
 func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer string) (string, error) {
+	success := false
+	defer func() {
+		if !success {
+			p.DeleteStream(name)
+		}
+	}()
 	target := p.go2rtcURL + "/api/streams?name=" + url.QueryEscape(name) + "&src=" + url.QueryEscape(guarded)
 	req, e := http.NewRequestWithContext(ctx, http.MethodPut, target, nil)
 	if e != nil {
@@ -113,5 +121,52 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 	if res.StatusCode != 200 && res.StatusCode != 201 {
 		return "", fmt.Errorf("live exchange unavailable")
 	}
+	success = true
 	return string(b), nil
+}
+
+func (p *Proxy) DeleteStream(name string) {
+	for attempt := 0; attempt < 3; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		req, e := http.NewRequestWithContext(ctx, http.MethodDelete, p.go2rtcURL+"/api/streams?src="+url.QueryEscape(name), nil)
+		if e != nil {
+			cancel()
+			break
+		}
+		res, e := p.httpClient.Do(req)
+		ok := false
+		if e == nil {
+			res.Body.Close()
+			ok = res.StatusCode == 200 || res.StatusCode == 204 || res.StatusCode == 404
+		}
+		cancel()
+		if ok {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	log.Print("[Video] Session producer deletion could not be confirmed; relay has been closed.")
+}
+func (p *Proxy) HasConsumers(name string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	req, e := http.NewRequestWithContext(ctx, http.MethodGet, p.go2rtcURL+"/api/streams?src="+url.QueryEscape(name), nil)
+	if e != nil {
+		return false
+	}
+	res, e := p.httpClient.Do(req)
+	if e != nil {
+		return false
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return false
+	}
+	var data struct {
+		Consumers []json.RawMessage `json:"consumers"`
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&data) != nil {
+		return false
+	}
+	return len(data.Consumers) > 0
 }

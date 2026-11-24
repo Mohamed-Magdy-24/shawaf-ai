@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shawaf_ai_mobile/core/errors/exceptions.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -170,7 +171,7 @@ void main() {
           'v=0...',
           streamProfile: 'main',
         ),
-        throwsA(predicate((e) => e.toString().contains('D-011: Forbidden'))),
+        throwsA(isA<ForbiddenException>()),
       );
     });
   });

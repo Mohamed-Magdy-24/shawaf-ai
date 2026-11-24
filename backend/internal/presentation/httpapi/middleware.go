@@ -55,6 +55,16 @@ func (rl *RateLimiter) allow(ip string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
+	if len(rl.visitors) >= 4096 {
+		for k, v := range rl.visitors {
+			if time.Since(v.lastCheck) > time.Minute {
+				delete(rl.visitors, k)
+			}
+		}
+		if _, ok := rl.visitors[ip]; !ok && len(rl.visitors) >= 4096 {
+			return false
+		}
+	}
 	v, exists := rl.visitors[ip]
 	now := time.Now()
 	if !exists {
@@ -244,7 +254,10 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		// Revocation & operator disabled check (ORDER 2 requirement)
 		if s.db != nil {
 			var isRevoked bool
-			_ = s.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id = $1)", claims.ID).Scan(&isRevoked)
+			if e := s.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id = $1)", claims.ID).Scan(&isRevoked); e != nil {
+				s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
+				return
+			}
 			if isRevoked {
 				http.Error(w, `{"error":"unauthorized: token has been revoked"}`, http.StatusUnauthorized)
 				return

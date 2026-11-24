@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -230,13 +229,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	liveStatus := "not_configured"
-	if s.streamGateway != nil {
-		liveStatus = "registered"
-		if err := s.streamGateway.RegisterLiveStream(r.Context(), fmt.Sprintf("site_%s_cam_%s", siteID, cam.CameraID), cam.RTSPURL); err != nil {
-			liveStatus = "registration_failed"
-		}
-	}
+	liveStatus := "on_demand"
 	inference := map[string]interface{}{"status": "not_started", "note": "Saved as inventory only. Start inference explicitly for this camera."}
 
 	sanitized := *cam
@@ -246,6 +239,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 	})
 }
 
+var probeLimiter = NewRateLimiter(1, 2)
 var cameraProbeSlots = make(chan struct{}, 2)
 
 func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Request, siteID string) {
@@ -259,6 +253,10 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if !probeLimiter.allow(claims.UserID + getClientIP(r)) {
+		s.writeError(w, 429, "PROBE_RATE", "Wait before another camera probe", nil)
+		return
+	}
 	select {
 	case cameraProbeSlots <- struct{}{}:
 		defer func() { <-cameraProbeSlots }()
@@ -570,6 +568,9 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 }
 
 func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, site, camera, offer string) (string, error) {
+	if !negotiateLimiter.allow(claims.UserID + getClientIP(r)) {
+		return "", fmt.Errorf("live negotiation rate limited")
+	}
 	if s.db == nil || s.go2rtcProxy == nil {
 		return "", fmt.Errorf("live service unavailable")
 	}
@@ -592,22 +593,52 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 	if e != nil {
 		return "", e
 	}
-	check := func() bool {
-		if claims.ExpiresAt == nil || claims.ExpiresAt.Time.Before(time.Now()) {
-			return false
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		defer cancel()
-		var ok bool
-		e := s.db.QueryRowContext(ctx, `SELECT NOT disabled AND credential_version=$2 AND role IN ('admin','operator') AND (role='admin' OR $3=ANY(allowed_sites)) FROM operators WHERE id=$1`, claims.UserID, claims.CredentialVersion, site).Scan(&ok)
-		return e == nil && ok
-	}
+	check := func() bool { return s.liveSessionValid(claims, site) }
 	if !check() {
 		return "", fmt.Errorf("session unavailable")
 	}
-	guarded, e := rtspguard.AuthorizedURL(raw, check)
+	lease, e := rtspguard.NewLease(raw, check, 30*time.Second)
 	if e != nil {
 		return "", e
 	}
-	return s.go2rtcProxy.ExchangeGuardedSDP(r.Context(), "session_"+uuid.NewString(), guarded, offer)
+	release, e := liveSessions.acquire(claims.UserID, site+"/"+camera)
+	if e != nil {
+		lease.Release()
+		return "", e
+	}
+	name := "session_" + uuid.NewString()
+	lease.OnRelease(func() { release(); s.go2rtcProxy.DeleteStream(name) })
+	answer, e := s.go2rtcProxy.ExchangeGuardedSDP(r.Context(), name, lease.URL, offer)
+	if e != nil {
+		lease.Release()
+		s.go2rtcProxy.DeleteStream(name)
+		return "", e
+	}
+	select {
+	case <-lease.Done():
+		s.go2rtcProxy.DeleteStream(name)
+		return "", fmt.Errorf("session ended during negotiation")
+	default:
+	}
+	go func() {
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		timer := time.NewTimer(15 * time.Minute)
+		defer timer.Stop()
+		for {
+			select {
+			case <-lease.Done():
+				return
+			case <-timer.C:
+				lease.Release()
+				return
+			case <-ticker.C:
+				if !check() || !s.go2rtcProxy.HasConsumers(name) {
+					lease.Release()
+					return
+				}
+			}
+		}
+	}()
+	return answer, nil
 }

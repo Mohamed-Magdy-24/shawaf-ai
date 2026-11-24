@@ -3,12 +3,16 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
+	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
@@ -71,5 +75,69 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 	}
 	if login(next).Code != 429 {
 		t.Fatal("account lockout failed")
+	}
+}
+
+func TestLogoutRevokesRetainedRefreshAndLiveAuthorization(t *testing.T) {
+	db := getTestDB(t)
+	defer db.Close()
+	user := "logout-" + uuid.NewString()[:8]
+	pw := uuid.NewString() + uuid.NewString()
+	if e := accounts.Create(context.Background(), db, user, pw); e != nil {
+		t.Fatal(e)
+	}
+	defer db.Exec(`DELETE FROM operators WHERE username=$1`, user)
+	s := NewServer(db, nil, nil, nil, nil, "test-logout-signing-key-long-enough")
+	body, _ := json.Marshal(map[string]string{"username": user, "password": pw})
+	w := httptest.NewRecorder()
+	s.handleLogin(w, httptest.NewRequest("POST", "/", strings.NewReader(string(body))))
+	if w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	var auth map[string]interface{}
+	json.Unmarshal(w.Body.Bytes(), &auth)
+	claims := &UserClaims{}
+	_, e := jwt.ParseWithClaims(auth["token"].(string), claims, func(*jwt.Token) (interface{}, error) { return s.tokenSigningKey, nil })
+	if e != nil {
+		t.Fatal(e)
+	}
+	hub := ws.NewHub()
+	go hub.Run()
+	s.wsHub = hub
+	socketServer := httptest.NewServer(http.HandlerFunc(hub.HandleWS))
+	defer socketServer.Close()
+	check := func() bool { return s.liveSessionValid(claims, "11111111-1111-1111-1111-111111111111") }
+	ticket := hub.CreateCheckedTicket("11111111-1111-1111-1111-111111111111", claims.UserID, check, claims.ExpiresAt.Time)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(socketServer.URL, "http")+"?ticket="+ticket, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	pending := hub.CreateCheckedTicket("11111111-1111-1111-1111-111111111111", claims.UserID, check, claims.ExpiresAt.Time)
+	if !s.liveSessionValid(claims, "11111111-1111-1111-1111-111111111111") {
+		t.Fatal("fresh session invalid")
+	}
+	r := httptest.NewRequest("POST", "/", nil)
+	r = r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
+	w = httptest.NewRecorder()
+	s.handleLogout(w, r)
+	if w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if _, _, err = conn.ReadMessage(); err == nil {
+		t.Fatal("retained websocket survived logout")
+	}
+	if _, valid := hub.ConsumeTicket(pending); valid {
+		t.Fatal("pending ticket survived logout")
+	}
+	if s.liveSessionValid(claims, "11111111-1111-1111-1111-111111111111") {
+		t.Fatal("logout retained live auth")
+	}
+	body, _ = json.Marshal(map[string]interface{}{"refresh_token": auth["refresh_token"]})
+	w = httptest.NewRecorder()
+	s.handleRefreshToken(w, httptest.NewRequest("POST", "/", strings.NewReader(string(body))))
+	if w.Code != 401 {
+		t.Fatal("retained refresh survives logout")
 	}
 }

@@ -21,12 +21,30 @@ import (
 	"time"
 )
 
+// Lease owns one credential mapping. Release is idempotent and closes all sockets.
+type Lease struct {
+	URL  string
+	g    *Guard
+	key  string
+	done <-chan struct{}
+}
+type targetLease struct {
+	target  *url.URL
+	check   func() bool
+	expires time.Time
+	hard    time.Time
+	conns   map[net.Conn]bool
+	used    bool
+	done    chan struct{}
+	cleanup func()
+}
 type Guard struct {
-	mu        sync.RWMutex
-	targets   map[string]*url.URL
-	checks    map[string]func() bool
+	mu        sync.Mutex
+	targets   map[string]*targetLease
 	ln        net.Listener
 	advertise string
+	done      chan struct{}
+	slots     chan struct{}
 }
 
 func New(bind, advertise string) (*Guard, error) {
@@ -34,60 +52,136 @@ func New(bind, advertise string) (*Guard, error) {
 	if e != nil {
 		return nil, e
 	}
-	g := &Guard{targets: map[string]*url.URL{}, checks: map[string]func() bool{}, ln: ln, advertise: advertise}
+	g := &Guard{targets: map[string]*targetLease{}, ln: ln, advertise: advertise, done: make(chan struct{}), slots: make(chan struct{}, 64)}
 	if advertise == "" {
 		g.advertise = ln.Addr().String()
 	}
 	go g.serve()
+	go g.sweep()
 	return g, nil
 }
-func (g *Guard) Close()                              { g.ln.Close() }
-func (g *Guard) Register(raw string) (string, error) { return g.register(raw, nil) }
-func (g *Guard) register(raw string, check func() bool) (string, error) {
+func (g *Guard) Close() {
+	g.ln.Close()
+	select {
+	case <-g.done:
+		return
+	default:
+		close(g.done)
+	}
+	g.mu.Lock()
+	keys := []string{}
+	for k := range g.targets {
+		keys = append(keys, k)
+	}
+	g.mu.Unlock()
+	for _, k := range keys {
+		g.release(k)
+	}
+}
+func (l *Lease) Release() { l.g.release(l.key) }
+func (l *Lease) OnRelease(fn func()) {
+	l.g.mu.Lock()
+	v := l.g.targets[l.key]
+	if v != nil {
+		v.cleanup = fn
+	}
+	l.g.mu.Unlock()
+	if v == nil {
+		fn()
+	}
+}
+func (g *Guard) release(key string) {
+	g.mu.Lock()
+	v := g.targets[key]
+	delete(g.targets, key)
+	var conns []net.Conn
+	var cleanup func()
+	if v != nil {
+		cleanup = v.cleanup
+		for c := range v.conns {
+			conns = append(conns, c)
+		}
+	}
+	g.mu.Unlock()
+	if v != nil {
+		close(v.done)
+		for _, c := range conns {
+			c.Close()
+		}
+		if cleanup != nil {
+			cleanup()
+		}
+	}
+}
+func (g *Guard) sweep() {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-g.done:
+			return
+		case now := <-ticker.C:
+			g.mu.Lock()
+			keys := []string{}
+			checks := map[string]func() bool{}
+			for k, v := range g.targets {
+				if now.After(v.expires) || now.After(v.hard) {
+					keys = append(keys, k)
+				} else if v.check != nil {
+					checks[k] = v.check
+				}
+			}
+			g.mu.Unlock()
+			var wg sync.WaitGroup
+			for k, check := range checks {
+				wg.Add(1)
+				go func(key string, valid func() bool) {
+					defer wg.Done()
+					if !valid() {
+						g.release(key)
+					}
+				}(k, check)
+			}
+			for _, k := range keys {
+				wg.Add(1)
+				go func(key string) { defer wg.Done(); g.release(key) }(k)
+			}
+			wg.Wait()
+		}
+	}
+}
+func (g *Guard) Register(raw string) (string, error) {
+	l, e := g.Lease(raw, nil, 30*time.Second)
+	if e != nil {
+		return "", e
+	}
+	return l.URL, nil
+}
+func (g *Guard) Lease(raw string, check func() bool, ttl time.Duration) (*Lease, error) {
 	u, e := url.Parse(raw)
 	if e != nil || u.Scheme != "rtsp" || net.ParseIP(u.Hostname()) == nil {
-		return "", fmt.Errorf("fixed IP RTSP camera required")
+		return nil, fmt.Errorf("fixed IP RTSP camera required")
 	}
 	ip := net.ParseIP(u.Hostname())
 	if ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || (ip.To4() == nil && ip[0] == 0xfd) || strings.ContainsAny(raw, "\r\n\x00") {
-		return "", fmt.Errorf("prohibited target")
+		return nil, fmt.Errorf("prohibited target")
 	}
 	b := make([]byte, 24)
 	if _, e = rand.Read(b); e != nil {
-		return "", e
+		return nil, e
 	}
 	key := hex.EncodeToString(b)
+	if ttl <= 0 || ttl > time.Hour {
+		ttl = 30 * time.Second
+	}
 	g.mu.Lock()
-	for key, existing := range g.targets {
-		if check == nil && g.checks[key] == nil && existing.String() == raw {
-			g.mu.Unlock()
-			return (&url.URL{Scheme: "rtsp", Host: g.advertise, Path: "/" + key + u.Path, RawQuery: u.RawQuery}).String(), nil
-		}
+	defer g.mu.Unlock()
+	if len(g.targets) >= 256 {
+		return nil, fmt.Errorf("camera relay busy; try later")
 	}
-	if len(g.targets) >= 4096 {
-		g.mu.Unlock()
-		return "", fmt.Errorf("camera relay capacity reached; restart required")
-	}
-	g.targets[key] = u
-	if check != nil {
-		g.checks[key] = check
-		// Remove unused/expired session capabilities even if no decoder connects.
-		go func() {
-			ticker := time.NewTicker(10 * time.Second)
-			defer ticker.Stop()
-			for range ticker.C {
-				if !check() {
-					g.mu.Lock()
-					delete(g.targets, key)
-					delete(g.checks, key)
-					g.mu.Unlock()
-					return
-				}
-			}
-		}()
-	}
-	g.mu.Unlock()
-	return (&url.URL{Scheme: "rtsp", Host: g.advertise, Path: "/" + key + u.Path, RawQuery: u.RawQuery}).String(), nil
+	now := time.Now()
+	g.targets[key] = &targetLease{target: u, check: check, expires: now.Add(ttl), hard: now.Add(15 * time.Minute), conns: map[net.Conn]bool{}, done: make(chan struct{})}
+	return &Lease{URL: (&url.URL{Scheme: "rtsp", Host: g.advertise, Path: "/" + key}).String(), g: g, key: key, done: g.targets[key].done}, nil
 }
 func (g *Guard) serve() {
 	for {
@@ -95,7 +189,12 @@ func (g *Guard) serve() {
 		if e != nil {
 			return
 		}
-		go g.handle(c)
+		select {
+		case g.slots <- struct{}{}:
+			go func() { defer func() { <-g.slots }(); g.handle(c) }()
+		default:
+			c.Close()
+		}
 	}
 }
 func (g *Guard) handle(down net.Conn) {
@@ -119,11 +218,30 @@ func (g *Guard) handle(down net.Conn) {
 		return
 	}
 	key := p[0]
-	g.mu.RLock()
-	target := g.targets[key]
-	check := g.checks[key]
-	g.mu.RUnlock()
-	if target == nil || (check != nil && !check()) {
+	g.mu.Lock()
+	v := g.targets[key]
+	if v == nil || time.Now().After(v.expires) || len(v.conns) >= 4 {
+		g.mu.Unlock()
+		return
+	}
+	target := v.target
+	check := v.check
+	v.conns[down] = true
+	v.used = true
+	v.expires = v.hard
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		if current := g.targets[key]; current != nil {
+			delete(current.conns, down)
+			if len(current.conns) == 0 {
+				current.expires = time.Now().Add(3 * time.Second)
+			}
+		}
+		g.mu.Unlock()
+	}()
+	if check != nil && !check() {
+		g.release(key)
 		return
 	}
 	address := target.Host
@@ -136,33 +254,9 @@ func (g *Guard) handle(down net.Conn) {
 		return
 	}
 	defer up.Close()
-	if check != nil {
-		stop := make(chan struct{})
-		defer close(stop)
-		go func() {
-			ticker := time.NewTicker(2 * time.Second)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-stop:
-					return
-				case <-ticker.C:
-					if !check() {
-						g.mu.Lock()
-						delete(g.targets, key)
-						delete(g.checks, key)
-						g.mu.Unlock()
-						up.Close()
-						down.Close()
-						return
-					}
-				}
-			}
-		}()
-	}
 	// A downstream URL is valid only for this immutable first-target mapping.
 	localBase := "rtsp://" + g.advertise + "/" + key
-	remoteBase := "rtsp://" + target.Host
+	remoteBase := "rtsp://" + target.Host + target.Path
 	var authMu sync.Mutex
 	var sender *auth.Sender
 	var lastRequest []byte
@@ -179,12 +273,13 @@ func (g *Guard) handle(down net.Conn) {
 		}
 		if f[1] != "*" {
 			vurl, e := url.Parse(f[1])
-			if e != nil || vurl.Host != g.advertise || !strings.HasPrefix(vurl.Path, "/"+key) {
+			if e != nil || vurl.Host != g.advertise || !(vurl.Path == "/"+key || strings.HasPrefix(vurl.Path, "/"+key+"/")) {
 				return nil, fmt.Errorf("off-origin request blocked")
 			}
 			vurl.Host = target.Host
 			vurl.User = target.User
-			vurl.Path = strings.TrimPrefix(vurl.Path, "/"+key)
+			vurl.Path = target.Path + strings.TrimPrefix(vurl.Path, "/"+key)
+			vurl.RawQuery = target.RawQuery
 			f[1] = vurl.String()
 			v = strings.Join(f, " ") + "\r\n" + lines[1]
 		}
@@ -346,6 +441,23 @@ func filterResponse(data []byte, remote, local string) ([]byte, error) {
 	}
 	// SDP redirects/controls may not send a decoder to another destination.
 	body := strings.ReplaceAll(pair[1], remote, local)
+	// Strip upstream query tokens after rewriting absolute controls. Relative
+	// controls must not carry new query strings or sensitive upstream paths.
+	bodyLines := strings.Split(body, "\n")
+	for i, l := range bodyLines {
+		if strings.HasPrefix(strings.TrimSpace(l), "a=control:") {
+			v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "a=control:"))
+			if strings.Contains(v, "://") && strings.HasPrefix(v, local) {
+				if q := strings.Index(v, "?"); q >= 0 {
+					v = v[:q]
+				}
+				bodyLines[i] = "a=control:" + v + "\r"
+			} else if strings.ContainsAny(v, "?\\") || strings.HasPrefix(v, "/") {
+				return nil, fmt.Errorf("unsafe relative control")
+			}
+		}
+	}
+	body = strings.Join(bodyLines, "\n")
 	for _, l := range strings.Split(body, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "a=control:") {
 			v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "a=control:"))
@@ -361,10 +473,14 @@ func filterResponse(data []byte, remote, local string) ([]byte, error) {
 		}
 		if strings.HasPrefix(lower, "content-base:") || strings.HasPrefix(lower, "content-location:") {
 			value := strings.TrimSpace(strings.SplitN(l, ":", 2)[1])
-			if !strings.HasPrefix(value, remote+"/") {
+			if value != remote && !strings.HasPrefix(value, remote+"/") && !strings.HasPrefix(value, remote+"?") {
 				return nil, fmt.Errorf("off-origin RTSP base blocked")
 			}
-			lines[i] = strings.Replace(l, remote, local, 1)
+			value = strings.Replace(value, remote, local, 1)
+			if q := strings.Index(value, "?"); q >= 0 {
+				value = value[:q]
+			}
+			lines[i] = strings.SplitN(l, ":", 2)[0] + ": " + value
 		}
 		if strings.HasPrefix(lower, "content-length:") {
 			lines[i] = fmt.Sprintf("Content-Length: %d", len(body))
@@ -376,9 +492,7 @@ func filterResponse(data []byte, remote, local string) ([]byte, error) {
 var singleton *Guard
 var singletonMu sync.Mutex
 
-// URL exposes only a random local relay capability, never an external target.
-func URL(raw string) (string, error) { return AuthorizedURL(raw, nil) }
-func AuthorizedURL(raw string, check func() bool) (string, error) {
+func NewLease(raw string, check func() bool, ttl time.Duration) (*Lease, error) {
 	singletonMu.Lock()
 	defer singletonMu.Unlock()
 	if singleton == nil {
@@ -388,9 +502,18 @@ func AuthorizedURL(raw string, check func() bool) (string, error) {
 		}
 		g, e := New(bind, os.Getenv("RTSP_GUARD_ADVERTISE"))
 		if e != nil {
-			return "", e
+			return nil, e
 		}
 		singleton = g
 	}
-	return singleton.register(raw, check)
+	return singleton.Lease(raw, check, ttl)
 }
+func URL(raw string) (string, error) {
+	l, e := NewLease(raw, nil, 30*time.Second)
+	if e != nil {
+		return "", e
+	}
+	return l.URL, nil
+}
+
+func (l *Lease) Done() <-chan struct{} { return l.done }

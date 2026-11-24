@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -27,7 +28,7 @@ func TestConfig_FileSecrets(t *testing.T) {
 	os.WriteFile(jwtFile, []byte("prod_vault_jwt_secret_99999999\n"), 0600)
 	os.WriteFile(tokenFile, []byte("prod_vault_operator_token_key_8888\r\n"), 0600)
 	os.WriteFile(workerFile, []byte("prod_vault_worker_token_77777777\n"), 0600)
-	os.WriteFile(encFile, []byte("prod_vault_aes256_key_666666666\n"), 0600)
+	os.WriteFile(encFile, []byte("prod_vault_aes256_key_6666666666666666\n"), 0600)
 	os.WriteFile(pwFile, []byte("prod_vault_db_pw_555555555\n"), 0600)
 
 	os.Setenv("EDGED_JWT_SECRET_FILE", jwtFile)
@@ -51,7 +52,7 @@ func TestConfig_FileSecrets(t *testing.T) {
 	if cfg.WorkerSharedToken != "prod_vault_worker_token_77777777" {
 		t.Errorf("expected file-loaded WorkerSharedToken, got %s", cfg.WorkerSharedToken)
 	}
-	if cfg.EncryptionKey != "prod_vault_aes256_key_666666666" {
+	if cfg.EncryptionKey != "prod_vault_aes256_key_6666666666666666" {
 		t.Errorf("expected file-loaded EncryptionKey, got %s", cfg.EncryptionKey)
 	}
 	expectedDB := "postgres://app_runtime:prod_vault_db_pw_555555555@localhost:5432/surveillance?sslmode=disable"
@@ -68,5 +69,21 @@ func TestRejectPlaceholderSecrets(t *testing.T) {
 	}
 	if ValidateSecret("test", "f4d3f859809543efd38db0f9c395375b") != nil {
 		t.Fatal("generated-shaped token rejected")
+	}
+}
+
+func TestEncryptionKeyBoundaries(t *testing.T) {
+	for _, n := range []int{24, 31, 32} {
+		e := ValidateSecret("encryption key", strings.Repeat("k", n))
+		if (n < 32) != (e != nil) {
+			t.Fatalf("boundary %d", n)
+		}
+	}
+}
+func TestEncryptionAliasesUseSameBoundary(t *testing.T) {
+	for _, name := range []string{"encryption key", "EDGED_ENCRYPTION_KEY", "ENCRYPTION_KEY"} {
+		if ValidateSecret(name, strings.Repeat("x", 31)) == nil || ValidateSecret(name, strings.Repeat("x", 32)) != nil {
+			t.Fatal(name)
+		}
 	}
 }

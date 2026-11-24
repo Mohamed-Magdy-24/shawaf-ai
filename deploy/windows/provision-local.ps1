@@ -19,7 +19,8 @@ function New-LocalSecret {
     return ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
 }
 function Assert-Secret([string]$Name, [string]$Value) {
-    if (-not $Value -or $Value.Length -lt 24 -or $Value -match '(?i)changeme|replace_with|local_dev_|secret_dev_pass') { throw ('Missing or placeholder ' + $Name + '. Existing values were not regenerated.') }
+    $minimum=24;if($Name -eq 'EDGED_ENCRYPTION_KEY'){$minimum=32}
+    if (-not $Value -or $Value.Length -lt $minimum -or $Value -match '(?i)changeme|replace_with|local_dev_|secret_dev_pass') { throw ('Missing or placeholder ' + $Name + '. Existing values were not regenerated.') }
 }
 function Invoke-Compose {
     & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') @args

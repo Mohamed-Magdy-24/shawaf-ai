@@ -1,0 +1,58 @@
+package ws
+
+import (
+	"github.com/gorilla/websocket"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestTicketAndRetainedConnectionRevalidation(t *testing.T) {
+	h := NewHub()
+	go h.Run()
+	var valid atomic.Bool
+	valid.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(h.HandleWS))
+	defer srv.Close()
+	open := func(ticket string) (*websocket.Conn, error) {
+		c, _, e := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"?ticket="+ticket, nil)
+		return c, e
+	}
+	ticket := h.CreateCheckedTicket("site", "user", valid.Load, time.Now().Add(time.Minute))
+	c, e := open(ticket)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer c.Close()
+	pending := h.CreateCheckedTicket("site", "user", valid.Load, time.Now().Add(time.Minute))
+	valid.Store(false)
+	h.DisconnectUser("user")
+	c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, _, e = c.ReadMessage(); e == nil {
+		t.Fatal("revoked socket retained")
+	}
+	if _, e = open(pending); e == nil {
+		t.Fatal("pending ticket survived logout")
+	}
+	// A consumed ticket must be checked again before upgrade, independently of its mint state.
+	valid.Store(true)
+	ticket = h.CreateCheckedTicket("site", "race", valid.Load, time.Now().Add(time.Minute))
+	valid.Store(false)
+	if _, e = open(ticket); e == nil {
+		t.Fatal("upgrade accepted revoked ticket")
+	}
+	valid.Store(true)
+	ticket = h.CreateCheckedTicket("site", "expiry", valid.Load, time.Now().Add(100*time.Millisecond))
+	c, e = open(ticket)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer c.Close()
+	c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if _, _, e = c.ReadMessage(); e == nil {
+		t.Fatal("expired socket retained")
+	}
+}

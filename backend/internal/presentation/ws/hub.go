@@ -30,13 +30,17 @@ type Client struct {
 	siteID   string
 	userID   string
 	joinedAt time.Time
+	check    func() bool
+	expires  time.Time
 }
 
 // Ticket holds single-use temporary authorization for WebSocket connection
 type Ticket struct {
-	SiteID    string
-	UserID    string
-	ExpiresAt time.Time
+	SiteID         string
+	UserID         string
+	ExpiresAt      time.Time
+	Check          func() bool
+	SessionExpires time.Time
 }
 
 // Hub manages active WebSocket connections with tenant isolation and single-use tickets
@@ -70,6 +74,9 @@ func NewHub() *Hub {
 
 // CreateTicket issues a 30-second single-use ticket for a validated user session
 func (h *Hub) CreateTicket(siteID, userID string) string {
+	return h.CreateCheckedTicket(siteID, userID, nil, time.Now().Add(30*time.Second))
+}
+func (h *Hub) CreateCheckedTicket(siteID, userID string, check func() bool, expires time.Time) string {
 	h.ticketMu.Lock()
 	defer h.ticketMu.Unlock()
 
@@ -78,6 +85,7 @@ func (h *Hub) CreateTicket(siteID, userID string) string {
 		SiteID:    siteID,
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(30 * time.Second),
+		Check:     check, SessionExpires: expires,
 	}
 	return ticketID
 }
@@ -107,6 +115,12 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.registerCh:
+			// Recheck after the consume/upgrade queue window, before any broadcast.
+			if time.Now().After(client.expires) || (client.check != nil && !client.check()) {
+				client.conn.Close()
+				close(client.send)
+				continue
+			}
 			h.mu.Lock()
 			h.clients[client] = true
 			if _, exists := h.siteClients[client.siteID]; !exists {
@@ -114,7 +128,7 @@ func (h *Hub) Run() {
 			}
 			h.siteClients[client.siteID][client] = true
 			h.mu.Unlock()
-			log.Printf("[WSHub] Client registered: site=%s user=%s (active=%d)", client.siteID, client.userID, len(h.clients))
+			log.Printf("[WSHub] Client registered: site=%s user=%s", client.siteID, client.userID)
 
 		case client := <-h.unregisterCh:
 			h.mu.Lock()
@@ -132,7 +146,7 @@ func (h *Hub) Run() {
 			log.Printf("[WSHub] Client disconnected: site=%s user=%s", client.siteID, client.userID)
 
 		case msg := <-h.broadcastCh:
-			h.mu.RLock()
+			h.mu.Lock()
 			targets := h.siteClients[msg.SiteID]
 			for client := range targets {
 				select {
@@ -143,7 +157,7 @@ func (h *Hub) Run() {
 					delete(targets, client)
 				}
 			}
-			h.mu.RUnlock()
+			h.mu.Unlock()
 
 		case <-ticker.C:
 			// Cleanup expired tickets
@@ -176,7 +190,7 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ticket, valid := h.ConsumeTicket(ticketID)
-	if !valid {
+	if !valid || time.Now().After(ticket.SessionExpires) || (ticket.Check != nil && !ticket.Check()) {
 		http.Error(w, `{"error":"invalid or expired ticket"}`, http.StatusForbidden)
 		return
 	}
@@ -194,9 +208,29 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 		siteID:   ticket.SiteID,
 		userID:   ticket.UserID,
 		joinedAt: time.Now(),
+		check:    ticket.Check, expires: ticket.SessionExpires,
 	}
 
 	h.registerCh <- client
+	if client.check != nil && !client.check() {
+		conn.Close()
+	}
+	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			if time.Now().After(client.expires) || (client.check != nil && !client.check()) {
+				conn.Close()
+				return
+			}
+			h.mu.RLock()
+			_, alive := h.clients[client]
+			h.mu.RUnlock()
+			if !alive {
+				return
+			}
+		}
+	}()
 
 	// Start read/write pumps
 	go client.writePump()

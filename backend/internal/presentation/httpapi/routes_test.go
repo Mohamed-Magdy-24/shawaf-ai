@@ -513,34 +513,14 @@ func TestCrossSiteAccess_Negative(t *testing.T) {
 	}
 }
 
-func TestHandleLogout_Revocation(t *testing.T) {
-	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
-
-	claims := &UserClaims{
-		UserID:   "op-01",
-		FullName: "Active Operator",
-		Role:     "operator",
-		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
-		RegisteredClaims: jwt.RegisteredClaims{
-			ID: "token-uuid-12345",
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
-	ctx := context.WithValue(req.Context(), "user_claims", claims)
-	req = req.WithContext(ctx)
-
-	rec := httptest.NewRecorder()
-	server.handleLogout(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 OK on logout, got %d", rec.Code)
-	}
-
-	var resp map[string]interface{}
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
-	if resp["success"] != true {
-		t.Fatalf("expected success true, got %v", resp)
+func TestHandleLogoutFailsClosedWithoutDB(t *testing.T) {
+	s := NewServer(nil, nil, nil, nil, nil, "test-key")
+	r := httptest.NewRequest("POST", "/", nil)
+	r = r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{UserID: "op", RegisteredClaims: jwt.RegisteredClaims{ID: "session"}}))
+	w := httptest.NewRecorder()
+	s.handleLogout(w, r)
+	if w.Code != 503 {
+		t.Fatal("unconfirmed logout reported success")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -65,6 +66,11 @@ func (s *Server) handleWorkerRuntime(w http.ResponseWriter, r *http.Request, sit
 	s.writeJSON(w, status, result)
 }
 
+var workerLeases = struct {
+	sync.Mutex
+	m map[string]*rtspguard.Lease
+}{m: map[string]*rtspguard.Lease{}}
+
 // Explicit operator action. Inventory registration never starts inference.
 func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, site, cameraID string) {
 	if r.Method != "POST" {
@@ -106,13 +112,50 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
 		return
 	}
+	key := site + "/" + cameraID
+	workerLeases.Lock()
+	defer workerLeases.Unlock()
+	var lease *rtspguard.Lease
 	if input.Action == "start" {
-		stream, err = rtspguard.URL(stream)
-		if err != nil {
-			s.writeError(w, 503, "GUARD", "Camera guard unavailable.", nil)
-			return
+		if existing := workerLeases.m[key]; existing != nil {
+			select {
+			case <-existing.Done():
+				delete(workerLeases.m, key)
+			default:
+			}
+		}
+		if existing := workerLeases.m[key]; existing != nil {
+			stream = existing.URL
+		} else {
+			lease, err = rtspguard.NewLease(stream, nil, 30*time.Second)
+			if err != nil {
+				s.writeError(w, 503, "GUARD", "Camera relay busy", nil)
+				return
+			}
+			stream = lease.URL
 		}
 	}
 	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream})
+	if lease != nil {
+		if status >= 300 {
+			lease.Release()
+		} else {
+			workerLeases.m[key] = lease
+			go func() {
+				<-lease.Done()
+				workerLeases.Lock()
+				if workerLeases.m[key] == lease {
+					delete(workerLeases.m, key)
+				}
+				workerLeases.Unlock()
+			}()
+		}
+	}
+	if input.Action == "stop" && status < 300 {
+		if l := workerLeases.m[key]; l != nil {
+			delete(workerLeases.m, key)
+			l.Release()
+		}
+	}
 	s.writeJSON(w, status, result)
 }

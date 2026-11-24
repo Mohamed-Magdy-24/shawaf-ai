@@ -208,16 +208,31 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.db != nil && claims.ID != "" {
-		exp := time.Now().Add(12 * time.Hour)
-		if claims.ExpiresAt != nil {
-			exp = claims.ExpiresAt.Time
-		}
-		_, _ = s.db.ExecContext(r.Context(), `
-			INSERT INTO revoked_tokens (token_id, operator_id, expires_at)
-			VALUES ($1, $2, $3)
-			ON CONFLICT (token_id) DO NOTHING
-		`, claims.ID, claims.UserID, exp)
+	if s.db == nil {
+		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed. Try again.", nil)
+		return
+	}
+	tx, e := s.db.BeginTx(r.Context(), nil)
+	if e != nil {
+		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
+		return
+	}
+	defer tx.Rollback()
+	// Logout invalidates every token of this account, including retained refresh tokens.
+	if _, e = tx.ExecContext(r.Context(), `UPDATE operators SET credential_version=credential_version+1 WHERE id=$1`, claims.UserID); e != nil {
+		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
+		return
+	}
+	if _, e = tx.ExecContext(r.Context(), `INSERT INTO revoked_tokens(token_id,operator_id,expires_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, claims.ID, claims.UserID, time.Now().Add(7*24*time.Hour)); e != nil {
+		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
+		return
+	}
+	if e = tx.Commit(); e != nil {
+		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
+		return
+	}
+	if s.wsHub != nil {
+		s.wsHub.DisconnectUser(claims.UserID)
 	}
 
 	s.LogAuditAction(r.Context(), "", claims.UserID, "LOGOUT", "operators", map[string]interface{}{
@@ -308,7 +323,7 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	if claims == nil || claims.UserID == "" {
+	if claims == nil || claims.UserID == "" || claims.ExpiresAt == nil {
 		s.writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "authenticated operator session required for websocket ticket", nil)
 		return
 	}
@@ -330,10 +345,9 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	ticket := s.wsHub.CreateTicket(siteID, userID)
+	ticket := s.wsHub.CreateCheckedTicket(siteID, userID, func() bool { return s.liveSessionValid(claims, siteID) }, claims.ExpiresAt.Time)
 	s.LogAuditAction(r.Context(), siteID, userID, "WS_TICKET_MINTED", "ws_tickets", map[string]interface{}{
 		"operator": claims.FullName,
-		"ticket":   ticket,
 	})
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{

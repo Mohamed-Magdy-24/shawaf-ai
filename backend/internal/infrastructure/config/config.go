@@ -186,7 +186,11 @@ func getEnvOrFile(keys []string, fileKeys []string, fallback string) string {
 // ValidateSecret rejects missing and template values without printing secrets.
 func ValidateSecret(name, value string) error {
 	lower := strings.ToLower(value)
-	if len(value) < 24 || strings.Contains(lower, "changeme") || strings.Contains(lower, "replace_with") || strings.Contains(lower, "local_dev_") || strings.Contains(lower, "secret_dev_pass") {
+	minimum := 24
+	if strings.Contains(strings.ToLower(name), "encryption") {
+		minimum = 32
+	}
+	if len(value) < minimum || strings.Contains(lower, "changeme") || strings.Contains(lower, "replace_with") || strings.Contains(lower, "local_dev_") || strings.Contains(lower, "secret_dev_pass") {
 		return fmt.Errorf("%s is missing, too short or a placeholder", name)
 	}
 	return nil

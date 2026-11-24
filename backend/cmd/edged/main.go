@@ -14,7 +14,6 @@ import (
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/config"
-	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/go2rtc"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/governance"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/grpcserver"
@@ -107,38 +106,7 @@ func main() {
 	apiServer.SetEncryptionKey(cfg.EncryptionKey)
 	apiServer.SetEvidenceDir(cfg.EvidenceDir)
 	apiServer.SetPorts(pgRepo, streamGateway, identityAdapter, identityAdapter)
-	// Restore only encrypted inventory into the guarded gateway after restart.
-	rows, e := db.QueryContext(ctx, `SELECT id FROM sites`)
-	if e == nil {
-		var sites []string
-		for rows.Next() {
-			var id string
-			if rows.Scan(&id) == nil {
-				sites = append(sites, id)
-			}
-		}
-		rows.Close()
-		for _, site := range sites {
-			pgRepo.WithSiteTx(ctx, site, func(tx *sql.Tx) error {
-				rr, e := tx.QueryContext(ctx, `SELECT camera_id,rtsp_sub_url FROM cameras WHERE site_id=$1`, site)
-				if e != nil {
-					return e
-				}
-				defer rr.Close()
-				for rr.Next() {
-					var id, enc string
-					if rr.Scan(&id, &enc) != nil {
-						continue
-					}
-					raw, e := crypto.DecryptCameraURL(enc)
-					if e == nil {
-						streamGateway.RegisterLiveStream(ctx, "site_"+site+"_cam_"+id, raw)
-					}
-				}
-				return rr.Err()
-			})
-		}
-	}
+	// Live producers are created only for authenticated viewing sessions.
 
 	mux := http.NewServeMux()
 	apiServer.RegisterRoutes(mux)

@@ -46,7 +46,7 @@ python .\serve_web.py
 
 If Flutter or Python is not installed, stop and ask IT to install the project prerequisites rather than skipping the build. Keep this window open, open Chrome and enter `http://127.0.0.1:3000`. Sign in with the new admin credentials. Refreshing the page signs you out because tokens live in memory, not browser storage.
 
-Open Accounts. Click CREATE ACCOUNT, choose the staff username, type and repeat its password, then Save. New accounts are ordinary operators. Operators can use site/camera/NVR/staff/alert workflows and explicit inference controls, but cannot manage accounts or export admin-only embeddings. No one can change account roles. Accounts provides Reset password and Disable/Enable. Password changes and disable invalidate access/refresh/WebSocket sessions and stop live media through a checked relay, normally within a few seconds. Existing browser UI may remain visible until the next request.
+Open Accounts. Click CREATE ACCOUNT, choose the staff username, type and repeat its password, then Save. New accounts are ordinary operators. Operators can use site/camera/NVR/staff/alert workflows and explicit inference controls, but cannot manage accounts or export admin-only embeddings. No one can change account roles. Accounts provides Reset password and Disable/Enable. Logout signs out all sessions of that account, including retained refresh tokens. Password changes and disable invalidate access/refresh/WebSocket sessions and stop live media through a checked relay, normally within a few seconds. Live relay sessions have a 15-minute hard limit; reconnect the player or STOP then START inference when that limit is reached. This is an intentional bounded-session restriction, not an uptime guarantee. Existing browser UI may remain visible until the next request.
 
 If login fails, check the generic username/password message. After five wrong attempts the account is locked for 15 minutes. Wait or ask the admin to reset it. A disabled-account message is shown only after the correct password is supplied.
 
@@ -67,7 +67,7 @@ The demo worker uses the whole frame as its configured restricted area. Check Ac
 
 ## Back up and recover the encryption key
 
-The camera URL and NVR credentials are encrypted using `EDGED_ENCRYPTION_KEY` in the existing `.env`. That key is not in Git. The app needs the same key after a reinstall or restore.
+The camera URL and NVR credentials are encrypted using `EDGED_ENCRYPTION_KEY` in the existing `.env`. That key is not in Git. The app needs the same key after a reinstall or restore. The key must contain at least 32 characters. An existing shorter key is rejected, never silently regenerated; ask IT to plan an explicit migration.
 
 Have IT store the complete `.env` and matching database backup in an encrypted backup location, separate from the computer, with access limited to the responsible IT person. `.local-backups` inside the project is only a convenience copy. Never send `.env`, its backup, database dumps or passwords in chat, screenshots or email.
 

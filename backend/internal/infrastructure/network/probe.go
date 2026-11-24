@@ -175,10 +175,12 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 	// Pin ffmpeg to the already-validated IP too, avoiding a second DNS lookup.
 	pinned := *u
 	pinned.Host = address
-	guarded, e := rtspguard.URL(pinned.String())
+	lease, e := rtspguard.NewLease(pinned.String(), nil, 30*time.Second)
 	if e != nil {
 		return fail("frame_decoded", "GUARD_FAILED", "Camera guard unavailable")
 	}
+	defer lease.Release()
+	guarded := lease.URL
 	var stdout bytes.Buffer
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "rtsp,rtsps,tcp,tls,rtp,udp", "-rtsp_transport", "tcp", "-i", guarded, "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
 	cmd.Stdout = &stdout

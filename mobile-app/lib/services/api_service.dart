@@ -268,11 +268,10 @@ class ApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else if (response.statusCode == 403) {
-        throw Exception(
-            'D-011: Forbidden - Role unauthorized to access camera WebRTC live feed');
+        throw const ForbiddenException('Your account cannot view this video. Contact your IT admin.');
       }
     } catch (e) {
-      if (e.toString().contains('Forbidden')) rethrow;
+      if (e is ForbiddenException) rethrow;
       // Fall through to legacy endpoint fallback
     }
 
@@ -294,8 +293,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     } else if (response.statusCode == 403) {
-      throw Exception(
-          'D-011: Forbidden - Role unauthorized to access camera WebRTC live feed');
+      throw const ForbiddenException('Your account cannot view this video. Contact your IT admin.');
     } else {
       throw Exception(
           friendlyHttpError(response.statusCode));

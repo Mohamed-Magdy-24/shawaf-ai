@@ -28,3 +28,12 @@ func TestFixedIPOnly(t *testing.T) {
 		t.Fatal("hostname accepted")
 	}
 }
+func TestResponseDoesNotRevealQueryToken(t *testing.T) {
+	out, e := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.0.0.1/private/path?token=secret\r\nContent-Length: 0\r\n\r\na=control:rtsp://10.0.0.1/private/path/track?token=secret\r\n"), "rtsp://10.0.0.1/private/path", "rtsp://relay/opaque")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if strings.Contains(string(out), "secret") || strings.Contains(string(out), "private") {
+		t.Fatal("upstream path/query leaked")
+	}
+}
