@@ -244,3 +244,18 @@ func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, res
 		}
 	}
 }
+
+// fail answers with a canonical error that never carries internal error text.
+// The real cause goes to the server log under a short reference the operator can quote to IT.
+func (s *Server) fail(w http.ResponseWriter, status int, public string, cause error) {
+	ref := uuid.NewString()[:8]
+	log.Printf("[API_ERROR] ref=%s status=%d public=%q cause=%v", ref, status, public, cause)
+	code := "INTERNAL"
+	switch {
+	case status == http.StatusBadRequest:
+		code = "INVALID_ARGUMENT"
+	case status >= 500 && status != http.StatusInternalServerError:
+		code = "UNAVAILABLE"
+	}
+	s.writeError(w, status, code, public+" (ref "+ref+")", nil)
+}

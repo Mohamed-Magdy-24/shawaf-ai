@@ -113,10 +113,13 @@ func main() {
 	apiServer.RegisterRoutes(mux)
 
 	httpServer := &http.Server{
-		Addr:         cfg.HTTPAddr,
-		Handler:      apiServer.Handler(mux),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		Addr:              cfg.HTTPAddr,
+		Handler:           apiServer.Handler(mux),
+		ReadTimeout:       15 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 
 	go func() {

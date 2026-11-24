@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
@@ -27,7 +26,7 @@ func (s *Server) handleEdgeSubmitEvent(w http.ResponseWriter, r *http.Request) {
 
 	event, err := s.ingestionSvc.SubmitEvent(r.Context(), &req)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 
@@ -56,7 +55,7 @@ func (s *Server) handleEdgeHeartbeat(w http.ResponseWriter, r *http.Request) {
 	if s.ingestionSvc != nil {
 		err := s.ingestionSvc.RecordHeartbeat(r.Context(), req.SiteID, req.CameraID, req.FPS, req.Drops, req.LatencyMs)
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
 	}

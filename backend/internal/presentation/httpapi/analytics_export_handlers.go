@@ -837,7 +837,7 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, "INSERT_FAILED", err.Error(), nil)
+		s.fail(w, http.StatusInternalServerError, "The record could not be saved.", err)
 		return
 	}
 

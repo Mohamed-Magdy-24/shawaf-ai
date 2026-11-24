@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -44,7 +43,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 
 	events, err := s.repo.GetEvents(r.Context(), siteID, 50, 0)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"events": events})
@@ -72,7 +71,7 @@ func (s *Server) handleAlertsInbox(w http.ResponseWriter, r *http.Request) {
 
 	events, err := s.repo.GetEvents(r.Context(), siteID, 100, 0)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 

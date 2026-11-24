@@ -40,7 +40,7 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	`
 	rows, err := s.db.QueryContext(r.Context(), query, siteID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 	defer rows.Close()
@@ -79,7 +79,7 @@ func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, si
 	if s.cameraPort != nil {
 		cameras, err := s.cameraPort.GetCameras(r.Context(), siteID)
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
 		if cameras == nil {
@@ -203,7 +203,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if !ports.ValidateRTSPURL(rtspURL) {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, ports.ErrInvalidRTSPURL), http.StatusBadRequest)
+		s.fail(w, http.StatusBadRequest, "The request could not be completed.", ports.ErrInvalidRTSPURL)
 		return
 	}
 
@@ -309,7 +309,7 @@ func (s *Server) handleSiteActiveStreams(w http.ResponseWriter, r *http.Request,
 	}
 	cameras, err := s.cameraPort.GetCameras(r.Context(), siteID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 	type ActiveStream struct {
@@ -348,7 +348,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 	if r.Method == http.MethodGet {
 		nvrs, err := s.nvrPort.GetNVRs(r.Context(), siteID)
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
 		if nvrs == nil {
@@ -402,7 +402,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 		}
 		encPass, err := crypto.Encrypt(req.Password, s.encryptionKey)
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"encryption error: %v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "Camera credential could not be protected.", err)
 			return
 		}
 
@@ -419,7 +419,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 		}
 
 		if err := s.nvrPort.RegisterNVR(r.Context(), nvr); err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"failed to register nvr: %v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "NVR could not be saved.", err)
 			return
 		}
 

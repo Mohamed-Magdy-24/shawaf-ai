@@ -52,7 +52,7 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 	if r.Method == http.MethodGet {
 		employees, err := s.employeePort.GetEmployees(r.Context(), siteID)
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
 		if employees == nil {
@@ -140,7 +140,7 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 		}
 
 		if err := s.employeePort.RegisterEmployee(r.Context(), emp, embeddingBytes, photoSHA); err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"failed to register employee: %v"}`, err), http.StatusInternalServerError)
+			s.fail(w, http.StatusInternalServerError, "Employee could not be saved.", err)
 			return
 		}
 
@@ -226,7 +226,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 		reader := csv.NewReader(strings.NewReader(string(bodyBytes)))
 		records, err := reader.ReadAll()
 		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"failed to parse payload: %v"}`, err), http.StatusBadRequest)
+			s.fail(w, http.StatusBadRequest, "The submitted data is not valid.", err)
 			return
 		}
 		if len(records) > 0 {
@@ -387,7 +387,7 @@ func (s *Server) handleSitePresence(w http.ResponseWriter, r *http.Request, site
 
 	presence, err := s.employeePort.GetEmployeePresence(r.Context(), siteID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 	if presence == nil {
@@ -412,7 +412,7 @@ func (s *Server) handleSiteEmbeddings(w http.ResponseWriter, r *http.Request, si
 	}
 	embeddings, err := s.employeePort.GetEmployeeEmbeddings(r.Context(), siteID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
 	type ExportedEmbedding struct {

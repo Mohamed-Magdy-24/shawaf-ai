@@ -470,6 +470,7 @@ func TestHandleSiteEmployees_RegisterAndPresence(t *testing.T) {
 }
 
 func TestHandleLogin_InvalidCredentials(t *testing.T) {
+	resetLoginLimiter()
 	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	payload := map[string]string{

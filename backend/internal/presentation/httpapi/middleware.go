@@ -33,7 +33,7 @@ func (s *Server) SecurityHeadersMiddleware(next http.Handler) http.Handler {
 type RateLimiter struct {
 	mu       sync.Mutex
 	visitors map[string]*visitor
-	rate     int
+	rate     float64 // tokens added per second
 	burst    int
 }
 
@@ -44,9 +44,13 @@ type visitor struct {
 
 // NewRateLimiter creates a new RateLimiter instance
 func NewRateLimiter(rate, burst int) *RateLimiter {
+	return newRateLimiterFloat(float64(rate), burst)
+}
+
+func newRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
 	return &RateLimiter{
 		visitors: make(map[string]*visitor),
-		rate:     rate,
+		rate:     ratePerSecond,
 		burst:    burst,
 	}
 }
@@ -74,7 +78,7 @@ func (rl *RateLimiter) allow(ip string) bool {
 
 	elapsed := now.Sub(v.lastCheck).Seconds()
 	v.lastCheck = now
-	v.tokens += elapsed * float64(rl.rate)
+	v.tokens += elapsed * rl.rate
 	if v.tokens > float64(rl.burst) {
 		v.tokens = float64(rl.burst)
 	}
@@ -99,17 +103,25 @@ func (s *Server) RateLimiterMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// isAllowedOrigin validates incoming CORS Origin for localhost/127.0.0.1 development or explicit hosts
+// isAllowedOrigin validates the browser Origin. Loopback origins are always allowed
+// (the operator app served from the same machine). Any other origin, such as the company
+// server address, must be listed by the admin in EDGED_ALLOWED_ORIGINS (comma separated,
+// exact scheme://host[:port]).
 func isAllowedOrigin(origin string) bool {
 	if origin == "" {
 		return false
 	}
 	u, e := url.Parse(origin)
-	if e != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+	if e != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Host == "" {
 		return false
 	}
 	if (u.Scheme == "http" || u.Scheme == "https") && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") {
 		return true
+	}
+	for _, allowed := range strings.Split(os.Getenv("EDGED_ALLOWED_ORIGINS"), ",") {
+		if allowed = strings.TrimSpace(allowed); allowed != "" && strings.EqualFold(allowed, origin) {
+			return true
+		}
 	}
 	return false
 }
@@ -124,9 +136,8 @@ func (s *Server) CORSMiddleware(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, X-Requested-With, Origin")
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Set("Access-Control-Expose-Headers", "X-Response-Time-Ms")
-		} else if origin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", "null")
 		}
+		w.Header().Add("Vary", "Origin")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -234,14 +245,14 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 			}
 			return signingKey, nil
-		})
+		}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 
 		if err != nil || !token.Valid {
 			http.Error(w, `{"error":"unauthorized: token invalid or expired"}`, http.StatusUnauthorized)
 			return
 		}
 
-		if claims.TokenType != "access" && claims.TokenType != "" {
+		if claims.TokenType != "access" {
 			http.Error(w, `{"error":"unauthorized: access token required"}`, http.StatusUnauthorized)
 			return
 		}
@@ -369,7 +380,22 @@ func (s *Server) TimingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// BodyLimitMiddleware caps request bodies so no endpoint can be fed an unbounded payload.
+// Employee photo/import routes may carry files; every other route is small JSON.
+func (s *Server) BodyLimitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil && r.Body != http.NoBody {
+			limit := int64(1 << 20)
+			if strings.Contains(r.URL.Path, "/employees") {
+				limit = 12 << 20
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // Handler wraps an http.Handler with production security headers, rate limiter, timing, and CORS middleware
 func (s *Server) Handler(mux http.Handler) http.Handler {
-	return s.TimingMiddleware(s.CORSMiddleware(s.SecurityHeadersMiddleware(s.RateLimiterMiddleware(mux))))
+	return s.TimingMiddleware(s.CORSMiddleware(s.SecurityHeadersMiddleware(s.RateLimiterMiddleware(s.BodyLimitMiddleware(mux)))))
 }

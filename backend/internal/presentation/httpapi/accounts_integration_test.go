@@ -30,6 +30,7 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Exec(`DELETE FROM operators WHERE id=$1`, id)
+	resetLoginLimiter()
 	s := NewServer(db, nil, nil, nil, nil, "test-signing-key-not-a-real-secret-32")
 	call := func(path, body, token string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "/"+path, strings.NewReader(body))

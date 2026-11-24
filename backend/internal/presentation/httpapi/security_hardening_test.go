@@ -1,0 +1,151 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+)
+
+func resetLoginLimiter() { loginLimiter = newRateLimiterFloat(1.0/3.0, 10) }
+
+const hardeningKey = "hardening-test-signing-key-32-bytes!!"
+
+func signedToken(t *testing.T, method jwt.SigningMethod, claims *UserClaims) string {
+	t.Helper()
+	tok, err := jwt.NewWithClaims(method, claims).SignedString([]byte(hardeningKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+func claimsOf(tokenType string, exp time.Duration) *UserClaims {
+	return &UserClaims{
+		UserID: uuid.NewString(), Role: "operator", TokenType: tokenType,
+		RegisteredClaims: jwt.RegisteredClaims{ID: uuid.NewString(), ExpiresAt: jwt.NewNumericDate(time.Now().Add(exp))},
+	}
+}
+
+// Bearer tokens that are not fresh access tokens signed with HS256 must never reach a handler.
+func TestAuthMiddlewareRejectsWrongTokenShapes(t *testing.T) {
+	s := NewServer(nil, nil, nil, nil, nil, hardeningKey)
+	reached := false
+	h := s.authMiddleware(func(w http.ResponseWriter, r *http.Request) { reached = true })
+	cases := map[string]string{
+		"refresh token used as access": signedToken(t, jwt.SigningMethodHS256, claimsOf("refresh", time.Hour)),
+		"untyped token":                signedToken(t, jwt.SigningMethodHS256, claimsOf("", time.Hour)),
+		"expired access token":         signedToken(t, jwt.SigningMethodHS256, claimsOf("access", -time.Minute)),
+		"HS512 token":                  signedToken(t, jwt.SigningMethodHS512, claimsOf("access", time.Hour)),
+		"no expiry":                    signedToken(t, jwt.SigningMethodHS256, &UserClaims{UserID: "u", TokenType: "access", RegisteredClaims: jwt.RegisteredClaims{ID: "x"}}),
+		"alg none":                     "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ1c2VyX2lkIjoieCIsInJvbGUiOiJhZG1pbiJ9.",
+		"garbage":                      "not-a-jwt",
+	}
+	for name, tok := range cases {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Authorization", "Bearer "+tok)
+		w := httptest.NewRecorder()
+		h(w, r)
+		if w.Code != http.StatusUnauthorized || reached {
+			t.Errorf("%s: want 401 and no handler call, got %d reached=%v", name, w.Code, reached)
+		}
+	}
+	// Signed with another key.
+	other, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claimsOf("access", time.Hour)).SignedString([]byte("some-other-key-some-other-key-123"))
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Authorization", "Bearer "+other)
+	w := httptest.NewRecorder()
+	h(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("foreign key: %d", w.Code)
+	}
+}
+
+func TestCORSAllowsOnlyLoopbackAndConfiguredOrigins(t *testing.T) {
+	t.Setenv("EDGED_ALLOWED_ORIGINS", "https://shawaf.company.example, http://10.0.0.5:8080")
+	s := NewServer(nil, nil, nil, nil, nil, hardeningKey)
+	h := s.CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	check := func(origin string, wantAllowed bool) {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		got := w.Header().Get("Access-Control-Allow-Origin")
+		if wantAllowed && got != origin || !wantAllowed && got != "" {
+			t.Errorf("origin %q: allow-origin=%q want allowed=%v", origin, got, wantAllowed)
+		}
+		if !wantAllowed && w.Header().Get("Access-Control-Allow-Credentials") != "" {
+			t.Errorf("origin %q must never receive credentialed CORS", origin)
+		}
+	}
+	check("http://localhost:5000", true)
+	check("http://127.0.0.1:8080", true)
+	check("https://shawaf.company.example", true)
+	check("http://10.0.0.5:8080", true)
+	check("https://evil.example", false)
+	check("null", false)
+	check("http://localhost.evil.example", false)
+	check("https://shawaf.company.example.evil.example", false)
+	check("http://user@localhost", false)
+}
+
+func TestBodyLimitStopsOversizedRequests(t *testing.T) {
+	s := NewServer(nil, nil, nil, nil, nil, hardeningKey)
+	var readErr error
+	h := s.BodyLimitMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, readErr = io.ReadAll(r.Body)
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/v1/alerts/actions", bytes.NewReader(make([]byte, 2<<20))))
+	if readErr == nil {
+		t.Fatal("2 MiB JSON body must be refused")
+	}
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/v1/sites/x/employees", bytes.NewReader(make([]byte, 2<<20))))
+	if readErr != nil {
+		t.Fatalf("employee upload up to 12 MiB must still work: %v", readErr)
+	}
+}
+
+func TestInternalErrorsNeverLeakCause(t *testing.T) {
+	s := NewServer(nil, nil, nil, nil, nil, hardeningKey)
+	w := httptest.NewRecorder()
+	s.fail(w, http.StatusInternalServerError, "Employee could not be saved.", errors.New(`pq: relation "employees" violates secret_column constraint`))
+	body := w.Body.String()
+	if strings.Contains(body, "pq:") || strings.Contains(body, "secret_column") || !strings.Contains(body, "ref ") || !strings.Contains(w.Header().Get("Content-Type"), "json") {
+		t.Fatalf("leaky or malformed error body: %s", body)
+	}
+}
+
+func TestLoginLimiterSlowsGuessing(t *testing.T) {
+	l := newRateLimiterFloat(1.0/3.0, 10)
+	allowed := 0
+	for i := 0; i < 100; i++ {
+		if l.allow("198.51.100.7") {
+			allowed++
+		}
+	}
+	if allowed != 10 {
+		t.Fatalf("a burst of 100 rapid guesses must pass only the burst of 10, got %d", allowed)
+	}
+	if !l.allow("198.51.100.8") {
+		t.Fatal("another client must not be affected")
+	}
+}
+
+func TestSecurityHeadersPresent(t *testing.T) {
+	s := NewServer(nil, nil, nil, nil, nil, hardeningKey)
+	w := httptest.NewRecorder()
+	s.SecurityHeadersMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(w, httptest.NewRequest("GET", "/", nil).WithContext(context.Background()))
+	for _, k := range []string{"X-Content-Type-Options", "X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security"} {
+		if w.Header().Get(k) == "" {
+			t.Errorf("missing %s", k)
+		}
+	}
+}

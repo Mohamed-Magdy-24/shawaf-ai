@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	// Rate limiter: 5 attempts burst 10 per IP
-	loginLimiter = NewRateLimiter(5, 10)
+	// Login limiter: burst of 10 attempts per client address, then one attempt every 3 seconds.
+	loginLimiter = newRateLimiterFloat(1.0/3.0, 10)
 )
 
 var dummyArgonHash = func() string { h, _ := crypto.HashPassword(uuid.NewString()); return h }()
@@ -67,6 +67,16 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
+	// Audit rows must never store attacker-sized or control-character input.
+	auditUser := strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, req.Username)
+	if len(auditUser) > 64 {
+		auditUser = auditUser[:64]
+	}
 
 	if s.db == nil {
 		http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
@@ -97,7 +107,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !found {
 		_, _ = crypto.VerifyPassword(req.Password, dummyArgonHash)
 		s.LogAuditAction(r.Context(), "", "", "LOGIN_FAILURE", "operators", map[string]interface{}{
-			"username": req.Username, "ip": clientIP, "reason": "user_not_found",
+			"username": auditUser, "ip": clientIP, "reason": "user_not_found",
 		})
 		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
@@ -108,7 +118,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if vErr != nil || !valid {
 		_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=5 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
-			"username": req.Username, "ip": clientIP, "reason": "bad_password",
+			"username": auditUser, "ip": clientIP, "reason": "bad_password",
 		})
 		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
@@ -116,7 +126,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	if disabled {
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
-			"username": req.Username, "ip": clientIP, "reason": "account_disabled",
+			"username": auditUser, "ip": clientIP, "reason": "account_disabled",
 		})
 		s.writeError(w, http.StatusForbidden, "ACCOUNT_DISABLED", "This account is disabled. Contact your IT admin.", nil)
 		return
@@ -173,7 +183,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		firstSite = allowedSites[0]
 	}
 	s.LogAuditAction(r.Context(), firstSite, userID, "LOGIN_SUCCESS", "operators", map[string]interface{}{
-		"username": req.Username, "role": role, "ip": clientIP, "token_id": tokenID,
+		"username": auditUser, "role": role, "ip": clientIP, "token_id": tokenID,
 	})
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -268,7 +278,7 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 	claims := &UserClaims{}
 	token, err := jwt.ParseWithClaims(req.RefreshToken, claims, func(t *jwt.Token) (interface{}, error) {
 		return signingKey, nil
-	})
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil || !token.Valid || claims.TokenType != "refresh" {
 		http.Error(w, `{"error":"invalid or expired refresh token"}`, http.StatusUnauthorized)
 		return
