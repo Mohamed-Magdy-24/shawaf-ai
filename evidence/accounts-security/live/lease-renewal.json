@@ -1,0 +1,76 @@
+{
+  "lease_seconds": 10,
+  "measured_seconds": 26.0081320219997,
+  "before": {
+    "frames": 17,
+    "bytes": 493705,
+    "state": "connected",
+    "worker": {
+      "cameras": [
+        {
+          "camera_id": "000-8204487716-browser",
+          "fps_decoded": 24.42,
+          "online": true,
+          "polygon": [
+            [
+              0,
+              0
+            ],
+            [
+              99999,
+              0
+            ],
+            [
+              99999,
+              99999
+            ],
+            [
+              0,
+              99999
+            ]
+          ],
+          "running": true,
+          "zone_id": "zone-restricted-01"
+        }
+      ],
+      "model_loaded": true,
+      "site_id": "11111111-1111-1111-1111-111111111111"
+    }
+  },
+  "after": {
+    "frames": 147,
+    "bytes": 3702742,
+    "state": "connected",
+    "worker": {
+      "cameras": [
+        {
+          "camera_id": "000-8204487716-browser",
+          "fps_decoded": 4.98,
+          "online": true,
+          "polygon": [
+            [
+              0,
+              0
+            ],
+            [
+              99999,
+              0
+            ],
+            [
+              99999,
+              99999
+            ],
+            [
+              0,
+              99999
+            ]
+          ],
+          "running": true,
+          "zone_id": "zone-restricted-01"
+        }
+      ],
+      "model_loaded": true,
+      "site_id": "11111111-1111-1111-1111-111111111111"
+    }
+  }
+}

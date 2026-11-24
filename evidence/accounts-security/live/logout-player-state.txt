@@ -1,0 +1,10 @@
+000 Current browser RTSP proof
+Camera ID: 000-8204487716-browser | Site: 11111111-1111-1111-1111-111111111111
+Target FPS: 5. Last stored health: STREAMING, measured decode FPS: 5.02. This record may be stale; player and worker runtime provide separate current states.
+RECONNECT NOW
+RECONNECT PLAYER
+START INFERENCE
+STOP INFERENCE
+ACTUAL WORKER ZONES
+No automatic inference on save. Capacity is not benchmarked: start one camera, then check decoded frames and a real event. START requests a pipeline; it does not prove successful inference.
+Worker accepted the start request. Check runtime zones and real events; accepted startup is not verified detection.

@@ -623,14 +623,10 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 	go func() {
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
-		timer := time.NewTimer(15 * time.Minute)
-		defer timer.Stop()
+
 		for {
 			select {
 			case <-lease.Done():
-				return
-			case <-timer.C:
-				lease.Release()
 				return
 			case <-ticker.C:
 				if !check() || !s.go2rtcProxy.HasConsumers(name) {

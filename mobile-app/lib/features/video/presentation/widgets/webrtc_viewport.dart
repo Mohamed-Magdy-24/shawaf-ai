@@ -49,6 +49,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   Timer? _reconnectTimer;
   Timer? _clockTimer;
+  Timer? _mediaHealthTimer;
+  num _receivedBytes = -1;
+  DateTime _lastMediaProgress = DateTime.now();
   DateTime _currentUtc = DateTime.now().toUtc();
   int _reconnectAttempts = 0;
   int _connectionSessionId = 0;
@@ -144,6 +147,34 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       };
 
       _peerConnection = await createPeerConnection(configuration, constraints);
+      _receivedBytes = -1;
+      _lastMediaProgress = DateTime.now();
+      _mediaHealthTimer?.cancel();
+      _mediaHealthTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+        final pc = _peerConnection;
+        if (!mounted || pc == null || sessionId != _connectionSessionId) return;
+        try {
+          final stats = await pc.getStats();
+          num bytes = 0;
+          for (final stat in stats) {
+            if (stat.type == 'inbound-rtp') {
+              final v = stat.values['bytesReceived'];
+              if (v is num) bytes += v;
+            }
+          }
+          if (!mounted || sessionId != _connectionSessionId) return;
+          if (bytes > _receivedBytes) {
+            _receivedBytes = bytes;
+            _lastMediaProgress = DateTime.now();
+          } else if (DateTime.now().difference(_lastMediaProgress) >
+              const Duration(seconds: 12)) {
+            _mediaHealthTimer?.cancel();
+            await _cleanUpConnection();
+            _handleStreamInterruption(
+                'Video paused. Reconnecting and checking your session...');
+          }
+        } catch (_) {}
+      });
       if (!mounted || sessionId != _connectionSessionId) {
         await _cleanUpConnection();
         return;
@@ -255,9 +286,15 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       await _cleanUpConnection();
       if (e is ForbiddenException) {
         _reconnectTimer?.cancel();
-        if (mounted) setState(() { _viewState=StreamViewState.accessDenied; _errorMessage='Your account cannot view this video. Contact your IT admin.'; });
+        if (mounted)
+          setState(() {
+            _viewState = StreamViewState.accessDenied;
+            _errorMessage =
+                'Your account cannot view this video. Contact your IT admin.';
+          });
       } else {
-        _handleStreamInterruption('Video unavailable. Check camera, server and connection.');
+        _handleStreamInterruption(
+            'Video unavailable. Check camera, server and connection.');
       }
     }
   }
@@ -289,6 +326,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   }
 
   Future<void> _cleanUpConnection() async {
+    _mediaHealthTimer?.cancel();
     try {
       _renderer.srcObject = null;
       await _peerConnection?.close();
@@ -478,7 +516,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
               ),
               AppSpacing.vGap12,
               Text(
-                'CONNECTING LIVE WEBRTC STREAM...',
+                _reconnectAttempts > 0
+                    ? 'RECONNECTING VIDEO · CHECKING YOUR SESSION...'
+                    : 'CONNECTING LIVE WEBRTC STREAM...',
                 style: AppTypography.tabularMonoSmall.copyWith(
                   color: AppColors.muted,
                   fontSize: 10,
@@ -489,10 +529,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         );
 
       case StreamViewState.accessDenied:
-        return const Center(child: Column(mainAxisSize: MainAxisSize.min, children:[
-          Icon(Icons.lock_outline, color: AppColors.crimson, size:28),
-          SizedBox(height:8), Text('ACCESS DENIED'),
-          Text('Your account cannot view this video. Contact your IT admin.',textAlign:TextAlign.center),
+        return const Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
+          SizedBox(height: 8),
+          Text('ACCESS DENIED'),
+          Text('Your account cannot view this video. Contact your IT admin.',
+              textAlign: TextAlign.center),
         ]));
       case StreamViewState.offline:
       case StreamViewState.failed:

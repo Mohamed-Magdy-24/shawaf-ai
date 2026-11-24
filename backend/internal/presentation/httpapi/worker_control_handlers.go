@@ -127,7 +127,30 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		if existing := workerLeases.m[key]; existing != nil {
 			stream = existing.URL
 		} else {
-			lease, err = rtspguard.NewLease(stream, nil, 30*time.Second)
+			runtimeCheck := func() bool {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				runtime, status := s.workerRequest(ctx, "GET", "/runtime", nil)
+				if status != 200 || runtime["site_id"] != site {
+					return false
+				}
+				cams, _ := runtime["cameras"].([]interface{})
+				for _, raw := range cams {
+					c, ok := raw.(map[string]interface{})
+					if ok && c["camera_id"] == cameraID && c["running"] == true {
+						return true
+					}
+				}
+				return false
+			}
+			// Worker start must complete before runtime checks begin.
+			startedAt := time.Now()
+			lease, err = rtspguard.NewLease(stream, func() bool {
+				if time.Since(startedAt) < 10*time.Second {
+					return true
+				}
+				return runtimeCheck()
+			}, 30*time.Second)
 			if err != nil {
 				s.writeError(w, 503, "GUARD", "Camera relay busy", nil)
 				return

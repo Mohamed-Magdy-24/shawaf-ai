@@ -1,6 +1,6 @@
 {
-  "bytes_before": 493698,
-  "bytes_after": 493698,
-  "wait_after_disable_seconds": 4,
+  "bytes_before": 3702839,
+  "bytes_after": 3702839,
+  "wait_after_logout_seconds": 4,
   "stable_seconds": 3
 }

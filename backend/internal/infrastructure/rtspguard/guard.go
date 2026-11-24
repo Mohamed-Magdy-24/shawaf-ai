@@ -45,6 +45,7 @@ type Guard struct {
 	advertise string
 	done      chan struct{}
 	slots     chan struct{}
+	period    time.Duration
 }
 
 func New(bind, advertise string) (*Guard, error) {
@@ -55,6 +56,10 @@ func New(bind, advertise string) (*Guard, error) {
 	g := &Guard{targets: map[string]*targetLease{}, ln: ln, advertise: advertise, done: make(chan struct{}), slots: make(chan struct{}, 64)}
 	if advertise == "" {
 		g.advertise = ln.Addr().String()
+	}
+	g.period = 15 * time.Minute
+	if n, e := strconv.Atoi(os.Getenv("RTSP_GUARD_LEASE_SECONDS")); e == nil && n >= 5 && n <= 900 {
+		g.period = time.Duration(n) * time.Second
 	}
 	go g.serve()
 	go g.sweep()
@@ -139,7 +144,16 @@ func (g *Guard) sweep() {
 					defer wg.Done()
 					if !valid() {
 						g.release(key)
+						return
 					}
+					// Active media renews in place only after a fresh owner check.
+					// No URL/producer/socket replacement and no video interruption.
+					g.mu.Lock()
+					if v := g.targets[key]; v != nil && len(v.conns) > 0 && time.Until(v.hard) < g.period/2 {
+						v.hard = time.Now().Add(g.period)
+						v.expires = v.hard
+					}
+					g.mu.Unlock()
 				}(k, check)
 			}
 			for _, k := range keys {
@@ -180,7 +194,7 @@ func (g *Guard) Lease(raw string, check func() bool, ttl time.Duration) (*Lease,
 		return nil, fmt.Errorf("camera relay busy; try later")
 	}
 	now := time.Now()
-	g.targets[key] = &targetLease{target: u, check: check, expires: now.Add(ttl), hard: now.Add(15 * time.Minute), conns: map[net.Conn]bool{}, done: make(chan struct{})}
+	g.targets[key] = &targetLease{target: u, check: check, expires: now.Add(ttl), hard: now.Add(g.period), conns: map[net.Conn]bool{}, done: make(chan struct{})}
 	return &Lease{URL: (&url.URL{Scheme: "rtsp", Host: g.advertise, Path: "/" + key}).String(), g: g, key: key, done: g.targets[key].done}, nil
 }
 func (g *Guard) serve() {
