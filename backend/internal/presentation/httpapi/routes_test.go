@@ -992,16 +992,10 @@ func TestDashboardMetrics_And_Exports(t *testing.T) {
 	reqSiteMetrics := httptest.NewRequest(http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/dashboard/metrics", nil)
 	recSiteMetrics := httptest.NewRecorder()
 	server.handleSiteDashboardMetrics(recSiteMetrics, reqSiteMetrics, "11111111-1111-1111-1111-111111111111")
-	if recSiteMetrics.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for site dashboard metrics, got %d", recSiteMetrics.Code)
-	}
-
-	var siteMetricsResp map[string]interface{}
-	if err := json.Unmarshal(recSiteMetrics.Body.Bytes(), &siteMetricsResp); err != nil {
-		t.Fatalf("failed to decode site metrics json: %v", err)
-	}
-	if siteMetricsResp["site_id"] != "11111111-1111-1111-1111-111111111111" {
-		t.Fatalf("expected site_id in response, got %v", siteMetricsResp["site_id"])
+	// Without a database the dashboard must say so, never return invented zeros.
+	// Real counters under row level security are covered by TestDashboardZonesAndExportSeeRealRowsUnderRLS.
+	if recSiteMetrics.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected HTTP 503 for site dashboard metrics without a database, got %d", recSiteMetrics.Code)
 	}
 
 	// 2. Global Dashboard Metrics
@@ -1014,8 +1008,8 @@ func TestDashboardMetrics_And_Exports(t *testing.T) {
 	reqGlobalMetrics = reqGlobalMetrics.WithContext(context.WithValue(reqGlobalMetrics.Context(), "user_claims", adminClaims))
 	recGlobalMetrics := httptest.NewRecorder()
 	server.handleGlobalDashboardMetrics(recGlobalMetrics, reqGlobalMetrics)
-	if recGlobalMetrics.Code != http.StatusOK {
-		t.Fatalf("expected HTTP 200 for global dashboard metrics, got %d", recGlobalMetrics.Code)
+	if recGlobalMetrics.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected HTTP 503 for global dashboard metrics without a database, got %d", recGlobalMetrics.Code)
 	}
 
 	// 3. Export Events CSV
