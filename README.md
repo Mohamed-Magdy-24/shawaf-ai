@@ -87,7 +87,7 @@ Heavy industrial manufacturing plants cannot rely on generic cloud AI or consume
 |   --------------------------------------------------------------------------------------------   |
 |   * Real-Time Alert Inbox (SEV1 Red / SEV2 Amber / SEV3 Blue) with WebSocket Auto-Refresh       |
 |   * FR-ALT-008 Action Transitions: [ACKNOWLEDGE]  [DISMISS + AUDIT NOTE]  [ESCALATE]             |
-|   * Onboard Camera Screen: Vendor presets (Hikvision, Dahua, Tiandy), Reachability Test & Zone   |
+|   * Onboard Camera Screen: Typed-in camera address and stream path, Reachability Test (admin only) & Zone   |
 |   * Personnel & Presence: "Who & Where" Real-Time Radar + Enrolled Directory + Bulk CSV Import   |
 |   * Zero-Trust WebRTC Video Live View (Embedded go2rtc Player with SDP Token Exchange)          |
 |   * Egyptian Law 151/2020 Automated Masking & Cryptographic Audit Trails                         |

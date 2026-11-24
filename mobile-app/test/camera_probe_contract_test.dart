@@ -9,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/pages/add_camera_page.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
+import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:shawaf_ai_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
@@ -70,7 +72,11 @@ void main() {
           BlocProvider(
               create: (_) => SiteCubit(repository: repo)
                 ..emit(const SiteLoaded(sites: [site], selectedSite: site))),
-          BlocProvider(create: (_) => CameraManagementCubit(repository: repo))
+          BlocProvider(create: (_) => CameraManagementCubit(repository: repo)),
+          BlocProvider<AuthCubit>(
+              create: (_) => AuthCubit(repository: _NoAuthRepo())
+                ..emit(const AuthAuthenticated(
+                    token: 't', username: 'admin1', role: 'admin')))
         ],
         child: MaterialApp(
             theme: AppTheme.darkTheme,
@@ -110,6 +116,34 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+  testWidgets('operators do not see TEST CONNECTION', (tester) async {
+    final repo = ProbeUiRepo();
+    const site = Site(
+        id: '11111111-1111-1111-1111-111111111111',
+        code: 'BNF',
+        name: 'Test site',
+        timezone: 'Africa/Cairo',
+        isActive: true);
+    await tester.binding.setSurfaceSize(const Size(960, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiBlocProvider(
+        providers: [
+          BlocProvider(
+              create: (_) => SiteCubit(repository: repo)
+                ..emit(const SiteLoaded(sites: [site], selectedSite: site))),
+          BlocProvider(create: (_) => CameraManagementCubit(repository: repo)),
+          BlocProvider<AuthCubit>(
+              create: (_) => AuthCubit(repository: _NoAuthRepo())
+                ..emit(const AuthAuthenticated(
+                    token: 't', username: 'op1', role: 'operator')))
+        ],
+        child: MaterialApp(
+            theme: AppTheme.darkTheme, home: const AddCameraPage())));
+    await tester.pumpAndSettle();
+    expect(find.text('TEST CONNECTION'), findsNothing);
+    expect(find.textContaining('Only an administrator can test'), findsOneWidget);
+    expect(find.text('SAVE CAMERA (NO AUTO-START)'), findsOneWidget);
+  });
   testWidgets('actual runtime zone response renders without invented geometry',
       (tester) async {
     final dir = Platform.environment['CAMERA_EVIDENCE_DIR'];
@@ -137,3 +171,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+class _NoAuthRepo implements IAuthRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+

@@ -82,9 +82,9 @@ If login fails, check the generic username/password message. After five wrong at
 
 1. Choose the correct factory/site at the top.
 2. Open Cameras, then Add Camera.
-3. Choose Dahua in Vendor Preset. Enter a useful name, such as Factory entrance. In Device IP / Host enter `10.10.10.110`, RTSP Port `554`, FPS Target `5`, and channel `1`. Enter the camera's actual username and password locally in the app, never in chat. This is the camera login, not the new Shawaf admin login.
-4. Check RTSP path is exactly `/cam/realmonitor?channel=1&subtype=0`. This is the main stream. If camera IT confirms it uses another channel/substream, use that camera's actual settings instead. Changing channel may require updating the path. The same path is used for test and save.
-5. Click TEST CONNECTION. Only treat it as passed when all stages pass, including a decoded frame. A TCP connection or saved record is not a working picture.
+3. Type a useful camera name, such as Factory entrance. In Device IP / Host type `10.10.10.110` and in RTSP Port type `554`. In FPS Target type your own whole number from 1 to 60 (for example `5`). Nothing is filled in for you. Type the camera's actual username and password locally in the app, never in chat. This is the camera login, not the new Shawaf admin login.
+4. In RTSP stream path type the path from the camera or NVR manual, for example `/cam/realmonitor?channel=1&subtype=0` for a Dahua main stream. The path is required. If camera IT confirms another channel or substream, type that camera's own path. The same path is used for test and save.
+5. Click TEST CONNECTION (shown only when you are signed in as the administrator). Only treat it as passed when all stages pass, including a decoded frame. A TCP connection or saved record is not a working picture.
 6. Click SAVE CAMERA (NO AUTO-START). Open VIEW STREAM. Wait for an actual picture, not CONNECTING.
 7. Click START INFERENCE only when ready. Check Actual worker zones/runtime and real events. Click STOP INFERENCE to stop the worker.
 
@@ -106,7 +106,7 @@ Compare the timestamp/camera/site and actual picture. Do not infer success just 
 ## 6b. Adding a camera: what you must enter, and who can test it
 
 - Add camera has no prefilled values. You must type the device address, the RTSP stream path and the FPS target (a whole number from 1 to 60). The server rejects a camera without them. The hints on screen are examples only.
-- Only an administrator can press TEST CONNECTION. An operator gets "requires an administrator". Operators can still save a camera, but a camera should be tested by an administrator first. The test allows ports 1 to 65535 and gives up after 6 seconds.
+- Only an administrator sees TEST CONNECTION. Operators do not see the button. Operators can still save a camera, but a camera should be tested by an administrator first. The test allows ports 1 to 65535 and gives up after 6 seconds.
 - Existing cameras (for example cam_d51) keep the FPS target already stored for them and need no change. A camera that has no stored target shows "not set".
 - The database now keeps future event partitions ready: edged creates the next 36 months on start and once a day. No manual step is needed. Provisioning applies migration 00011 once as the database superuser.
 

@@ -171,7 +171,7 @@ flutter run -d chrome --web-port 3000
 ### Navigation & Screens
 - **Alert Inbox**: Displays real-time SEV1/SEV2/SEV3 safety alerts with countdown timer and state workflow (NEW -> ACKNOWLEDGED -> RESOLVED / DISMISSED).
 - **Cameras**: Live WebRTC feeds with polygon safety exclusion overlays.
-- **Onboard Camera Screen**: Vendor presets, reachability testing, and interactive polygon zone drawing.
+- **Onboard Camera Screen**: typed-in address and stream path, admin-only reachability testing, and interactive polygon zone drawing.
 - **Personnel & Presence Screen**:
   - *Who & Where Tab*: Real-time location of identified employees across cameras.
   - *Enrolled Directory Tab*: Identity directory with Single Enrollment and Bulk CSV Import.

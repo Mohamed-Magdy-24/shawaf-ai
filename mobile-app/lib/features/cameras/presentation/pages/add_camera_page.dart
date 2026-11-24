@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/camera_management_cubit.dart';
 
@@ -332,7 +333,13 @@ class _AddCameraPageState extends State<AddCameraPage> {
                               'Required. Examples only, not defaults: Hikvision /Streaming/Channels/102, Dahua /cam/realmonitor?channel=1&subtype=1',
                           helperMaxLines: 4)),
                   AppSpacing.vGap16,
-                  _buildDiagnosticProbeSection(),
+                  BlocBuilder<AuthCubit, AuthState>(
+                    builder: (context, auth) =>
+                        auth is AuthAuthenticated && auth.role == 'admin'
+                            ? _buildDiagnosticProbeSection()
+                            : const Text(
+                                'Only an administrator can test the connection. You can still save the camera; ask an administrator to test it.'),
+                  ),
                   AppSpacing.vGap24,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
