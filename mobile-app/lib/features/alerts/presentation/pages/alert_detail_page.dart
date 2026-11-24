@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/platform/clip_player.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../services/api_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -239,6 +240,16 @@ class AlertDetailPage extends StatelessWidget {
                   ),
                   AppSpacing.vGap12,
                   ViolationSnapshot(event: event),
+                  AppSpacing.vGap16,
+                  const Row(
+                    children: [
+                      Icon(Icons.videocam_outlined, color: AppColors.cobalt, size: 16),
+                      AppSpacing.hGap8,
+                      Text('Video clip (zone entry to exit)', style: AppTypography.titleSmall),
+                    ],
+                  ),
+                  AppSpacing.vGap12,
+                  ViolationClip(eventId: event.id),
                 ],
               ),
             ),
@@ -482,4 +493,62 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
         return Image.memory(Uint8List.fromList(state.data!), fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Center(child: Text('Snapshot could not be decoded')));
       }));
+}
+
+/// Loads the recorded clip for a violation through the authenticated API and plays it.
+class ViolationClip extends StatefulWidget {
+  final String eventId;
+  const ViolationClip({super.key, required this.eventId});
+  @override
+  State<ViolationClip> createState() => _ViolationClipState();
+}
+
+class _ViolationClipState extends State<ViolationClip> {
+  Future<List<int>?>? _clip;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _clip = sl.isRegistered<ApiService>() ? sl<ApiService>().getViolationClip(widget.eventId) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clip = _clip;
+    return SizedBox(
+      height: 320,
+      width: double.infinity,
+      child: clip == null
+          ? const Center(child: Text('Clip service not available'))
+          : FutureBuilder<List<int>?>(
+              future: clip,
+              builder: (context, state) {
+                if (state.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                Widget retry(String msg) => Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(msg, textAlign: TextAlign.center),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => setState(_load),
+                          icon: const Icon(Icons.refresh, size: 14),
+                          label: const Text('CHECK AGAIN'),
+                        ),
+                      ]),
+                    );
+                if (state.hasError) return retry('Clip could not be loaded. Check the connection.');
+                final data = state.data;
+                if (data == null) {
+                  return retry('No clip yet. It is saved when the person leaves the zone (up to 90 s), '
+                      'and older alerts have none.');
+                }
+                return buildClipPlayer(Uint8List.fromList(data), widget.eventId);
+              }),
+    );
+  }
 }

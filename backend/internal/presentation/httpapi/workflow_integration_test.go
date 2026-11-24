@@ -153,6 +153,32 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 		return e
 	})
 
+	// Clip: served from the same folder as the snapshot (.mp4), only to the owning tenant.
+	clipBytes := []byte("not-a-real-mp4-but-served-verbatim")
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, r, violationID)
+	if w.Code != 404 {
+		t.Fatalf("clip before it exists should be 404, got %d", w.Code)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(filePath), "test.mp4"), clipBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, r, violationID)
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), clipBytes) || w.Header().Get("Content-Type") != "video/mp4" {
+		t.Fatalf("clip: %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, other, violationID)
+	if w.Code != 404 {
+		t.Fatalf("cross-site clip leaked: %d", w.Code)
+	}
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, unauth, violationID)
+	if w.Code != 403 {
+		t.Fatalf("clip without claims: %d", w.Code)
+	}
+
 	// A stale transition fails and must not undo the resolved state.
 	w = httptest.NewRecorder()
 	s.transitionViolation(w, request("/", `{}`), violationID, "ACKNOWLEDGED")

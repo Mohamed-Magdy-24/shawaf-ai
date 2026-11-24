@@ -1,0 +1,65 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shawaf_ai_mobile/features/alerts/domain/repositories/alert_repository.dart';
+import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_cubit.dart';
+import 'package:shawaf_ai_mobile/models/models.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+SurveillanceEvent ev(String id, {String state = 'NEW'}) => SurveillanceEvent(
+      id: id, siteId: 's', cameraId: 'cam', zoneId: 'z', eventType: 'INTRUSION',
+      severity: 'SEV1', state: state, confidence: 0.9, trackId: 1,
+      occurredAt: DateTime.utc(2026, 1, 1), metadata: const {});
+
+class FakeRepo implements IAlertRepository {
+  List<SurveillanceEvent> data = [];
+  bool fail = false;
+  int calls = 0;
+  @override
+  Future<List<SurveillanceEvent>> getAlertsInbox(String siteId) async {
+    calls++;
+    if (fail) throw Exception('offline');
+    return List.of(data);
+  }
+  @override
+  Future<bool> executeAlertAction(String a, String b, String c, String d) async => true;
+  @override
+  WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
+}
+
+void main() {
+  test('silent refresh shows new violations without a manual reload and reports them once', () async {
+    final repo = FakeRepo()..data = [ev('a')];
+    final cubit = AlertInboxCubit(repository: repo);
+    await cubit.loadAlerts('s');
+    final seen = <List<SurveillanceEvent>>[];
+    cubit.newAlerts.listen(seen.add);
+
+    await cubit.refreshSilently('s');
+    expect(seen, isEmpty, reason: 'existing alerts must not notify');
+
+    repo.data = [ev('b'), ev('a')];
+    await cubit.refreshSilently('s');
+    await Future<void>.delayed(Duration.zero);
+    expect((cubit.state as AlertInboxLoaded).alerts.map((e) => e.id), ['b', 'a']);
+    expect(seen.length, 1);
+    expect(seen.first.map((e) => e.id), ['b']);
+
+    await cubit.refreshSilently('s');
+    await Future<void>.delayed(Duration.zero);
+    expect(seen.length, 1, reason: 'the same violation notifies only once');
+    await cubit.close();
+  });
+
+  test('silent refresh keeps data on network errors and picks up state changes', () async {
+    final repo = FakeRepo()..data = [ev('a')];
+    final cubit = AlertInboxCubit(repository: repo);
+    await cubit.loadAlerts('s');
+    repo.fail = true;
+    await cubit.refreshSilently('s');
+    expect(cubit.state, isA<AlertInboxLoaded>());
+    repo.fail = false;
+    repo.data = [ev('a', state: 'ACKNOWLEDGED')];
+    await cubit.refreshSilently('s');
+    expect((cubit.state as AlertInboxLoaded).alerts.first.state, 'ACKNOWLEDGED');
+    await cubit.close();
+  });
+}

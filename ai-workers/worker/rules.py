@@ -86,38 +86,66 @@ def save_evidence_snapshot(
 class IntrusionRuleEvaluator:
     """
     Evaluator for Restricted Area Intrusion Rule (FR-AI-001).
-    Evaluates detected persons against configured polygon zones with debouncing.
+
+    One alert per track per episode. An episode starts when a tracked person is first seen
+    inside the zone and ends when that track has been outside for `episode_gap_sec`.
+    A track that re-enters needs `cooldown_sec` since its last alert. Because trackers can
+    swap ids, `min_gap_sec` also spaces alerts for the whole zone.
     """
 
-    def __init__(self, site_id: str, camera_id: str, zone_id: str, polygon: List[Tuple[float, float]], cooldown_sec: float = 5.0):
+    def __init__(self, site_id: str, camera_id: str, zone_id: str, polygon: List[Tuple[float, float]],
+                 cooldown_sec: float = 60.0, episode_gap_sec: float = 8.0, min_gap_sec: float = 10.0):
         self.site_id = site_id
         self.camera_id = camera_id
         self.zone_id = zone_id
         self.polygon = polygon
         self.cooldown_sec = cooldown_sec
-        self.last_alert_time: float = 0.0
+        self.episode_gap_sec = episode_gap_sec
+        self.min_gap_sec = min_gap_sec
+        self.last_alert_time: Optional[float] = None
+        self._last_inside: dict = {}      # track id -> last time seen inside the zone
+        self._last_alerted: dict = {}     # track id -> time of last alert
+        self.last_occupied_time: Optional[float] = None  # last time anyone was inside
 
     def evaluate(self, detections: List[Detection], now_mono: Optional[float] = None) -> List[Detection]:
-        """
-        Filters detections for persons breaching the restricted polygon.
-        Returns list of intruding detections if outside cooldown window, else empty list.
-        """
+        """Returns the intruding detections that start a new alert episode now, else an empty list."""
         if now_mono is None:
             now_mono = time.monotonic()
 
-        intruders = []
+        inside = []
         for d in detections:
-            # Check person label or class
-            if "person" in d.label.lower():
-                if check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), self.polygon):
-                    intruders.append(d)
-
-        if not intruders:
+            if "person" in d.label.lower() and check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), self.polygon):
+                inside.append(d)
+        if not inside:
             return []
+        self.last_occupied_time = now_mono
 
-        # Check cooldown debounce window
-        if (now_mono - self.last_alert_time) >= self.cooldown_sec:
-            self.last_alert_time = now_mono
-            return intruders
+        starting = []
+        for d in inside:
+            tid = d.track_id
+            seen = self._last_inside.get(tid)
+            in_episode = seen is not None and (now_mono - seen) < self.episode_gap_sec
+            self._last_inside[tid] = now_mono
+            if in_episode:
+                continue
+            last = self._last_alerted.get(tid)
+            if last is not None and (now_mono - last) < self.cooldown_sec:
+                continue
+            starting.append(d)
 
-        return []
+        if not starting:
+            return []
+        if self.last_alert_time is not None and (now_mono - self.last_alert_time) < self.min_gap_sec:
+            return []
+        self.last_alert_time = now_mono
+        for d in starting:
+            self._last_alerted[d.track_id] = now_mono
+        # Forget tracks that left long ago so the dictionaries stay small.
+        for tid in [t for t, ts in self._last_inside.items() if now_mono - ts > max(self.cooldown_sec, 300.0)]:
+            self._last_inside.pop(tid, None)
+            self._last_alerted.pop(tid, None)
+        return starting
+
+    def occupied(self, now_mono: float) -> bool:
+        """True while someone was inside the zone within the last `episode_gap_sec`."""
+        return self.last_occupied_time is not None and (now_mono - self.last_occupied_time) < self.episode_gap_sec

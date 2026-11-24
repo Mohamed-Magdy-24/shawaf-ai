@@ -1,0 +1,31 @@
+import 'dart:js_interop';
+import 'dart:typed_data';
+import 'dart:ui_web' as ui_web;
+import 'package:flutter/widgets.dart';
+import 'package:web/web.dart' as web;
+
+final Set<String> _registered = {};
+
+/// Plays the clip bytes (already fetched with the operator's auth header) in a native
+/// browser video element through a blob URL, so seeking and fullscreen work.
+Widget buildClipPlayer(Uint8List bytes, String id) {
+  final viewType = 'violation-clip-$id-${bytes.length}';
+  if (_registered.add(viewType)) {
+    final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'video/mp4'));
+    final url = web.URL.createObjectURL(blob);
+    ui_web.platformViewRegistry.registerViewFactory(viewType, (int viewId) {
+      final v = web.HTMLVideoElement()
+        ..src = url
+        ..controls = true
+        ..autoplay = true
+        ..muted = true
+        ..loop = true;
+      v.setAttribute('playsinline', 'true');
+      v.style.width = '100%';
+      v.style.height = '100%';
+      v.style.backgroundColor = 'black';
+      return v;
+    });
+  }
+  return HtmlElementView(viewType: viewType);
+}

@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../platform/alert_sound.dart';
+import '../../models/models.dart';
 import '../widgets/refresh_icon_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +35,13 @@ class _NavigationShellState extends State<NavigationShell> {
     context.read<EmployeeCubit>().load(state.selectedSite.id);
   }
 
+  Timer? _liveTimer;
+  StreamSubscription<List<SurveillanceEvent>>? _newAlertSub;
+
+  /// How often the app asks the backend for new violations. 3 s is cheap (one small
+  /// request) and keeps the Violations page, Overview counters and the badge live.
+  static const Duration liveRefreshInterval = Duration(seconds: 3);
+
   @override
   void initState() {
     super.initState();
@@ -39,7 +49,45 @@ class _NavigationShellState extends State<NavigationShell> {
       if (!mounted) return;
       final state = context.read<SiteCubit>().state;
       if (state is SiteLoaded) _loadSite(state);
+      final cubit = context.read<AlertInboxCubit>();
+      _newAlertSub = cubit.newAlerts.listen(_notifyNewAlerts);
+      _liveTimer = Timer.periodic(liveRefreshInterval, (_) {
+        if (!mounted) return;
+        final site = context.read<SiteCubit>().state;
+        if (site is SiteLoaded) cubit.refreshSilently(site.selectedSite.id);
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    _newAlertSub?.cancel();
+    super.dispose();
+  }
+
+  void _notifyNewAlerts(List<SurveillanceEvent> events) {
+    if (!mounted || events.isEmpty) return;
+    playAlertSound();
+    final first = events.first;
+    final what = first.eventType.replaceAll('_', ' ').toLowerCase();
+    final cam = first.cameraName ?? first.cameraId;
+    final text = events.length == 1
+        ? 'New violation: $what on $cam'
+        : '${events.length} new violations (latest: $what on $cam)';
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      key: const Key('new-violation-toast'),
+      content: Text(text),
+      backgroundColor: AppColors.crimson,
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: 'VIEW',
+        textColor: Colors.white,
+        onPressed: () => context.push('/alerts/${first.id}', extra: first),
+      ),
+    ));
   }
 
   int _calculateSelectedIndex(BuildContext context) {

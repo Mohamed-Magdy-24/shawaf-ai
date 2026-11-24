@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/alert_repository.dart';
@@ -9,6 +10,14 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
   final IAlertRepository _repository;
   List<SurveillanceEvent> _cache = [];
 
+  final StreamController<List<SurveillanceEvent>> _newAlerts = StreamController.broadcast();
+  Set<String> _known = {};
+  bool _seeded = false;
+  bool _refreshing = false;
+
+  /// Violations that appeared since the last load or refresh (state NEW only).
+  Stream<List<SurveillanceEvent>> get newAlerts => _newAlerts.stream;
+
   AlertInboxCubit({required IAlertRepository repository})
       : _repository = repository,
         super(const AlertInboxInitial());
@@ -18,6 +27,8 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
     try {
       final alerts = await _repository.getAlertsInbox(siteId);
       _cache = alerts;
+      _known = alerts.map((e) => e.id).toSet();
+      _seeded = true;
       if (alerts.isEmpty) {
         emit(const AlertInboxEmpty());
       } else {
@@ -31,6 +42,42 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
         emit(AlertInboxError(errorMsg));
       }
     }
+  }
+
+  /// Background refresh used by the live poller: no loading spinner, errors keep the last data.
+  /// Emits only when something changed, and reports violations that are new.
+  Future<void> refreshSilently(String siteId) async {
+    if (!_seeded) {
+      await loadAlerts(siteId);
+      return;
+    }
+    if (_refreshing || isClosed) return;
+    _refreshing = true;
+    try {
+      final alerts = await _repository.getAlertsInbox(siteId);
+      if (isClosed) return;
+      final fresh = alerts.where((e) => !_known.contains(e.id)).toList();
+      final changed = fresh.isNotEmpty ||
+          alerts.length != _cache.length ||
+          _signature(alerts) != _signature(_cache);
+      _known = {..._known, ...alerts.map((e) => e.id)};
+      _cache = alerts;
+      if (changed) emit(alerts.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(alerts));
+      final news = fresh.where((e) => e.state.toUpperCase() == 'NEW').toList();
+      if (news.isNotEmpty && !_newAlerts.isClosed) _newAlerts.add(news);
+    } catch (_) {
+      // Keep showing the last good data; the manual refresh path reports errors.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  String _signature(List<SurveillanceEvent> l) => l.map((e) => '${e.id}:${e.state}').join(',');
+
+  @override
+  Future<void> close() {
+    _newAlerts.close();
+    return super.close();
   }
 
   void onRealtimeEventReceived(SurveillanceEvent event) {

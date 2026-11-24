@@ -10,6 +10,7 @@ import numpy as np
 from worker.config import WorkerConfig
 from worker.decoder import RTSPStreamDecoder, CameraStreamHealthData
 from worker.iou_tracker import IoUTracker
+from worker.clip_recorder import ClipRecorder
 from worker.sampler import MultiRateFrameSampler
 from worker.inference import ONNXDetector, Detection
 from worker.rules import (
@@ -74,7 +75,16 @@ class CameraPipeline:
             camera_id=camera_id,
             zone_id=zone_id,
             polygon=[],
-            cooldown_sec=config.cooldown_sec
+            cooldown_sec=config.cooldown_sec,
+            min_gap_sec=min(10.0, config.cooldown_sec),
+        )
+        self.clips = ClipRecorder(
+            base_dir=config.snapshot_base_dir,
+            ffmpeg_bin=config.ffmpeg_bin,
+            pre_roll_sec=config.clip_pre_roll_sec,
+            max_sec=config.clip_max_sec,
+            fps=config.clip_fps,
+            retention_days=config.clip_retention_days,
         )
 
         self.ppe_compliance = ppe_detector or PPEComplianceDetector(
@@ -150,6 +160,7 @@ class CameraPipeline:
             now_mono = time.monotonic()
 
         generated_events: List[str] = []
+        self.clips.feed(frame, now_mono)
         cached_detections: Optional[List[Detection]] = None
 
         # 1. Intrusion Detection Rule (FR-AI-001 @ 2.0 FPS)
@@ -209,7 +220,11 @@ class CameraPipeline:
                     except Exception as e:
                         logger.error("Failed to transmit intrusion event: %s", e)
 
+                if event_id:
+                    self.clips.start(os.path.splitext(rel_path)[0] + ".mp4", now_mono)
                 generated_events.append(event_id)
+            if self.clips.recording:
+                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono))
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
@@ -286,6 +301,8 @@ class CameraPipeline:
         self.decoder.stop()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
+        self.clips.finish()
+        self.clips.wait(15)
         logger.info("Camera pipeline stopped for [%s]", self.camera_id)
 
 

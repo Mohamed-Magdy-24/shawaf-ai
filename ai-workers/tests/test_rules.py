@@ -45,30 +45,36 @@ class TestSafetyRules(unittest.TestCase):
         path = generate_relative_snapshot_path("BNF", "evt-uuid-1234", dt)
         self.assertEqual(path, "BNF/2026/11/18/evt-uuid-1234.jpg")
 
-    def test_intrusion_rule_evaluator_and_cooldown(self):
-        evaluator = IntrusionRuleEvaluator("BNF", "cam-01", "zone-01", self.polygon, cooldown_sec=5.0)
+    def test_one_alert_per_track_per_episode(self):
+        ev = IntrusionRuleEvaluator("BNF", "cam-01", "zone-01", self.polygon,
+                                    cooldown_sec=60.0, episode_gap_sec=8.0, min_gap_sec=10.0)
+        inside = Detection(x1=180.0, y1=150.0, x2=220.0, y2=250.0, label="person", confidence=0.95, class_id=0, track_id=1)
+        outside = Detection(x1=10.0, y1=10.0, x2=50.0, y2=80.0, label="person", confidence=0.9, class_id=0, track_id=2)
 
-        det_inside = Detection(
-            x1=180.0, y1=150.0, x2=220.0, y2=250.0,
-            label="person", confidence=0.95, class_id=0
-        )
-        det_outside = Detection(
-            x1=10.0, y1=10.0, x2=50.0, y2=80.0,
-            label="person", confidence=0.90, class_id=0
-        )
+        first = ev.evaluate([inside, outside], now_mono=10.0)
+        self.assertEqual([d.track_id for d in first], [1])
+        # The same person standing in the zone for a minute: no more alerts.
+        for t in range(11, 71):
+            self.assertEqual(ev.evaluate([inside], now_mono=float(t)), [])
+        self.assertTrue(ev.occupied(70.0))
+        self.assertFalse(ev.occupied(90.0))
+        # Leaves, comes back after the cooldown: a new episode alerts again.
+        again = ev.evaluate([inside], now_mono=100.0)
+        self.assertEqual([d.track_id for d in again], [1])
 
-        # First evaluation at t=10.0: should trigger alert
-        intruders = evaluator.evaluate([det_inside, det_outside], now_mono=10.0)
-        self.assertEqual(len(intruders), 1)
-        self.assertEqual(intruders[0].confidence, 0.95)
+    def test_reentry_within_cooldown_is_suppressed(self):
+        ev = IntrusionRuleEvaluator("BNF", "cam-01", "zone-01", self.polygon, cooldown_sec=60.0)
+        inside = Detection(x1=180.0, y1=150.0, x2=220.0, y2=250.0, label="person", confidence=0.95, class_id=0, track_id=1)
+        self.assertEqual(len(ev.evaluate([inside], now_mono=10.0)), 1)
+        self.assertEqual(ev.evaluate([inside], now_mono=30.0), [])  # left for 20s then back, still in cooldown
 
-        # Second evaluation at t=12.0 (< cooldown 5.0s): should be debounced
-        intruders_debounced = evaluator.evaluate([det_inside], now_mono=12.0)
-        self.assertEqual(len(intruders_debounced), 0)
-
-        # Third evaluation at t=16.0 (>= cooldown 5.0s): should trigger again
-        intruders_next = evaluator.evaluate([det_inside], now_mono=16.0)
-        self.assertEqual(len(intruders_next), 1)
+    def test_two_people_alert_separately_but_not_within_min_gap(self):
+        ev = IntrusionRuleEvaluator("BNF", "cam-01", "zone-01", self.polygon, cooldown_sec=60.0, min_gap_sec=10.0)
+        a = Detection(x1=180.0, y1=150.0, x2=220.0, y2=250.0, label="person", confidence=0.9, class_id=0, track_id=1)
+        b = Detection(x1=181.0, y1=150.0, x2=221.0, y2=250.0, label="person", confidence=0.9, class_id=0, track_id=2)
+        self.assertEqual(len(ev.evaluate([a], now_mono=10.0)), 1)
+        self.assertEqual(ev.evaluate([a, b], now_mono=12.0), [])      # id swap/second person inside min gap
+        self.assertEqual([d.track_id for d in ev.evaluate([a, b], now_mono=25.0)], [2])
 
 if __name__ == '__main__':
     unittest.main()

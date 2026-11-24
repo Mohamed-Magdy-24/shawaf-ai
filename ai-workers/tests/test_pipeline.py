@@ -46,6 +46,27 @@ class TestCameraPipeline(unittest.TestCase):
         frame = np.zeros((360, 640, 3), dtype=np.uint8)
         self.assertEqual(self.pipeline.process_frame(frame, timestamp_ms=1731945000000, now_mono=1.0), [])
 
+    def test_one_alert_and_one_clip_per_episode(self):
+        import glob, shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        self.config.cooldown_sec = 60.0
+        self.pipeline.intrusion_evaluator.cooldown_sec = 60.0
+        self.pipeline.intrusion_evaluator.min_gap_sec = 10.0
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        t, ms, ids = 100.0, 1731945000000, []
+        for _ in range(100):          # 20 s of a person standing in the zone
+            ids += self.pipeline.process_frame(frame, ms, t); t += 0.2; ms += 200
+        self.assertEqual(len(ids), 1, "continuous presence must raise one alert, not one per cooldown")
+        self.assertTrue(self.pipeline.clips.recording)
+        self.pipeline.intrusion_evaluator.polygon = []
+        self.pipeline.set_zone([])    # zone removed: the episode ends and the clip is saved
+        self.pipeline.clips.tick(t + 20, occupied=False)
+        self.pipeline.clips.wait(60)
+        clips = glob.glob(self.tmp_dir.name + "/**/*.mp4", recursive=True)
+        self.assertEqual(len(clips), 1)
+        self.assertTrue(os.path.basename(clips[0]).startswith(ids[0]))
+
     def test_pipeline_frame_processing_generates_snapshot_and_events(self):
         dummy_frame = np.zeros((360, 640, 3), dtype=np.uint8)
         now_ms = 1731945000000

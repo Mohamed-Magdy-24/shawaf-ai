@@ -10,7 +10,17 @@ import (
 
 // Serve only a persisted violation's evidence, never a caller-selected file path.
 func (s *Server) handleViolationSnapshot(w http.ResponseWriter, r *http.Request, id string) {
-	if r.Method != http.MethodGet {
+	s.serveViolationEvidence(w, r, id, false)
+}
+
+// handleViolationClip serves the video clip recorded for a violation (same folder and name as
+// the snapshot, .mp4). Range requests work, so browsers can seek.
+func (s *Server) handleViolationClip(w http.ResponseWriter, r *http.Request, id string) {
+	s.serveViolationEvidence(w, r, id, true)
+}
+
+func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, id string, clip bool) {
+	if r.Method != http.MethodGet && !(clip && r.Method == http.MethodHead) {
 		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
 		return
 	}
@@ -47,6 +57,9 @@ func (s *Server) handleViolationSnapshot(w http.ResponseWriter, r *http.Request,
 			http.NotFound(w, r)
 			return
 		}
+		if clip && path != "" {
+			path = strings.TrimSuffix(path, filepath.Ext(path)) + ".mp4"
+		}
 		clean := filepath.Clean(path)
 		if path == "" || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 			http.NotFound(w, r)
@@ -63,6 +76,9 @@ func (s *Server) handleViolationSnapshot(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
+		if clip {
+			w.Header().Set("Content-Type", "video/mp4")
+		}
 		http.ServeFile(w, r, full)
 		return
 	}

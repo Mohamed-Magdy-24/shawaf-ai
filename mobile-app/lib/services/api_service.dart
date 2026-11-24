@@ -534,6 +534,18 @@ class ApiService {
     return response.bodyBytes;
   }
 
+  /// Video clip for a violation. Returns null while no clip exists (HTTP 404), for example
+  /// when it is still being recorded or none was recorded.
+  Future<List<int>?> getViolationClip(String violationId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/clip');
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 60));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw Exception('Clip unavailable (HTTP ${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
+
   /// Person Profile Dossier
   Future<Map<String, dynamic>> getPersonProfile(String siteId, String personId) async {
     final uri = Uri.parse('$baseUrl/api/v1/persons/$personId?site_id=$siteId');
