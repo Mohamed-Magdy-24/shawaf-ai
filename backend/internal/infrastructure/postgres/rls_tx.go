@@ -73,6 +73,16 @@ func (d *DB) WithSiteTx(ctx context.Context, siteID string, fn func(tx *sql.Tx) 
 // InsertEvent inserts an event into the partitioned table and enqueues an outbox row atomically.
 func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 	return d.WithSiteTx(ctx, event.SiteID, func(tx *sql.Tx) error {
+		// 0. The camera must be registered for this site. A valid worker token alone must not be
+		// able to create events for cameras that do not exist or that belong to another site.
+		var known bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cameras WHERE site_id = $1 AND camera_id = $2)`, event.SiteID, event.CameraID).Scan(&known); err != nil {
+			return fmt.Errorf("check camera: %w", err)
+		}
+		if !known {
+			return domain.ErrInvalidCameraID
+		}
+
 		// 1. Insert into partitioned events table
 		eventQuery := `
 			INSERT INTO events (
