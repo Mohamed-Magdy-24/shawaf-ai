@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -337,28 +338,41 @@ func (s *Server) handleExportEvents(w http.ResponseWriter, r *http.Request, site
 	writer.Flush()
 }
 
-// handleExportEmployees streams employee records from the database in CSV format
+// handleExportEmployees returns the site's employees as CSV. The employees table is protected by
+// row level security, so it is read inside a site-scoped transaction (a plain pool query sees no rows).
 func (s *Server) handleExportEmployees(w http.ResponseWriter, r *http.Request, siteID string) {
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="employees_%s_%d.csv"`, siteID, time.Now().Unix()))
-
-	writer := csv.NewWriter(w)
-	_ = writer.Write([]string{"employee_id", "site_id", "full_name", "department", "source_type", "is_active"})
-
+	var out [][]string
 	if s.db != nil {
-		rows, err := s.db.QueryContext(r.Context(), `
-			SELECT employee_id, site_id, full_name, department, source_type, is_active
-			FROM employees WHERE site_id = $1 ORDER BY employee_id ASC`, siteID)
-		if err == nil {
+		err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+			rows, err := tx.QueryContext(r.Context(), `
+				SELECT employee_id, site_id, full_name, department, source_type, is_active
+				FROM employees WHERE site_id = $1 ORDER BY employee_id ASC`, siteID)
+			if err != nil {
+				return err
+			}
 			defer rows.Close()
 			for rows.Next() {
 				var empid, sid, name, dept, stype string
 				var active bool
-				if err := rows.Scan(&empid, &sid, &name, &dept, &stype, &active); err == nil {
-					_ = writer.Write([]string{empid, sid, name, dept, stype, fmt.Sprintf("%t", active)})
+				if err := rows.Scan(&empid, &sid, &name, &dept, &stype, &active); err != nil {
+					return err
 				}
+				out = append(out, []string{empid, sid, name, dept, stype, fmt.Sprintf("%t", active)})
 			}
+			return rows.Err()
+		})
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, "The export could not be generated.", err)
+			return
 		}
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="employees_%s_%d.csv"`, siteID, time.Now().Unix()))
+	writer := csv.NewWriter(w)
+	_ = writer.Write([]string{"employee_id", "site_id", "full_name", "department", "source_type", "is_active"})
+	for _, row := range out {
+		_ = writer.Write(spreadsheetSafeRow(row))
 	}
 	writer.Flush()
 }

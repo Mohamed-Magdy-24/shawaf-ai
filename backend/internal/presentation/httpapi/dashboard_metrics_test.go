@@ -539,6 +539,8 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 	testSiteID := "11111111-1111-1111-1111-111111111111"
 	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
+	ensureTestCamera(t, db, testSiteID, "bnf_cam_01")
+
 	// 1. Create a Violation
 	createPayload := map[string]interface{}{
 		"site_id":       testSiteID,
@@ -549,7 +551,7 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 		"notes":         "Initial violation creation test",
 	}
 	bodyBytes, _ := json.Marshal(createPayload)
-	reqCreate := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(bodyBytes)), []string{testSiteID}, "operator")
+	reqCreate := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(bodyBytes)), []string{testSiteID}, "admin")
 	recCreate := httptest.NewRecorder()
 
 	server.handleViolations(recCreate, reqCreate)

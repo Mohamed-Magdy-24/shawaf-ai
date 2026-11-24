@@ -1,10 +1,8 @@
 package httpapi
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/csv"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,7 +15,11 @@ import (
 
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
-	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
+)
+
+const (
+	maxImportBytes = 2 << 20
+	maxImportRows  = 5000
 )
 
 type presenceCacheEntry struct {
@@ -178,9 +180,9 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	bodyBytes, err := io.ReadAll(r.Body)
+	bodyBytes, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImportBytes))
 	if err != nil {
-		http.Error(w, `{"error":"cannot read payload"}`, http.StatusBadRequest)
+		s.writeError(w, http.StatusRequestEntityTooLarge, "IMPORT_TOO_LARGE", "The import file must be 2 MB or smaller.", nil)
 		return
 	}
 
@@ -270,12 +272,22 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Fetch existing DB employees for conflict checking
+	if len(rows) > maxImportRows {
+		s.writeError(w, http.StatusRequestEntityTooLarge, "IMPORT_TOO_MANY_ROWS",
+			fmt.Sprintf("An import can hold at most %d rows.", maxImportRows), nil)
+		return
+	}
+
+	// Fetch existing DB employees for conflict checking. If this fails the import must stop:
+	// guessing "no conflicts" would let the commit overwrite existing people.
 	existingMap := make(map[string]bool)
-	if existingEmps, err := s.employeePort.GetEmployees(r.Context(), siteID); err == nil {
-		for _, e := range existingEmps {
-			existingMap[e.EmployeeID] = true
-		}
+	existingEmps, err := s.employeePort.GetEmployees(r.Context(), siteID)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "The existing employees could not be checked.", err)
+		return
+	}
+	for _, e := range existingEmps {
+		existingMap[e.EmployeeID] = true
 	}
 
 	seenIDs := make(map[string]bool)
@@ -290,6 +302,22 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 				RowNumber: row.RowNumber,
 				Field:     "employee_id",
 				Reason:    "MISSING_REQUIRED",
+			})
+			continue
+		}
+		if !accounts.ValidUsername(row.EmployeeID) {
+			invalidRows = append(invalidRows, InvalidRow{
+				RowNumber: row.RowNumber,
+				Field:     "employee_id",
+				Reason:    "INVALID_FORMAT",
+			})
+			continue
+		}
+		if len(row.FullName) > 128 || len(row.Department) > 64 || len(row.Role) > 64 {
+			invalidRows = append(invalidRows, InvalidRow{
+				RowNumber: row.RowNumber,
+				Field:     "full_name",
+				Reason:    "TOO_LONG",
 			})
 			continue
 		}
@@ -346,9 +374,6 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 	created := 0
 	failed := 0
 	for _, row := range validRows {
-		seed := []byte(fmt.Sprintf("%s:%s", siteID, row.EmployeeID))
-		embBytes := crypto.GenerateNormalizedEmbedding512(seed)
-		h := sha256.Sum256(seed)
 		emp := &ports.Employee{
 			SiteID:     siteID,
 			EmployeeID: row.EmployeeID,
@@ -357,7 +382,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 			SourceType: "CSV_IMPORT",
 			IsActive:   true,
 		}
-		if err := s.employeePort.RegisterEmployee(r.Context(), emp, embBytes, hex.EncodeToString(h[:])); err != nil {
+		if err := s.employeePort.RegisterEmployee(r.Context(), emp, nil, ""); err != nil {
 			failed++
 		} else {
 			created++

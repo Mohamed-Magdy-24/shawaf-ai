@@ -19,6 +19,8 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+var errUnknownCamera = errors.New("unknown camera")
+
 // Violation represents a workplace safety / rule violation record in the system
 type Violation struct {
 	ID             string  `json:"id"`
@@ -294,16 +296,13 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	var customStart, customEnd time.Time
 	hasCustomRange := false
 
-	parseTimeParam := func(str string) (time.Time, bool) {
-		if t, err := time.Parse(time.RFC3339, str); err == nil {
-			return t.UTC(), true
-		}
-		if t, err := time.Parse("2006-01-02", str); err == nil {
-			return t.UTC(), true
-		}
-		return time.Time{}, false
-	}
+	parseTimeParam := parseExportTime
 
+	if (customStartDateStr != "") != (customEndDateStr != "") ||
+		(customStartDateStr != "" && !validExportTimes(customStartDateStr, customEndDateStr)) {
+		s.writeError(w, http.StatusBadRequest, "INVALID_RANGE", "start_date and end_date must both be valid dates.", nil)
+		return
+	}
 	if customStartDateStr != "" && customEndDateStr != "" {
 		if t1, ok1 := parseTimeParam(customStartDateStr); ok1 {
 			if t2, ok2 := parseTimeParam(customEndDateStr); ok2 {
@@ -312,6 +311,10 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 				}
 				if len(customEndDateStr) == 10 {
 					t2 = t2.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
+				}
+				if t2.Sub(t1) > maxAnalyticsRange {
+					s.writeError(w, http.StatusBadRequest, "RANGE_TOO_LARGE", "The custom range can be at most 366 days.", nil)
+					return
 				}
 				customStart = t1
 				customEnd = t2
@@ -607,9 +610,17 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	// Lookup names for Repeat Offenders
 	for pid, data := range offenderMap {
 		if pid != "unidentified" {
-			var fullName string
-			if err := s.db.QueryRowContext(ctx, "SELECT full_name FROM employees WHERE employee_id = $1 LIMIT 1", pid).Scan(&fullName); err == nil {
-				data.name = fullName
+			// employees is protected by row level security: it can only be read inside a
+			// site-scoped transaction, so look the person up site by site.
+			for _, sid := range targetSites {
+				var fullName string
+				lookupErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+					return tx.QueryRowContext(ctx, "SELECT full_name FROM employees WHERE site_id = $1 AND employee_id = $2", sid, pid).Scan(&fullName)
+				})
+				if lookupErr == nil && fullName != "" {
+					data.name = fullName
+					break
+				}
 			}
 		} else {
 			data.name = "Unidentified Personnel"
@@ -819,9 +830,30 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status := req.Status
+	// Violations are produced by the detection pipeline. A hand-made record is an admin-only
+	// tool and always starts as NEW: an operator must not be able to file an already "RESOLVED"
+	// incident or invent one for a camera that does not exist.
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || claims.Role != "admin" {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "Only an administrator can record a violation by hand.", nil)
+		return
+	}
+	status := strings.ToUpper(strings.TrimSpace(req.Status))
 	if status == "" {
 		status = "NEW"
+	}
+	if status != "NEW" {
+		s.writeError(w, http.StatusBadRequest, "INVALID_STATUS", "A new violation always starts as NEW.", nil)
+		return
+	}
+	if len(req.CameraID) > 100 || len(req.Type) > 100 || len(req.SnapshotPath) > 255 || len(req.Notes) > maxNoteLen ||
+		(req.PersonID != nil && len(*req.PersonID) > 100) {
+		s.writeError(w, http.StatusBadRequest, "FIELD_TOO_LONG", "One of the fields is longer than allowed.", nil)
+		return
+	}
+	if sp := req.SnapshotPath; sp != "" && (strings.Contains(sp, "..") || strings.HasPrefix(sp, "/") || strings.Contains(sp, "\\")) {
+		s.writeError(w, http.StatusBadRequest, "INVALID_SNAPSHOT_PATH", "The snapshot path must be relative to the site's evidence folder.", nil)
+		return
 	}
 
 	newID := uuid.New().String()
@@ -829,6 +861,13 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	err := s.withSiteTx(ctx, req.SiteID, func(tx *sql.Tx) error {
+		var cameraExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cameras WHERE site_id = $1 AND camera_id = $2)`, req.SiteID, req.CameraID).Scan(&cameraExists); err != nil {
+			return err
+		}
+		if !cameraExists {
+			return errUnknownCamera
+		}
 		insertQuery := `INSERT INTO violations 
 			(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
@@ -836,6 +875,10 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 
+	if errors.Is(err, errUnknownCamera) {
+		s.writeError(w, http.StatusBadRequest, "UNKNOWN_CAMERA", "That camera is not registered for this site.", nil)
+		return
+	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The record could not be saved.", err)
 		return
@@ -1054,6 +1097,10 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 		return
 	}
 	// reqBody.Actor is strictly ignored to prevent forgery
+	if len(reqBody.Notes) > maxNoteLen {
+		s.writeError(w, http.StatusBadRequest, "NOTE_TOO_LONG", "Notes can be at most 1000 characters.", nil)
+		return
+	}
 
 	ctx := r.Context()
 	targetSites := s.getActiveSiteIDs(ctx)
@@ -1234,6 +1281,11 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 	personID := r.URL.Query().Get("person_id")
 
+	if (startDate != "" && !validExportTimes(startDate)) || (endDate != "" && !validExportTimes(endDate)) {
+		s.writeError(w, http.StatusBadRequest, "INVALID_RANGE", "start_date and end_date must be valid dates (YYYY-MM-DD or RFC 3339).", nil)
+		return
+	}
+
 	type ExportRow struct {
 		EventID     string
 		PersonID    string
@@ -1255,7 +1307,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 
 		for _, sid := range targetSites {
-			_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
+			exportErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 				query := `SELECT 
 					v.id, 
 					COALESCE(v.person_id, 'unidentified') as pid,
@@ -1335,8 +1387,13 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 						rowsData = append(rowsData, rRow)
 					}
 				}
-				return nil
+				return dbRows.Err()
 			})
+			if exportErr != nil {
+				// A partial export that looks complete is worse than an error.
+				s.fail(w, http.StatusInternalServerError, "The export could not be generated.", exportErr)
+				return
+			}
 		}
 	}
 
@@ -1385,6 +1442,9 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			}
 			for colIdx, val := range vals {
 				cell, _ := excelize.CoordinatesToCellName(colIdx+1, rowNum)
+				if str, ok := val.(string); ok {
+					val = spreadsheetSafe(str)
+				}
 				_ = f.SetCellValue(violationsSheet, cell, val)
 			}
 		}
@@ -1430,7 +1490,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			if len(rowsData) > 0 {
 				pct = math.Round((float64(tCount)/float64(len(rowsData)))*1000.0) / 10.0
 			}
-			_ = f.SetCellValue(summarySheet, fmt.Sprintf("A%d", tRow), tName)
+			_ = f.SetCellValue(summarySheet, fmt.Sprintf("A%d", tRow), spreadsheetSafe(tName))
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("B%d", tRow), tCount)
 			_ = f.SetCellValue(summarySheet, fmt.Sprintf("C%d", tRow), fmt.Sprintf("%.1f%%", pct))
 			tRow++
@@ -1454,7 +1514,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 	})
 
 	for _, row := range rowsData {
-		_ = writer.Write([]string{
+		_ = writer.Write(spreadsheetSafeRow([]string{
 			row.PersonID,
 			row.Timestamp,
 			row.CameraID,
@@ -1466,7 +1526,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			strings.ToLower(row.Status),
 			row.UpdatedBy,
 			row.Notes,
-		})
+		}))
 	}
 	writer.Flush()
 }
