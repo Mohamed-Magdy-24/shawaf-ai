@@ -12,6 +12,7 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../cubit/camera_stream_cubit.dart';
 
 class CamerasPage extends StatelessWidget {
@@ -32,21 +33,7 @@ class CamerasPage extends StatelessWidget {
         }
 
         if (siteState is SiteError) {
-          final isAuthError =
-              siteState.message.toLowerCase().contains('unauthorized') ||
-                  siteState.message.toLowerCase().contains('401') ||
-                  siteState.message.toLowerCase().contains('session expired');
-          return ErrorStateView(
-            errorMessage: siteState.message,
-            actionLabel: isAuthError ? 'SIGN IN' : 'RETRY',
-            onRetry: () {
-              if (isAuthError) {
-                context.go('/login');
-              } else {
-                context.read<SiteCubit>().loadSites();
-              }
-            },
-          );
+          return SiteErrorView(state: siteState);
         }
 
         if (siteState is! SiteLoaded) {

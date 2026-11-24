@@ -45,7 +45,7 @@ void main() {
     }
     final icons = FontLoader('MaterialIcons');
     icons.addFont(Future.value(ByteData.sublistView(File(
-            '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')
+            '${Platform.environment['FLUTTER_ROOT'] ?? '/tmp/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')
         .readAsBytesSync())));
     await icons.load();
     tester.view.physicalSize = const Size(960, 1200);

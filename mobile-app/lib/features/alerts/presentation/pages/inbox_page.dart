@@ -17,6 +17,7 @@ import '../../../../models/models.dart';
 import '../../../../services/api_service.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../cubit/alert_inbox_cubit.dart';
 
 /// Violations & Incidents Inbox: Light B2B SaaS Planner design language.
@@ -86,20 +87,7 @@ class _InboxPageState extends State<InboxPage> {
         }
 
         if (siteState is SiteError) {
-          final isAuthError = siteState.message.toLowerCase().contains('unauthorized') ||
-              siteState.message.toLowerCase().contains('401') ||
-              siteState.message.toLowerCase().contains('session expired');
-          return ErrorStateView(
-            errorMessage: siteState.message,
-            actionLabel: isAuthError ? 'SIGN IN' : 'RETRY',
-            onRetry: () {
-              if (isAuthError) {
-                context.go('/login');
-              } else {
-                context.read<SiteCubit>().loadSites();
-              }
-            },
-          );
+          return SiteErrorView(state: siteState);
         }
 
         if (siteState is! SiteLoaded) {

@@ -26,6 +26,13 @@ abstract class SurveillanceRepository
   @override
   Future<List<Site>> getSites();
   @override
+  Future<Site> createSite({
+    required String name,
+    required String code,
+    required String timezone,
+    String? location,
+  });
+  @override
   Future<List<Camera>> getCameras(String siteId);
   @override
   Future<Camera> registerCamera(
@@ -102,6 +109,20 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
 
   @override
   Future<List<Site>> getSites() => _apiService.getSites();
+
+  @override
+  Future<Site> createSite({
+    required String name,
+    required String code,
+    required String timezone,
+    String? location,
+  }) =>
+      _apiService.createSite({
+        'name': name,
+        'code': code,
+        'timezone': timezone,
+        if (location != null && location.isNotEmpty) 'location': location,
+      });
 
   @override
   Future<List<Camera>> getCameras(String siteId) => _apiService.getCameras(siteId);

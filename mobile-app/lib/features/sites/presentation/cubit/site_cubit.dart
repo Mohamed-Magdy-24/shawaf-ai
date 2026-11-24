@@ -16,7 +16,7 @@ class SiteCubit extends Cubit<SiteState> {
     try {
       final sites = await _repository.getSites();
       if (sites.isEmpty) {
-        emit(const SiteError('No industrial sites configured.'));
+        emit(const SiteEmptyError());
         return;
       }
 
@@ -32,6 +32,28 @@ class SiteCubit extends Cubit<SiteState> {
     } catch (e) {
       final msg = e.toString().replaceAll('Exception: ', '');
       emit(SiteError(msg));
+    }
+  }
+
+  /// Creates a site from the admin's input, then reloads and selects it.
+  /// Returns null on success, or the message to show on the form.
+  Future<String?> createSite({
+    required String name,
+    required String code,
+    required String timezone,
+    String? location,
+  }) async {
+    try {
+      final created = await _repository.createSite(
+        name: name,
+        code: code,
+        timezone: timezone,
+        location: location,
+      );
+      await loadSites(preferredSiteCode: created.code);
+      return null;
+    } catch (e) {
+      return e.toString().replaceAll('Exception: ', '');
     }
   }
 

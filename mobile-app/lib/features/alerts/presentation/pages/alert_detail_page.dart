@@ -79,8 +79,8 @@ class AlertDetailPage extends StatelessWidget {
         ? (event.employeeName ?? 'Identified Personnel')
         : 'Unidentified Worker';
 
-    final siteDisplay = event.siteName ?? (event.siteId.isNotEmpty ? event.siteId : 'BNF Facility');
-    final cameraDisplay = event.cameraName ?? (event.cameraId.isNotEmpty ? event.cameraId : 'CAM-01');
+    final siteDisplay = event.siteName ?? (event.siteId.isNotEmpty ? event.siteId : 'Unknown site');
+    final cameraDisplay = event.cameraName ?? (event.cameraId.isNotEmpty ? event.cameraId : 'Unknown camera');
     final isNew = event.state.toUpperCase() == 'NEW';
 
     return Scaffold(

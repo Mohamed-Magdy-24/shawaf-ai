@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -11,6 +10,7 @@ import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../cubit/employee_cubit.dart';
 
 class EmployeesPage extends StatelessWidget {
@@ -201,21 +201,7 @@ class EmployeesPage extends StatelessWidget {
         }
 
         if (siteState is SiteError) {
-          final isAuthError =
-              siteState.message.toLowerCase().contains('unauthorized') ||
-                  siteState.message.toLowerCase().contains('401') ||
-                  siteState.message.toLowerCase().contains('session expired');
-          return ErrorStateView(
-            errorMessage: siteState.message,
-            actionLabel: isAuthError ? 'SIGN IN' : 'RETRY',
-            onRetry: () {
-              if (isAuthError) {
-                context.go('/login');
-              } else {
-                context.read<SiteCubit>().loadSites();
-              }
-            },
-          );
+          return SiteErrorView(state: siteState);
         }
 
         if (siteState is! SiteLoaded) {

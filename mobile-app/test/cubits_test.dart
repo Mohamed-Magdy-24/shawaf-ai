@@ -14,7 +14,7 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   bool shouldFail = false;
   String? token;
 
-  final List<Site> testSites = const [
+  List<Site> testSites = const [
     Site(id: '11111111-1111-1111-1111-111111111111', code: 'BNF', name: 'BNF', timezone: 'Africa/Cairo', isActive: true),
     Site(id: '22222222-2222-2222-2222-222222222222', code: 'RNF', name: 'RNF', timezone: 'Africa/Cairo', isActive: true),
   ];
@@ -70,6 +70,20 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   Future<List<Site>> getSites() async {
     if (shouldFail) throw Exception('Network timeout');
     return testSites;
+  }
+
+  @override
+  Future<Site> createSite({
+    required String name,
+    required String code,
+    required String timezone,
+    String? location,
+  }) async {
+    if (shouldFail) throw Exception('Network timeout');
+    final site = Site(
+        id: 'site-$code', code: code, name: name, timezone: timezone, isActive: true);
+    testSites = [...testSites, site];
+    return site;
   }
 
   @override
@@ -204,6 +218,24 @@ void main() {
       final updated = cubit.state as SiteLoaded;
       expect(updated.selectedSite.code, 'RNF');
       expect(updated.selectedSite.name, 'RNF');
+    });
+
+    test('SiteCubit: empty list gives SiteEmptyError, createSite selects the new site', () async {
+      repository.testSites = [];
+      final cubit = SiteCubit(repository: repository);
+      await cubit.loadSites();
+      expect(cubit.state, isA<SiteEmptyError>());
+
+      final problem = await cubit.createSite(
+          name: 'Plant A', code: 'PLA', timezone: 'Africa/Cairo');
+      expect(problem, isNull);
+      final loaded = cubit.state as SiteLoaded;
+      expect(loaded.selectedSite.code, 'PLA');
+
+      repository.shouldFail = true;
+      final failed = await cubit.createSite(
+          name: 'x', code: 'X', timezone: 'UTC');
+      expect(failed, isNotNull);
     });
 
     test('AlertInboxCubit: loadAlerts and executeAction transition state', () async {

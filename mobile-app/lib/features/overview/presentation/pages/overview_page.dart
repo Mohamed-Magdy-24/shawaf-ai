@@ -16,6 +16,7 @@ import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../employees/presentation/cubit/employee_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../widgets/camera_feed_card_widget.dart';
 import '../widgets/cameras_floor_timeline_widget.dart';
 import '../widgets/kpi_card_widget.dart';
@@ -68,21 +69,7 @@ class _OverviewPageState extends State<OverviewPage> {
         }
 
         if (siteState is SiteError) {
-          final isAuthError =
-              siteState.message.toLowerCase().contains('unauthorized') ||
-                  siteState.message.toLowerCase().contains('401') ||
-                  siteState.message.toLowerCase().contains('session expired');
-          return ErrorStateView(
-            errorMessage: siteState.message,
-            actionLabel: isAuthError ? 'SIGN IN' : 'RETRY',
-            onRetry: () {
-              if (isAuthError) {
-                context.go('/login');
-              } else {
-                context.read<SiteCubit>().loadSites();
-              }
-            },
-          );
+          return SiteErrorView(state: siteState);
         }
 
         if (siteState is! SiteLoaded) {

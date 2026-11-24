@@ -37,3 +37,8 @@ class SiteError extends SiteState {
   @override
   List<Object?> get props => [message];
 }
+
+/// The server answered correctly but no site exists yet. The admin creates the first one.
+class SiteEmptyError extends SiteError {
+  const SiteEmptyError() : super('No industrial sites configured.');
+}

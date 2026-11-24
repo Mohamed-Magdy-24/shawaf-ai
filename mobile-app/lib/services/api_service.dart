@@ -108,6 +108,26 @@ class ApiService {
     return null;
   }
 
+  Future<Site> createSite(Map<String, dynamic> payload) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites');
+    final response = await _client
+        .post(uri, headers: _headers(), body: jsonEncode(payload))
+        .timeout(const Duration(seconds: 5));
+    if (response.statusCode == 201) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return Site.fromJson(data['data'] as Map<String, dynamic>);
+    }
+    String? serverMessage;
+    try {
+      final body = jsonDecode(response.body);
+      final error = body is Map<String, dynamic> ? body['error'] : null;
+      if (error is Map<String, dynamic> && error['message'] is String) {
+        serverMessage = error['message'] as String;
+      }
+    } catch (_) {}
+    throw Exception(serverMessage ?? friendlyHttpError(response.statusCode));
+  }
+
   Future<List<Site>> getSites() async {
     final uri = Uri.parse('$baseUrl/api/v1/sites');
     final response = await _client

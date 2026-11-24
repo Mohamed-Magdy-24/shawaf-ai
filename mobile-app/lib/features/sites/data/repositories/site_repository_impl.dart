@@ -19,4 +19,23 @@ class SiteRepositoryImpl implements ISiteRepository {
     }
     throw Exception('Invalid server response for sites endpoint');
   }
+
+  @override
+  Future<Site> createSite({
+    required String name,
+    required String code,
+    required String timezone,
+    String? location,
+  }) async {
+    final response = await _apiClient.post('/api/v1/sites', body: {
+      'name': name,
+      'code': code,
+      'timezone': timezone,
+      if (location != null && location.isNotEmpty) 'location': location,
+    });
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return Site.fromJson(response['data'] as Map<String, dynamic>);
+    }
+    throw Exception('Invalid server response when creating a site');
+  }
 }
