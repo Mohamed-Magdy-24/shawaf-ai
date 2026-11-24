@@ -31,7 +31,7 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 
 ## Open items (not verified here)
 - Steps for the user: (1) build the images with Docker; (2) `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.nonroot.yml up` and follow docs/operations/NONROOT_CONTAINERS.md; (3) run against the real Dahua camera on Windows and confirm the worker, WebRTC and evidence writes.
-- Known, not changed: python worker falls back to model id `yolox_nano_fp32` and fixed version `1.0.0` when no model path is configured; rule id default `spatial_polygon_v1` in ingestion.
+- Known, not changed: ingestion default rule id `spatial_polygon_v1`. The python worker now has no model-id fallback: it reports the model file stem and `sha256:<12>` of the file, and refuses to start without a real model (exit 2; `ModelNotAvailableError`).
 - The Docker hardening was not run under Docker in this environment.
 - `govulncheck` reports standard library advisories fixed in a newer Go 1.26 patch than the one in this sandbox; the Docker builder image must be rebuilt on the latest 1.26 patch (CI now fails on this).
 - Real Dahua camera, Windows, WebRTC/ICE: only the user's machine can prove these.

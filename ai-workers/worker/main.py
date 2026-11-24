@@ -58,17 +58,14 @@ def main():
     if args.model_path:
         cfg.model_path = args.model_path
 
-    # Prioritize permissive real YOLOX-Nano first, then cleanroom, then synthetic fallback
+    # Only a real model is accepted: the explicit path, or the bundled YOLOX-Nano if present.
     if not cfg.model_path or not os.path.exists(cfg.model_path):
         candidate_real = str(Path(_pkg_root).parent / "data" / "models" / "yolox_nano_fp32.onnx")
-        candidate_cleanroom = str(Path(_pkg_root).parent / "data" / "models" / "cleanroom_yolox_nano_fp32.onnx")
-        candidate_synth = str(Path(_pkg_root).parent / "data" / "models" / "synthetic_detector.onnx")
         if os.path.exists(candidate_real):
             cfg.model_path = candidate_real
-        elif os.path.exists(candidate_cleanroom):
-            cfg.model_path = candidate_cleanroom
-        elif os.path.exists(candidate_synth):
-            cfg.model_path = candidate_synth
+    if not cfg.model_path or not os.path.isfile(cfg.model_path):
+        logger.error("No model file found (MODEL_PATH='%s'). Refusing to start inference without a model.", cfg.model_path)
+        sys.exit(2)
 
     logger.info("==================================================")
     logger.info(" Starting Industrial AI Worker [%s]", cfg.worker_id)

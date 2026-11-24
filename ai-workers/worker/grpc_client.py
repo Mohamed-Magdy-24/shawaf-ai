@@ -199,7 +199,8 @@ def create_intrusion_event_request(
     occurred_at_ms: Optional[int] = None,
     event_id: Optional[str] = None,
     advisory: bool = False,
-    model_id: str = "yolox_nano_fp32"
+    model_id: str = "",
+    model_version: str = ""
 ) -> events_pb2.SubmitEventRequest:
     """Builds a validated SubmitEventRequest for restricted zone breach (FR-AI-001)."""
     now_ms = occurred_at_ms or int(time.time() * 1000)
@@ -221,7 +222,7 @@ def create_intrusion_event_request(
         occurred_at_utc_ms=now_ms,
         received_at_utc_ms=now_ms,
         model_id=model_id,
-        model_version="1.0.0",
+        model_version=model_version,
         rule_id="FR-AI-001",
         rule_version="1.0.0",
         confidence=float(max_conf),
@@ -239,7 +240,8 @@ def create_ppe_violation_event_request(
     occurred_at_ms: Optional[int] = None,
     event_id: Optional[str] = None,
     advisory: bool = False,
-    model_id: str = "yolox_nano_fp32"
+    model_id: str = "",
+    model_version: str = ""
 ) -> events_pb2.SubmitEventRequest:
     """Builds a validated SubmitEventRequest for PPE violation (FR-AI-002)."""
     now_ms = occurred_at_ms or int(time.time() * 1000)
@@ -260,7 +262,7 @@ def create_ppe_violation_event_request(
         occurred_at_utc_ms=now_ms,
         received_at_utc_ms=now_ms,
         model_id=model_id,
-        model_version="1.0.0",
+        model_version=model_version,
         rule_id="FR-AI-002",
         rule_version="1.0.0",
         confidence=float(violation.person.confidence),

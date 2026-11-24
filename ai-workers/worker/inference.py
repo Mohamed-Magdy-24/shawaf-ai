@@ -43,6 +43,10 @@ class Detection:
         return self.width * self.height
 
 
+class ModelNotAvailableError(FileNotFoundError):
+    """Raised when inference is started without a real model file."""
+
+
 class ONNXDetector:
     """
     ONNX Runtime computer vision inference engine per ADR-016 (zero PyTorch).
@@ -68,6 +72,7 @@ class ONNXDetector:
             "person", "hard_hat", "safety_vest", "no_hard_hat", "no_safety_vest", "machinery"
         ]
 
+        self.model_version = ""
         self.session: Optional[ort.InferenceSession] = None
         self.input_name: Optional[str] = None
         self.output_names: List[str] = []
@@ -75,9 +80,11 @@ class ONNXDetector:
 
     def _init_session(self):
         """Initializes ONNX Runtime session with provider fallback (CUDA -> CPU)."""
-        if not os.path.isfile(self.model_path):
-            logger.warning("Model file not found at '%s'. Detector operating in offline synthetic mode.", self.model_path)
-            return
+        if not self.model_path or not os.path.isfile(self.model_path):
+            raise ModelNotAvailableError(
+                f"No model file at '{self.model_path}'. Set MODEL_PATH to a real ONNX model; "
+                "the worker will not run inference without one."
+            )
 
         available_providers = ort.get_available_providers()
         # Prefer CUDA if present per ADR-016, otherwise CPU baseline
@@ -103,6 +110,7 @@ class ONNXDetector:
             # Pin preprocessing and labels to the verified bundled COCO model, not a filename guess.
             with open(self.model_path, "rb") as model_file:
                 digest = hashlib.sha256(model_file.read()).hexdigest()
+            self.model_version = "sha256:" + digest[:12]
             if digest == "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d":
                 if inp_shape != [1, 3, 416, 416] or self.session.get_outputs()[0].shape != [1, 3549, 85]:
                     raise ValueError("Bundled YOLOX model signature mismatch")
