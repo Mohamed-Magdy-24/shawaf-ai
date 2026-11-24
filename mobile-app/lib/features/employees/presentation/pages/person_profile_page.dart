@@ -454,7 +454,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                 final inc = list[index];
                 final type = ((inc['type'] as String?) ?? 'SAFETY_VIOLATION')
                     .replaceAll('_', ' ');
-                final sev = (inc['severity'] as String?) ?? 'SEV1';
+                final sev = (inc['severity'] as String?) ?? 'UNKNOWN';
                 final status =
                     ((inc['status'] as String?) ?? 'NEW').toUpperCase();
                 final isNew = status == 'NEW';

@@ -143,7 +143,7 @@ class _InboxPageState extends State<InboxPage> {
                     ],
                     _buildHeader(context, currentSite),
                     AppSpacing.vGap16,
-                    _buildFilterBar(),
+                    _buildFilterBar(allAlerts),
                     AppSpacing.vGap16,
                     filteredAlerts.isEmpty
                         ? EmptyStateView(
@@ -239,8 +239,10 @@ class _InboxPageState extends State<InboxPage> {
     );
   }
 
-  Widget _buildFilterBar() {
-    const severities = ['ALL', 'SEV1', 'SEV2', 'SEV3'];
+  Widget _buildFilterBar(List<SurveillanceEvent> loaded) {
+    // Filter chips come from the severities present in the loaded alerts, not a fixed list.
+    final present = loaded.map((a) => a.severity.toUpperCase()).where((s) => s.isNotEmpty).toSet().toList()..sort();
+    final severities = ['ALL', ...present];
     return Row(
       children: severities.map((sev) {
         final isSelected = _selectedSeverity == sev;
