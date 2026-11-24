@@ -13,12 +13,22 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 | SSRF guard incl. IPv6 ULA | OWASP SSRF cheat sheet | Earlier pass | Concept only | rtspguard tests |
 | Static analysis and vulnerability scan in CI | Go and Flutter tooling | CI runs `go vet`, `govulncheck`, `flutter analyze` | Tools are BSD/MIT | `go vet` clean; `flutter analyze` 0 errors, 0 warnings |
 | Design tokens only, no inline colors | Material and enterprise design-system practice | 60+ inline `Color(0x..)` replaced with `AppColors` tokens, identical hex values | n/a | `flutter analyze` 0 errors, `flutter test` 71 pass, 1 skipped; no literals left outside theme files |
+| Authenticated service-to-service gRPC | gRPC auth guide, OWASP ASVS V4 | Shared token was never checked by the server. Added constant-time auth interceptor, panic recovery, 1 MB message cap, 128 stream cap, keepalive policy; empty token refused at start | Concept only | `grpcserver/server_test.go` |
+| Validate events at the boundary | OWASP input validation | `ErrInvalidEvent`: severity, type, lengths, confidence 0-1, no future timestamps | Concept only | `ingestion_validation_test.go` |
+| Backpressure and safe retry | Transactional outbox, at-least-once delivery practice | Storage errors map to `Unavailable`; worker bounded retry queue with backoff; deterministic event ids dedupe retries; outbox stop idempotent, delivery timeout, `attempts` now persisted on FAILED (bug), catch-up after listener reconnect | Concept only | `outbox/dispatcher_test.go` (real DB, 6 concurrent workers, no double delivery); `test_reliable_delivery.py` |
+| Load test on real Postgres | Capacity testing practice | 1500 events, about 1070 events/s with -race, duplicate retry storm deduplicated, none lost | n/a | `postgres/ingest_load_test.go` |
+| Import/export hardening | OWASP CSV injection, ASVS V12 | 2 MB / 5000-row import caps, no fake embeddings stored, CSV/XLSX formula neutralised, 366-day range cap, exports return errors instead of partial files, employee export and dashboard offender names read under site RLS, `POST /violations` admin-only with field limits | Concept only | `analytics_hardening_test.go`, `employee_import_test.go` |
+| rtspguard refuses loopback and self targets, recovers panics | OWASP SSRF | Test-only allow flag | Concept only | `rtspguard/*_test.go` |
+| Dependencies | govulncheck | excelize 2.11.1, grpc 1.85.0, x/net 0.63.0, `toolchain go1.26.11`; binary scan shows no remaining advisories on that toolchain | n/a | govulncheck -mode=binary |
+| Opt-in non-root containers | CIS Docker 4.1 | `deploy/docker-compose.nonroot.yml` with idempotent evidence-volume chown to 10001 | Concept only | YAML valid; NOT run under Docker |
 
 ## Left out on purpose
 - Copying code from Frigate (MIT), ZoneMinder (GPL) or Shinobi: not needed and GPL would infect the project.
 - Rewriting the 15 `setState` files into Cubits: they hold local form and refresh state; data already flows through Cubits and repositories. A rewrite without a device test run is more risk than value.
 
 ## Open items (not verified here)
+- Steps for the user: (1) build the images with Docker; (2) `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.nonroot.yml up` and follow docs/operations/NONROOT_CONTAINERS.md; (3) run against the real Dahua camera on Windows and confirm the worker, WebRTC and evidence writes.
+- Known, not changed: default model-id label in ingestion.go mislabels events when the worker sends none; `handleGetViolation` scans sites; presence cache can be stale.
 - The Docker hardening was not run under Docker in this environment.
 - `govulncheck` reports standard library advisories fixed in a newer Go 1.26 patch than the one in this sandbox; the Docker builder image must be rebuilt on the latest 1.26 patch (CI now fails on this).
 - Real Dahua camera, Windows, WebRTC/ICE: only the user's machine can prove these.

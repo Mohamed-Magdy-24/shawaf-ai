@@ -255,7 +255,7 @@ class EmployeesPage extends StatelessWidget {
                         icon: Icons.people_outline,
                         title: 'No Enrolled Personnel',
                         description:
-                            'Zero mock mode active. Enroll staff for ${currentSite.code} using the button above.',
+                            'Enroll staff for ${currentSite.code} using the button above.',
                         actionLabel: 'REFRESH',
                         onAction: () =>
                             context.read<EmployeeCubit>().load(currentSite.id),
