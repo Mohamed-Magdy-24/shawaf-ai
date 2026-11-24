@@ -5,7 +5,7 @@ import os
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 from worker.target_policy import validate_camera_target
 
 
@@ -37,6 +37,15 @@ def start_control_server(supervisor, bind=None, port=8091):
         def do_GET(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
+            parsed = urlparse(self.path)
+            if parsed.path == '/detections':
+                cid = (parse_qs(parsed.query).get('camera_id') or [''])[0]
+                with lock:
+                    pipe = supervisor.pipelines.get(cid)
+                    if pipe is None or not pipe._running:
+                        return self.reply(200, {'site_id': supervisor.config.site_id, 'running': False, 'overlay': None})
+                    return self.reply(200, {'site_id': supervisor.config.site_id, 'running': True,
+                                            'overlay': pipe.get_overlay()})
             if self.path != '/runtime':
                 return self.reply(404, {'error': 'not found'})
             with lock:

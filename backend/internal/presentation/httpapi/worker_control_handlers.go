@@ -11,6 +11,7 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -185,4 +186,45 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		}
 	}
 	s.writeJSON(w, status, result)
+}
+
+// handleCameraDetections returns the worker's latest real detections for one camera
+// (normalised 0..1 boxes, track ids, zone polygon). Read-only; any signed-in role of the site.
+// It never invents data: when inference is not running or has produced no frame yet the
+// overlay is null and the reason is stated.
+func (s *Server) handleCameraDetections(w http.ResponseWriter, r *http.Request, site, cameraID string) {
+	if r.Method != "GET" {
+		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
+		return
+	}
+	if s.db == nil {
+		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "Camera registry unavailable", nil)
+		return
+	}
+	var exists bool
+	err := s.withSiteTx(r.Context(), site, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM cameras WHERE site_id=$1 AND camera_id=$2)`, site, cameraID).Scan(&exists)
+	})
+	if err != nil || !exists {
+		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
+		return
+	}
+	result, status := s.workerRequest(r.Context(), "GET", "/detections?camera_id="+url.QueryEscape(cameraID), nil)
+	if status != 200 {
+		s.writeJSON(w, 200, map[string]interface{}{"running": false, "overlay": nil, "reason": "worker_unreachable"})
+		return
+	}
+	if result["site_id"] != site {
+		s.writeJSON(w, 200, map[string]interface{}{"running": false, "overlay": nil, "reason": "worker_other_site"})
+		return
+	}
+	delete(result, "site_id")
+	if result["overlay"] == nil {
+		if result["running"] == true {
+			result["reason"] = "no_frame_inferred_yet"
+		} else {
+			result["reason"] = "inference_not_running"
+		}
+	}
+	s.writeJSON(w, 200, result)
 }

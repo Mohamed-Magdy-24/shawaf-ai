@@ -12,6 +12,7 @@ import '../../../../models/models.dart';
 import '../../../cameras/domain/repositories/camera_repository.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'bounding_box_painter.dart';
+import 'detection_overlay.dart';
 
 enum StreamViewState { connecting, streaming, offline, failed, accessDenied }
 
@@ -389,6 +390,11 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     showConfidence: true,
                   ),
                 ),
+
+              // 2b. Real worker detections (people, track ids, restricted zone). Only for the
+              // sub stream: that is the stream the worker analyses, so coordinates line up.
+              if (widget.showBoundingBoxes && widget.streamProfile == 'sub' && _viewState == StreamViewState.streaming)
+                DetectionOverlay(siteId: camera.siteId, cameraId: camera.id),
 
               // 3. Top Telemetry HUD
               if (widget.showTelemetryHud)

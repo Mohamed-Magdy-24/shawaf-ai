@@ -17,6 +17,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
   String? _message;
   bool _busy = false;
   int _playerVersion = 0;
+  bool _overlayOn = false;
   Future<void> _inference(String action) async {
     final cam = widget.camera;
     if (cam == null) return;
@@ -59,11 +60,18 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             WebRtcViewport(
                 key: ValueKey('${cam.id}-$_playerVersion'),
                 camera: cam,
-                streamProfile: 'main',
-                showBoundingBoxes: false,
+                streamProfile: _overlayOn ? 'sub' : 'main',
+                showBoundingBoxes: _overlayOn,
                 showTelemetryHud: true),
             const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
+              FilterChip(
+                  label: const Text('AI OVERLAY (sub stream)'),
+                  selected: _overlayOn,
+                  onSelected: (v) => setState(() {
+                        _overlayOn = v;
+                        _playerVersion++;
+                      })),
               OutlinedButton(
                   onPressed: () => setState(() => _playerVersion++),
                   child: const Text('RECONNECT PLAYER')),

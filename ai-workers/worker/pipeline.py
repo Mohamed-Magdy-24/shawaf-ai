@@ -9,12 +9,14 @@ import numpy as np
 
 from worker.config import WorkerConfig
 from worker.decoder import RTSPStreamDecoder, CameraStreamHealthData
+from worker.iou_tracker import IoUTracker
 from worker.sampler import MultiRateFrameSampler
 from worker.inference import ONNXDetector, Detection
 from worker.rules import (
     IntrusionRuleEvaluator,
     generate_relative_snapshot_path,
     save_evidence_snapshot,
+    check_bbox_intrusion,
 )
 from worker.ppe_detector import PPEComplianceDetector, PPEViolation
 from worker.grpc_client import (
@@ -81,6 +83,42 @@ class CameraPipeline:
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
+        self.tracker = IoUTracker()
+        self._overlay: Optional[dict] = None
+        self._overlay_lock = threading.Lock()
+
+    def _detect(self, frame: np.ndarray) -> List[Detection]:
+        """Runs the detector, gives each person a track id and publishes the live overlay."""
+        detections = self.detector.detect(frame)
+        people = [d for d in detections if "person" in d.label.lower()]
+        self.tracker.update(people)
+        h, w = frame.shape[:2]
+        self._publish_overlay(people, w, h)
+        return detections
+
+    def _publish_overlay(self, people: List[Detection], w: int, h: int) -> None:
+        poly = [[min(max(x / w, 0.0), 1.0), min(max(y / h, 0.0), 1.0)] for x, y in self.restricted_polygon]
+        items = []
+        for d in people:
+            items.append({
+                "x1": min(max(d.x1 / w, 0.0), 1.0), "y1": min(max(d.y1 / h, 0.0), 1.0),
+                "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
+                "label": "person", "confidence": round(float(d.confidence), 3),
+                "track_id": int(d.track_id),
+                "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), self.restricted_polygon),
+            })
+        with self._overlay_lock:
+            self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
+                             "zone_id": self.zone_id, "polygon": poly, "detections": items}
+
+    def get_overlay(self) -> Optional[dict]:
+        """Latest real detections for this camera, or None before the first inferred frame."""
+        with self._overlay_lock:
+            if self._overlay is None:
+                return None
+            out = dict(self._overlay)
+        out["age_ms"] = max(0, int(time.time() * 1000) - out["captured_at_ms"])
+        return out
 
     def start(self):
         """Starts stream decoder and processing thread."""
@@ -104,7 +142,7 @@ class CameraPipeline:
         # 1. Intrusion Detection Rule (FR-AI-001 @ 2.0 FPS)
         if self.sampler.should_sample("intrusion", now_mono):
             if cached_detections is None:
-                cached_detections = self.detector.detect(frame)
+                cached_detections = self._detect(frame)
 
             intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono)
             if intruders:
@@ -160,7 +198,7 @@ class CameraPipeline:
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
             if cached_detections is None:
-                cached_detections = self.detector.detect(frame)
+                cached_detections = self._detect(frame)
 
             violations = self.ppe_compliance.evaluate(cached_detections, now_mono)
             for v in violations:
