@@ -123,7 +123,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	// 1. Dashboard Metrics on Empty Database
-	req := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
+	req := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+emptySiteID, nil), []string{emptySiteID}, "admin")
 	rec := httptest.NewRecorder()
 	server.handleAnalyticsDashboard(rec, req)
 
@@ -163,7 +163,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	}
 
 	// 2. Violations List on Empty Database
-	reqV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations?site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
+	reqV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/violations?site_id="+emptySiteID, nil), []string{emptySiteID}, "admin")
 	recV := httptest.NewRecorder()
 	server.handleViolations(recV, reqV)
 
@@ -182,7 +182,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	}
 
 	// 3. Person Profile on Empty Database
-	reqP := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/unidentified", nil), []string{emptySiteID}, "senior_management")
+	reqP := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/unidentified", nil), []string{emptySiteID}, "admin")
 	recP := httptest.NewRecorder()
 	server.handlePersonProfile(recP, reqP)
 
@@ -191,7 +191,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	}
 
 	// 4. Report CSV Export on Empty Database
-	reqCSV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=csv&site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
+	reqCSV := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=csv&site_id="+emptySiteID, nil), []string{emptySiteID}, "admin")
 	recCSV := httptest.NewRecorder()
 	server.handleReportsExport(recCSV, reqCSV)
 
@@ -204,7 +204,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	}
 
 	// 5. Report XLSX Export on Empty Database
-	reqXLSX := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+emptySiteID, nil), []string{emptySiteID}, "senior_management")
+	reqXLSX := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+emptySiteID, nil), []string{emptySiteID}, "admin")
 	recXLSX := httptest.NewRecorder()
 	server.handleReportsExport(recXLSX, reqXLSX)
 
@@ -318,7 +318,7 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	// Query live analytics dashboard for the seeded site
-	reqDash := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+testSiteID, nil), []string{testSiteID}, "senior_management")
+	reqDash := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+testSiteID, nil), []string{testSiteID}, "admin")
 	recDash := httptest.NewRecorder()
 	server.handleAnalyticsDashboard(recDash, reqDash)
 
@@ -449,7 +449,7 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 	// Verify Custom Range Selector
 	customStartStr := now.Add(-24 * time.Hour).Format("2006-01-02")
 	customEndStr := now.Format("2006-01-02")
-	reqCustom := withClaims(httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/analytics/dashboard?site_id=%s&range=custom&start_date=%s&end_date=%s", testSiteID, customStartStr, customEndStr), nil), []string{testSiteID}, "senior_management")
+	reqCustom := withClaims(httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/analytics/dashboard?site_id=%s&range=custom&start_date=%s&end_date=%s", testSiteID, customStartStr, customEndStr), nil), []string{testSiteID}, "admin")
 	recCustom := httptest.NewRecorder()
 	server.handleAnalyticsDashboard(recCustom, reqCustom)
 	if recCustom.Code != http.StatusOK {
@@ -464,7 +464,7 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 	}
 
 	// 6. Verify Person Profile Endpoint
-	reqProf := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/"+p1, nil), []string{testSiteID}, "senior_management")
+	reqProf := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/persons/"+p1, nil), []string{testSiteID}, "admin")
 	recProf := httptest.NewRecorder()
 	server.handlePersonProfile(recProf, reqProf)
 
@@ -486,7 +486,7 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 	}
 
 	// 7. Verify Excel (.xlsx) Export with Filter
-	reqExp := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+testSiteID+"&person_id="+p1, nil), []string{testSiteID}, "senior_management")
+	reqExp := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?format=xlsx&site_id="+testSiteID+"&person_id="+p1, nil), []string{testSiteID}, "admin")
 	recExp := httptest.NewRecorder()
 	server.handleReportsExport(recExp, reqExp)
 
@@ -536,7 +536,7 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 		"notes":         "Initial violation creation test",
 	}
 	bodyBytes, _ := json.Marshal(createPayload)
-	reqCreate := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(bodyBytes)), []string{testSiteID}, "security_manager")
+	reqCreate := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(bodyBytes)), []string{testSiteID}, "operator")
 	recCreate := httptest.NewRecorder()
 
 	server.handleViolations(recCreate, reqCreate)
@@ -561,7 +561,7 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 		"actor": "forged_super_admin", // Attempt to forge actor
 	}
 	ackBytes, _ := json.Marshal(ackPayload)
-	reqAck := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/acknowledge", bytes.NewReader(ackBytes)), []string{testSiteID}, "security_manager")
+	reqAck := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/acknowledge", bytes.NewReader(ackBytes)), []string{testSiteID}, "operator")
 	recAck := httptest.NewRecorder()
 
 	server.handleViolationItemSubRoutes(recAck, reqAck)
@@ -591,7 +591,7 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 		"actor": "forged_super_admin",
 	}
 	resBytes, _ := json.Marshal(resPayload)
-	reqRes := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/resolve", bytes.NewReader(resBytes)), []string{testSiteID}, "security_manager")
+	reqRes := withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+created.ID+"/resolve", bytes.NewReader(resBytes)), []string{testSiteID}, "operator")
 	recRes := httptest.NewRecorder()
 
 	server.handleViolationItemSubRoutes(recRes, reqRes)

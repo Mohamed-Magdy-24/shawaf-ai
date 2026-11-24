@@ -80,3 +80,38 @@ func (p *Proxy) ExchangeSDPStream(ctx context.Context, siteID, cameraID, streamP
 	}
 	return "", fmt.Errorf("no stream candidate succeeded for camera %s", cameraID)
 }
+
+// ExchangeGuardedSDP creates a separate, revocable producer for one auth session.
+func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer string) (string, error) {
+	target := p.go2rtcURL + "/api/streams?name=" + url.QueryEscape(name) + "&src=" + url.QueryEscape(guarded)
+	req, e := http.NewRequestWithContext(ctx, http.MethodPut, target, nil)
+	if e != nil {
+		return "", e
+	}
+	res, e := p.httpClient.Do(req)
+	if e != nil {
+		return "", e
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 && res.StatusCode != 201 {
+		return "", fmt.Errorf("live stream registration unavailable")
+	}
+	req, e = http.NewRequestWithContext(ctx, http.MethodPost, p.go2rtcURL+"/api/webrtc?src="+url.QueryEscape(name), bytes.NewBufferString(offer))
+	if e != nil {
+		return "", e
+	}
+	req.Header.Set("Content-Type", "application/sdp")
+	res, e = p.httpClient.Do(req)
+	if e != nil {
+		return "", e
+	}
+	defer res.Body.Close()
+	b, e := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if e != nil {
+		return "", e
+	}
+	if res.StatusCode != 200 && res.StatusCode != 201 {
+		return "", fmt.Errorf("live exchange unavailable")
+	}
+	return string(b), nil
+}

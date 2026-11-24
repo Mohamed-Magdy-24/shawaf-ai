@@ -30,7 +30,7 @@ class TestCameraPipeline(unittest.TestCase):
 
         self.pipeline = CameraPipeline(
             camera_id="cam-test-01",
-            rtsp_url="rtsp://127.0.0.1:8554/live",
+            rtsp_url="rtsp://127.0.0.1:58556/token/live",
             zone_id="zone-restricted-01",
             restricted_polygon=self.polygon,
             config=self.config,

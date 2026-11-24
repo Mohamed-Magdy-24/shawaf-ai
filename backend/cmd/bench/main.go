@@ -13,14 +13,14 @@ import (
 )
 
 type BenchmarkResult struct {
-	Endpoint   string
-	TotalReqs  int
+	Endpoint    string
+	TotalReqs   int
 	SuccessReqs int
-	Duration   time.Duration
-	P50Ms      float64
-	P95Ms      float64
-	P99Ms      float64
-	Throughput float64
+	Duration    time.Duration
+	P50Ms       float64
+	P95Ms       float64
+	P99Ms       float64
+	Throughput  float64
 }
 
 func main() {
@@ -45,8 +45,8 @@ func main() {
 
 	// 1. Authenticate to obtain JWT Bearer Token
 	loginBody, _ := json.Marshal(map[string]string{
-		"username": "admin_corp",
-		"password": "AdminPassword123!",
+		"username": os.Getenv("BENCH_USERNAME"),
+		"password": os.Getenv("BENCH_PASSWORD"),
 	})
 	resp, err := client.Post(baseURL+"/api/v1/auth/login", "application/json", bytes.NewReader(loginBody))
 	if err != nil {

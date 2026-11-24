@@ -186,7 +186,7 @@ void main() {
       expect(result, isFalse);
       expect(cubit.state, isA<AuthUnauthenticated>());
       final unauth = cubit.state as AuthUnauthenticated;
-      expect(unauth.errorMessage, contains('Invalid credentials'));
+      expect(unauth.errorMessage, contains('Cannot reach the server'));
     });
 
     test('SiteCubit: loadSites populates BNF and RNF sites', () async {

@@ -61,7 +61,7 @@ func TestHandleAlertAction_FR_ALT_008_Violation(t *testing.T) {
 	claims := &UserClaims{
 		UserID:   "user-01",
 		FullName: "sec_mgr",
-		Role:     "security_manager",
+		Role:     "operator",
 		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
 	}
 	ctx := context.WithValue(req.Context(), "user_claims", claims)
@@ -138,7 +138,7 @@ func TestJWT_SigningAndValidation(t *testing.T) {
 	claims := &UserClaims{
 		UserID:   "user-test-123",
 		FullName: "sec_mgr_bnf",
-		Role:     "security_manager",
+		Role:     "operator",
 		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Hour)),
@@ -162,7 +162,7 @@ func TestJWT_SigningAndValidation(t *testing.T) {
 		t.Fatalf("token validation failed: %v", err)
 	}
 
-	if parsedClaims.Role != "security_manager" {
+	if parsedClaims.Role != "operator" {
 		t.Fatalf("expected role security_manager, got %s", parsedClaims.Role)
 	}
 }
@@ -238,7 +238,7 @@ func TestHandleRegisterSiteCamera_InvalidRTSP(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras", bytes.NewReader(body))
 	claims := &UserClaims{
 		UserID:  "mgr-1",
-		Role:    "security_manager",
+		Role:    "operator",
 		SiteIDs: []string{"11111111-1111-1111-1111-111111111111"},
 	}
 	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
@@ -267,7 +267,7 @@ func TestHandleRegisterSiteCamera_Success_Sanitized(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras", bytes.NewReader(body))
 	claims := &UserClaims{
 		UserID:  "mgr-1",
-		Role:    "security_manager",
+		Role:    "operator",
 		SiteIDs: []string{"11111111-1111-1111-1111-111111111111"},
 	}
 	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
@@ -291,8 +291,8 @@ func TestHandleRegisterSiteCamera_Success_Sanitized(t *testing.T) {
 	if strings.Contains(resp.Camera.RTSPURL, "secret123") {
 		t.Fatalf("SECURITY VIOLATION: credentials leaked in camera response: %s", resp.Camera.RTSPURL)
 	}
-	if !strings.Contains(resp.Camera.RTSPURL, "REDACTED:REDACTED@") {
-		t.Fatalf("expected credentials to be replaced with 'REDACTED:REDACTED@', got: %s", resp.Camera.RTSPURL)
+	if resp.Camera.RTSPURL != "" {
+		t.Fatal("camera create must omit the entire connection URL")
 	}
 }
 
@@ -392,7 +392,7 @@ func TestHandleSiteNVRs_RegisterAndList(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/nvrs", bytes.NewReader(body))
 	rec := httptest.NewRecorder()
-	req = withClaims(req, []string{"11111111-1111-1111-1111-111111111111"}, "security_manager")
+	req = withClaims(req, []string{"11111111-1111-1111-1111-111111111111"}, "operator")
 	server.handleSiteNVRs(rec, req, "11111111-1111-1111-1111-111111111111")
 
 	if rec.Code != http.StatusCreated {
@@ -519,7 +519,7 @@ func TestHandleLogout_Revocation(t *testing.T) {
 	claims := &UserClaims{
 		UserID:   "op-01",
 		FullName: "Active Operator",
-		Role:     "security_manager",
+		Role:     "operator",
 		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID: "token-uuid-12345",
@@ -688,7 +688,7 @@ func TestIncidentMutation_OperatorAuditBinding(t *testing.T) {
 	claims := &UserClaims{
 		UserID:   "op_uuid_9999",
 		FullName: "Ahmad Safety Lead",
-		Role:     "security_manager",
+		Role:     "operator",
 		SiteIDs:  []string{"11111111-1111-1111-1111-111111111111"},
 	}
 
@@ -833,8 +833,8 @@ func TestRateLimiterMiddleware_XForwardedFor(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected HTTP 200, got %d", rec.Code)
 	}
-	if capturedIP != "203.0.113.195" {
-		t.Fatalf("expected captured IP 203.0.113.195 from X-Forwarded-For, got %s", capturedIP)
+	if capturedIP != "10.0.0.1" {
+		t.Fatalf("expected direct peer IP 10.0.0.1, ignoring spoofed X-Forwarded-For, got %s", capturedIP)
 	}
 }
 

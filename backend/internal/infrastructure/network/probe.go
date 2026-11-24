@@ -14,6 +14,7 @@ import (
 	"github.com/bluenviron/gortsplib/v4"
 	"github.com/bluenviron/gortsplib/v4/pkg/base"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 )
 
 type ProbeStages struct {
@@ -123,7 +124,11 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 	res.Data.Stages.TCPConnected = true
 	mark("tcp_connected")
 	transport := gortsplib.TransportTCP
-	client := &gortsplib.Client{Transport: &transport, ReadTimeout: timeout, WriteTimeout: timeout, DialContext: func(_ context.Context, network, _ string) (net.Conn, error) {
+	client := &gortsplib.Client{OnResponse: func(res *base.Response) {
+		if res.StatusCode >= 300 && res.StatusCode < 400 {
+			delete(res.Header, "Location")
+		}
+	}, Transport: &transport, ReadTimeout: timeout, WriteTimeout: timeout, DialContext: func(_ context.Context, network, _ string) (net.Conn, error) {
 		return dialer.DialContext(ctx, network, address)
 	}}
 	if err = client.Start(u.Scheme, u.Host); err != nil {
@@ -170,8 +175,12 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 	// Pin ffmpeg to the already-validated IP too, avoiding a second DNS lookup.
 	pinned := *u
 	pinned.Host = address
+	guarded, e := rtspguard.URL(pinned.String())
+	if e != nil {
+		return fail("frame_decoded", "GUARD_FAILED", "Camera guard unavailable")
+	}
 	var stdout bytes.Buffer
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "rtsp,rtsps,tcp,tls,rtp,udp", "-rtsp_transport", "tcp", "-i", pinned.String(), "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
+	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "rtsp,rtsps,tcp,tls,rtp,udp", "-rtsp_transport", "tcp", "-i", guarded, "-map", "0:v:0", "-frames:v", "1", "-an", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
 	cmd.Stdout = &stdout
 	if err = cmd.Run(); err != nil {
 		return fail("frame_decoded", "DECODE_FAILED", "No frame decoded over RTSP TCP within timeout; check stream/codec or backend ffmpeg installation")

@@ -4,10 +4,10 @@ import (
 	"bufio"
 	"context"
 	"crypto/subtle"
-	"database/sql"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -94,12 +94,11 @@ func isAllowedOrigin(origin string) bool {
 	if origin == "" {
 		return false
 	}
-	if strings.HasPrefix(origin, "http://localhost:") ||
-		strings.HasPrefix(origin, "http://127.0.0.1:") ||
-		strings.HasPrefix(origin, "https://localhost:") ||
-		strings.HasPrefix(origin, "https://127.0.0.1:") ||
-		origin == "http://localhost" ||
-		origin == "http://127.0.0.1" {
+	u, e := url.Parse(origin)
+	if e != nil || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	if (u.Scheme == "http" || u.Scheme == "https") && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") {
 		return true
 	}
 	return false
@@ -252,18 +251,14 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			}
 
 			var isDisabled bool
-			opErr := s.db.QueryRowContext(r.Context(), "SELECT disabled FROM operators WHERE id = $1", claims.UserID).Scan(&isDisabled)
-			if opErr == nil && isDisabled {
-				http.Error(w, `{"error":"unauthorized: operator account has been deactivated"}`, http.StatusUnauthorized)
+			var version int64
+			var role string
+			err := s.db.QueryRowContext(r.Context(), "SELECT disabled,credential_version,role FROM operators WHERE id=$1", claims.UserID).Scan(&isDisabled, &version, &role)
+			if err != nil || isDisabled || claims.CredentialVersion != version || claims.Role != role || (role != "admin" && role != "operator") {
+				s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 				return
-			} else if opErr == sql.ErrNoRows {
-				var uID string
-				uErr := s.db.QueryRowContext(r.Context(), "SELECT id FROM users WHERE id = $1", claims.UserID).Scan(&uID)
-				if uErr != nil {
-					http.Error(w, `{"error":"unauthorized: operator account not found"}`, http.StatusUnauthorized)
-					return
-				}
 			}
+
 		}
 
 		ctx := context.WithValue(r.Context(), "user_claims", claims)
@@ -277,7 +272,7 @@ func (s *Server) AuthorizeSiteAccess(r *http.Request, targetSiteID string) error
 	if !ok || claims == nil {
 		return fmt.Errorf("unauthorized: missing user claims")
 	}
-	if claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin" {
+	if claims.Role == "admin" {
 		return nil
 	}
 	for _, sid := range claims.SiteIDs {
@@ -297,7 +292,7 @@ func (s *Server) resolveRequestedSites(r *http.Request, siteID string) ([]string
 		return nil, fmt.Errorf("unauthorized: missing user claims")
 	}
 
-	isGlobal := claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin"
+	isGlobal := claims.Role == "admin"
 
 	if siteID == "" || strings.EqualFold(siteID, "ALL") {
 		if !isGlobal {
@@ -365,4 +360,3 @@ func (s *Server) TimingMiddleware(next http.Handler) http.Handler {
 func (s *Server) Handler(mux http.Handler) http.Handler {
 	return s.TimingMiddleware(s.CORSMiddleware(s.SecurityHeadersMiddleware(s.RateLimiterMiddleware(mux))))
 }
-

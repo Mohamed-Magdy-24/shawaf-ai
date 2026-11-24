@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 )
 
 type StreamGateway struct {
@@ -27,6 +28,11 @@ func NewStreamGateway(baseURL string) *StreamGateway {
 
 // RegisterLiveStream dynamically injects an RTSP sub-stream into go2rtc without restarting the container
 func (g *StreamGateway) RegisterLiveStream(ctx context.Context, streamName, rtspURL string) error {
+	guarded, e := rtspguard.URL(rtspURL)
+	if e != nil {
+		return e
+	}
+	rtspURL = guarded
 	endpoint := fmt.Sprintf("%s/api/streams?name=%s&src=%s",
 		g.baseURL,
 		url.QueryEscape(streamName),

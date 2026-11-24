@@ -19,23 +19,10 @@ var (
 	loginLimiter = NewRateLimiter(5, 10)
 )
 
-const dummyArgonHash = "$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4"
+var dummyArgonHash = func() string { h, _ := crypto.HashPassword(uuid.NewString()); return h }()
 
-// getClientIP extracts real client IP behind reverse proxy via X-Forwarded-For or X-Real-IP
+// Use the direct peer. Untrusted forwarding headers must not bypass rate limits.
 func getClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		ip := strings.TrimSpace(parts[0])
-		if ip != "" {
-			return ip
-		}
-	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		ip := strings.TrimSpace(xri)
-		if ip != "" {
-			return ip
-		}
-	}
 	ip := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host
@@ -51,11 +38,12 @@ func getClientIP(r *http.Request) string {
 
 // UserClaims defines JWT access token structure
 type UserClaims struct {
-	UserID    string   `json:"user_id"`
-	SiteIDs   []string `json:"site_ids"`
-	Role      string   `json:"role"`
-	FullName  string   `json:"full_name"`
-	TokenType string   `json:"token_type,omitempty"`
+	UserID            string   `json:"user_id"`
+	SiteIDs           []string `json:"site_ids"`
+	Role              string   `json:"role"`
+	FullName          string   `json:"full_name"`
+	TokenType         string   `json:"token_type,omitempty"`
+	CredentialVersion int64    `json:"credential_version"`
 	jwt.RegisteredClaims
 }
 
@@ -75,7 +63,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -88,31 +76,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var userID, role, passwordHash, displayName string
 	var allowedSites []string
 	var disabled bool
+	var version int64
+	var locked sql.NullTime
 	var found bool
 
 	// 1. Check primary operators table (ORDER 2 requirement)
-	opQuery := `SELECT id, password_hash, role, display_name, allowed_sites, disabled FROM operators WHERE username = $1`
-	err := s.db.QueryRowContext(r.Context(), opQuery, req.Username).Scan(
-		&userID, &passwordHash, &role, &displayName, pq.Array(&allowedSites), &disabled,
-	)
-	if err == nil {
-		found = true
-	} else {
-		// 2. Fallback check on users table (backwards compatibility)
-		var siteID sql.NullString
-		uQuery := `SELECT id, password_hash, role, site_id FROM users WHERE username = $1`
-		uErr := s.db.QueryRowContext(r.Context(), uQuery, req.Username).Scan(&userID, &passwordHash, &role, &siteID)
-		if uErr == nil {
-			found = true
-			displayName = req.Username
-			disabled = false
-			if siteID.Valid && strings.TrimSpace(siteID.String) != "" {
-				allowedSites = []string{strings.TrimSpace(siteID.String)}
-			} else {
-				// Fail closed: zero assigned sites get ZERO sites (no fallback to seed UUIDs)
-				allowedSites = []string{}
-			}
-		}
+	opQuery := `SELECT id, password_hash, role, display_name, allowed_sites, disabled, credential_version, locked_until FROM operators WHERE username = $1`
+	err := s.db.QueryRowContext(r.Context(), opQuery, req.Username).Scan(&userID, &passwordHash, &role, &displayName, pq.Array(&allowedSites), &disabled, &version, &locked)
+	found = err == nil && (role == "admin" || role == "operator")
+	if locked.Valid && locked.Time.After(time.Now()) {
+		s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
+		return
 	}
 
 	if allowedSites == nil {
@@ -132,6 +106,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// Verify password first so timing is identical for valid vs invalid credentials
 	valid, vErr := crypto.VerifyPassword(req.Password, passwordHash)
 	if vErr != nil || !valid {
+		_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=5 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
 			"username": req.Username, "ip": clientIP, "reason": "bad_password",
 		})
@@ -143,10 +118,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
 			"username": req.Username, "ip": clientIP, "reason": "account_disabled",
 		})
-		s.writeError(w, http.StatusForbidden, "ACCOUNT_DISABLED", "operator account is deactivated", nil)
+		s.writeError(w, http.StatusForbidden, "ACCOUNT_DISABLED", "This account is disabled. Contact your IT admin.", nil)
 		return
 	}
 
+	_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=0,locked_until=NULL WHERE id=$1`, userID)
 	tokenID := uuid.New().String()
 	signingKey := s.tokenSigningKey
 	if len(signingKey) == 0 {
@@ -155,11 +131,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Short-lived Access Token (12 hours max per ORDER 2, configured to 12h for operator shift)
 	accessClaims := &UserClaims{
-		UserID:    userID,
-		SiteIDs:   allowedSites,
-		Role:      role,
-		FullName:  displayName,
-		TokenType: "access",
+		UserID:            userID,
+		SiteIDs:           allowedSites,
+		Role:              role,
+		FullName:          displayName,
+		TokenType:         "access",
+		CredentialVersion: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        tokenID,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(12 * time.Hour)),
@@ -175,8 +152,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Refresh Token (7 days)
 	refreshClaims := &UserClaims{
-		UserID:    userID,
-		TokenType: "refresh",
+		UserID:            userID,
+		TokenType:         "refresh",
+		CredentialVersion: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        uuid.New().String(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
@@ -262,7 +240,7 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		RefreshToken string `json:"refresh_token"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RefreshToken == "" {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil || req.RefreshToken == "" {
 		http.Error(w, `{"error":"invalid refresh token payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -285,27 +263,10 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 	var allowedSites []string
 	var disabled bool
 
-	// Check operator
-	opErr := s.db.QueryRowContext(r.Context(), `SELECT username, role, allowed_sites, disabled FROM operators WHERE id = $1`, claims.UserID).Scan(
-		&username, &role, pq.Array(&allowedSites), &disabled,
-	)
-	if opErr != nil {
-		var siteID sql.NullString
-		uErr := s.db.QueryRowContext(r.Context(), `SELECT username, role, site_id FROM users WHERE id = $1`, claims.UserID).Scan(
-			&username, &role, &siteID,
-		)
-		if uErr != nil {
-			http.Error(w, `{"error":"user not found"}`, http.StatusUnauthorized)
-			return
-		}
-		if siteID.Valid && strings.TrimSpace(siteID.String) != "" {
-			allowedSites = []string{strings.TrimSpace(siteID.String)}
-		} else {
-			// Fail closed: user with no assigned sites gets ZERO sites (no fallback to seed UUIDs)
-			allowedSites = []string{}
-		}
-	} else if disabled {
-		http.Error(w, `{"error":"operator account has been deactivated"}`, http.StatusForbidden)
+	var version int64
+	opErr := s.db.QueryRowContext(r.Context(), `SELECT username, role, allowed_sites, disabled, credential_version FROM operators WHERE id=$1`, claims.UserID).Scan(&username, &role, pq.Array(&allowedSites), &disabled, &version)
+	if opErr != nil || disabled || version != claims.CredentialVersion || (role != "admin" && role != "operator") {
+		s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 		return
 	}
 
@@ -315,11 +276,12 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	newTokenID := uuid.New().String()
 	newAccessClaims := &UserClaims{
-		UserID:    claims.UserID,
-		SiteIDs:   allowedSites,
-		Role:      role,
-		FullName:  username,
-		TokenType: "access",
+		UserID:            claims.UserID,
+		SiteIDs:           allowedSites,
+		Role:              role,
+		FullName:          username,
+		TokenType:         "access",
+		CredentialVersion: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        newTokenID,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(12 * time.Hour)),
@@ -354,7 +316,7 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SiteID string `json:"site_id"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req)
 
 	userID := claims.UserID
 	siteID := req.SiteID

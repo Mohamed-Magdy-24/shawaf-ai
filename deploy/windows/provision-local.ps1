@@ -67,8 +67,6 @@ Invoke-Compose up -d --no-deps --force-recreate postgres
 # Disable the unused default dispatcher login, without passing a password as SQL.
 $sql=@'
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='outbox_dispatcher') THEN ALTER ROLE outbox_dispatcher NOLOGIN; END IF; END $$;
-SELECT 'REVIEW SEEDED LOGIN: ' || username FROM operators WHERE username IN ('admin_corp','sec_mgr_bnf','sec_mgr_rnf','op_bnf_01')
-UNION SELECT 'REVIEW SEEDED LOGIN: ' || username FROM users WHERE username IN ('admin_corp','sec_mgr_bnf','sec_mgr_rnf','op_bnf_01');
 '@
 $helper=Join-Path $root 'scripts/reset_local_demo_container.sh'
 $helperTmp=Join-Path ([IO.Path]::GetTempPath()) ('shawaf-provision-'+[guid]::NewGuid().ToString('N')+'.sh')
@@ -82,10 +80,11 @@ try {
         Start-Sleep -Seconds 2
     }
     if(-not $ready){throw 'Database did not become ready. No database reset performed.'}
+    $sql = $sql + [IO.File]::ReadAllText((Join-Path $root 'backend/internal/infrastructure/postgres/migrations/00008_local_accounts.sql'))
     $sql | & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') exec -T postgres sh /tmp/shawaf-provision.sh sql
     if($LASTEXITCODE -ne 0){throw 'Could not disable dispatcher/check logins. Stopped before app recreation.'}
 } finally {Remove-Item -Force -ErrorAction SilentlyContinue $helperTmp}
-Write-Warning 'Existing operator passwords are not rotated. Seed/default operator logins must be changed before use on any untrusted network.'
+Write-Host 'Account migration applied. Old accounts are removed on first upgrade only. Run bootstrap-admin.ps1 to create the first IT admin.'
 Invoke-Compose build edged ai-worker
 Invoke-Compose up -d --no-deps --force-recreate edged ai-worker go2rtc
 $configText = & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') ps --format json
@@ -103,4 +102,4 @@ for($i=0;$i -lt 60;$i++) {
     Start-Sleep -Seconds 2
 }
 if(-not $healthy){throw 'API/database health check failed.'}
-Write-Host 'Local provisioning complete. Secrets were not printed. No camera inference was started. Operator password review remains required.'
+Write-Host 'Local provisioning complete. Secrets were not printed. No camera inference was started. First admin bootstrap is required on first upgrade.'

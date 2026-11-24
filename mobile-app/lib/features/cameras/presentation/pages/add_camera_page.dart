@@ -201,7 +201,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             Text('Network Camera Configuration',
                                 style: AppTypography.titleMedium),
                             Text(
-                                'Credentials entered here are currently stored in the local database URL. Disk/database encryption is not established. Keep this deployment private.',
+                                'Camera URLs are encrypted before database storage. Keep this deployment private and back up the encryption key separately.',
                                 style: AppTypography.bodySmall),
                           ],
                         ),

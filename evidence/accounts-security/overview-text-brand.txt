@@ -1,0 +1,112 @@
+Floor Operations & Incident Planner
+On-premise edge telemetry, active safety zones, and real-time incident queue.
+BNF
++ ADD CAMERA / NVR IP
++ ENROLL WORKER
+ACTIVE STREAMS 17 LOST 0 / 17
+OPEN SEV1 ALERTS ZERO UNRESOLVED 0
+IDENTIFIED STAFF PERSISTED PRESENCE RECORDS 0
+EDGE API ROUNDTRIP MEASURED API REQUEST 784.1 ms
+Cameras on the Floor — 24h Timeline
+Stored event timeline. Empty rows do not prove continuous coverage or compliance.
+GANTT VIEW
+Active (NEW)
+Acknowledged
+Live 15 FPS
+CAMERA / SITE ROW
+00:00
+03:00
+06:00
+09:00
+12:00
+15:00
+18:00
+21:00
+24:00
+000 Current browser RTSP proof
+000-8204490149-browser · 5 FPS
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:45 UTC
+UNKNOWN COVERAGE LOST · 08:45 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:44 UTC
+UNKNOWN restricted zone.entry.detected · 08:45 UTC
+000 Current browser RTSP proof
+000-8204490461-browser · 5 FPS
+UNKNOWN COVERAGE LOST · 08:44 UTC
+000 Current browser RTSP proof
+000-8204490662-browser · 5 FPS
+NO LOADED EVENTS
+000 Current browser RTSP proof
+000-8204546607-browser · 5 FPS
+NO LOADED EVENTS
+000 Current browser RTSP proof
+000-8204546800-browser · 5 FPS
+NO LOADED EVENTS
+000 Current browser RTSP proof
+000-8204546953-browser · 5 FPS
+NO LOADED EVENTS
+000 Current browser RTSP proof
+000-8204547063-browser · 5 FPS
+NO LOADED EVENTS
+000 Current browser RTSP proof
+000-8204547146-browser · 5 FPS
+NO LOADED EVENTS
+Walkthrough IP camera
+cam_walkthrough_ip_camera · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 1
+nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch1 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 2
+nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch2 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 1
+nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch1 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 2
+nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch2 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 1
+nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch1 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 2
+nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch2 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 1
+nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch1 · 15 FPS
+NO LOADED EVENTS
+Walkthrough NVR channel 2
+nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch2 · 15 FPS
+NO LOADED EVENTS
+NO OPEN CRITICAL RECORDS
+Recent Site Alerts
+View All
+Zero unresolved critical safety incidents across BNF facility floor.
+000 Current browser RTSP proof 000-8204490149-browser STALE 5.0 FPS SAFETY ZONE: Zone 1 LAN RESTREAM · GO2RTC Zone: Zone 1 MONITORING
+000 Current browser RTSP proof 000-8204490461-browser STALE 5.0 FPS SAFETY ZONE: Zone 2 LAN RESTREAM · GO2RTC Zone: Zone 2 MONITORING
+000 Current browser RTSP proof 000-8204490662-browser STALE 5.0 FPS SAFETY ZONE: Zone 3 LAN RESTREAM · GO2RTC Zone: Zone 3 MONITORING
+000 Current browser RTSP proof 000-8204546607-browser STALE 5.0 FPS SAFETY ZONE: Zone 4 LAN RESTREAM · GO2RTC Zone: Zone 4 MONITORING
+000 Current browser RTSP proof 000-8204546800-browser STALE 5.0 FPS SAFETY ZONE: Zone 5 LAN RESTREAM · GO2RTC Zone: Zone 5 MONITORING
+000 Current browser RTSP proof 000-8204546953-browser STALE 5.0 FPS SAFETY ZONE: Zone 6 LAN RESTREAM · GO2RTC Zone: Zone 6 MONITORING
+000 Current browser RTSP proof 000-8204547063-browser STALE 5.0 FPS SAFETY ZONE: Zone 7 LAN RESTREAM · GO2RTC Zone: Zone 7 MONITORING
+000 Current browser RTSP proof 000-8204547146-browser STALE 5.0 FPS SAFETY ZONE: Zone 8 LAN RESTREAM · GO2RTC Zone: Zone 8 MONITORING
+Walkthrough IP camera cam_walkthrough_ip_camera DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 9 LAN RESTREAM · GO2RTC Zone: Zone 9 MONITORING
+Walkthrough NVR channel 1 nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch1 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 10 LAN RESTREAM · GO2RTC Zone: Zone 10 MONITORING
+Walkthrough NVR channel 2 nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch2 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 11 LAN RESTREAM · GO2RTC Zone: Zone 11 MONITORING
+Walkthrough NVR channel 1 nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch1 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 12 LAN RESTREAM · GO2RTC Zone: Zone 12 MONITORING
+Walkthrough NVR channel 2 nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch2 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 13 LAN RESTREAM · GO2RTC Zone: Zone 13 MONITORING
+Walkthrough NVR channel 1 nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch1 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 14 LAN RESTREAM · GO2RTC Zone: Zone 14 MONITORING
+Walkthrough NVR channel 2 nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch2 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 15 LAN RESTREAM · GO2RTC Zone: Zone 15 MONITORING
+Walkthrough NVR channel 1 nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch1 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 16 LAN RESTREAM · GO2RTC Zone: Zone 16 MONITORING
+Walkthrough NVR channel 2 nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch2 DISCONNECTED 15.0 FPS SAFETY ZONE: Zone 17 LAN RESTREAM · GO2RTC Zone: Zone 17 MONITORING
+UNKNOWN COVERAGE_LOST 000-8204490149-browser · NEW
+UNKNOWN restricted_zone.entry.detected 000-8204490149-browser · NEW
+UNKNOWN restricted_zone.entry.detected 000-8204490149-browser · NEW
+UNKNOWN restricted_zone.entry.detected 000-8204490149-browser · NEW
+UNKNOWN restricted_zone.entry.detected 000-8204490149-browser · NEW

@@ -42,19 +42,6 @@ class LoginPage extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: AppSpacing.p16,
-                        decoration: const BoxDecoration(
-                          color: AppColors.surfaceLight,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.security,
-                          color: AppColors.primary,
-                          size: 40,
-                        ),
-                      ),
-                      AppSpacing.vGap16,
                       const Text(
                         'SHAWAF AI',
                         style: AppTypography.headlineMedium,

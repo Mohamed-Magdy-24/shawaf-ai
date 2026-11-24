@@ -1,3 +1,4 @@
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/camera_repository.dart';
@@ -91,6 +92,8 @@ class CameraRepositoryImpl implements ICameraRepository {
       if (response is Map<String, dynamic>) {
         return response;
       }
+    } on ForbiddenException {
+      rethrow;
     } catch (_) {
       // Graceful fallback to root webrtc sdp route
     }

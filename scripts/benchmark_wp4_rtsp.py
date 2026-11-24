@@ -67,7 +67,7 @@ def run_rtsp_pipeline_benchmark(duration_sec: int = 15) -> Dict[str, Any]:
     try:
         login_req = urllib.request.Request(
             "http://127.0.0.1:8080/api/v1/auth/login",
-            data=json.dumps({"username": "sec_mgr_bnf", "password": "AdminPassword123!"}).encode("utf-8"),
+            data=json.dumps({"username": input("Account username: "), "password": __import__("getpass").getpass("Account password: ")}).encode("utf-8"),
             headers={"Content-Type": "application/json"}
         )
         with urllib.request.urlopen(login_req, timeout=5.0) as lresp:

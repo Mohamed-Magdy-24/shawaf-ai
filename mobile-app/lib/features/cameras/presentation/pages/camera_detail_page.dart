@@ -21,12 +21,12 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
     if (cam == null) return;
     setState(() => _busy = true);
     try {
-      final response = await sl<IApiClient>().post(
+      await sl<IApiClient>().post(
           '/api/v1/sites/${cam.siteId}/cameras/${cam.id}/inference',
           body: {'action': action});
       if (mounted)
         setState(() => _message =
-            'Worker response: $response. Check runtime zones and real events; accepted startup is not verified detection.');
+            'Worker accepted the $action request. Check runtime zones and real events; accepted startup is not verified detection.');
     } catch (_) {
       if (mounted)
         setState(() => _message =

@@ -1,0 +1,131 @@
+Analytics & Safety Intelligence
+Database-computed safety compliance metrics, normalized violation ratios, and repeat offender intelligence.
+POSTGRESQL LIVE AGGREGATION
+EXPORT CSV
+EXPORT POWER BI
+VIOLATIONS TODAY 00:00 - NOW UTC 39
+THIS WEEK LAST 7 DAYS 43
+THIS MONTH LAST 30 DAYS 43
+CAMERAS ONLINE LATEST HEARTBEATS 0.0%
+Violations by Classification (Radial Breakdown)
+100.0% NORMALIZED
+Incident Velocity Over Time
+TODAY
+7D
+30D
+RESTRICTED ZONE INTRUSION
+7
+16.3%
+39
+EQUIPMENT CLEARANCE VIOLATION
+1
+2.3%
+43
+INCIDENTS
+PPE VEST MISSING
+5
+LOITERING AFTER HOURS
+3
+COVERAGE LOST
+2
+11.6%
+7.0%
+4.7%
+0
+0
+0
+0
+0
+4
+restricted zone.entry.detected
+10
+23.3%
+2026-11-18
+2026-11-19
+2026-11-20
+2026-11-21
+2026-11-22
+2026-11-23
+2026-11-24
+PPE HELMET MISSING
+15
+34.8%
+Repeat Safety Offenders (Governance Rule >3 / 7d)
+Identified workers accumulating recurring protocol violations requiring proactive workplace retraining.
+MANDATORY AUDIT
+Unidentified Personnel unidentified · Department unavailable REPEAT OFFENDER (21 in 7d)
+EMP-1042 EMP-1042 · Department unavailable REPEAT OFFENDER (15 in 7d)
+EMP-2089 EMP-2089 · Department unavailable REPEAT OFFENDER (7 in 7d)
+Incident Velocity by Camera Sensor
+Site Compliance & Multi-Tenant Separation
+000-8204490149-browser
+000 Current browser RTSP proof
+0.0% ONLINE
+11 incidents
+BNF
+0.0% ONLINE
+43 violations
+000-8204490461-browser
+000 Current browser RTSP proof
+UNKNOWN
+1 incidents
+000-8204490662-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+000-8204546607-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+000-8204546800-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+000-8204546953-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+000-8204547063-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+000-8204547146-browser
+000 Current browser RTSP proof
+UNKNOWN
+0 incidents
+Walkthrough IP camera
+cam_walkthrough_ip_camera
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 1
+nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch1
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 2
+nvr_03a6a4af-d240-4c4d-aadd-2a2223b81e4a_ch2
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 1
+nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch1
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 2
+nvr_88179683-1bb3-49f8-9527-a3148ed51a39_ch2
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 1
+nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch1
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 2
+nvr_adb73ddc-da5e-4d77-bfa3-4dff7aab4bd9_ch2
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 1
+nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch1
+UNKNOWN
+0 incidents
+Walkthrough NVR channel 2
+nvr_d90437e1-f1a7-451d-a906-dcbba3354518_ch2
+UNKNOWN
+0 incidents

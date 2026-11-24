@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 )
@@ -102,7 +103,7 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			}
 		}
 
-		if empID == "" || fullName == "" {
+		if !accounts.ValidUsername(empID) || fullName == "" || len(fullName) > 128 {
 			http.Error(w, `{"error":"employee_id and full_name are required"}`, http.StatusBadRequest)
 			return
 		}

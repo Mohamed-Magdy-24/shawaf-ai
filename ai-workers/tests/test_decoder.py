@@ -35,7 +35,7 @@ class TestRTSPDecoderAndSanitization(unittest.TestCase):
     def test_ffmpeg_cmd_construction_shell_false(self):
         decoder = RTSPStreamDecoder(
             camera_id="cam-test",
-            rtsp_url="rtsp://admin:pass@192.168.1.10:554/ch0",
+            rtsp_url="rtsp://127.0.0.1:58556/token/ch0",
             width=640,
             height=360
         )
@@ -61,7 +61,7 @@ class TestRTSPDecoderAndSanitization(unittest.TestCase):
     def test_subprocess_lifecycle_and_terminate(self):
         decoder = RTSPStreamDecoder(
             camera_id="cam-lifecycle",
-            rtsp_url="rtsp://localhost:8554/live",
+            rtsp_url="rtsp://127.0.0.1:58556/token/live",
             width=320,
             height=240
         )
@@ -84,7 +84,7 @@ class TestRTSPDecoderAndSanitization(unittest.TestCase):
     def test_reconnection_loop_backoff(self):
         decoder = RTSPStreamDecoder(
             camera_id="cam-recon",
-            rtsp_url="rtsp://localhost:8554/stream",
+            rtsp_url="rtsp://127.0.0.1:58556/token/stream",
             width=320,
             height=240
         )

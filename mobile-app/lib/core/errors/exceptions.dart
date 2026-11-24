@@ -39,3 +39,7 @@ class ValidationException implements Exception {
   @override
   String toString() => 'ValidationException: $message';
 }
+
+String friendlyHttpError(int status) {
+ switch(status){case 400:return 'Check the entered details and try again.';case 401:return 'Session expired. Sign in again.';case 403:return 'Access denied. Contact your IT admin.';case 404:return 'This record is no longer available.';case 409:return 'This record already exists or has changed. Refresh and try again.';case 429:return 'Too many attempts. Wait 15 minutes before trying again.';default:return 'The server could not complete this request. Try again.';}
+}

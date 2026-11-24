@@ -25,7 +25,7 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 	isAdmin := false
 	var allowedSites map[string]bool
 	if claims != nil {
-		if claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin" {
+		if claims.Role == "admin" {
 			isAdmin = true
 		} else {
 			allowedSites = make(map[string]bool)
@@ -233,7 +233,7 @@ func (s *Server) handleGlobalDashboardMetrics(w http.ResponseWriter, r *http.Req
 		s.writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing user claims", nil)
 		return
 	}
-	isGlobal := claims.Role == "senior_management" || claims.Role == "admin" || claims.Role == "corp_admin"
+	isGlobal := claims.Role == "admin"
 	if !isGlobal {
 		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "forbidden: site-scoped operator must specify an authorized site_id; ALL/omitted not permitted", nil)
 		return

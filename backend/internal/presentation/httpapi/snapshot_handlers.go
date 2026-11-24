@@ -24,7 +24,7 @@ func (s *Server) handleViolationSnapshot(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	sites := claims.SiteIDs
-	if claims.Role == "corp_admin" || claims.Role == "admin" || claims.Role == "senior_management" {
+	if claims.Role == "admin" {
 		sites = s.getActiveSiteIDs(r.Context())
 	}
 	var err error

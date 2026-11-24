@@ -185,7 +185,6 @@ func (s *Server) writeError(w http.ResponseWriter, status int, code, message str
 	})
 }
 
-
 // AuditFailureCount returns the count of failed audit log records
 func (s *Server) AuditFailureCount() uint64 {
 	return atomic.LoadUint64(&s.auditFailureCount)

@@ -158,7 +158,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         setState(() => _isExporting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Export failed: $e'),
+            content: Text('Export failed. Check your connection and permissions, then retry.'),
             backgroundColor: AppColors.crimson,
           ),
         );

@@ -62,7 +62,7 @@ class AlertDetailPage extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Action failed: $e'), backgroundColor: AppColors.sev1Red),
+          SnackBar(content: Text('Action failed. Check your connection and permissions, then retry.'), backgroundColor: AppColors.sev1Red),
         );
       }
     }

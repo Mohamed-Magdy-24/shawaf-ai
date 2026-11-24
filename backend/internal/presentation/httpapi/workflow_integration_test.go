@@ -46,7 +46,11 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 		}
 		return nil
 	})
-	claims := &UserClaims{UserID: "10000000-0000-0000-0000-000000000002", Role: "factory_operator", SiteIDs: []string{site}}
+	var operatorID string
+	if err = db.QueryRow(`SELECT id FROM operators LIMIT 1`).Scan(&operatorID); err != nil {
+		t.Fatal("account integration fixture required")
+	}
+	claims := &UserClaims{UserID: operatorID, Role: "operator", SiteIDs: []string{site}}
 	request := func(path, body string) *http.Request {
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 		return r.WithContext(context.WithValue(r.Context(), "user_claims", claims))
@@ -58,7 +62,7 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 	}
 	var detail Violation
 	json.Unmarshal(w.Body.Bytes(), &detail)
-	if detail.AcknowledgedBy == nil || *detail.AcknowledgedBy != "10000000-0000-0000-0000-000000000002" {
+	if detail.AcknowledgedBy == nil || *detail.AcknowledgedBy != operatorID {
 		t.Fatal("actor not immutable")
 	}
 	// Resolve through the compatibility event action; both models must move.

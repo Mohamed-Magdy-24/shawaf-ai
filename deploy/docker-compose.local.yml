@@ -24,6 +24,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00005_violations.sql:/docker-entrypoint-initdb.d/04c-violations.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00006_violation_event_link.sql:/docker-entrypoint-initdb.d/04d-violation-event-link.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00007_incident_operator_actor.sql:/docker-entrypoint-initdb.d/04e-incident-operator.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00008_local_accounts.sql:/docker-entrypoint-initdb.d/04f-local-accounts.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -104,6 +105,8 @@ services:
       DATABASE_URL: "postgres://${POSTGRES_RUNTIME_USER:-app_runtime}:${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD in your local environment}@postgres:5432/${POSTGRES_DB:-surveillance}?sslmode=disable"
       WORKER_CONTROL_TOKEN: ${WORKER_CONTROL_TOKEN:?Set a dedicated worker control token}
       WORKER_CONTROL_URL: http://ai-worker:8091
+      RTSP_GUARD_BIND: 0.0.0.0:58556
+      RTSP_GUARD_ADVERTISE: edged:58556
       GO2RTC_INTERNAL_URL: ${GO2RTC_INTERNAL_URL:-http://go2rtc:1984}
       GO2RTC_URL: ${GO2RTC_URL:-http://go2rtc:1984}
       SITE_BNF_ID: ${SITE_BNF_ID:-11111111-1111-1111-1111-111111111111}

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/lib/pq"
@@ -13,6 +14,10 @@ import (
 // -----------------------------------------------------------------------------
 
 func (d *DB) RegisterCamera(ctx context.Context, cam *ports.Camera) error {
+	encrypted, e := crypto.EncryptCameraURL(cam.RTSPURL)
+	if e != nil {
+		return e
+	}
 	return d.WithSiteTx(ctx, cam.SiteID, func(tx *sql.Tx) error {
 		query := `
 			INSERT INTO cameras (site_id, camera_id, nvr_id, name, rtsp_sub_url, onvif_host, fps_target, zones, status)
@@ -43,7 +48,7 @@ func (d *DB) RegisterCamera(ctx context.Context, cam *ports.Camera) error {
 		}
 
 		_, err := tx.ExecContext(ctx, query,
-			cam.SiteID, cam.CameraID, nvrID, cam.Name, cam.RTSPURL, onvifHost, targetFPS, pq.Array(cam.Zones), status,
+			cam.SiteID, cam.CameraID, nvrID, cam.Name, encrypted, onvifHost, targetFPS, pq.Array(cam.Zones), status,
 		)
 		return err
 	})
@@ -70,7 +75,7 @@ func (d *DB) GetCameras(ctx context.Context, siteID string) ([]*ports.Camera, er
 				return err
 			}
 			c.Zones = []string(zones)
-			c.RTSPURL = ports.SanitizeRTSPURL(c.RTSPURL)
+			c.RTSPURL = ""
 			cameras = append(cameras, &c)
 		}
 		return rows.Err()
@@ -96,7 +101,7 @@ func (d *DB) GetCamera(ctx context.Context, siteID, cameraID string) (*ports.Cam
 			return err
 		}
 		c.Zones = []string(zones)
-		c.RTSPURL = ports.SanitizeRTSPURL(c.RTSPURL)
+		c.RTSPURL = ""
 		return nil
 	})
 	if err != nil {
@@ -110,6 +115,10 @@ func (d *DB) GetCamera(ctx context.Context, siteID, cameraID string) (*ports.Cam
 // -----------------------------------------------------------------------------
 
 func (d *DB) RegisterNVR(ctx context.Context, nvr *ports.NVR) error {
+	encryptedUser, e := crypto.EncryptCameraURL(nvr.Username)
+	if e != nil {
+		return e
+	}
 	return d.WithSiteTx(ctx, nvr.SiteID, func(tx *sql.Tx) error {
 		query := `
 			INSERT INTO nvrs (site_id, nvr_id, name, vendor, host_ip, port, username, encrypted_password, status)
@@ -137,7 +146,7 @@ func (d *DB) RegisterNVR(ctx context.Context, nvr *ports.NVR) error {
 		}
 
 		_, err := tx.ExecContext(ctx, query,
-			nvr.SiteID, nvr.NVRID, nvr.Name, vendor, nvr.HostIP, port, nvr.Username, nvr.EncryptedPassword, status,
+			nvr.SiteID, nvr.NVRID, nvr.Name, vendor, nvr.HostIP, port, encryptedUser, nvr.EncryptedPassword, status,
 		)
 		return err
 	})
@@ -162,6 +171,8 @@ func (d *DB) GetNVRs(ctx context.Context, siteID string) ([]*ports.NVR, error) {
 			if err := rows.Scan(&n.SiteID, &n.NVRID, &n.Name, &n.Vendor, &n.HostIP, &n.Port, &n.Username, &n.EncryptedPassword, &n.Status, &n.CreatedAt); err != nil {
 				return err
 			}
+			n.Username = ""
+			n.EncryptedPassword = ""
 			nvrs = append(nvrs, &n)
 		}
 		return rows.Err()
@@ -187,6 +198,10 @@ func (d *DB) GetNVR(ctx context.Context, siteID, nvrID string) (*ports.NVR, erro
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	n.Username, err = crypto.DecryptCameraURL(n.Username)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,4 @@
+SHAWAF AI
+Industrial Safety Operator Console
+Username must be 3-64 letters, numbers, dots, underscores or hyphens.
+SIGN IN

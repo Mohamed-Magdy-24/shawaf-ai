@@ -250,17 +250,6 @@ class _NavigationShellState extends State<NavigationShell> {
           // Left: Brand + Site pills
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: AppSpacing.roundedSm,
-                ),
-                child:
-                    const Icon(Icons.security, color: Colors.white, size: 16),
-              ),
-              AppSpacing.hGap8,
               const Text(
                 'SHAWAF AI',
                 style: TextStyle(
@@ -326,7 +315,7 @@ class _NavigationShellState extends State<NavigationShell> {
                       Icons.monitor_heart_outlined, selectedIndex == 11),
                   _buildNavPill(context, 12, 'Audit',
                       Icons.history_edu_outlined, selectedIndex == 12),
-                  _buildNavPill(context, 13, 'Settings',
+                  _buildNavPill(context, 13, 'Accounts',
                       Icons.settings_outlined, selectedIndex == 13),
                   _buildNavPill(context, 14, 'Security', Icons.shield_outlined,
                       selectedIndex == 14),
@@ -421,7 +410,7 @@ class _NavigationShellState extends State<NavigationShell> {
                       ),
                       alignment: Alignment.center,
                       child: const Text(
-                        'SM',
+                        'U',
                         style: TextStyle(
                             fontSize: 8.5,
                             fontWeight: FontWeight.bold,
@@ -430,7 +419,7 @@ class _NavigationShellState extends State<NavigationShell> {
                     ),
                     AppSpacing.hGap6,
                     const Text(
-                      'SEC_MGR',
+                      'ACCOUNT',
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -592,8 +581,6 @@ class _NavigationShellState extends State<NavigationShell> {
         children: [
           Row(
             children: [
-              const Icon(Icons.security, color: AppColors.primary, size: 18),
-              AppSpacing.hGap8,
               const Text(
                 'SHAWAF AI',
                 style: TextStyle(

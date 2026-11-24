@@ -56,7 +56,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _statusMessage = 'Import error: $e';
+          _statusMessage = 'Import failed. Check the CSV columns and connection.';
         });
       }
     }

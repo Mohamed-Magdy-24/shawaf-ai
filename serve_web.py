@@ -1,25 +1,21 @@
+"""Serve the built local console on loopback only, from this checkout."""
 import http.server
-import socketserver
-import os
-import sys
+import functools
+from pathlib import Path
 
-PORT = 3000
-DIRECTORY = r"D:\Project-CRM\Industrial_AI_Surveillance_Project_Pack\Industrial_AI_Surveillance_Project\mobile-app\build\web"
+DIRECTORY = Path(__file__).resolve().parent / 'mobile-app' / 'build' / 'web'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=DIRECTORY, **kwargs)
-
+        super().__init__(*args, directory=str(DIRECTORY), **kwargs)
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
-        self.send_header('Pragma', 'no-cache')
-        self.send_header('Expires', '0')
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()
 
-if __name__ == "__main__":
-    os.chdir(DIRECTORY)
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), Handler) as httpd:
-        print(f"Serving {DIRECTORY} on port {PORT}")
-        httpd.serve_forever()
+if __name__ == '__main__':
+    if not (DIRECTORY / 'index.html').is_file():
+        raise SystemExit('Build the console first: cd mobile-app, then flutter build web --release')
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 3000), Handler) as server:
+        print('Open http://127.0.0.1:3000. Keep this window open.')
+        server.serve_forever()

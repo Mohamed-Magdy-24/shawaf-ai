@@ -1,0 +1,60 @@
+Alert & Violation Records
+BNF
+Transactional outbox events with mandatory FR-ALT-008 audit transitions & Power BI export.
+EXPORT CSV
+EXPORT EXCEL
+Refresh Alerts
+ALL
+SEV1
+SEV2
+SEV3
+SEVERITY
+EVENT / ZONE
+PERSON ID
+CAMERA
+STATUS
+TIME (UTC)
+ACTION
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+unidentified
+EMP-1042
+unidentified
+unidentified
+unidentified
+EMP-1042
+EMP-2089
+EMP-1042
+EMP-2089
+EMP-1042
+EMP-1042
+EMP-2089
+unidentified
+unidentified
+EMP-2089
+EMP-2089
+EMP-1042
+unidentified
+unidentified
+EMP-2089
+EMP-1042
+EMP-1042
+unidentified
+EMP-1042
+EMP-2089
+unidentified
+EMP-1042
+EMP-1042
+EMP-1042
+EMP-1042
+EMP-1042
+EMP-1042

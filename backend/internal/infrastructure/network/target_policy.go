@@ -8,10 +8,8 @@ import (
 	"strings"
 )
 
-// ValidateCameraTarget permits ordinary LAN/public/loopback camera addresses,
-// but never metadata, link-local, unspecified or multicast targets. Resolve and
-// validate every answer, not just the hostname string. Caller must also control
-// redirects and DNS rebinding at the actual outbound connection.
+// ValidateCameraTarget requires a fixed numeric IP. Actual decoder connections
+// must additionally pass through the redirect-blocking RTSP guard.
 func ValidateCameraTarget(ctx context.Context, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "rtsp" && u.Scheme != "rtsps") || u.Hostname() == "" || u.Fragment != "" {
@@ -23,14 +21,8 @@ func ValidateCameraTarget(ctx context.Context, raw string) error {
 	if isSafeTargetHost(u.Hostname()) != nil {
 		return fmt.Errorf("prohibited camera target")
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
-	if err != nil || len(ips) == 0 {
-		return fmt.Errorf("camera host could not be resolved")
-	}
-	for _, ip := range ips {
-		if isSafeTargetHost(ip.IP.String()) != nil {
-			return fmt.Errorf("prohibited resolved camera target")
-		}
+	if u.Scheme != "rtsp" || net.ParseIP(u.Hostname()) == nil {
+		return fmt.Errorf("fixed numeric IP and RTSP TCP required; hostnames and RTSPS are not supported")
 	}
 	return nil
 }

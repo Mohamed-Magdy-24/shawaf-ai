@@ -12,6 +12,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/metrics", s.handleMetrics)
 
 	// Auth
+	mux.HandleFunc("/api/v1/admin/accounts", s.authMiddleware(s.handleAccounts))
 	mux.HandleFunc("/api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("/api/v1/auth/refresh", s.handleRefreshToken)
 	mux.HandleFunc("/api/v1/auth/logout", s.authMiddleware(s.handleLogout))
@@ -248,7 +249,7 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			// Biometric embeddings export strictly restricted to senior management
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				claims, _ := r.Context().Value("user_claims").(*UserClaims)
-				if claims == nil || (claims.Role != "senior_management" && claims.Role != "corp_admin") {
+				if claims == nil || (claims.Role != "admin") {
 					s.writeError(w, http.StatusForbidden, "FORBIDDEN", "biometric embedding export restricted to senior management", nil)
 					return
 				}

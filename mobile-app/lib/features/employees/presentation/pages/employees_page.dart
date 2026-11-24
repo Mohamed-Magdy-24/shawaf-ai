@@ -114,7 +114,7 @@ class EmployeesPage extends StatelessWidget {
                 });
                 if (ctx.mounted) Navigator.pop(ctx);
               } catch (e) {
-                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Enrollment failed. Check the photo, fields and connection.')));
               }
             },
           ),
@@ -181,7 +181,7 @@ class EmployeesPage extends StatelessWidget {
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported $count employee records. Existing IDs and invalid rows are skipped.')));
               } catch (e) {
-                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Import failed. Check the CSV columns and connection.')));
               }
             },
           ),

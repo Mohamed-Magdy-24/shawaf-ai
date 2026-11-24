@@ -15,6 +15,7 @@ import (
 )
 
 func TestCameraSaveRealDatabaseAndHonestStartFailure(t *testing.T) {
+
 	db := getTestDB(t)
 	repo := postgres.NewDBFromPool(db)
 	s := NewServer(db, repo, nil, nil, nil, "test-signing-key-not-a-user-credential")
@@ -27,13 +28,13 @@ func TestCameraSaveRealDatabaseAndHonestStartFailure(t *testing.T) {
 	target := "rtsp://" + secret + ":" + secret + "@127.0.0.1:9/live"
 	req := func() *http.Request {
 		r := httptest.NewRequest("POST", "/", strings.NewReader(`{"camera_id":"`+id+`","name":"Runtime registration test","rtsp_url":"`+target+`","fps_target":4}`))
-		return r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{Role: "security_manager", SiteIDs: []string{site}}))
+		return r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{Role: "operator", SiteIDs: []string{site}}))
 	}
 	t.Setenv("WORKER_CONTROL_URL", "")
 	w := httptest.NewRecorder()
 	s.handleRegisterSiteCamera(w, req(), site)
 	if w.Code != 201 {
-		t.Fatalf("save failed: %d", w.Code)
+		t.Fatalf("save failed: %d %s", w.Code, w.Body.String())
 	}
 	var result map[string]interface{}
 	json.Unmarshal(w.Body.Bytes(), &result)
@@ -47,7 +48,7 @@ func TestCameraSaveRealDatabaseAndHonestStartFailure(t *testing.T) {
 	err := repo.WithSiteTx(context.Background(), site, func(tx *sql.Tx) error {
 		return tx.QueryRow(`SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, id).Scan(&stored)
 	})
-	if err != nil || stored != target {
+	if err != nil || !strings.HasPrefix(stored, "enc:v1:") || strings.Contains(stored, secret) {
 		t.Fatalf("real DB row not persisted: %v", err)
 	}
 	defer repo.WithSiteTx(context.Background(), site, func(tx *sql.Tx) error {

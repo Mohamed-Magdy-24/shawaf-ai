@@ -1,0 +1,4 @@
+SHAWAF AI
+Industrial Safety Operator Console
+Username or password is incorrect. Check both and try again.
+SIGN IN

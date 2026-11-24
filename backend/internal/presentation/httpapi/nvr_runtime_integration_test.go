@@ -34,10 +34,10 @@ func TestNVRRealDatabaseManualInventory(t *testing.T) {
 	if code := call(string(payload), "factory_operator"); code != 403 {
 		t.Fatalf("role bypass: %d", code)
 	}
-	if code := call(`{"name":"invalid","host_ip":"127.0.0.1","vendor":"DAHUA","port":99999}`, "security_manager"); code != 400 {
+	if code := call(`{"name":"invalid","host_ip":"127.0.0.1","vendor":"DAHUA","port":99999}`, "operator"); code != 400 {
 		t.Fatalf("bad port: %d", code)
 	}
-	if code := call(string(payload), "security_manager"); code != 201 {
+	if code := call(string(payload), "operator"); code != 201 {
 		t.Fatalf("save: %d", code)
 	}
 	defer repo.WithSiteTx(context.Background(), site, func(tx *sql.Tx) error {

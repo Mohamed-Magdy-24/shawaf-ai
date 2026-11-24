@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -12,7 +13,7 @@ import '../../../cameras/domain/repositories/camera_repository.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'bounding_box_painter.dart';
 
-enum StreamViewState { connecting, streaming, offline, failed }
+enum StreamViewState { connecting, streaming, offline, failed, accessDenied }
 
 class WebRtcViewport extends StatefulWidget {
   final Camera camera;
@@ -219,6 +220,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           local?.sdp ?? offer.sdp ?? '',
           streamProfile: widget.streamProfile,
         );
+      } on ForbiddenException {
+        rethrow;
       } catch (_) {
         if (sl.isRegistered<ICameraRepository>()) {
           sdpResp = await sl<ICameraRepository>().requestWebRTCSdp(
@@ -250,7 +253,12 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         debugPrint('[WebRtcViewport] Video pipeline notice: $e');
       }
       await _cleanUpConnection();
-      _handleStreamInterruption(e.toString().replaceAll('Exception: ', ''));
+      if (e is ForbiddenException) {
+        _reconnectTimer?.cancel();
+        if (mounted) setState(() { _viewState=StreamViewState.accessDenied; _errorMessage='Your account cannot view this video. Contact your IT admin.'; });
+      } else {
+        _handleStreamInterruption('Video unavailable. Check camera, server and connection.');
+      }
     }
   }
 
@@ -480,6 +488,12 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           ),
         );
 
+      case StreamViewState.accessDenied:
+        return const Center(child: Column(mainAxisSize: MainAxisSize.min, children:[
+          Icon(Icons.lock_outline, color: AppColors.crimson, size:28),
+          SizedBox(height:8), Text('ACCESS DENIED'),
+          Text('Your account cannot view this video. Contact your IT admin.',textAlign:TextAlign.center),
+        ]));
       case StreamViewState.offline:
       case StreamViewState.failed:
         return Center(
@@ -537,6 +551,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         return AppColors.amber;
       case StreamViewState.offline:
       case StreamViewState.failed:
+      case StreamViewState.accessDenied:
         return AppColors.crimson;
     }
   }

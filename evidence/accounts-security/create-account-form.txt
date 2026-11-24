@@ -1,0 +1,4 @@
+Create account
+Only the IT admin can create accounts. New accounts cannot manage other accounts.
+Cancel
+Save

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../core/config/app_config.dart';
 import '../models/models.dart';
+import '../core/errors/exceptions.dart';
 
 class ApiService {
   final String baseUrl;
@@ -65,8 +66,9 @@ class ApiService {
       _refreshToken = data['refresh_token'] as String? ?? (data['data'] != null ? data['data']['refresh_token'] as String? : null);
       return data;
     } else {
-      throw Exception(
-          'Authentication failed (HTTP ${response.statusCode}): ${response.body}');
+      if(response.statusCode==401) throw const AuthException('Username or password is incorrect. Check both and try again.');
+      if(response.statusCode==403) throw const AuthException('This account is disabled. Contact your IT admin.');
+      throw AuthException(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -120,7 +122,7 @@ class ApiService {
       return list;
     } else {
       throw Exception(
-          'Failed to fetch sites (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -150,7 +152,7 @@ class ApiService {
             .toList();
       }
       throw Exception(
-          'Failed to fetch cameras for site $siteId (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -170,7 +172,7 @@ class ApiService {
       return Camera.fromJson(data['camera'] as Map<String, dynamic>);
     } else {
       throw Exception(
-          'Failed to register camera (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -188,7 +190,7 @@ class ApiService {
       return list;
     } else {
       throw Exception(
-          'Failed to fetch zones for site $siteId (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -206,7 +208,7 @@ class ApiService {
       return list;
     } else {
       throw Exception(
-          'Failed to fetch alerts inbox for site $siteId (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -240,7 +242,7 @@ class ApiService {
       return true;
     } else {
       throw Exception(
-          'Failed to execute alert action $cleanAction (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -296,7 +298,7 @@ class ApiService {
           'D-011: Forbidden - Role unauthorized to access camera WebRTC live feed');
     } else {
       throw Exception(
-          'WebRTC SDP negotiation failed (HTTP ${response.statusCode}): ${response.body}');
+          friendlyHttpError(response.statusCode));
     }
   }
 
@@ -316,7 +318,7 @@ class ApiService {
       final decoded = jsonDecode(response.body) as Map<String, dynamic>;
       return decoded['data'] is Map<String, dynamic> ? decoded['data'] as Map<String, dynamic> : decoded;
     } else {
-      throw Exception('RTSP Connection test failed (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -328,7 +330,7 @@ class ApiService {
       final list = jsonDecode(response.body) as List<dynamic>;
       return list.map((e) => NVR.fromJson(e as Map<String, dynamic>)).toList();
     } else {
-      throw Exception('Failed to load NVRs (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -344,7 +346,7 @@ class ApiService {
     if (response.statusCode == 201 || response.statusCode == 200) {
       return NVR.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     } else {
-      throw Exception('Failed to register NVR (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -357,7 +359,7 @@ class ApiService {
       final list = (decoded is List ? decoded : decoded['employees'] ?? decoded['data']) as List<dynamic>;
       return list.map((e) => Employee.fromJson(e as Map<String, dynamic>)).toList();
     } else {
-      throw Exception('Failed to load employees (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -373,7 +375,7 @@ class ApiService {
     if (response.statusCode == 201 || response.statusCode == 200) {
       return Employee.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     } else {
-      throw Exception('Failed to register employee (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -390,7 +392,7 @@ class ApiService {
       final map = jsonDecode(response.body) as Map<String, dynamic>;
       return map['imported'] as int? ?? 0;
     } else {
-      throw Exception('Failed to import employees (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -402,7 +404,7 @@ class ApiService {
       final list = (decoded is List ? decoded : decoded['presence'] ?? decoded['data']) as List<dynamic>;
       return list.map((e) => EmployeePresence.fromJson(e as Map<String, dynamic>)).toList();
     } else {
-      throw Exception('Failed to load presence radar (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -425,7 +427,7 @@ class ApiService {
       }
       throw Exception('Malformed ws-ticket response: missing ticket field');
     } else {
-      throw Exception('Failed to request ws-ticket (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -443,7 +445,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     } else {
-      throw Exception('Failed to load analytics dashboard (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -474,7 +476,7 @@ class ApiService {
       }
       return [];
     } else {
-      throw Exception('Failed to load violations (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -486,7 +488,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     } else {
-      throw Exception('Failed to load violation detail (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -501,7 +503,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     } else {
-      throw Exception('Failed to transition violation (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -522,7 +524,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     } else {
-      throw Exception('Failed to load person profile (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 
@@ -541,7 +543,7 @@ class ApiService {
     if (response.statusCode == 200) {
       return response.bodyBytes;
     } else {
-      throw Exception('Failed to download report export (HTTP ${response.statusCode}): ${response.body}');
+      throw Exception(friendlyHttpError(response.statusCode));
     }
   }
 

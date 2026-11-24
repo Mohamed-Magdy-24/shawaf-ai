@@ -143,7 +143,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                 ]),
             body: ListView(padding: const EdgeInsets.all(24), children: [
               const Text(
-                  'Manual channel inventory, not automatic ONVIF discovery. Enter only channels you want to register. Saving never starts inference. Camera RTSP URLs currently retain credentials in the local database; at-rest encryption is not established. Each selected channel is independently saved/probed; failures are listed and may leave partial inventory.'),
+                  'Manual channel inventory, not automatic ONVIF discovery. Enter only channels you want to register. Saving never starts inference. Camera RTSP URLs are encrypted in the database. Back up the local encryption key separately. Each selected channel is independently saved/probed; failures are listed and may leave partial inventory.'),
               FutureBuilder<dynamic>(
                   future: _inventory,
                   builder: (context, s) {

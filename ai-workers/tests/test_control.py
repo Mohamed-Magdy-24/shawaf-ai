@@ -31,17 +31,17 @@ def test_control_auth_site_model_and_runtime(monkeypatch):
         assert call('/runtime', auth=cfg.shared_secret_token)[0] == 401
         status, runtime = call('/runtime')
         assert status == 200 and runtime['cameras'] == [] and runtime['model_loaded']
-        assert call('/cameras/start', {'site_id': 'site-b', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:9/live'})[0] == 403
-        status, data = call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:9/live'})
+        assert call('/cameras/start', {'site_id': 'site-b', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:58556/token/live'})[0] == 403
+        status, data = call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:58556/token/live'})
         assert status == 202 and data['polygon'] == [[0,0],[99999,0],[99999,99999],[0,99999]]
         _, runtime = call('/runtime')
         camera = runtime['cameras'][0]
         assert camera['camera_id'] == 'probe' and camera['running']
-        assert call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'second', 'rtsp_url': 'rtsp://127.0.0.1:9/live'})[0] == 409
+        assert call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'second', 'rtsp_url': 'rtsp://127.0.0.1:58556/token/live'})[0] == 409
         assert call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'blocked', 'rtsp_url': 'rtsp://169.254.169.254/live'})[0] == 400
         assert not camera['online']  # Accepted startup must never fabricate frame success.
         assert 'rtsp_url' not in json.dumps(runtime)
-        assert call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:9/live'})[1]['status'] == 'already_running'
+        assert call('/cameras/start', {'site_id': 'site-a', 'camera_id': 'probe', 'rtsp_url': 'rtsp://127.0.0.1:58556/token/live'})[1]['status'] == 'already_running'
         assert call('/cameras/stop', {'site_id':'site-a','camera_id':'probe'})[1]['status']=='stopped'
         assert call('/runtime')[1]['cameras']==[]
         assert call('/cameras/stop', {'site_id':'site-a','camera_id':'probe'})[1]['status']=='stopped'

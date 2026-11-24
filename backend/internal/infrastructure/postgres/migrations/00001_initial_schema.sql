@@ -196,24 +196,6 @@ INSERT INTO sites (id, name, location, code, timezone, is_active) VALUES
     ('22222222-2222-2222-2222-222222222222', 'RNF', 'RNF', 'RNF', 'Africa/Cairo', true)
     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, location = EXCLUDED.location, code = EXCLUDED.code;
 
--- Seed Default Security and Admin Users (password: 'AdminPassword123!')
--- Hash generated via argon2id
-INSERT INTO users (id, username, password_hash, role, site_id) VALUES
-    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'admin_corp', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'senior_management', NULL),
-    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'sec_mgr_bnf', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'security_manager', '11111111-1111-1111-1111-111111111111'),
-    ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'sec_mgr_rnf', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'security_manager', '22222222-2222-2222-2222-222222222222')
-    ON CONFLICT (username) DO NOTHING;
+-- Accounts are created only through local one-time bootstrap.
 
--- Seed Cameras for BNF and RNF
-INSERT INTO cameras (site_id, camera_id, name, rtsp_sub_url) VALUES
-    ('11111111-1111-1111-1111-111111111111', 'bnf_cam_01', 'BNF Warehouse Loading Dock', 'rtsp://mediamtx:8554/bnf_cam_01'),
-    ('11111111-1111-1111-1111-111111111111', 'bnf_cam_02', 'BNF Perimeter North Fence', 'rtsp://mediamtx:8554/bnf_cam_02'),
-    ('22222222-2222-2222-2222-222222222222', 'rnf_cam_01', 'RNF Assembly Line A', 'rtsp://mediamtx:8554/rnf_cam_01'),
-    ('22222222-2222-2222-2222-222222222222', 'rnf_cam_02', 'RNF Hazardous Storage Zone', 'rtsp://mediamtx:8554/rnf_cam_02')
-    ON CONFLICT (site_id, camera_id) DO NOTHING;
-
--- Seed Restricted Polygon Zones
-INSERT INTO zones (site_id, zone_id, camera_id, name, polygon_geojson, risk_type) VALUES
-    ('11111111-1111-1111-1111-111111111111', 'bnf_zone_restricted_01', 'bnf_cam_01', 'Loading Dock Danger Perimeter',
-     '{"type":"Polygon","coordinates":[[[100,100],[500,100],[500,300],[100,300],[100,100]]]}', 'RESTRICTED_AREA')
-    ON CONFLICT (site_id, zone_id) DO NOTHING;
+-- No camera, health or zone fixtures are inserted. Add real cameras in the UI.

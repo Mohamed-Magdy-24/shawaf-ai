@@ -1,0 +1,42 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/config"
+	"io"
+	"os"
+	"time"
+)
+
+func bootstrap() int {
+	var in struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if json.NewDecoder(io.LimitReader(os.Stdin, 4096)).Decode(&in) != nil {
+		fmt.Fprintln(os.Stderr, "Invalid local input.")
+		return 1
+	}
+	cfg, e := config.Load()
+	if e != nil {
+		fmt.Fprintln(os.Stderr, "Local database configuration is unavailable.")
+		return 1
+	}
+	db, e := sql.Open("postgres", cfg.DatabaseURL)
+	if e != nil {
+		return 1
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if e = accounts.Bootstrap(ctx, db, in.Username, in.Password); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		return 1
+	}
+	fmt.Println("First admin created. Bootstrap is now closed. Sign in with the password you entered.")
+	return 0
+}

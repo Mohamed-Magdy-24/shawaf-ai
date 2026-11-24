@@ -14,6 +14,7 @@ import (
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/config"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/go2rtc"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/governance"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/grpcserver"
@@ -24,6 +25,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "bootstrap-admin" {
+		os.Exit(bootstrap())
+	}
 	log.Println("=================================================================")
 	log.Println("   SHAWAF AI — Industrial Surveillance Edge Daemon (edged)")
 	log.Println("   Architecture: On-Premises Multi-Site Edge with RLS Isolation")
@@ -42,7 +46,7 @@ func main() {
 	defer cancel()
 
 	// 2. Database Connection Pool
-	log.Printf("[Init] Connecting to PostgreSQL at %s ...", cfg.DatabaseURL)
+	log.Print("[Init] Connecting to configured PostgreSQL database ...")
 	db, err := sql.Open("postgres", cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("[Init] Failed to open PostgreSQL connection: %v", err)
@@ -57,6 +61,13 @@ func main() {
 		log.Println("[Init] PostgreSQL connected and verified.")
 	}
 	defer db.Close()
+
+	if os.Getenv("EDGED_ENCRYPTION_KEY") == "" {
+		os.Setenv("EDGED_ENCRYPTION_KEY", cfg.EncryptionKey)
+	}
+	if err := postgres.EncryptCameraInventory(ctx, db); err != nil {
+		log.Fatal("Camera inventory encryption failed. Check the existing encryption key. No camera service started.")
+	}
 
 	// 3. Domain Repositories & Application Services
 	pgRepo := postgres.NewPostgresRepo(db)
@@ -96,6 +107,39 @@ func main() {
 	apiServer.SetEncryptionKey(cfg.EncryptionKey)
 	apiServer.SetEvidenceDir(cfg.EvidenceDir)
 	apiServer.SetPorts(pgRepo, streamGateway, identityAdapter, identityAdapter)
+	// Restore only encrypted inventory into the guarded gateway after restart.
+	rows, e := db.QueryContext(ctx, `SELECT id FROM sites`)
+	if e == nil {
+		var sites []string
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				sites = append(sites, id)
+			}
+		}
+		rows.Close()
+		for _, site := range sites {
+			pgRepo.WithSiteTx(ctx, site, func(tx *sql.Tx) error {
+				rr, e := tx.QueryContext(ctx, `SELECT camera_id,rtsp_sub_url FROM cameras WHERE site_id=$1`, site)
+				if e != nil {
+					return e
+				}
+				defer rr.Close()
+				for rr.Next() {
+					var id, enc string
+					if rr.Scan(&id, &enc) != nil {
+						continue
+					}
+					raw, e := crypto.DecryptCameraURL(enc)
+					if e == nil {
+						streamGateway.RegisterLiveStream(ctx, "site_"+site+"_cam_"+id, raw)
+					}
+				}
+				return rr.Err()
+			})
+		}
+	}
+
 	mux := http.NewServeMux()
 	apiServer.RegisterRoutes(mux)
 
@@ -128,4 +172,3 @@ func main() {
 
 	log.Println("[Shutdown] Shawaf AI Edge Daemon stopped safely.")
 }
-

@@ -115,7 +115,7 @@ class CamerasPage extends StatelessWidget {
                                 ),
                                 const KpiCardWidget(
                                   title: 'RTSP Credential Storage',
-                                  value: 'Plaintext URL',
+                                  value: 'AES-GCM URL',
                                   subtitle: 'LOCAL DATABASE LIMITATION',
                                   subtitleColor: AppColors.cobalt,
                                 ),
@@ -354,7 +354,7 @@ class CamerasPage extends StatelessWidget {
               ),
               AppSpacing.vGap4,
               const Text(
-                'Camera inventory, explicit inference control and last stored worker health. Stream URLs currently retain credentials in the local database.',
+                'Camera inventory, explicit inference control and last stored worker health. Camera URLs are encrypted in the database; keep the local encryption key safe.',
                 style: AppTypography.bodySmall,
               ),
             ],

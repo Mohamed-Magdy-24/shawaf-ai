@@ -1174,3 +1174,7 @@ Next Authorized Action: Stop and wait for owner review per Standing Rule 1.
 - **Master CI Validation:** `scripts/run_ci.py` executed across all 10 quality gates: 10/10 gates PASSED (Harness Doctor, Burned Secret Scanner, License Compliance, Clean Architecture AST, PostgreSQL RLS Penetration, Vertical Slice, Failure Injection, Soak Smoke, AI Worker Tests, and Harness Tests).
 
 
+
+## 2026-11-24 account/security candidate
+
+The earlier seeded logins and role model are retired. Follow `docs/operations/LOCAL_ADMIN_SETUP.md`, not historical demo-login instructions. First upgrade removes all old application accounts once. Local bootstrap creates the sole IT admin; only that admin creates ordinary operators. No preloaded cameras on fresh installation. See `evidence/accounts-security/README.md` for tested and untested states and limitations. Independent review is pending; this is not production approval.

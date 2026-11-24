@@ -290,3 +290,21 @@ func (h *Hub) Send(ctx context.Context, item *domain.OutboxItem) error {
 	h.Broadcast(item.SiteID, []byte(item.PayloadJSON))
 	return nil
 }
+
+// DisconnectUser closes live sessions and burns unused tickets after an account change.
+func (h *Hub) DisconnectUser(userID string) {
+	h.mu.Lock()
+	for c := range h.clients {
+		if c.userID == userID {
+			c.conn.Close()
+		}
+	}
+	h.mu.Unlock()
+	h.ticketMu.Lock()
+	for id, t := range h.tickets {
+		if t.UserID == userID {
+			delete(h.tickets, id)
+		}
+	}
+	h.ticketMu.Unlock()
+}

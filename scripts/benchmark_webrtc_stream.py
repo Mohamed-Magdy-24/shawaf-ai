@@ -42,7 +42,9 @@ RFC_SDP_OFFER = (
     "a=rtcp-rsize\r\n"
 )
 
-def get_auth_token(username="admin_corp", password="AdminPassword123!"):
+def get_auth_token(username=None, password=None):
+    username = username or input("Account username: ")
+    password = password or __import__("getpass").getpass("Account password: ")
     url = f"{EDGED_URL}/api/v1/auth/login"
     data = json.dumps({"username": username, "password": password}).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})

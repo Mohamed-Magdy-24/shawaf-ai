@@ -23,18 +23,7 @@ CREATE TABLE IF NOT EXISTS revoked_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at);
 
--- 3. Seed Default Enterprise Operators (All passwords initialized to 'AdminPassword123!')
--- Hash generated via argon2id (m=65536, t=3, p=4)
-INSERT INTO operators (id, username, password_hash, display_name, role, allowed_sites, disabled) VALUES
-    ('10000000-0000-0000-0000-000000000001', 'admin_corp', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'Corporate System Administrator', 'corp_admin', '{"11111111-1111-1111-1111-111111111111","22222222-2222-2222-2222-222222222222"}', false),
-    ('10000000-0000-0000-0000-000000000002', 'sec_mgr_bnf', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'BNF Security Control Lead', 'security_manager', '{"11111111-1111-1111-1111-111111111111"}', false),
-    ('10000000-0000-0000-0000-000000000003', 'sec_mgr_rnf', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'RNF Security Control Lead', 'security_manager', '{"22222222-2222-2222-2222-222222222222"}', false),
-    ('10000000-0000-0000-0000-000000000004', 'op_bnf_01', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'BNF Shift Safety Operator 01', 'factory_operator', '{"11111111-1111-1111-1111-111111111111"}', false),
-    ('10000000-0000-0000-0000-000000000005', 'op_rnf_01', '$argon2id$v=19$m=65536,t=3,p=4$2dlbQGJ5+bwwXKiJXY+x+Q$vD95L7DhgjK8bcf/FDYaYV9K9uKObrczjJ3K70lyFr4', 'RNF Shift Safety Operator 01', 'factory_operator', '{"22222222-2222-2222-2222-222222222222"}', false)
-ON CONFLICT (username) DO UPDATE SET 
-    display_name = EXCLUDED.display_name,
-    allowed_sites = EXCLUDED.allowed_sites,
-    role = EXCLUDED.role;
+-- Accounts are created only through local one-time bootstrap.
 
 -- 4. Role Permissions (Least-Privilege app_runtime access for auth & session lifecycle)
 GRANT SELECT, INSERT, UPDATE, DELETE ON operators, revoked_tokens TO app_runtime;

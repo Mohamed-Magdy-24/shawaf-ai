@@ -1,0 +1,8 @@
+Camera Wall Grid
+BNF
+Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.
+GRID: 2x2 MATRIX
+RECONNECT NOW
+RECONNECT NOW
+RECONNECT NOW
+RECONNECT NOW

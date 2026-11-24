@@ -1,0 +1,57 @@
+{
+  "page_errors": [],
+  "api_responses": [
+    {
+      "status": 200,
+      "path": "/api/v1/auth/login"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites"
+    },
+    {
+      "status": 200,
+      "path": "/healthz"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/violations?site_id=11111111-1111-1111-1111-111111111111"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/employees"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/presence"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/000-8204490149-browser/webrtc"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/000-8204490149-browser/inference"
+    },
+    {
+      "status": 202,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/000-8204490149-browser/inference"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/000-8204490149-browser/webrtc"
+    },
+    {
+      "status": 200,
+      "path": "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/000-8204490149-browser/webrtc"
+    }
+  ]
+}

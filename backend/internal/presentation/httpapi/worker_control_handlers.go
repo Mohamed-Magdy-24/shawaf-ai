@@ -6,7 +6,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/network"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 	"io"
 	"net/http"
 	"os"
@@ -70,7 +72,7 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+	if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
 		s.writeError(w, 403, "FORBIDDEN", "Camera management permission required", nil)
 		return
 	}
@@ -93,9 +95,23 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
 		return
 	}
+	if input.Action == "start" {
+		stream, err = crypto.DecryptCameraURL(stream)
+		if err != nil {
+			s.writeError(w, 503, "ENCRYPTION", "Camera credential cannot be opened.", nil)
+			return
+		}
+	}
 	if input.Action == "start" && network.ValidateCameraTarget(r.Context(), stream) != nil {
 		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
 		return
+	}
+	if input.Action == "start" {
+		stream, err = rtspguard.URL(stream)
+		if err != nil {
+			s.writeError(w, 503, "GUARD", "Camera guard unavailable.", nil)
+			return
+		}
 	}
 	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream})
 	s.writeJSON(w, status, result)

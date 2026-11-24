@@ -272,7 +272,7 @@ class ApiClient implements IApiClient {
           'Access denied by system governance policy');
     } else {
       throw ServerException(
-        'Server returned error: ${response.body}',
+        friendlyHttpError(response.statusCode),
         response.statusCode,
       );
     }

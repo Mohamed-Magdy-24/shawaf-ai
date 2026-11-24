@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 	"io"
 	"net/http"
 	"strings"
@@ -130,13 +132,13 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 	claims := claimsVal.(*UserClaims)
 
 	// RBAC check: only security_manager and senior_management (or admin)
-	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin" {
+	if claims.Role != "admin" && claims.Role != "operator" {
 		http.Error(w, `{"error":"forbidden: insufficient role to register cameras"}`, http.StatusForbidden)
 		return
 	}
 
 	// Site tenant boundary check
-	if claims.Role != "senior_management" && claims.Role != "admin" {
+	if claims.Role != "admin" {
 		allowed := false
 		for _, sID := range claims.SiteIDs {
 			if sID == siteID {
@@ -169,7 +171,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		Zones      []string `json:"zones"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid camera payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -238,7 +240,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 	inference := map[string]interface{}{"status": "not_started", "note": "Saved as inventory only. Start inference explicitly for this camera."}
 
 	sanitized := *cam
-	sanitized.RTSPURL = ports.SanitizeRTSPURL(cam.RTSPURL)
+	sanitized.RTSPURL = ""
 	s.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"ok": true, "camera": sanitized, "live_stream_status": liveStatus, "inference": inference,
 	})
@@ -248,7 +250,7 @@ var cameraProbeSlots = make(chan struct{}, 2)
 
 func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Request, siteID string) {
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
-	if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+	if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
 		s.writeError(w, 403, "FORBIDDEN", "Camera probe requires camera-management permission", nil)
 		return
 	}
@@ -275,7 +277,7 @@ func (s *Server) handleCameraTestConnection(w http.ResponseWriter, r *http.Reque
 		Password   string `json:"password"`
 		CustomPath string `json:"custom_path"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid test payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -359,7 +361,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 
 	if r.Method == http.MethodPost {
 		claims, _ := r.Context().Value("user_claims").(*UserClaims)
-		if claims == nil || (claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "admin") {
+		if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
 			s.writeError(w, 403, "FORBIDDEN", "NVR management permission required", nil)
 			return
 		}
@@ -372,7 +374,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 			Username string `json:"username"`
 			Password string `json:"password"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 			http.Error(w, `{"error":"invalid nvr payload"}`, http.StatusBadRequest)
 			return
 		}
@@ -424,7 +426,7 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 
 		s.writeJSON(w, http.StatusCreated, map[string]interface{}{
 			"ok":  true,
-			"nvr": nvr,
+			"nvr": map[string]interface{}{"nvr_id": nvr.NVRID, "name": nvr.Name, "vendor": nvr.Vendor, "host_ip": nvr.HostIP, "port": nvr.Port, "status": nvr.Status},
 		})
 		return
 	}
@@ -445,7 +447,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// D-011 Role check: Only security_manager, senior_management, corp_admin, and ADMIN may access live video
-	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "ADMIN" && claims.Role != "corp_admin" {
+	if claims.Role != "admin" && claims.Role != "operator" {
 		http.Error(w, `{"error":"forbidden: D-011 role policy denies live video access to factory_operator"}`, http.StatusForbidden)
 		return
 	}
@@ -456,7 +458,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		SDP      string `json:"sdp"`
 		Stream   string `json:"stream"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -469,7 +471,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if !hasSite && claims.Role != "senior_management" && claims.Role != "corp_admin" && claims.Role != "ADMIN" {
+	if !hasSite && claims.Role != "admin" {
 		http.Error(w, `{"error":"forbidden: user not authorized for requested site"}`, http.StatusForbidden)
 		return
 	}
@@ -479,9 +481,9 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		streamProfile = req.Stream
 	}
 
-	answerSDP, err := s.go2rtcProxy.ExchangeSDPStream(r.Context(), req.SiteID, req.CameraID, streamProfile, req.SDP)
+	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, req.SiteID, req.CameraID, req.SDP)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"webrtc exchange failed: %v"}`, err), http.StatusBadGateway)
+		http.Error(w, `{"error":"Live video unavailable. Check camera, permissions and connection."}`, http.StatusBadGateway)
 		return
 	}
 
@@ -504,7 +506,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 	}
 
 	// D-011 Role check: Only security_manager, senior_management, corp_admin, and ADMIN may access live video
-	if claims.Role != "security_manager" && claims.Role != "senior_management" && claims.Role != "ADMIN" && claims.Role != "corp_admin" {
+	if claims.Role != "admin" && claims.Role != "operator" {
 		http.Error(w, `{"error":"forbidden: D-011 role policy denies live video access to factory_operator"}`, http.StatusForbidden)
 		return
 	}
@@ -525,7 +527,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 
 	contentType := r.Header.Get("Content-Type")
 	if strings.Contains(contentType, "application/json") {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 			http.Error(w, `{"error":"invalid json payload"}`, http.StatusBadRequest)
 			return
 		}
@@ -534,7 +536,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 			streamProfile = req.Stream
 		}
 	} else {
-		bodyBytes, err := io.ReadAll(r.Body)
+		bodyBytes, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 		if err != nil {
 			http.Error(w, `{"error":"failed to read sdp body"}`, http.StatusBadRequest)
 			return
@@ -555,9 +557,9 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 		return
 	}
 
-	answerSDP, err := s.go2rtcProxy.ExchangeSDPStream(r.Context(), siteID, cameraID, streamProfile, sdpOffer)
+	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, siteID, cameraID, sdpOffer)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"webrtc exchange failed: %v"}`, err), http.StatusBadGateway)
+		http.Error(w, `{"error":"Live video unavailable. Check camera, permissions and connection."}`, http.StatusBadGateway)
 		return
 	}
 
@@ -565,4 +567,47 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 		"sdp":    answerSDP,
 		"stream": streamProfile,
 	})
+}
+
+func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, site, camera, offer string) (string, error) {
+	if s.db == nil || s.go2rtcProxy == nil {
+		return "", fmt.Errorf("live service unavailable")
+	}
+	tx, e := s.db.BeginTx(r.Context(), nil)
+	if e != nil {
+		return "", e
+	}
+	defer tx.Rollback()
+	if _, e = tx.ExecContext(r.Context(), `SELECT set_config('app.site_id',$1,true)`, site); e != nil {
+		return "", e
+	}
+	var raw string
+	if e = tx.QueryRowContext(r.Context(), `SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, camera).Scan(&raw); e != nil {
+		return "", e
+	}
+	if e = tx.Commit(); e != nil {
+		return "", e
+	}
+	raw, e = crypto.DecryptCameraURL(raw)
+	if e != nil {
+		return "", e
+	}
+	check := func() bool {
+		if claims.ExpiresAt == nil || claims.ExpiresAt.Time.Before(time.Now()) {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		var ok bool
+		e := s.db.QueryRowContext(ctx, `SELECT NOT disabled AND credential_version=$2 AND role IN ('admin','operator') AND (role='admin' OR $3=ANY(allowed_sites)) FROM operators WHERE id=$1`, claims.UserID, claims.CredentialVersion, site).Scan(&ok)
+		return e == nil && ok
+	}
+	if !check() {
+		return "", fmt.Errorf("session unavailable")
+	}
+	guarded, e := rtspguard.AuthorizedURL(raw, check)
+	if e != nil {
+		return "", e
+	}
+	return s.go2rtcProxy.ExchangeGuardedSDP(r.Context(), "session_"+uuid.NewString(), guarded, offer)
 }
