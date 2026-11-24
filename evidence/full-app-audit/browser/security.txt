@@ -1,5 +1,0 @@
-Security verification
-Not available in this build
-Interactive security tests are not implemented here. Simulated RBAC denial, offline toggles and unverified architecture guarantees have been removed. Security approval requires real endpoint and tenant-isolation tests.
-Dashboard
-Real incident records

@@ -23,4 +23,4 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 - `govulncheck` reports standard library advisories fixed in a newer Go 1.26 patch than the one in this sandbox; the Docker builder image must be rebuilt on the latest 1.26 patch (CI now fails on this).
 - Real Dahua camera, Windows, WebRTC/ICE: only the user's machine can prove these.
 - Two `AppColors` classes exist (`core/theme` and `core/constants`); merging them is a follow-up.
-- `evidence/` and `VERIFICATION_EVIDENCE/` still contain old demo data (seeded BNF cameras). They are history, not runtime, but should be removed from the repo before any company review.
+- Old demo data and unverifiable reports were removed from `evidence/` and `VERIFICATION_EVIDENCE/`. `evidence/` keeps only the camera-runtime, reset and worker-frame captures (no seeded BNF rows).

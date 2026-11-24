@@ -1,9 +1,0 @@
-Employees & Live Presence
-Stored employee records. Real face recognition is not implemented.
-BNF
-+ ENROLL EMPLOYEE
-IMPORT CSV
-No Enrolled Personnel
-Zero mock mode active. Enroll staff for BNF using the button above.
-REFRESH
-Account updated. Existing sessions for changed accounts are invalidated.

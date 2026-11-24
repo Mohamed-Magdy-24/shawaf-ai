@@ -1,6 +1,0 @@
-Employee Presence & Radar
-BNF
-Stored presence records only. Real face recognition is not implemented; this is not verified live employee tracking.
-Connection or System Notice
-TypeError: Instance of 'minified:ZK': type 'minified:ZK' is not a subtype of type 'List<dynamic>'
-RETRY CONNECTION

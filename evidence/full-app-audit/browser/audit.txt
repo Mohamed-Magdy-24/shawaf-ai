@@ -1,5 +1,0 @@
-Platform audit trail
-Not available in this build
-A real audit viewer and audit export are not connected to this screen. The old demonstration ledger and simulated export have been removed. Incident detail shows only its persisted workflow state.
-Dashboard
-Real incident records

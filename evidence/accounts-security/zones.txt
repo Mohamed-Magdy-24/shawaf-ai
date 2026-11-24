@@ -1,3 +1,0 @@
-Worker runtime zones
-Refresh actual worker configuration
-Worker runtime is unavailable. Active zones are unknown, not verified. Check the worker control service and selected site.

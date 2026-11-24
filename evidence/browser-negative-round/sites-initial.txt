@@ -1,7 +1,0 @@
-Sites & Facilities Management
-Site records returned by the authenticated backend. This page does not edit site configuration.
-BNF
-Site Code: BNF
-ACTIVE SITE RECORD
-UUID: 11111111-1111-1111-1111-111111111111
-Timezone: Africa/Cairo

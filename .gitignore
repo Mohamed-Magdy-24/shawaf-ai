@@ -26,3 +26,6 @@ soak_test_report.json
 
 # Local reset recovery backups contain site configuration and login hashes.
 /.local-backups/
+
+# Generated verification output; regenerate with scripts/, never commit old reports
+VERIFICATION_EVIDENCE/

@@ -1,4 +1,0 @@
-Enroll Employee
-Store employee details and enrollment data. Real face recognition is not implemented. Leave fields empty until real data is entered.
-Cancel
-SAVE & ENROLL

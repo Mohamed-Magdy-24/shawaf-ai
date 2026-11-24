@@ -1,3 +1,5 @@
+> NOTE (2026-11-24): the old demo data and the VERIFICATION_EVIDENCE reports referenced below were removed from the repo. Several of those numbers were produced by earlier automated builds and could not be re-verified. Treat this handoff as history, not proof. Current proof: `go test -race ./...` on real Postgres and `flutter test`.
+
 # PROJECT HANDOFF & CENTRAL STATUS REGISTER
 ## Industrial AI Surveillance Platform — BNF / RNF
 **Document Classification:** Canonical Project Status & Handoff Authority  

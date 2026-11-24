@@ -1,8 +1,0 @@
-Camera Wall Grid
-BNF
-Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.
-GRID: 2x2 MATRIX
-000 Current browser RTSP proof CH 1 · 15 FPS
-RECONNECT NOW
-RECONNECT NOW
-RECONNECT NOW
