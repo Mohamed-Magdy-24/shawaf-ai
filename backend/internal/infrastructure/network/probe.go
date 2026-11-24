@@ -48,12 +48,17 @@ type ProbeResult struct {
 	Data         *ProbeData `json:"data"`
 }
 
+// isIPv6UniqueLocal reports fc00::/7 (the whole IPv6 unique-local range, not only fd00::).
+func isIPv6UniqueLocal(ip net.IP) bool {
+	return ip.To4() == nil && len(ip) == net.IPv6len && ip[0]&0xfe == 0xfc
+}
+
 func isSafeTargetHost(host string) error {
 	h := strings.ToLower(strings.TrimSpace(host))
 	if h == "" || h == "metadata.google.internal" {
 		return fmt.Errorf("prohibited target")
 	}
-	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || strings.HasPrefix(h, "fd00:")) {
+	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || isIPv6UniqueLocal(ip)) {
 		return fmt.Errorf("prohibited target")
 	}
 	return nil

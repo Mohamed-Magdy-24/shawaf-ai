@@ -30,7 +30,6 @@ type Config struct {
 	EncryptionKey          string
 	EvidenceDir            string
 	CoverageLostTimeoutSec float64
-	SiteRNFID              string
 }
 
 // IsBurnedToken checks whether a candidate secret matches either burned token without storing plain literals
@@ -152,7 +151,6 @@ func Load() (*Config, error) {
 		EncryptionKey:          encKey,
 		EvidenceDir:            evidenceDir,
 		CoverageLostTimeoutSec: timeoutSec,
-		SiteRNFID:              getEnvFirst([]string{"SITE_RNF_ID"}, "22222222-2222-2222-2222-222222222222"),
 	}, nil
 }
 
