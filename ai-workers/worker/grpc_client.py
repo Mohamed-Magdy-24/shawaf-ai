@@ -153,9 +153,14 @@ class EdgeIngestionClient:
                 failures = 0
                 if not resp.accepted and not resp.duplicate:
                     logger.error("Event %s rejected by edged: %s", request.event_id, resp.status_message)
+                else:
+                    logger.info("Event %s delivered to edged: accepted=%s duplicate=%s (queue=%d)",
+                                request.event_id, resp.accepted, resp.duplicate, self.pending_event_count())
             except grpc.RpcError as e:
                 if e.code() in self._RETRYABLE:
                     failures += 1
+                    if failures % 3 == 0:
+                        self._reconnect()
                     with self._pending_cv:
                         self._pending.appendleft(request)
                         self._pending_cv.wait(timeout=min(30.0, 0.5 * (2 ** min(failures, 6))))
@@ -163,6 +168,19 @@ class EdgeIngestionClient:
                     logger.error("Event %s dropped, edged refused it permanently [%s]", request.event_id, e.code())
             except Exception:
                 logger.exception("Event %s dropped after unexpected sender error", request.event_id)
+
+    def _reconnect(self):
+        """Rebuilds the channel so a DNS change after an edged restart is picked up at once."""
+        old = self.channel
+        try:
+            self._connect()
+            logger.warning("Re-created gRPC channel to %s after repeated delivery failures", self.target)
+        finally:
+            if old:
+                try:
+                    old.close()
+                except Exception:
+                    pass
 
     def close(self):
         with self._pending_cv:

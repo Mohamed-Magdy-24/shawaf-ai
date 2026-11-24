@@ -113,6 +113,7 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 	_, err := s.ingestionSvc.SubmitEvent(ctx, appReq)
 	if err != nil {
 		if errors.Is(err, domain.ErrDuplicateEvent) {
+			log.Printf("[gRPC Server] Event %s from site %s suppressed as duplicate", req.GetEventId(), req.GetSiteId())
 			return &pb.SubmitEventResponse{
 				Accepted:      false,
 				Duplicate:     true,
@@ -129,6 +130,7 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 		return nil, status.Error(codes.Unavailable, "event could not be stored")
 	}
 
+	log.Printf("[gRPC Server] Event %s stored (site %s, camera %s, type %s)", req.GetEventId(), req.GetSiteId(), req.GetCameraId(), req.GetEventType())
 	return &pb.SubmitEventResponse{
 		Accepted:      true,
 		Duplicate:     false,
