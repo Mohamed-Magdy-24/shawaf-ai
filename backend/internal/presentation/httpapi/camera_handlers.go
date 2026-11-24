@@ -7,7 +7,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 	"io"
+	"net"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -181,8 +184,17 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 		camID = req.ID
 	}
 	if camID == "" && req.Name != "" {
-		slug := strings.ToLower(strings.ReplaceAll(req.Name, " ", "_"))
-		camID = fmt.Sprintf("cam_%s", slug)
+		// Generated ids carry a random suffix: registration upserts by (site, id), so an id
+		// derived from the name alone would silently overwrite a second camera with the same name.
+		camID = generatedCameraID(req.Name)
+	}
+	if camID != "" && !validResourceID(camID) {
+		s.writeError(w, 400, "INVALID_CAMERA_ID", "Camera id may use letters, digits, dot, dash and underscore only (max 64)", nil)
+		return
+	}
+	if len(req.Name) > 120 {
+		s.writeError(w, 400, "INVALID_NAME", "Camera name is too long (max 120)", nil)
+		return
 	}
 
 	rtspURL := req.RTSPURL
@@ -389,8 +401,23 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 			s.writeError(w, 400, "INVALID_PORT", "Port must be between 1 and 65535", nil)
 			return
 		}
+		if len(req.Name) > 120 {
+			s.writeError(w, 400, "INVALID_NAME", "NVR name is too long (max 120)", nil)
+			return
+		}
+		// The NVR host later becomes the host of every channel URL, so it must pass the same
+		// SSRF policy as a camera target (numeric IP, no loopback/link-local/metadata ranges).
+		if net.ParseIP(req.HostIP) == nil ||
+			network.ValidateCameraTarget(r.Context(), "rtsp://"+net.JoinHostPort(req.HostIP, strconv.Itoa(req.Port))+"/") != nil {
+			s.writeError(w, 400, "INVALID_TARGET", "NVR host must be a permitted numeric IP address", nil)
+			return
+		}
 		if req.NVRID == "" {
 			req.NVRID = "nvr_" + uuid.NewString()
+		}
+		if !validResourceID(req.NVRID) {
+			s.writeError(w, 400, "INVALID_NVR_ID", "NVR id may use letters, digits, dot, dash and underscore only (max 64)", nil)
+			return
 		}
 		if req.Name == "" {
 			req.Name = req.NVRID
@@ -638,4 +665,21 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 		}
 	}()
 	return answer, nil
+}
+
+var resourceIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
+
+func validResourceID(id string) bool { return resourceIDPattern.MatchString(id) }
+
+// generatedCameraID builds a readable, unique, URL-safe id from a camera name.
+func generatedCameraID(name string) string {
+	slug := strings.Trim(nonSlugChars.ReplaceAllString(strings.ToLower(name), "_"), "_")
+	if slug == "" {
+		slug = "camera"
+	}
+	if len(slug) > 40 {
+		slug = strings.Trim(slug[:40], "_")
+	}
+	return "cam_" + slug + "_" + uuid.NewString()[:8]
 }
