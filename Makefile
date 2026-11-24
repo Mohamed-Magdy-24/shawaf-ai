@@ -26,4 +26,4 @@ download-model:
 	python scripts/download_real_model.py
 
 clean:
-	rm -rf data/synthetic/*.mp4 data/models/*.onnx
+	rm -rf data/synthetic/*.mp4 data/models/cleanroom_yolox_nano_fp32.onnx data/models/synthetic_detector.onnx

@@ -101,9 +101,27 @@ The demo worker uses the whole frame as its configured restricted area. Check Ac
 5. Acknowledge the alert, then resolve it. Refresh the list and confirm its state stays resolved. If an action fails, keep the error and stop calling that action successful.
 6. Return to the camera and click STOP INFERENCE when the trial is finished. Confirm runtime reports stopped. Saving a camera or opening video alone never starts detection.
 
-Compare the timestamp/camera/site and actual picture. Do not infer success just from a green health badge. COCO person detection is not PPE detection, identity recognition or a security certification. Staff enrollment currently saves a photo and placeholder vectors, not working camera-to-person recognition. Multi-camera capacity has not been measured.
+Compare the timestamp/camera/site and actual picture. Do not infer success just from a green health badge. COCO person detection is not PPE detection, identity recognition or a security certification. Staff enrollment saves a photo and employee record only. Camera-to-person recognition is not built, and no placeholder vectors are stored. Multi-camera capacity has not been measured.
 
 ## 7. If video or inference does not work
+
+### The AI worker needs a real model file
+
+The worker no longer starts without a real model, and it no longer falls back to the test models. The model is `data/models/yolox_nano_fp32.onnx` (YOLOX-Nano, about 3.6 MB). It is part of the repository, and the local compose file mounts the `data/models` folder into the worker as `/app/models`. A normal `git pull` keeps it, so your existing install needs no new step. Its SHA-256 must be `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d`.
+
+Check it from the project folder:
+
+```powershell
+(Get-FileHash .\data\models\yolox_nano_fp32.onnx -Algorithm SHA256).Hash
+```
+
+If the file is missing or the hash differs, restore it from git. Do not copy another file over it:
+
+```powershell
+git checkout -- data/models/yolox_nano_fp32.onnx
+```
+
+Then rebuild the worker (`docker compose --env-file .env -f deploy/docker-compose.local.yml up -d --build ai-worker`). If the worker container keeps restarting, read its log: `docker compose --env-file .env -f deploy/docker-compose.local.yml logs --tail 50 ai-worker`. The line "Refusing to start inference without a model" means the file is not visible inside the container. Events now record the model file name and `sha256:` plus the first 12 characters of its hash as the model version.
 
 Keep the web-server PowerShell window open. Open a SECOND PowerShell window from the project folder in File Explorer, the same way as step 1. Do not run diagnostics from the `mobile-app` subfolder.
 
