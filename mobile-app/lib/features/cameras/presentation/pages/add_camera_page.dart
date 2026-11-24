@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/vendor_stream_path.dart';
 import '../cubit/camera_management_cubit.dart';
 import '../cubit/camera_stream_cubit.dart';
 
@@ -29,6 +30,17 @@ class _AddCameraPageState extends State<AddCameraPage> {
   final _pathController = TextEditingController();
   bool _isSaving = false;
   final _scrollController = ScrollController();
+  // Nothing is preselected. Brand, channel and stream only build the path text below;
+  // that text stays editable and is the single value that is tested and saved.
+  String? _brand;
+  String? _stream; // 'main' or 'sub'
+  final _channelController = TextEditingController();
+
+  void _applyVendorPath() {
+    final built = vendorStreamPath(
+        _brand, int.tryParse(_channelController.text.trim()), _stream);
+    if (built != null) _pathController.text = built;
+  }
   String? _nameError, _hostError, _pathError, _fpsError;
   void _clearFieldErrors() {
     _nameError = _hostError = _pathError = _fpsError = null;
@@ -82,6 +94,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
       _usernameController,
       _passwordController,
       _fpsController,
+      _channelController,
       _pathController
     ]) {
       c.dispose();
@@ -379,15 +392,70 @@ class _AddCameraPageState extends State<AddCameraPage> {
                     ],
                   ),
                   AppSpacing.vGap24,
+                  DropdownButtonFormField<String>(
+                    value: _brand, // ignore: deprecated_member_use
+                    hint: const Text('Select brand'),
+                    decoration: const InputDecoration(
+                        labelText: 'Camera brand',
+                        helperText:
+                            'Pick a brand to build the stream path automatically. Custom / Other: type the path yourself.',
+                        helperMaxLines: 3),
+                    items: [
+                      for (final b in kCameraBrands)
+                        DropdownMenuItem(value: b, child: Text(b)),
+                    ],
+                    onChanged: (b) => setState(() {
+                      _brand = b;
+                      _errorMessage = null;
+                      _applyVendorPath();
+                    }),
+                  ),
+                  if (_brand != null && _brand != 'Custom / Other') ...[
+                    AppSpacing.vGap16,
+                    Row(children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _channelController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(_applyVendorPath),
+                          decoration: const InputDecoration(
+                              labelText: 'Channel',
+                              hintText: 'e.g. 1',
+                              helperText: 'Single camera: 1'),
+                        ),
+                      ),
+                      AppSpacing.hGap12,
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _stream, // ignore: deprecated_member_use
+                          hint: const Text('Select stream'),
+                          decoration: const InputDecoration(
+                              labelText: 'Stream',
+                              helperText: 'Sub is lighter, Main is full quality'),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'main', child: Text('Main stream')),
+                            DropdownMenuItem(
+                                value: 'sub', child: Text('Sub stream')),
+                          ],
+                          onChanged: (v) => setState(() {
+                            _stream = v;
+                            _applyVendorPath();
+                          }),
+                        ),
+                      ),
+                    ]),
+                  ],
+                  AppSpacing.vGap16,
                   TextField(
                       controller: _pathController,
                       decoration: InputDecoration(
                           errorText: _pathError,
                           labelText:
                               'RTSP stream path * (used for BOTH test and save)',
-                          hintText: 'Copy it from the camera or NVR manual',
+                          hintText: 'Built from the brand above, or paste it from the camera or NVR manual',
                           helperText:
-                              'Required. Examples only, not defaults: Hikvision /Streaming/Channels/102, Dahua /cam/realmonitor?channel=1&subtype=1',
+                              'Required. Editable. This exact value is tested and saved.',
                           helperMaxLines: 4)),
                   AppSpacing.vGap16,
                   BlocBuilder<AuthCubit, AuthState>(

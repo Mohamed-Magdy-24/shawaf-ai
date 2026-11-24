@@ -161,6 +161,13 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				})(w, r)
 				return
 			}
+			if len(parts) == 6 && (r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
+				cameraID := subSubResource
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleCameraItem(w, r, siteID, cameraID)
+				})(w, r)
+				return
+			}
 			if len(parts) >= 7 && parts[6] == "webrtc" {
 				cameraID := subSubResource
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {

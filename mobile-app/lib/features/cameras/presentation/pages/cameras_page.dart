@@ -14,6 +14,7 @@ import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../cubit/camera_stream_cubit.dart';
+import '../widgets/camera_admin_actions.dart';
 
 class CamerasPage extends StatelessWidget {
   const CamerasPage({super.key});
@@ -290,6 +291,7 @@ class CamerasPage extends StatelessWidget {
                                             ),
                                           ],
                                         ),
+                                        CameraAdminActions(camera: cam),
                                       ],
                                     ),
                                   );

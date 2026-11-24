@@ -4,6 +4,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../models/models.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
+import '../widgets/camera_admin_actions.dart';
 
 class CameraDetailPage extends StatefulWidget {
   final Camera? camera;
@@ -27,10 +28,11 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
       if (mounted)
         setState(() => _message =
             'Worker accepted the $action request. Check runtime zones and real events; accepted startup is not verified detection.');
-    } catch (_) {
-      if (mounted)
+    } catch (e) {
+      if (mounted) {
         setState(() => _message =
-            'Inference action failed. No success is assumed. Check permission, worker site, model and connection.');
+            'Inference action failed: ${cameraAdminErrorText(e)} No success is assumed.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
