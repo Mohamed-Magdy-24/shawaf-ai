@@ -1,19 +1,20 @@
 package rtspguard
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestBlockRedirectBeforeDecoder(t *testing.T) {
-	for _, v := range []string{"RTSP/1.0 302 Found\r\nLocation: rtsp://169.254.169.254/x\r\n\r\n", "RTSP/1.0 200 OK\r\nContent-Length: 44\r\n\r\na=control:rtsp://169.254.169.254/private\r\n"} {
+	for _, v := range []string{"RTSP/1.0 302 Found\r\nLocation: rtsp://169.254.169.254/x\r\n\r\n", "RTSP/1.0 200 OK\r\nContent-Type: application/sdp\r\nContent-Length: 44\r\n\r\na=control:rtsp://169.254.169.254/private\r\n"} {
 		if _, e := filterResponse([]byte(v), "rtsp://10.0.0.1", "rtsp://guard/token"); e == nil {
 			t.Fatal("unsafe response accepted")
 		}
 	}
 }
 func TestRewriteControlAndLength(t *testing.T) {
-	out, e := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.0.0.1/live/\r\nContent-Length: 0\r\n\r\na=control:rtsp://10.0.0.1/live/track1\r\n"), "rtsp://10.0.0.1", "rtsp://guard/token")
+	out, e := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.0.0.1/live/\r\nContent-Type: application/sdp\r\nContent-Length: 0\r\n\r\na=control:rtsp://10.0.0.1/live/track1\r\n"), "rtsp://10.0.0.1", "rtsp://guard/token")
 	if e != nil || !strings.Contains(string(out), "a=control:rtsp://guard/token/live/track1") {
 		t.Fatal(e)
 	}
@@ -29,7 +30,7 @@ func TestFixedIPOnly(t *testing.T) {
 	}
 }
 func TestResponseDoesNotRevealQueryToken(t *testing.T) {
-	out, e := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.0.0.1/private/path?token=secret\r\nContent-Length: 0\r\n\r\na=control:rtsp://10.0.0.1/private/path/track?token=secret\r\n"), "rtsp://10.0.0.1/private/path", "rtsp://relay/opaque")
+	out, e := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.0.0.1/private/path?token=secret\r\nContent-Type: application/sdp\r\nContent-Length: 0\r\n\r\na=control:rtsp://10.0.0.1/private/path/track?token=secret\r\n"), "rtsp://10.0.0.1/private/path", "rtsp://relay/opaque")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -73,6 +74,53 @@ func TestSDPUserinfoURLsFailClosed(t *testing.T) {
 		out, e := filterResponse([]byte(raw), "rtsp://10.0.0.1/private", "rtsp://relay/opaque")
 		if e == nil && strings.Contains(string(out), "synthetic-secret") {
 			t.Fatal("userinfo leaked", field)
+		}
+	}
+}
+
+func TestDahuaControlsAndDefaultPort(t *testing.T) {
+	remote, _ := url.Parse("rtsp://10.10.10.110/cam/realmonitor?channel=1&subtype=0")
+	for _, raw := range []string{
+		"rtsp://10.10.10.110:554/cam/realmonitor?channel=1&subtype=0&unicast=true/trackID=0",
+		"rtsp://10.10.10.110/cam/realmonitor?channel=1&subtype=0&unicast=true/trackID=0",
+		"rtsp://10.10.10.110:554/cam/realmonitor/trackID=0?channel=1&subtype=0",
+	} {
+		u, err := validatedControl(raw, remote)
+		if err != nil || !strings.Contains(u.String(), "trackID=0") {
+			t.Fatal(raw, err)
+		}
+	}
+	for _, raw := range []string{"rtsp://10.10.10.110:555/cam/realmonitor", "rtsp://10.10.10.110/cam/realmonitor-other", "rtsp://user:pass@10.10.10.110/cam/realmonitor", "rtsp://10.10.10.110/cam/realmonitor/../config", "rtsp://10.10.10.110/cam/realmonitor/%252e%252e/config", "../config"} {
+		if _, err := validatedControl(raw, remote); err == nil {
+			t.Fatal("unsafe control accepted", raw)
+		}
+	}
+	out, err := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Base: rtsp://10.10.10.110:554/cam/realmonitor?channel=1&subtype=0\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1;mode=\"play\";source=10.10.10.110\r\n\r\n"), remote.String(), "rtsp://relay/token")
+	if err != nil || strings.Contains(string(out), "10.10.10.110") || !strings.Contains(string(out), "mode=play") {
+		t.Fatal(string(out), err)
+	}
+}
+func TestNonSDPBodyDropped(t *testing.T) {
+	for _, contentType := range []string{"", "Content-Type: text/plain\r\n", "Content-Type: application/json\r\n"} {
+		out, err := filterResponse([]byte("RTSP/1.0 200 OK\r\n"+contentType+"\r\nrtsp://10.10.10.110/private?secret=secret"), "rtsp://10.10.10.110/private", "rtsp://relay/token")
+		if err != nil || strings.Contains(string(out), "secret") || !strings.Contains(string(out), "Content-Length: 0") {
+			t.Fatal(string(out), err)
+		}
+	}
+}
+func TestSDPMetadataAddressesAndCaseAreRemoved(t *testing.T) {
+	body := "v=0\r\nO=Camera 1 1 IN IP4 10.10.10.110\r\ns=10.10.10.110\r\nC=IN IP4 10.10.10.110\r\nI=private\r\nU=private\r\nE=private\r\nP=private\r\nA=tool:10.10.10.110\r\nA=X-camera:10.10.10.110\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:*\r\n"
+	out, err := filterResponse([]byte("RTSP/1.0 200 OK\r\nContent-Type: application/sdp\r\n\r\n"+body), "rtsp://10.10.10.110/private", "rtsp://relay/token")
+	if err != nil || strings.Contains(string(out), "10.10.10.110") || strings.Contains(string(out), "private") || !strings.Contains(string(out), "H264/90000") {
+		t.Fatal(string(out), err)
+	}
+}
+func TestTraversalRejectedAtLease(t *testing.T) {
+	g, _ := New("127.0.0.1:0", "")
+	defer g.Close()
+	for _, path := range []string{"/../private", "/%2e%2e/private", "/%252e%252e/private", "/ok/./private", "/ok%5cprivate"} {
+		if _, err := g.Register("rtsp://127.0.0.1" + path); err == nil {
+			t.Fatal("unsafe path accepted", path)
 		}
 	}
 }

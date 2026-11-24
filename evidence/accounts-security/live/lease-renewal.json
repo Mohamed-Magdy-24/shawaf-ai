@@ -1,14 +1,14 @@
 {
   "lease_seconds": 10,
-  "measured_seconds": 26.00827056200069,
+  "measured_seconds": 26.007282669000006,
   "before": {
-    "frames": 19,
-    "bytes": 493763,
+    "frames": 18,
+    "bytes": 493698,
     "state": "connected",
     "worker": {
       "cameras": [
         {
-          "camera_id": "000-8204487277-browser",
+          "camera_id": "000-8204486479-browser",
           "fps_decoded": 0.17,
           "online": true,
           "polygon": [
@@ -38,14 +38,14 @@
     }
   },
   "after": {
-    "frames": 149,
-    "bytes": 3702800,
+    "frames": 148,
+    "bytes": 3702735,
     "state": "connected",
     "worker": {
       "cameras": [
         {
-          "camera_id": "000-8204487277-browser",
-          "fps_decoded": 5,
+          "camera_id": "000-8204486479-browser",
+          "fps_decoded": 5.01,
           "online": true,
           "polygon": [
             [

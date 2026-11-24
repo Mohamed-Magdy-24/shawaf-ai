@@ -3,8 +3,11 @@ package rtspguard
 import (
 	"bufio"
 	"fmt"
+	"github.com/bluenviron/gortsplib/v4/pkg/auth"
+	"github.com/bluenviron/gortsplib/v4/pkg/base"
 	"io"
 	"net"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -115,7 +118,7 @@ func TestDescribeSetupPlayNeverDisclosesCameraURL(t *testing.T) {
 		target := l.URL
 		if method == "SETUP" {
 			extra = "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n"
-			target += "/track1"
+			target += "/track0"
 		}
 		fmt.Fprintf(down, "%s %s RTSP/1.0\r\nCSeq: %d\r\n%s\r\n", method, target, i+1, extra)
 		packet, e := readPacket(r)
@@ -130,5 +133,176 @@ func TestDescribeSetupPlayNeverDisclosesCameraURL(t *testing.T) {
 		if !strings.HasPrefix(string(packet), "RTSP/1.0 200") {
 			t.Fatal("protocol exchange failed")
 		}
+	}
+}
+
+// The query suffix is a real Dahua SDP control shape: the track is part of
+// the query, not a path suffix. Assert exact upstream SETUP, not just a 200.
+func TestDahuaDigestDescribeSetupPlay(t *testing.T) {
+	cam, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cam.Close()
+	remote := "rtsp://" + cam.Addr().String() + "/cam/realmonitor?channel=1&subtype=0"
+	control := remote + "&unicast=true/trackID=0"
+	outcome := make(chan error, 1)
+	go func() {
+		outcome <- func() error {
+			c, err := cam.Accept()
+			if err != nil {
+				return err
+			}
+			defer c.Close()
+			c.SetDeadline(time.Now().Add(4 * time.Second))
+			r := bufio.NewReader(c)
+			var req base.Request
+			first, err := readPacket(r)
+			if err != nil {
+				return err
+			}
+			if err = req.Unmarshal(bufio.NewReader(strings.NewReader(string(first)))); err != nil {
+				return err
+			}
+			if req.URL.String() != remote || len(req.Header["Authorization"]) != 0 || strings.Contains(string(first), "synthetic-password") {
+				return fmt.Errorf("first request not clean")
+			}
+			nonce := "synthetic-nonce"
+			challenge := auth.GenerateWWWAuthenticate([]auth.VerifyMethod{auth.VerifyMethodDigestMD5}, "Dahua", nonce)
+			fmt.Fprintf(c, "RTSP/1.0 401 Unauthorized\r\nCSeq: 1\r\nWWW-Authenticate: %s\r\n\r\n", challenge[0])
+			for i, method := range []string{"DESCRIBE", "SETUP", "PLAY"} {
+				packet, err := readPacket(r)
+				if err != nil {
+					return err
+				}
+				req = base.Request{}
+				if err = req.Unmarshal(bufio.NewReader(strings.NewReader(string(packet)))); err != nil {
+					return err
+				}
+				expected := remote
+				if method == "SETUP" {
+					expected = control
+				}
+				if string(req.Method) != method || req.URL.String() != expected || req.URL.User != nil {
+					return fmt.Errorf("incorrect clean %s target", method)
+				}
+				if err = auth.Verify(&req, "synthetic-user", "synthetic-password", []auth.VerifyMethod{auth.VerifyMethodDigestMD5}, "Dahua", nonce); err != nil {
+					return fmt.Errorf("%s digest: %w", method, err)
+				}
+				body, extra := "", ""
+				if method == "DESCRIBE" {
+					body = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=Dahua\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:" + control + "\r\n"
+					extra = "Content-Type: application/sdp\r\nContent-Base: " + remote + "\r\n"
+				} else {
+					extra = "Session: session123\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1;mode=\"play\";source=127.0.0.1\r\n"
+				}
+				fmt.Fprintf(c, "RTSP/1.0 200 OK\r\nCSeq: %d\r\n%sContent-Length: %d\r\n\r\n%s", i+1, extra, len(body), body)
+			}
+			return nil
+		}()
+	}()
+	g, _ := New("127.0.0.1:0", "")
+	defer g.Close()
+	u, _ := url.Parse(remote)
+	u.User = url.UserPassword("synthetic-user", "synthetic-password")
+	l, err := g.Lease(u.String(), nil, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Release()
+	down, err := net.Dial("tcp", g.ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer down.Close()
+	down.SetDeadline(time.Now().Add(5 * time.Second))
+	r := bufio.NewReader(down)
+	track := ""
+	for i, method := range []string{"DESCRIBE", "SETUP", "PLAY"} {
+		target, extra := l.URL, ""
+		if method == "SETUP" {
+			target = track
+			extra = "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n"
+		}
+		fmt.Fprintf(down, "%s %s RTSP/1.0\r\nCSeq: %d\r\n%s\r\n", method, target, i+1, extra)
+		packet, err := readPacket(r)
+		if err != nil {
+			select {
+			case serverErr := <-outcome:
+				t.Fatalf("%s: %v; camera: %v", method, err, serverErr)
+			default:
+				t.Fatal(method, err)
+			}
+		}
+		if !strings.HasPrefix(string(packet), "RTSP/1.0 200") {
+			t.Fatal(method, "failed")
+		}
+		for _, bad := range []string{"realmonitor", "channel=", "subtype=", "127.0.0.1", "synthetic-user", "synthetic-password", "source="} {
+			// The relay itself is loopback. Check body/Transport rather than opaque base.
+			check := strings.ReplaceAll(string(packet), l.URL, "rtsp://relay/opaque")
+			if strings.Contains(check, bad) {
+				t.Fatal(method, "disclosure", bad)
+			}
+		}
+		if method == "DESCRIBE" {
+			for _, line := range strings.Split(string(packet), "\r\n") {
+				if strings.HasPrefix(line, "a=control:"+l.URL+"/") {
+					track = strings.TrimPrefix(line, "a=control:")
+				}
+			}
+			if track == "" {
+				t.Fatal("track missing")
+			}
+		}
+	}
+	if err := <-outcome; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDownstreamTraversalDoesNotReachCamera(t *testing.T) {
+	for _, suffix := range []string{"/../config", "/%2e%2e/config", "/%252e%252e/config", "/unknown"} {
+		t.Run(suffix, func(t *testing.T) {
+			cam, _ := net.Listen("tcp", "127.0.0.1:0")
+			defer cam.Close()
+			received := make(chan int, 1)
+			go func() {
+				c, err := cam.Accept()
+				if err != nil {
+					return
+				}
+				defer c.Close()
+				c.SetReadDeadline(time.Now().Add(time.Second))
+				b := make([]byte, 4096)
+				n, _ := c.Read(b)
+				received <- n
+			}()
+			g, _ := New("127.0.0.1:0", "")
+			defer g.Close()
+			l, err := g.Lease("rtsp://"+cam.Addr().String()+"/live", nil, time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Release()
+			down, err := net.Dial("tcp", g.ln.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer down.Close()
+			down.SetDeadline(time.Now().Add(2 * time.Second))
+			fmt.Fprintf(down, "SETUP %s%s RTSP/1.0\r\nCSeq: 1\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n\r\n", l.URL, suffix)
+			b, _ := io.ReadAll(down)
+			if len(b) != 0 {
+				t.Fatal("unsafe request accepted")
+			}
+			select {
+			case n := <-received:
+				if n != 0 {
+					t.Fatal("unsafe path sent to camera")
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("upstream did not close")
+			}
+		})
 	}
 }
