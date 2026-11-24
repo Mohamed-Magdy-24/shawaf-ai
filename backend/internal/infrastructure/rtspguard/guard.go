@@ -24,6 +24,11 @@ import (
 	"time"
 )
 
+// AllowLoopbackTargets lets tests point the relay at fake cameras on 127.0.0.1. It is false in
+// production: a camera on the server itself is never legitimate, and the relay must not be usable
+// to reach services bound to loopback.
+var AllowLoopbackTargets = false
+
 // Lease owns one credential mapping. Release is idempotent and closes all sockets.
 type Lease struct {
 	URL  string
@@ -180,7 +185,13 @@ func (g *Guard) Lease(raw string, check func() bool, ttl time.Duration) (*Lease,
 		return nil, fmt.Errorf("fixed IP RTSP camera required")
 	}
 	ip := net.ParseIP(u.Hostname())
+	if ip.IsLoopback() && !AllowLoopbackTargets {
+		return nil, fmt.Errorf("prohibited target")
+	}
 	if ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || (ip.To4() == nil && ip[0] == 0xfd) || strings.ContainsAny(raw, "\r\n\x00") {
+		return nil, fmt.Errorf("prohibited target")
+	}
+	if !AllowLoopbackTargets && g.isSelf(u) {
 		return nil, fmt.Errorf("prohibited target")
 	}
 	b := make([]byte, 24)
@@ -200,6 +211,16 @@ func (g *Guard) Lease(raw string, check func() bool, ttl time.Duration) (*Lease,
 	g.targets[key] = &targetLease{target: u, check: check, expires: now.Add(ttl), hard: now.Add(g.period), conns: map[net.Conn]bool{}, done: make(chan struct{})}
 	return &Lease{URL: (&url.URL{Scheme: "rtsp", Host: g.advertise, Path: "/" + key}).String(), g: g, key: key, done: g.targets[key].done}, nil
 }
+
+// isSelf reports whether a target points back at the relay's own listener (a relay loop).
+func (g *Guard) isSelf(u *url.URL) bool {
+	port := u.Port()
+	if port == "" {
+		port = "554"
+	}
+	return net.JoinHostPort(u.Hostname(), port) == g.advertise || net.JoinHostPort(u.Hostname(), port) == g.ln.Addr().String()
+}
+
 func (g *Guard) serve() {
 	for {
 		c, e := g.ln.Accept()
@@ -208,7 +229,17 @@ func (g *Guard) serve() {
 		}
 		select {
 		case g.slots <- struct{}{}:
-			go func() { defer func() { <-g.slots }(); g.handle(c) }()
+			go func() {
+				defer func() { <-g.slots }()
+				// A malformed camera response must close one connection, never the whole edge process.
+				defer func() {
+					if recover() != nil {
+						logReject("handler_panic")
+						c.Close()
+					}
+				}()
+				g.handle(c)
+			}()
 		default:
 			c.Close()
 		}
