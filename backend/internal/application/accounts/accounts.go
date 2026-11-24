@@ -6,7 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"regexp"
 	"unicode/utf8"
 )
@@ -26,38 +28,62 @@ func Validate(user, password string) error {
 	}
 	return nil
 }
+
+// step wraps ErrUnavailable with the failing step and the database's own
+// non-secret error text so a local operator can tell the causes apart.
+func step(name string, e error) error {
+	reason := "state"
+	if e != nil {
+		var pe *pq.Error
+		if errors.As(e, &pe) {
+			reason = "pg " + string(pe.Code) + ": " + pe.Message
+		} else {
+			reason = e.Error()
+		}
+	}
+	return fmt.Errorf("%w [step=%s; %s]", ErrUnavailable, name, reason)
+}
 func Bootstrap(ctx context.Context, db *sql.DB, user, password string) error {
 	if e := Validate(user, password); e != nil {
 		return e
 	}
 	hash, e := Hasher(password)
 	if e != nil {
-		return ErrUnavailable
+		return step("hash", e)
 	}
 	tx, e := db.BeginTx(ctx, nil)
 	if e != nil {
-		return ErrUnavailable
+		return step("database-connect", e)
 	}
 	defer tx.Rollback()
 	if _, e = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(78501922)`); e != nil {
-		return ErrUnavailable
+		return step("lock", e)
 	}
 	var initialized bool
-	if e = tx.QueryRowContext(ctx, `SELECT initialized FROM account_installation WHERE id=TRUE FOR UPDATE`).Scan(&initialized); e != nil || initialized {
-		return ErrUnavailable
+	if e = tx.QueryRowContext(ctx, `SELECT initialized FROM account_installation WHERE id=TRUE FOR UPDATE`).Scan(&initialized); e != nil {
+		return step("read-installation-row", e)
+	}
+	if initialized {
+		return step("already-initialized", errors.New("bootstrap already completed; a first admin was created earlier"))
 	}
 	var count int
-	if e = tx.QueryRowContext(ctx, `SELECT count(*) FROM operators`).Scan(&count); e != nil || count != 0 {
-		return ErrUnavailable
+	if e = tx.QueryRowContext(ctx, `SELECT count(*) FROM operators`).Scan(&count); e != nil {
+		return step("count-operators", e)
+	}
+	if count != 0 {
+		return step("operators-not-empty", errors.New("operators table already has accounts"))
 	}
 	_, e = tx.ExecContext(ctx, `INSERT INTO operators(id,username,password_hash,display_name,role,allowed_sites) VALUES($1,$2,$3,$2,'admin',ARRAY(SELECT id::text FROM sites))`, uuid.NewString(), user, hash)
 	if e != nil {
-		return ErrUnavailable
+		return step("insert-admin", e)
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE account_installation SET initialized=TRUE WHERE id=TRUE`); e != nil {
-		return ErrUnavailable
+		return step("mark-initialized", e)
 	}
-	return tx.Commit()
+	if e = tx.Commit(); e != nil {
+		return step("commit", e)
+	}
+	return nil
 }
 func Create(ctx context.Context, db *sql.DB, user, password string) error {
 	if e := Validate(user, password); e != nil {
