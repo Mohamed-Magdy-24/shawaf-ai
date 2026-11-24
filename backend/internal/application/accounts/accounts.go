@@ -124,7 +124,7 @@ func ResetAdminByUsername(ctx context.Context, db *sql.DB, user, password string
 	if e := Validate(user, password); e != nil {
 		return e
 	}
-	hash, e := crypto.HashPassword(password)
+	hash, e := Hasher(password)
 	if e != nil {
 		return step("hash", e)
 	}
