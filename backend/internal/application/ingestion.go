@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +33,30 @@ type SubmitEventRequest struct {
 	Payload         interface{}     `json:"payload,omitempty"`
 }
 
+// ErrInvalidEvent marks an event the worker must not retry: it can never be stored as sent.
+var ErrInvalidEvent = errors.New("invalid event")
+
+const maxEventClockSkew = 5 * time.Minute
+
+func validateEvent(req *SubmitEventRequest) error {
+	switch req.Severity {
+	case domain.SeverityInfo, domain.SeverityWarning, domain.SeverityCritical, domain.SeverityCriticalFire:
+	default:
+		return fmt.Errorf("%w: unknown severity", ErrInvalidEvent)
+	}
+	if req.EventType == "" || len(req.EventType) > 100 || len(req.SiteID) > 64 || len(req.CameraID) > 100 ||
+		len(req.ZoneID) > 100 || len(req.SnapshotRelPath) > 255 || len(req.EmployeeID) > 100 || len(req.EmployeeName) > 200 {
+		return fmt.Errorf("%w: missing or oversized field", ErrInvalidEvent)
+	}
+	if c := float64(req.Confidence); math.IsNaN(c) || c < 0 || c > 1 {
+		return fmt.Errorf("%w: confidence must be between 0 and 1", ErrInvalidEvent)
+	}
+	if !req.OccurredAt.IsZero() && req.OccurredAt.After(time.Now().Add(maxEventClockSkew)) {
+		return fmt.Errorf("%w: occurred_at is in the future", ErrInvalidEvent)
+	}
+	return nil
+}
+
 // IngestionService coordinates secure event processing and outbox emission
 type IngestionService struct {
 	repo domain.EventRepository
@@ -47,6 +73,9 @@ func NewIngestionService(repo domain.EventRepository) *IngestionService {
 func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequest) (*domain.Event, error) {
 	if req.SiteID == "" || req.CameraID == "" {
 		return nil, errors.New("site_id and camera_id are mandatory")
+	}
+	if err := validateEvent(req); err != nil {
+		return nil, err
 	}
 	if req.OccurredAt.IsZero() {
 		req.OccurredAt = time.Now().UTC()

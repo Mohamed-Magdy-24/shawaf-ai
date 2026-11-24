@@ -2,11 +2,13 @@ package grpcserver
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
@@ -14,6 +16,8 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/grpcserver/pb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -36,6 +40,35 @@ func NewIngestionServer(listenAddr string, ingestionSvc *application.IngestionSe
 		listenAddr:   listenAddr,
 		sharedToken:  sharedToken,
 	}
+}
+
+const (
+	maxMessageBytes     = 1 << 20
+	maxHeartbeatStreams = 512
+)
+
+// authInterceptor requires the shared worker token on every call, in constant time.
+func (s *IngestionServer) authInterceptor(ctx context.Context, req interface{}, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	token := ""
+	if v := md.Get("authorization"); len(v) > 0 {
+		token = strings.TrimSpace(strings.TrimPrefix(v[0], "Bearer "))
+	}
+	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(s.sharedToken)) != 1 {
+		return nil, status.Error(codes.Unauthenticated, "worker token required")
+	}
+	return handler(ctx, req)
+}
+
+// recoverInterceptor turns a handler panic into an error for that call instead of ending the daemon.
+func (s *IngestionServer) recoverInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp interface{}, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[gRPC Server] panic in %s recovered", info.FullMethod)
+			err = status.Error(codes.Internal, "internal error")
+		}
+	}()
+	return handler(ctx, req)
 }
 
 // SubmitEvent handles structured event ingestion from edge AI workers
@@ -86,12 +119,14 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 				StatusMessage: "Duplicate event suppressed",
 			}, nil
 		}
-		log.Printf("[gRPC Server] Ingestion rejected: %v", err)
-		return &pb.SubmitEventResponse{
-			Accepted:      false,
-			Duplicate:     false,
-			StatusMessage: err.Error(),
-		}, nil
+		if errors.Is(err, application.ErrInvalidEvent) {
+			log.Printf("[gRPC Server] Event rejected as invalid: %v", err)
+			return &pb.SubmitEventResponse{Accepted: false, StatusMessage: err.Error()}, nil
+		}
+		// Storage failures are returned as RPC errors so the worker retries; the database
+		// error text stays in the server log.
+		log.Printf("[gRPC Server] Event could not be stored: %v", err)
+		return nil, status.Error(codes.Unavailable, "event could not be stored")
 	}
 
 	return &pb.SubmitEventResponse{
@@ -103,27 +138,46 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 
 // SendHeartbeat updates camera health records from worker stream monitoring
 func (s *IngestionServer) SendHeartbeat(ctx context.Context, req *pb.HeartbeatRequest) (*pb.HeartbeatResponse, error) {
+	if len(req.GetCameraStreams()) > maxHeartbeatStreams {
+		return nil, status.Error(codes.InvalidArgument, "too many camera streams in one heartbeat")
+	}
+	failed := 0
 	for _, stream := range req.GetCameraStreams() {
-		_ = s.ingestionSvc.RecordHeartbeat(
+		if err := s.ingestionSvc.RecordHeartbeat(
 			ctx,
 			req.GetSiteId(),
 			stream.GetCameraId(),
 			stream.GetFpsDecoded(),
 			int64(stream.GetDroppedFrames()),
 			0.0,
-		)
+		); err != nil {
+			failed++
+		}
 	}
-	return &pb.HeartbeatResponse{Ok: true}, nil
+	if failed > 0 {
+		log.Printf("[gRPC Server] Heartbeat: %d of %d camera updates failed", failed, len(req.GetCameraStreams()))
+	}
+	return &pb.HeartbeatResponse{Ok: failed == 0}, nil
 }
 
 // Start begins listening on the configured TCP address
 func (s *IngestionServer) Start() error {
+	if s.sharedToken == "" {
+		return errors.New("worker shared token is required: refusing to serve unauthenticated ingestion")
+	}
 	lis, err := net.Listen("tcp", s.listenAddr)
 	if err != nil {
 		return fmt.Errorf("failed to listen on %s: %w", s.listenAddr, err)
 	}
 
-	s.grpcServer = grpc.NewServer()
+	s.grpcServer = grpc.NewServer(
+		grpc.ChainUnaryInterceptor(s.recoverInterceptor, s.authInterceptor),
+		grpc.MaxRecvMsgSize(maxMessageBytes),
+		grpc.MaxConcurrentStreams(128),
+		// Workers ping every 10 s so a dead edge connection is noticed quickly. The default
+		// policy (5 min minimum) would answer with GOAWAY "too_many_pings".
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 5 * time.Second, PermitWithoutStream: true}),
+	)
 	pb.RegisterEdgeIngestionServiceServer(s.grpcServer, s)
 	log.Printf("[gRPC Server] Registered EdgeIngestionService and listening on %s", s.listenAddr)
 

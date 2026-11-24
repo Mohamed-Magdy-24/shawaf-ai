@@ -95,7 +95,8 @@ func main() {
 	// 8. gRPC Ingestion Server with Shared-Secret Auth
 	grpcServer := grpcserver.NewIngestionServer(cfg.GRPCAddr, ingestionSvc, cfg.WorkerSharedToken)
 	if err := grpcServer.Start(); err != nil {
-		log.Printf("[gRPC] Warning: gRPC listener failed to start on %s: %v", cfg.GRPCAddr, err)
+		// Without ingestion the system looks alive but records nothing. Fail loudly instead.
+		log.Fatalf("[gRPC] ingestion listener failed to start on %s: %v", cfg.GRPCAddr, err)
 	}
 	defer grpcServer.Stop()
 

@@ -24,7 +24,12 @@ type Dispatcher struct {
 	stopCh      chan struct{}
 	fireNotify  chan string
 	workerCount int
+	stopOnce    sync.Once
 }
+
+// deliveryTimeout bounds one Send. Rows stay locked inside the transaction while a channel
+// sends, so a hung channel must not be able to hold them (and a pool connection) forever.
+const deliveryTimeout = 10 * time.Second
 
 func NewDispatcher(db *sql.DB) *Dispatcher {
 	return &Dispatcher{
@@ -57,8 +62,9 @@ func (d *Dispatcher) Start(ctx context.Context, dsn string) {
 	}
 }
 
+// Stop is safe to call more than once.
 func (d *Dispatcher) Stop() {
-	close(d.stopCh)
+	d.stopOnce.Do(func() { close(d.stopCh) })
 }
 
 func (d *Dispatcher) listenFireNotifications(ctx context.Context, dsn string) {
@@ -81,11 +87,15 @@ func (d *Dispatcher) listenFireNotifications(ctx context.Context, dsn string) {
 		case <-d.stopCh:
 			return
 		case notification := <-listener.Notify:
+			// A nil notification means the listener reconnected: anything announced while it was
+			// down was missed, so look for pending fire rows now.
+			extra := ""
 			if notification != nil {
-				select {
-				case d.fireNotify <- notification.Extra:
-				default:
-				}
+				extra = notification.Extra
+			}
+			select {
+			case d.fireNotify <- extra:
+			default:
 			}
 		}
 	}
@@ -107,6 +117,7 @@ func (d *Dispatcher) processFireLoop(ctx context.Context) {
 func (d *Dispatcher) dispatchFireRows(ctx context.Context) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
+		log.Printf("[OUTBOX] begin transaction failed: %v", err)
 		return
 	}
 	defer tx.Rollback()
@@ -121,6 +132,7 @@ func (d *Dispatcher) dispatchFireRows(ctx context.Context) {
 
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
+		log.Printf("[OUTBOX] select failed: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -136,10 +148,15 @@ func (d *Dispatcher) dispatchFireRows(ctx context.Context) {
 		items = append(items, &it)
 	}
 
+	// Close the cursor before issuing updates on the same connection.
+	rows.Close()
 	for _, item := range items {
 		d.deliverItem(ctx, tx, item)
 	}
-	_ = tx.Commit()
+	if err := tx.Commit(); err != nil {
+		// Items may already have been sent; they will be retried (delivery is at-least-once).
+		log.Printf("[OUTBOX] commit failed after %d deliveries: %v", len(items), err)
+	}
 }
 
 func (d *Dispatcher) pollLoop(ctx context.Context, workerID int) {
@@ -161,6 +178,7 @@ func (d *Dispatcher) pollLoop(ctx context.Context, workerID int) {
 func (d *Dispatcher) pollAndDispatch(ctx context.Context) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
+		log.Printf("[OUTBOX] begin transaction failed: %v", err)
 		return
 	}
 	defer tx.Rollback()
@@ -177,6 +195,7 @@ func (d *Dispatcher) pollAndDispatch(ctx context.Context) {
 
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
+		log.Printf("[OUTBOX] select failed: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -192,10 +211,15 @@ func (d *Dispatcher) pollAndDispatch(ctx context.Context) {
 		items = append(items, &it)
 	}
 
+	// Close the cursor before issuing updates on the same connection.
+	rows.Close()
 	for _, item := range items {
 		d.deliverItem(ctx, tx, item)
 	}
-	_ = tx.Commit()
+	if err := tx.Commit(); err != nil {
+		// Items may already have been sent; they will be retried (delivery is at-least-once).
+		log.Printf("[OUTBOX] commit failed after %d deliveries: %v", len(items), err)
+	}
 }
 
 func (d *Dispatcher) deliverItem(ctx context.Context, tx *sql.Tx, item *domain.OutboxItem) {
@@ -210,7 +234,9 @@ func (d *Dispatcher) deliverItem(ctx context.Context, tx *sql.Tx, item *domain.O
 	}
 
 	if exists {
-		deliveryErr = channel.Send(ctx, item)
+		sendCtx, cancel := context.WithTimeout(ctx, deliveryTimeout)
+		deliveryErr = channel.Send(sendCtx, item)
+		cancel()
 	} else {
 		deliveryErr = fmt.Errorf("channel %s unhandled", item.DestinationChannel)
 	}
@@ -220,7 +246,7 @@ func (d *Dispatcher) deliverItem(ctx context.Context, tx *sql.Tx, item *domain.O
 	} else {
 		item.Attempts++
 		if item.Attempts >= 5 {
-			_, _ = tx.ExecContext(ctx, "UPDATE outbox SET status = 'FAILED', locked_until = NULL WHERE id = $1", item.ID)
+			_, _ = tx.ExecContext(ctx, "UPDATE outbox SET status = 'FAILED', attempts = $2, locked_until = NULL WHERE id = $1", item.ID, item.Attempts)
 			deadLetter := `
 				INSERT INTO outbox_dead_letter (outbox_id, event_id, site_id, failure_reason, payload_json)
 				VALUES ($1, $2, $3, $4, $5)`

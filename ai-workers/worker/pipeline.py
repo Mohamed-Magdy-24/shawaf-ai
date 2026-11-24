@@ -147,7 +147,7 @@ class CameraPipeline:
 
                 if self.grpc_client:
                     try:
-                        self.grpc_client.submit_event(req)
+                        self.grpc_client.submit_event_reliable(req)
                         logger.info("Submitted intrusion alert [%s] for zone %s", event_id, self.zone_id)
                     except Exception as e:
                         logger.error("Failed to transmit intrusion event: %s", e)
@@ -197,7 +197,7 @@ class CameraPipeline:
 
                 if self.grpc_client:
                     try:
-                        self.grpc_client.submit_event(req)
+                        self.grpc_client.submit_event_reliable(req)
                         logger.info("Submitted PPE alert [%s] type=%s", event_id, v.violation_type)
                     except Exception as e:
                         logger.error("Failed to transmit PPE event: %s", e)

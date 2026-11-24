@@ -1,4 +1,6 @@
+import collections
 import sys
+import threading
 import uuid
 import time
 import logging
@@ -29,6 +31,10 @@ class EdgeIngestionClient:
     def __init__(self, target: str, shared_secret_token: str = ""):
         self.target = target
         self.shared_secret_token = shared_secret_token
+        self._pending = collections.deque()
+        self._pending_cv = threading.Condition()
+        self._sender = None
+        self._closing = False
         self.channel: Optional[grpc.Channel] = None
         self.stub: Optional[events_pb2_grpc.EdgeIngestionServiceStub] = None
         self._connect()
@@ -109,7 +115,59 @@ class EdgeIngestionClient:
             logger.warning("Heartbeat transmission failed [%s]: %s", e.code(), e.details())
             return False
 
+    # ---- reliable delivery -------------------------------------------------------------
+    # An alert must survive a short edged restart or network blip. Events are queued and sent
+    # from one background thread with backoff. Event ids are deterministic, so a retry after a
+    # lost response is deduplicated by the server.
+    _RETRYABLE = (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.INTERNAL,
+                  grpc.StatusCode.RESOURCE_EXHAUSTED)
+    MAX_PENDING_EVENTS = 1000
+
+    def submit_event_reliable(self, request) -> None:
+        """Queues the event for delivery and returns at once (never blocks the frame loop)."""
+        with self._pending_cv:
+            if len(self._pending) >= self.MAX_PENDING_EVENTS:
+                dropped = self._pending.popleft()
+                logger.error("Event queue full (%d): dropping oldest event %s", self.MAX_PENDING_EVENTS, dropped.event_id)
+            self._pending.append(request)
+            if self._sender is None or not self._sender.is_alive():
+                self._sender = threading.Thread(target=self._send_loop, name="event-sender", daemon=True)
+                self._sender.start()
+            self._pending_cv.notify()
+
+    def pending_event_count(self) -> int:
+        with self._pending_cv:
+            return len(self._pending)
+
+    def _send_loop(self):
+        failures = 0
+        while True:
+            with self._pending_cv:
+                while not self._pending and not self._closing:
+                    self._pending_cv.wait(timeout=1.0)
+                if self._closing:
+                    return
+                request = self._pending.popleft()
+            try:
+                resp = self.submit_event(request)
+                failures = 0
+                if not resp.accepted and not resp.duplicate:
+                    logger.error("Event %s rejected by edged: %s", request.event_id, resp.status_message)
+            except grpc.RpcError as e:
+                if e.code() in self._RETRYABLE:
+                    failures += 1
+                    with self._pending_cv:
+                        self._pending.appendleft(request)
+                        self._pending_cv.wait(timeout=min(30.0, 0.5 * (2 ** min(failures, 6))))
+                else:
+                    logger.error("Event %s dropped, edged refused it permanently [%s]", request.event_id, e.code())
+            except Exception:
+                logger.exception("Event %s dropped after unexpected sender error", request.event_id)
+
     def close(self):
+        with self._pending_cv:
+            self._closing = True
+            self._pending_cv.notify_all()
         if self.channel:
             self.channel.close()
             self.channel = None
