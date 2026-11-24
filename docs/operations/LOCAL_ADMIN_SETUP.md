@@ -82,3 +82,7 @@ If the only admin password is lost, bootstrap does not reopen. There is no backd
 ## Verification boundary
 
 Linux-hosted PostgreSQL/API/worker/go2rtc and Chromium were tested. PowerShell was parser/fixture tested on PowerShell 7, not executed on Windows 5.1 or your PC. The real factory network/camera and a full Docker Desktop upgrade remain local acceptance checks. Do not deploy this as production-certified software.
+
+## If the internal video gateway cannot delete a session producer
+
+The relay first closes the media path and drops its camera credential mapping, then retries go2rtc producer deletion three times. If all attempts fail it logs a generic warning; the closed relay still prevents that producer from receiving camera media, but a stale producer entry can remain in go2rtc. This release has no persistent cross-restart cleanup queue. IT should check gateway health and restart only the `go2rtc` service after the fault is fixed. That restart interrupts current viewers, not the AI worker. New live producers are created on demand when viewers reconnect. Do not expose gateway administration ports or delete database volumes as a cleanup step.

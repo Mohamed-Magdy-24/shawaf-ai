@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -471,7 +472,28 @@ func filterResponse(data []byte, remote, local string) ([]byte, error) {
 			}
 		}
 	}
-	body = strings.Join(bodyLines, "\n")
+	safeLines := []string{}
+	for _, line := range bodyLines {
+		v := strings.TrimSpace(line)
+		if v == "" {
+			continue
+		}
+		if strings.HasPrefix(v, "s=") {
+			safeLines = append(safeLines, "s=Camera")
+			continue
+		}
+		if strings.HasPrefix(v, "i=") || strings.HasPrefix(v, "u=") || strings.HasPrefix(v, "e=") || strings.HasPrefix(v, "p=") {
+			continue
+		}
+		if strings.Contains(v, "://") && !strings.HasPrefix(v, "a=control:"+local+"/") {
+			return nil, fmt.Errorf("URL-bearing SDP field blocked")
+		}
+		safeLines = append(safeLines, v)
+	}
+	body = strings.Join(safeLines, "\r\n")
+	if body != "" {
+		body += "\r\n"
+	}
 	for _, l := range strings.Split(body, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "a=control:") {
 			v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "a=control:"))
@@ -480,26 +502,54 @@ func filterResponse(data []byte, remote, local string) ([]byte, error) {
 			}
 		}
 	}
-	for i, l := range lines {
-		lower := strings.ToLower(l)
-		if strings.HasPrefix(lower, "location:") {
-			return nil, fmt.Errorf("RTSP location blocked")
+	// Forward only protocol fields the downstream decoder needs. Never pass
+	// informational or extension headers through from an untrusted camera.
+	forwarded := []string{fmt.Sprintf("RTSP/1.0 %d Response", code)}
+	for _, line := range lines[1:] {
+		parts := strings.SplitN(line, ":", 2)
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("invalid header")
 		}
-		if strings.HasPrefix(lower, "content-base:") || strings.HasPrefix(lower, "content-location:") {
-			value := strings.TrimSpace(strings.SplitN(l, ":", 2)[1])
+		name := strings.ToLower(strings.TrimSpace(parts[0]))
+		value := strings.TrimSpace(parts[1])
+		switch name {
+		case "location":
+			return nil, fmt.Errorf("RTSP location blocked")
+		case "content-base", "content-location":
 			if value != remote && !strings.HasPrefix(value, remote+"/") && !strings.HasPrefix(value, remote+"?") {
 				return nil, fmt.Errorf("off-origin RTSP base blocked")
 			}
-			value = strings.Replace(value, remote, local, 1)
-			if q := strings.Index(value, "?"); q >= 0 {
-				value = value[:q]
+			// Use only the relay base, never upstream suffixes or queries.
+			forwarded = append(forwarded, parts[0]+": "+local+"/")
+		case "content-type":
+			if strings.EqualFold(value, "application/sdp") {
+				forwarded = append(forwarded, "Content-Type: application/sdp")
 			}
-			lines[i] = strings.SplitN(l, ":", 2)[0] + ": " + value
-		}
-		if strings.HasPrefix(lower, "content-length:") {
-			lines[i] = fmt.Sprintf("Content-Length: %d", len(body))
+		case "cseq":
+			if !regexp.MustCompile(`^[0-9]{1,10}$`).MatchString(value) {
+				return nil, fmt.Errorf("invalid sequence")
+			}
+			forwarded = append(forwarded, "CSeq: "+value)
+		case "session":
+			if !regexp.MustCompile(`^[A-Za-z0-9._~+-]{1,256}(;[ ]*timeout=[0-9]{1,6})?$`).MatchString(value) {
+				return nil, fmt.Errorf("invalid session")
+			}
+			forwarded = append(forwarded, "Session: "+value)
+		case "transport":
+			if !regexp.MustCompile(`^RTP/AVP/TCP;[A-Za-z0-9=; ,._-]{1,512}$`).MatchString(value) {
+				return nil, fmt.Errorf("invalid transport")
+			}
+			forwarded = append(forwarded, "Transport: "+value)
+		case "range":
+			if regexp.MustCompile(`^npt=[0-9.now-]*$`).MatchString(value) {
+				forwarded = append(forwarded, "Range: "+value)
+			}
+			// RTP-Info, Server, Content-Title, Content-Description, authentication,
+			// extension fields and every other header are deliberately omitted.
 		}
 	}
+	forwarded = append(forwarded, fmt.Sprintf("Content-Length: %d", len(body)))
+	lines = forwarded
 	return []byte(strings.Join(lines, "\r\n") + "\r\n\r\n" + body), nil
 }
 
