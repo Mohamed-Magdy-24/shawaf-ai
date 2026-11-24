@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"github.com/bluenviron/gortsplib/v4/pkg/auth"
 	"github.com/bluenviron/gortsplib/v4/pkg/base"
@@ -219,8 +220,8 @@ func (g *Guard) handle(down net.Conn) {
 	reader := bufio.NewReader(down)
 	first, e := readPacket(reader)
 	if e != nil {
-		if e != io.EOF {
-			logReject(rejectionCode(e))
+		if e != io.EOF && !isTeardown(e) {
+			logStep("downstream_first_read", e)
 		}
 		return
 	}
@@ -341,7 +342,7 @@ func (g *Guard) handle(down net.Conn) {
 		}
 		var req base.Request
 		if e := req.Unmarshal(bufio.NewReader(strings.NewReader(v))); e != nil {
-			return nil, e
+			return nil, fmt.Errorf("request parse failed")
 		}
 		authMu.Lock()
 		defer authMu.Unlock()
@@ -359,7 +360,7 @@ func (g *Guard) handle(down net.Conn) {
 	}
 	data, e := rewriteRequest(first)
 	if e != nil {
-		logReject(rejectionCode(e))
+		logStep("downstream_first_request", e)
 		return
 	}
 	if _, e = up.Write(data); e != nil {
@@ -378,7 +379,7 @@ func (g *Guard) handle(down net.Conn) {
 			}
 			d, e = rewriteRequest(d)
 			if e != nil {
-				logReject(rejectionCode(e))
+				logStep("downstream_request", e)
 				return
 			}
 			if _, e = up.Write(d); e != nil {
@@ -393,8 +394,8 @@ func (g *Guard) handle(down net.Conn) {
 			up.SetReadDeadline(time.Now().Add(90 * time.Second))
 			d, e := readPacket(r)
 			if e != nil {
-				if e != io.EOF {
-					logReject(rejectionCode(e))
+				if e != io.EOF && !isTeardown(e) {
+					logStep("upstream_read", e)
 				}
 				return
 			}
@@ -438,7 +439,7 @@ func (g *Guard) handle(down net.Conn) {
 				}
 				d, e = filterResponseMapped(d, remoteBase, localBase, mapControl)
 				if e != nil {
-					logReject(rejectionCode(e))
+					logStep("upstream_response_filter", e)
 					return
 				}
 			}
@@ -452,10 +453,29 @@ func (g *Guard) handle(down net.Conn) {
 
 // Only fixed reason codes can enter relay diagnostics. Never log errors from
 // URL/protocol parsers directly: they can embed the camera's private data.
+func logStep(step string, err error) {
+	log.Printf("[RTSPGuard] rejected step=%s reason=%s", step, rejectionCode(err))
+}
+
+// isTeardown is true for errors caused by this relay closing its own sockets
+// (client left, lease released): those are normal and must not look like faults.
+func isTeardown(err error) bool {
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, io.ErrClosedPipe) {
+		return true
+	}
+	return strings.Contains(err.Error(), "connection reset by peer")
+}
 func logReject(code string) { log.Printf("[RTSPGuard] rejected reason=%s", code) }
 func rejectionCode(err error) string {
 	if err == nil {
 		return "protocol_invalid"
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return "packet_truncated"
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "io_timeout"
 	}
 	switch err.Error() {
 	case "off-origin request blocked", "unknown media control":
@@ -470,6 +490,8 @@ func rejectionCode(err error) string {
 		return "transport_rejected"
 	case "invalid SDP", "invalid control", "URL-bearing SDP field blocked":
 		return "sdp_invalid"
+	case "request parse failed":
+		return "request_parse_failed"
 	case "invalid sequence", "invalid session", "invalid status", "invalid header":
 		return "response_header_invalid"
 	case "oversized RTSP header", "invalid RTSP body":
@@ -565,11 +587,21 @@ func validatedControl(raw string, remote *url.URL) (*url.URL, error) {
 		if strings.HasPrefix(raw, "/") || u.Host != "" || u.RawQuery != "" {
 			return nil, fmt.Errorf("unsafe relative control")
 		}
-		base := *remote
-		base.Path = strings.TrimSuffix(base.Path, "/") + "/"
-		base.RawQuery = ""
-		u = base.ResolveReference(u)
-		u.RawQuery = remote.RawQuery
+		if remote.RawQuery != "" {
+			// Dahua/Hikvision-style cameras address a track as the full base URL,
+			// query included, followed by "/trackID=N". Resolving it as a path
+			// ("/cam/realmonitor/trackID=0?channel=1") names a resource the camera
+			// does not have and SETUP fails without any parser error.
+			if strings.ContainsAny(raw, "?#") || strings.HasPrefix(raw, "/") {
+				return nil, fmt.Errorf("unsafe relative control")
+			}
+			u = &url.URL{Scheme: remote.Scheme, Host: remote.Host, Path: remote.Path, RawQuery: strings.TrimSuffix(remote.RawQuery, "/") + "/" + strings.TrimPrefix(raw, "./")}
+		} else {
+			base := *remote
+			base.Path = strings.TrimSuffix(base.Path, "/") + "/"
+			base.RawQuery = ""
+			u = base.ResolveReference(u)
+		}
 	}
 	basePath := strings.TrimSuffix(remote.Path, "/")
 	if !sameRTSPOrigin(u, remote) || !(u.Path == remote.Path || u.Path == basePath || strings.HasPrefix(u.Path, basePath+"/")) {
