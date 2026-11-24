@@ -27,6 +27,9 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "bootstrap-admin" {
 		os.Exit(bootstrap())
 	}
+	if len(os.Args) == 2 && os.Args[1] == "reset-admin" {
+		os.Exit(resetAdmin())
+	}
 	log.Println("=================================================================")
 	log.Println("   SHAWAF AI — Industrial Surveillance Edge Daemon (edged)")
 	log.Println("   Architecture: On-Premises Multi-Site Edge with RLS Isolation")

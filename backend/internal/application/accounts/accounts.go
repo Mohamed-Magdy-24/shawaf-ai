@@ -117,3 +117,23 @@ func Reset(ctx context.Context, db *sql.DB, id, password string) error {
 	}
 	return nil
 }
+
+// ResetAdminByUsername sets a new password for the existing admin account only.
+// It is reachable only through the local Docker command, never over HTTP.
+func ResetAdminByUsername(ctx context.Context, db *sql.DB, user, password string) error {
+	if e := Validate(user, password); e != nil {
+		return e
+	}
+	hash, e := crypto.HashPassword(password)
+	if e != nil {
+		return step("hash", e)
+	}
+	res, e := db.ExecContext(ctx, `UPDATE operators SET password_hash=$1,credential_version=credential_version+1,failed_logins=0,locked_until=NULL,disabled=FALSE,updated_at=NOW() WHERE username=$2 AND role='admin'`, hash, user)
+	if e != nil {
+		return step("update-admin", e)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return step("find-admin", errors.New("no admin account with that username"))
+	}
+	return nil
+}
