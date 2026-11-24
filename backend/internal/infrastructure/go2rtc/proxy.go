@@ -126,6 +126,7 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 }
 
 func (p *Proxy) DeleteStream(name string) {
+	lastProblem := "no response"
 	for attempt := 0; attempt < 3; attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		req, e := http.NewRequestWithContext(ctx, http.MethodDelete, p.go2rtcURL+"/api/streams?src="+url.QueryEscape(name), nil)
@@ -138,6 +139,11 @@ func (p *Proxy) DeleteStream(name string) {
 		if e == nil {
 			res.Body.Close()
 			ok = res.StatusCode == 200 || res.StatusCode == 204 || res.StatusCode == 404
+			if !ok {
+				lastProblem = fmt.Sprintf("relay answered HTTP %d", res.StatusCode)
+			}
+		} else {
+			lastProblem = "relay unreachable or slow (" + e.Error() + ")"
 		}
 		cancel()
 		if ok {
@@ -145,7 +151,7 @@ func (p *Proxy) DeleteStream(name string) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	log.Print("[Video] Session producer deletion could not be confirmed; relay has been closed.")
+	log.Printf("[Video] Session producer deletion could not be confirmed (%s); relay has been closed.", lastProblem)
 }
 func (p *Proxy) HasConsumers(name string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)

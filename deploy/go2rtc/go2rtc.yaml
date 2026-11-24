@@ -3,4 +3,12 @@ api:
   listen: ":1984"
 webrtc:
   listen: ":8555"
+  # Docker Desktop (Windows/macOS): the browser can only reach the container through the
+  # published localhost port, so that is the only address offered to the browser.
+  # Local single-PC trial. For access from another PC set GO2RTC_WEBRTC_CANDIDATE=<host-ip>:8555
+  # in .env and publish that interface in docker-compose.local.yml.
+  candidates:
+    - ${GO2RTC_WEBRTC_CANDIDATE:127.0.0.1:8555}
+  # No external STUN server: nothing leaves the site network.
+  ice_servers: []
 streams:

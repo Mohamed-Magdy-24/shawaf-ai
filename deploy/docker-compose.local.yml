@@ -72,7 +72,14 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
     mem_limit: 128m
-    # Public host ports 1984/8555 strictly removed per ADR-011 Zero-Trust WebRTC RBAC Proxy
+    # ADR-011: the go2rtc API (1984) is NOT published; only edged reaches it. The WebRTC media
+    # port 8555 is published on the loopback interface only (never 0.0.0.0): it carries video
+    # only for sessions that edged already authorised and negotiated.
+    ports:
+      - "127.0.0.1:8555:8555/tcp"
+      - "127.0.0.1:8555:8555/udp"
+    environment:
+      GO2RTC_WEBRTC_CANDIDATE: ${GO2RTC_WEBRTC_CANDIDATE:-127.0.0.1:8555}
     volumes:
       - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
     depends_on:

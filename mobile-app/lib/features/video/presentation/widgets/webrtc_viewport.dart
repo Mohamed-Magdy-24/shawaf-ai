@@ -55,7 +55,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   DateTime _currentUtc = DateTime.now().toUtc();
   int _reconnectAttempts = 0;
   int _connectionSessionId = 0;
-  static const int _maxBackoffSeconds = 30;
+  static const int _maxBackoffSeconds = 60;
 
   @override
   void initState() {
@@ -131,9 +131,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
       // Configure zero-trust peer connection
       final configuration = {
-        'iceServers': [
-          {'urls': 'stun:stun.l.google.com:19302'},
-        ],
+        // On-prem: the relay offers its own reachable candidate. No external STUN.
+        'iceServers': <Map<String, dynamic>>[],
         'sdpSemantics': 'unified-plan',
       };
 
@@ -300,9 +299,16 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   void _handleStreamInterruption(String reason) {
     if (!mounted) return;
+    // Closing a failed peer connection fires further ICE/connection callbacks.
+    // One failure schedules one retry, not several.
+    if (_viewState == StreamViewState.offline &&
+        (_reconnectTimer?.isActive ?? false)) {
+      return;
+    }
     _reconnectAttempts++;
-    final backoffSec =
-        (1 << _reconnectAttempts.clamp(1, 5)).clamp(1, _maxBackoffSeconds);
+    // 5, 10, 20, 40, then 60 seconds between automatic retries.
+    final backoffSec = (5 * (1 << (_reconnectAttempts - 1).clamp(0, 4)))
+        .clamp(5, _maxBackoffSeconds);
 
     setState(() {
       _viewState = StreamViewState.offline;
