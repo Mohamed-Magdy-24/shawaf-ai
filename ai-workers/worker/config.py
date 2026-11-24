@@ -1,4 +1,5 @@
 import os
+import socket
 import re
 from pathlib import Path
 
@@ -24,8 +25,8 @@ def _get_env_or_file(env_keys, file_keys, default):
 try:
     from pydantic import BaseModel, Field
     class WorkerConfig(BaseModel):
-        site_id: str = Field(default_factory=lambda: os.getenv("SITE_ID", "BNF"))
-        worker_id: str = Field(default_factory=lambda: os.getenv("WORKER_ID", "worker-bnf-01"))
+        site_id: str = Field(default_factory=lambda: os.getenv("SITE_ID", ""))
+        worker_id: str = Field(default_factory=lambda: os.getenv("WORKER_ID") or "worker-" + socket.gethostname())
         edged_grpc_target: str = Field(default_factory=lambda: os.getenv("EDGED_GRPC_TARGET", os.getenv("EDGED_GRPC_ADDR", "127.0.0.1:50051")))
         shared_secret_token: str = Field(
             default_factory=lambda: _get_env_or_file(
@@ -71,8 +72,8 @@ except ImportError:
             shadow_mode: bool = None,
             **kwargs
         ):
-            self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "BNF")
-            self.worker_id = worker_id if worker_id is not None else os.getenv("WORKER_ID", "worker-bnf-01")
+            self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
+            self.worker_id = worker_id if worker_id is not None else os.getenv("WORKER_ID") or "worker-" + socket.gethostname()
             self.edged_grpc_target = edged_grpc_target if edged_grpc_target is not None else os.getenv("EDGED_GRPC_TARGET", "127.0.0.1:50051")
             self.shared_secret_token = shared_secret_token if shared_secret_token is not None else _get_env_or_file(
                 ["EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"],

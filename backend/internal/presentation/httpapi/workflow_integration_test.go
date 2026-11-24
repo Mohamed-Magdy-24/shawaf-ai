@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -48,7 +49,15 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 	})
 	var operatorID string
 	if err = db.QueryRow(`SELECT id FROM operators LIMIT 1`).Scan(&operatorID); err != nil {
-		t.Fatal("account integration fixture required")
+		// The test owns its fixture: an empty install has no accounts until the IT admin bootstraps one.
+		fixtureUser := "fixture-" + uuid.NewString()[:8]
+		if err = accounts.Create(context.Background(), db, fixtureUser, uuid.NewString()+uuid.NewString()); err != nil {
+			t.Fatalf("account fixture: %v", err)
+		}
+		if err = db.QueryRow(`SELECT id FROM operators WHERE username=$1`, fixtureUser).Scan(&operatorID); err != nil {
+			t.Fatalf("account fixture lookup: %v", err)
+		}
+		defer db.Exec(`DELETE FROM operators WHERE id=$1`, operatorID)
 	}
 	claims := &UserClaims{UserID: operatorID, Role: "operator", SiteIDs: []string{site}}
 	request := func(path, body string) *http.Request {

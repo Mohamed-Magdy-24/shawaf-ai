@@ -62,7 +62,16 @@ def start_control_server(supervisor, bind=None, port=8091):
                 if size <= 0 or size > 32768:
                     return self.reply(400, {'error': 'invalid payload size'})
                 data = json.loads(self.rfile.read(size))
-                if data.get('site_id') != supervisor.config.site_id:
+                requested_site = data.get('site_id')
+                if not isinstance(requested_site, str) or not requested_site:
+                    return self.reply(400, {'error': 'site_id is required'})
+                with lock:
+                    # No site is baked into the image or compose file. An unconfigured worker
+                    # binds to the site of the first authenticated start request and then
+                    # refuses every other site until it is restarted.
+                    if not supervisor.config.site_id and self.path == '/cameras/start':
+                        supervisor.config.site_id = requested_site
+                if requested_site != supervisor.config.site_id:
                     return self.reply(403, {'error': 'worker belongs to a different site'})
                 cid = data['camera_id']
                 if self.path == '/cameras/stop':

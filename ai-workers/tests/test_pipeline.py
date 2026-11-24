@@ -16,7 +16,7 @@ from worker.pipeline import CameraPipeline
 class TestCameraPipeline(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
-        self.config = WorkerConfig()
+        self.config = WorkerConfig(site_id='site-under-test')
         self.config.snapshot_base_dir = self.tmp_dir.name
         self.config.cooldown_sec = 0.0  # Disable cooldown for immediate evaluation in tests
 

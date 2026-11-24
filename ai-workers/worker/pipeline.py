@@ -43,6 +43,8 @@ class CameraPipeline:
         grpc_client: Optional[EdgeIngestionClient] = None,
         ppe_detector: Optional[PPEComplianceDetector] = None
     ):
+        if not config.site_id:
+            raise ValueError('worker has no site; a pipeline cannot start without one')
         self.camera_id = camera_id
         self.rtsp_url = rtsp_url
         self.zone_id = zone_id
@@ -273,7 +275,7 @@ class AIWorkerSupervisor:
     def _heartbeat_loop(self):
         while self._running:
             health_list = [p.get_health() for p in list(self.pipelines.values())]
-            if self.grpc_client:
+            if self.grpc_client and self.config.site_id:
                 self.grpc_client.send_heartbeat(
                     worker_id=self.config.worker_id,
                     site_id=self.config.site_id,

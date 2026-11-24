@@ -49,3 +49,38 @@ def test_control_auth_site_model_and_runtime(monkeypatch):
         server.shutdown()
         server.server_close()
         sup.stop()
+
+
+def test_unconfigured_worker_binds_to_first_site_then_refuses_others(monkeypatch):
+    token = secrets.token_hex(32)
+    monkeypatch.setenv("WORKER_CONTROL_TOKEN", token)
+    monkeypatch.delenv("SITE_ID", raising=False)
+    model = Path(__file__).resolve().parents[2] / 'data/models/yolox_nano_fp32.onnx'
+    cfg = WorkerConfig(shared_secret_token=secrets.token_hex(32), model_path=str(model))
+    assert cfg.site_id == ''  # nothing is baked in
+    sup = AIWorkerSupervisor(cfg, ONNXDetector(str(model)))
+    sup.control_default_polygon = [(0, 0), (99999, 0), (99999, 99999), (0, 99999)]
+    sup.control_default_zone = 'runtime-zone'
+    server = start_control_server(sup, '127.0.0.1', 0)
+    base = 'http://127.0.0.1:' + str(server.server_port)
+
+    def call(path, data):
+        req = urllib.request.Request(base + path, data=json.dumps(data).encode(),
+                                     headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+    try:
+        url = 'rtsp://127.0.0.1:58556/token/live'
+        assert call('/cameras/start', {'camera_id': 'c1', 'rtsp_url': url}) == 400  # site is mandatory
+        assert call('/cameras/stop', {'site_id': 'site-x', 'camera_id': 'c1'}) == 403  # stop never binds
+        assert cfg.site_id == ''
+        assert call('/cameras/start', {'site_id': 'site-x', 'camera_id': 'c1', 'rtsp_url': url}) == 202
+        assert cfg.site_id == 'site-x'
+        assert call('/cameras/start', {'site_id': 'site-y', 'camera_id': 'c2', 'rtsp_url': url}) == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        sup.stop()

@@ -89,7 +89,20 @@ func getTestDB(t *testing.T) *sql.DB {
 		t.Fatalf("Real PostgreSQL is not reachable at %s: %v", redactDSN(dsn), err)
 	}
 
+	ensureTestSites(t, db)
 	return db
+}
+
+// ensureTestSites creates the two fixed-ID test sites. Production schemas seed no sites
+// (migration 00009), so tests own their fixtures. Existing rows are left untouched.
+func ensureTestSites(t *testing.T, db *sql.DB) {
+	t.Helper()
+	for i, id := range []string{"11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"} {
+		code := fmt.Sprintf("TST%d", i+1)
+		if _, err := db.Exec(`INSERT INTO sites (id, name, location, code, timezone, is_active) VALUES ($1,$2,$2,$3,'UTC',true) ON CONFLICT DO NOTHING`, id, "Test site "+code, code); err != nil {
+			t.Fatalf("test site fixture: %v", err)
+		}
+	}
 }
 
 func withClaims(req *http.Request, siteIDs []string, role string) *http.Request {

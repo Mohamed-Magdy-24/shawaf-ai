@@ -30,7 +30,6 @@ type Config struct {
 	EncryptionKey          string
 	EvidenceDir            string
 	CoverageLostTimeoutSec float64
-	SiteBNFID              string
 	SiteRNFID              string
 }
 
@@ -153,7 +152,6 @@ func Load() (*Config, error) {
 		EncryptionKey:          encKey,
 		EvidenceDir:            evidenceDir,
 		CoverageLostTimeoutSec: timeoutSec,
-		SiteBNFID:              getEnvFirst([]string{"SITE_BNF_ID"}, "11111111-1111-1111-1111-111111111111"),
 		SiteRNFID:              getEnvFirst([]string{"SITE_RNF_ID"}, "22222222-2222-2222-2222-222222222222"),
 	}, nil
 }

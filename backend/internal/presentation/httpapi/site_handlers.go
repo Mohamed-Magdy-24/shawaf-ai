@@ -3,11 +3,16 @@ package httpapi
 import (
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 type sitesCacheEntry struct {
@@ -22,6 +27,14 @@ var (
 
 func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if r.Method == http.MethodPost {
+		s.handleCreateSite(w, r, claims)
+		return
+	}
+	if r.Method != http.MethodGet {
+		s.writeError(w, http.StatusMethodNotAllowed, "METHOD", "Method not allowed.", nil)
+		return
+	}
 	isAdmin := false
 	var allowedSites map[string]bool
 	if claims != nil {
@@ -34,96 +47,108 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-
-	// Fail-closed: operator with zero assigned sites gets ZERO sites
-	if claims != nil && !isAdmin && len(allowedSites) == 0 {
+	sites := []map[string]interface{}{}
+	respond := func() {
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{
-			"data":  []interface{}{},
-			"meta":  map[string]interface{}{"total": 0},
-			"sites": []interface{}{},
-		})
-		return
-	}
-
-	if s.db == nil {
-		s.writeJSON(w, http.StatusOK, map[string]interface{}{
-			"data":  []interface{}{},
-			"meta":  map[string]interface{}{"total": 0},
-			"sites": []interface{}{},
-		})
-		return
-	}
-
-	query := `SELECT id, name, location, code, timezone, is_active FROM sites ORDER BY name`
-	rows, err := s.db.QueryContext(r.Context(), query)
-	if err != nil {
-		// Fallback query if columns are minimal
-		rows, err = s.db.QueryContext(r.Context(), `SELECT id, name, location FROM sites ORDER BY name`)
-		if err != nil {
-			http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
-			return
-		}
-		defer rows.Close()
-
-		var sites []map[string]interface{}
-		for rows.Next() {
-			var id, name, loc string
-			if err := rows.Scan(&id, &name, &loc); err == nil {
-				if !isAdmin && allowedSites != nil && !allowedSites[id] {
-					continue
-				}
-				code := "BNF"
-				if strings.Contains(name, "RNF") {
-					code = "RNF"
-				}
-				sites = append(sites, map[string]interface{}{
-					"id":        id,
-					"code":      code,
-					"name":      name,
-					"timezone":  "Africa/Cairo",
-					"is_active": true,
-				})
-			}
-		}
-		if sites == nil {
-			sites = []map[string]interface{}{}
-		}
-		res := map[string]interface{}{
 			"data":  sites,
 			"meta":  map[string]interface{}{"total": len(sites)},
 			"sites": sites,
-		}
-		s.writeJSON(w, http.StatusOK, res)
+		})
+	}
+
+	// Fail-closed: operator with zero assigned sites gets ZERO sites
+	if claims != nil && !isAdmin && len(allowedSites) == 0 || s.db == nil {
+		respond()
+		return
+	}
+
+	rows, err := s.db.QueryContext(r.Context(), `SELECT id, name, location, code, timezone, is_active FROM sites ORDER BY name`)
+	if err != nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Sites are temporarily unavailable.", nil)
 		return
 	}
 	defer rows.Close()
-
-	var sites []map[string]interface{}
 	for rows.Next() {
 		var id, name, loc, code, tz string
 		var active bool
-		if err := rows.Scan(&id, &name, &loc, &code, &tz, &active); err == nil {
-			if !isAdmin && allowedSites != nil && !allowedSites[id] {
-				continue
-			}
-			sites = append(sites, map[string]interface{}{
-				"id":        id,
-				"code":      code,
-				"name":      name,
-				"timezone":  tz,
-				"is_active": active,
-			})
+		if err := rows.Scan(&id, &name, &loc, &code, &tz, &active); err != nil {
+			continue
 		}
+		if !isAdmin && allowedSites != nil && !allowedSites[id] {
+			continue
+		}
+		sites = append(sites, map[string]interface{}{
+			"id":        id,
+			"code":      code,
+			"name":      name,
+			"location":  loc,
+			"timezone":  tz,
+			"is_active": active,
+		})
 	}
-	if sites == nil {
-		sites = []map[string]interface{}{}
+	respond()
+}
+
+var siteCodePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$`)
+
+// handleCreateSite lets the IT admin define a factory site. Nothing is seeded:
+// every site, code and timezone comes from what the admin enters.
+func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request, claims *UserClaims) {
+	if claims == nil || claims.Role != "admin" {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "Only the IT admin can create sites.", nil)
+		return
 	}
-	res := map[string]interface{}{
-		"data":  sites,
-		"meta":  map[string]interface{}{"total": len(sites)},
-		"sites": sites,
+	if s.db == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Sites are temporarily unavailable.", nil)
+		return
 	}
-	s.writeJSON(w, http.StatusOK, res)
+	var in struct {
+		Name     string `json:"name"`
+		Code     string `json:"code"`
+		Location string `json:"location"`
+		Timezone string `json:"timezone"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if d.Decode(&in) != nil {
+		s.writeError(w, http.StatusBadRequest, "INPUT", "Invalid site form.", nil)
+		return
+	}
+	in.Name, in.Code, in.Location, in.Timezone = strings.TrimSpace(in.Name), strings.TrimSpace(in.Code), strings.TrimSpace(in.Location), strings.TrimSpace(in.Timezone)
+	if in.Name == "" || len(in.Name) > 100 || len(in.Location) > 255 {
+		s.writeError(w, http.StatusBadRequest, "INPUT", "Site name is required (max 100 characters).", nil)
+		return
+	}
+	if !siteCodePattern.MatchString(in.Code) {
+		s.writeError(w, http.StatusBadRequest, "INPUT", "Site code must be 1-20 letters, digits, dash or underscore.", nil)
+		return
+	}
+	if _, err := time.LoadLocation(in.Timezone); err != nil || in.Timezone == "" || in.Timezone == "Local" {
+		s.writeError(w, http.StatusBadRequest, "INPUT", "Timezone must be an IANA name such as Africa/Cairo.", nil)
+		return
+	}
+	if in.Location == "" {
+		in.Location = in.Name
+	}
+	id := uuid.NewString()
+	_, err := s.db.ExecContext(r.Context(),
+		`INSERT INTO sites (id, name, location, code, timezone, is_active) VALUES ($1,$2,$3,$4,$5,true)`,
+		id, in.Name, in.Location, in.Code, in.Timezone)
+	if err != nil {
+		var pgErr *pq.Error
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			s.writeError(w, http.StatusConflict, "CONFLICT", "A site with this code already exists.", nil)
+			return
+		}
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Site could not be saved.", nil)
+		return
+	}
+	s.LogAuditAction(r.Context(), id, claims.UserID, "SITE_CREATED", "sites", map[string]interface{}{"code": in.Code})
+	s.writeData(w, http.StatusCreated, map[string]interface{}{
+		"id": id, "code": in.Code, "name": in.Name, "location": in.Location,
+		"timezone": in.Timezone, "is_active": true,
+	})
 }
 
 func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
