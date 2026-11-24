@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/google/uuid"
-	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 	"regexp"
 	"unicode/utf8"
 )
@@ -15,6 +14,10 @@ import (
 var ErrInput = errors.New("use a username of 3-64 letters, numbers, dots, underscores or hyphens, and a password of 14-256 characters without surrounding spaces")
 var ErrUnavailable = errors.New("account operation unavailable; check the account and installation state locally")
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$`)
+
+// Hasher turns a password into a stored hash. The application layer may not import
+// infrastructure, so the composition root (cmd/edged, httpapi) assigns the real one.
+var Hasher = func(string) (string, error) { return "", ErrUnavailable }
 
 func ValidUsername(s string) bool { return usernamePattern.MatchString(s) }
 func Validate(user, password string) error {
@@ -27,7 +30,7 @@ func Bootstrap(ctx context.Context, db *sql.DB, user, password string) error {
 	if e := Validate(user, password); e != nil {
 		return e
 	}
-	hash, e := crypto.HashPassword(password)
+	hash, e := Hasher(password)
 	if e != nil {
 		return ErrUnavailable
 	}
@@ -60,7 +63,7 @@ func Create(ctx context.Context, db *sql.DB, user, password string) error {
 	if e := Validate(user, password); e != nil {
 		return e
 	}
-	hash, e := crypto.HashPassword(password)
+	hash, e := Hasher(password)
 	if e != nil {
 		return ErrUnavailable
 	}
@@ -74,7 +77,7 @@ func Reset(ctx context.Context, db *sql.DB, id, password string) error {
 	if e := Validate("valid-user", password); e != nil {
 		return e
 	}
-	hash, e := crypto.HashPassword(password)
+	hash, e := Hasher(password)
 	if e != nil {
 		return ErrUnavailable
 	}

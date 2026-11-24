@@ -56,6 +56,9 @@ jobs:
           done
           psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance -f deploy/postgres/seed-data.sql
 
+      - name: Install ffmpeg (needed by the real RTSP probe test)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Static analysis (go vet)
         working-directory: backend
         run: go vet ./...
@@ -77,6 +80,7 @@ jobs:
           APP_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
           POSTGRES_DSN: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
           DATABASE_URL: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
+          EDGED_ENCRYPTION_KEY: ci_only_camera_key_5e8a1c7f93b2d640a1e7
         run: |
           go test -v -race ./...
 
