@@ -34,7 +34,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
   // that text stays editable and is the single value that is tested and saved.
   String? _brand;
   String? _stream; // 'main' or 'sub'
-  final _channelController = TextEditingController();
+  final _channelController = TextEditingController(text: '1');
 
   void _applyVendorPath() {
     final built = vendorStreamPath(
@@ -419,9 +419,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           keyboardType: TextInputType.number,
                           onChanged: (_) => setState(_applyVendorPath),
                           decoration: const InputDecoration(
-                              labelText: 'Channel',
-                              hintText: 'e.g. 1',
-                              helperText: 'Single camera: 1'),
+                              labelText: 'Camera number',
+                              helperText:
+                                  'Number on the recorder. 1 for a single camera'),
                         ),
                       ),
                       AppSpacing.hGap12,
