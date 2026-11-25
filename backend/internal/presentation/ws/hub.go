@@ -52,6 +52,8 @@ type Ticket struct {
 type Hub struct {
 	mu           sync.RWMutex
 	clients      map[*Client]bool
+	pending      map[string]int // reserved by HandleWS, not yet registered by the run loop
+	pendingTotal int
 	siteClients  map[string]map[*Client]bool
 	tickets      map[string]*Ticket
 	ticketMu     sync.Mutex
@@ -69,6 +71,7 @@ type BroadcastMessage struct {
 func NewHub() *Hub {
 	return &Hub{
 		clients:      make(map[*Client]bool),
+		pending:      make(map[string]int),
 		siteClients:  make(map[string]map[*Client]bool),
 		tickets:      make(map[string]*Ticket),
 		broadcastCh:  make(chan *BroadcastMessage, 256),
@@ -120,6 +123,7 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.registerCh:
+			h.release(client.userID)
 			// Recheck after the consume/upgrade queue window, before any broadcast.
 			if time.Now().After(client.expires) || (client.check != nil && !client.check()) {
 				client.conn.Close()
@@ -178,6 +182,52 @@ func (h *Hub) Run() {
 	}
 }
 
+// Connection caps. One operator rarely needs more than a few tabs; the total protects memory
+// (each socket holds buffers). Both are refused with 503 before the upgrade.
+const (
+	MaxConnectionsPerUser = 20
+	MaxConnectionsTotal   = 1000
+)
+
+func (h *Hub) countLocked(userID string) (user, total int) {
+	for c := range h.clients {
+		if c.userID == userID {
+			user++
+		}
+	}
+	return user + h.pending[userID], len(h.clients) + h.pendingTotal
+}
+
+func (h *Hub) atCapacity(userID string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	u, t := h.countLocked(userID)
+	return t >= MaxConnectionsTotal || u >= MaxConnectionsPerUser
+}
+
+// reserve counts a connection that is about to register, so a burst of simultaneous upgrades
+// cannot all pass the cap check before any of them is visible.
+func (h *Hub) reserve(userID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	u, t := h.countLocked(userID)
+	if t >= MaxConnectionsTotal || u >= MaxConnectionsPerUser {
+		return false
+	}
+	h.pending[userID]++
+	h.pendingTotal++
+	return true
+}
+
+func (h *Hub) release(userID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pending[userID] > 0 {
+		h.pending[userID]--
+		h.pendingTotal--
+	}
+}
+
 // Broadcast sends a message to all connected clients authorized for a specific site
 func (h *Hub) Broadcast(siteID string, payload []byte) {
 	h.broadcastCh <- &BroadcastMessage{
@@ -200,8 +250,15 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.reserve(ticket.UserID) {
+		w.Header().Set("Retry-After", "5")
+		http.Error(w, `{"error":"too many live connections; close another tab and retry"}`, http.StatusServiceUnavailable)
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
+		h.release(ticket.UserID)
 		log.Printf("[WSHub] Upgrade failed: %v", err)
 		return
 	}
