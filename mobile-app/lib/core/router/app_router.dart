@@ -1,3 +1,10 @@
+import '../ui/deep_link.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../features/alerts/domain/repositories/alert_repository.dart';
+import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
+import '../../features/alerts/presentation/cubit/alert_inbox_state.dart';
+import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/alerts/presentation/pages/violations_board_page.dart';
 import '../../features/timeline/presentation/pages/timeline_page.dart';
 import 'package:flutter/material.dart';
@@ -25,8 +32,6 @@ import '../../features/system/presentation/pages/audit_trail_page.dart';
 import '../../features/system/presentation/pages/settings_page.dart';
 import '../../features/security/presentation/pages/security_page.dart';
 import '../../models/models.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
 import 'navigation_shell.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -65,71 +70,87 @@ final GoRouter appRouter = GoRouter(
         // Operations
         GoRoute(
           path: '/overview',
-          pageBuilder: (context, state) => const NoTransitionPage(child: OverviewPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: OverviewPage()),
         ),
         GoRoute(
           path: '/timeline',
-          pageBuilder: (context, state) => const NoTransitionPage(child: TimelinePage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: TimelinePage()),
         ),
         GoRoute(
           path: '/live-control',
-          pageBuilder: (context, state) => const NoTransitionPage(child: LiveControlRoomPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: LiveControlRoomPage()),
         ),
         GoRoute(
           path: '/camera-wall',
-          pageBuilder: (context, state) => const NoTransitionPage(child: CameraWallPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: CameraWallPage()),
         ),
         GoRoute(
           path: '/inbox',
-          pageBuilder: (context, state) => const NoTransitionPage(child: ViolationsPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: ViolationsPage()),
         ),
         GoRoute(
           path: '/employees',
-          pageBuilder: (context, state) => const NoTransitionPage(child: EmployeesPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: EmployeesPage()),
         ),
         GoRoute(
           path: '/employees/presence',
-          pageBuilder: (context, state) => const NoTransitionPage(child: EmployeePresencePage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: EmployeePresencePage()),
         ),
 
         // Infrastructure
         GoRoute(
           path: '/cameras',
-          pageBuilder: (context, state) => const NoTransitionPage(child: CamerasPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: CamerasPage()),
         ),
         GoRoute(
           path: '/nvrs',
-          pageBuilder: (context, state) => const NoTransitionPage(child: NvrManagementPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: NvrManagementPage()),
         ),
         GoRoute(
           path: '/sites',
-          pageBuilder: (context, state) => const NoTransitionPage(child: SitesFacilitiesPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SitesFacilitiesPage()),
         ),
         GoRoute(
           path: '/zones',
-          pageBuilder: (context, state) => const NoTransitionPage(child: SafetyZonesPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SafetyZonesPage()),
         ),
 
         // Intelligence & System
         GoRoute(
           path: '/analytics',
-          pageBuilder: (context, state) => const NoTransitionPage(child: AiAnalyticsPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AiAnalyticsPage()),
         ),
         GoRoute(
           path: '/diagnostics',
-          pageBuilder: (context, state) => const NoTransitionPage(child: SystemDiagnosticsPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SystemDiagnosticsPage()),
         ),
         GoRoute(
           path: '/audit',
-          pageBuilder: (context, state) => const NoTransitionPage(child: AuditTrailPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AuditTrailPage()),
         ),
         GoRoute(
           path: '/settings',
-          pageBuilder: (context, state) => const NoTransitionPage(child: SettingsPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SettingsPage()),
         ),
         GoRoute(
           path: '/security',
-          pageBuilder: (context, state) => const NoTransitionPage(child: SecurityPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SecurityPage()),
         ),
       ],
     ),
@@ -141,16 +162,26 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/alerts/:id',
       builder: (context, state) {
-        final alert = state.extra as SurveillanceEvent?;
-        if (alert == null) {
-          return Scaffold(
-            backgroundColor: AppColors.canvas,
-            body: Center(
-              child: Text('Incident ${state.pathParameters["id"]} not found', style: AppTypography.titleMedium),
-            ),
-          );
-        }
-        return AlertDetailPage(event: alert);
+        final id = state.pathParameters['id'] ?? '';
+        return DeepLinkScope<AlertInboxCubit>(
+          child: DeepLink<SurveillanceEvent>(
+            extra: state.extra as SurveillanceEvent?,
+            fromState: (c) {
+              final st = c.read<AlertInboxCubit>().state;
+              final list = st is AlertInboxLoaded
+                  ? st.alerts
+                  : const <SurveillanceEvent>[];
+              for (final e in list) {
+                if (e.id == id) return e;
+              }
+              return null;
+            },
+            fetch: (c) => sl<IAlertRepository>().getAlert(id),
+            stillLoading: (_) => false,
+            notFoundTitle: 'Incident not found',
+            builder: (e) => AlertDetailPage(event: e),
+          ),
+        );
       },
     ),
     GoRoute(
@@ -159,11 +190,55 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cameras/:id',
-      builder: (context, state) => CameraDetailPage(camera: state.extra as Camera?),
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '';
+        return DeepLinkScope<CameraStreamCubit>(
+          child: DeepLink<Camera>(
+            extra: state.extra as Camera?,
+            fromState: (c) {
+              final st = c.read<CameraStreamCubit>().state;
+              final list =
+                  st is CameraStreamLoaded ? st.cameras : const <Camera>[];
+              for (final cam in list) {
+                if (cam.id == id) return cam;
+              }
+              return null;
+            },
+            stillLoading: (c) {
+              final st = c.read<CameraStreamCubit>().state;
+              return st is CameraStreamInitial || st is CameraStreamLoading;
+            },
+            notFoundTitle: 'Camera not found',
+            builder: (cam) => CameraDetailPage(camera: cam),
+          ),
+        );
+      },
     ),
     GoRoute(
       path: '/employees/:id',
-      builder: (context, state) => EmployeeDetailPage(employee: state.extra as Employee?),
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '';
+        return DeepLinkScope<EmployeeCubit>(
+          child: DeepLink<Employee>(
+            extra: state.extra as Employee?,
+            fromState: (c) {
+              final st = c.read<EmployeeCubit>().state;
+              final list =
+                  st is EmployeeLoaded ? st.employees : const <Employee>[];
+              for (final e in list) {
+                if (e.id == id) return e;
+              }
+              return null;
+            },
+            stillLoading: (c) {
+              final st = c.read<EmployeeCubit>().state;
+              return st is EmployeeInitial || st is EmployeeLoading;
+            },
+            notFoundTitle: 'Person not found',
+            builder: (e) => EmployeeDetailPage(employee: e),
+          ),
+        );
+      },
     ),
   ],
 );

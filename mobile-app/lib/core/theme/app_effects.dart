@@ -38,7 +38,7 @@ class AppMotion {
   static const Duration base = Duration(milliseconds: 300);
   static const Duration slow = Duration(milliseconds: 560);
   static const Duration countUp = Duration(milliseconds: 900);
-  static const Duration themeReveal = Duration(milliseconds: 720);
+  static const Duration themeReveal = Duration(milliseconds: 240);
   static const Duration toast = Duration(milliseconds: 4200);
   static const Curve standard = Curves.easeOutCubic;
   static const Curve emphasized = Cubic(0.2, 0.0, 0.0, 1.0);

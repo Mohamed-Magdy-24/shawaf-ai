@@ -1,3 +1,4 @@
+import '../features/alerts/data/repositories/alert_repository_impl.dart';
 import 'dart:async';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/models.dart';
@@ -76,6 +77,9 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
   final ApiService _apiService;
 
   HttpSurveillanceRepository({required ApiService apiService}) : _apiService = apiService;
+
+  @override
+  Future<SurveillanceEvent> getAlert(String eventId) => AlertRepositoryImpl(apiService: _apiService).getAlert(eventId);
 
   @override
   Future<Map<String, dynamic>> login(String username, String password) async {

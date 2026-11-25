@@ -31,6 +31,9 @@ class AlertRepositoryImpl implements IAlertRepository {
   }
 
   @override
+  Future<SurveillanceEvent> getAlert(String eventId) async => _toEvent(await _api.getViolationDetail(eventId));
+
+  @override
   Future<bool> executeAlertAction(String siteId, String eventId, String action, String note) async {
     final cleanAction = action.trim().toUpperCase();
     if ((cleanAction == 'DISMISS' || cleanAction == 'DISMISSED') && note.trim().length < 10) {

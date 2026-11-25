@@ -77,7 +77,7 @@ class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStat
                 (Offset(0, size.height) - _origin).distance,
                 (Offset(size.width, size.height) - _origin).distance,
               ].reduce((a, b) => a > b ? a : b);
-              final radius = far * Curves.easeInOutCubic.transform(_c.value);
+              final radius = far * Curves.easeInOutQuad.transform(_c.value);
               return ClipPath(
                 clipper: _HoleClipper(_origin, radius),
                 child: RawImage(image: _old, fit: BoxFit.fill, width: size.width, height: size.height),

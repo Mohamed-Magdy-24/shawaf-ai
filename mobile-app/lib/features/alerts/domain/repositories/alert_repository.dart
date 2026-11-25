@@ -3,6 +3,8 @@ import '../../../../models/models.dart';
 
 abstract class IAlertRepository {
   Future<List<SurveillanceEvent>> getAlertsInbox(String siteId);
+  /// One violation by id, so a detail link works after a reload.
+  Future<SurveillanceEvent> getAlert(String eventId);
   Future<bool> executeAlertAction(
     String siteId,
     String eventId,

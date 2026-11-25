@@ -11,6 +11,8 @@ import 'package:shawaf_ai_mobile/repositories/surveillance_repository.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class FakeSurveillanceRepository implements SurveillanceRepository {
+  @override
+  Future<SurveillanceEvent> getAlert(String eventId) async => throw UnimplementedError();
   bool shouldFail = false;
   String? token;
 

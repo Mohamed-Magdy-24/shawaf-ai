@@ -20,6 +20,8 @@ class FakeRepo implements IAlertRepository {
     return List.of(data);
   }
   @override
+  Future<SurveillanceEvent> getAlert(String id) async => data.firstWhere((e) => e.id == id);
+  @override
   Future<bool> executeAlertAction(String a, String b, String c, String d) async => true;
   @override
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
