@@ -152,4 +152,3 @@ func (s *Server) updateCamera(w http.ResponseWriter, r *http.Request, claims *Us
 	s.LogAuditAction(r.Context(), siteID, claims.UserID, "CAMERA_UPDATED", cameraID, map[string]interface{}{"camera_id": cameraID, "fields": changed, "operator": claims.FullName})
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "camera_id": cameraID, "changed": changed})
 }
-
