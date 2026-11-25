@@ -19,12 +19,7 @@ class EmployeeDetailPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.panel,
-        title: Text(
-            emp != null
-                ? 'Employee Profile: ${emp.fullName}'
-                : 'Employee Profile',
-            style: AppTypography.titleMedium),
+        title: Text(emp != null ? emp.fullName : 'Employee'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/employees'),

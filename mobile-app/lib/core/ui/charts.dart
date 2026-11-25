@@ -116,7 +116,7 @@ class _LinePainter extends CustomPainter {
       path.cubicTo(cx, yOf(values[i - 1]), cx, yOf(values[i]), xOf(i), yOf(values[i]));
     }
     final area = Path.from(path)..lineTo(xOf(values.length - 1), _ChartGeom.top + plotH)..lineTo(xOf(0), _ChartGeom.top + plotH)..close();
-    canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.ink.withValues(alpha: 0.10), AppColors.ink.withValues(alpha: 0.02)]).createShader(Rect.fromLTWH(0, _ChartGeom.top, size.width, plotH)));
+    canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.ink.withValues(alpha: 0.09), AppColors.ink.withValues(alpha: 0.05)]).createShader(Rect.fromLTWH(0, _ChartGeom.top, size.width, plotH)));
     canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.round..color = AppColors.ink);
     if (hover != null && hover! < values.length) {
       final h = hover!;

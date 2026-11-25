@@ -73,9 +73,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
         return Scaffold(
           backgroundColor: AppColors.canvas,
           appBar: AppBar(
-            backgroundColor: AppColors.panel,
-            title: Text('Employee Import Center · $siteCode',
-                style: AppTypography.titleMedium),
+            title: Text('Import employees · $siteCode'),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () => context.go('/employees'),

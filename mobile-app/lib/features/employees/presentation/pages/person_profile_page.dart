@@ -136,10 +136,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: Text('Personnel Safety Dossier: ${widget.personId}',
-            style: AppTypography.titleMedium),
-        elevation: 0,
+        title: Text('Dossier · ${widget.personId}'),
       ),
       body: _isLoading
           ? Center(

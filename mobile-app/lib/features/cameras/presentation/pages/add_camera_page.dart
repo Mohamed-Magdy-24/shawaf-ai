@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/errors/exceptions.dart';
@@ -257,9 +258,11 @@ class _AddCameraPageState extends State<AddCameraPage> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.panel,
-        title:
-            Text('Add NVR / IP Camera', style: AppTypography.titleMedium),
+        title: const Text('Add camera'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/cameras'),
+        ),
       ),
       body: SingleChildScrollView(
         controller: _scrollController,
