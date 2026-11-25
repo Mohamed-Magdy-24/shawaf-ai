@@ -72,7 +72,7 @@ func NewIngestionService(repo domain.EventRepository) *IngestionService {
 // SubmitEvent processes an edge event within an RLS-isolated transaction
 func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequest) (*domain.Event, error) {
 	if req.SiteID == "" || req.CameraID == "" {
-		return nil, errors.New("site_id and camera_id are mandatory")
+		return nil, fmt.Errorf("%w: site_id and camera_id are mandatory", ErrInvalidEvent)
 	}
 	if err := validateEvent(req); err != nil {
 		return nil, err

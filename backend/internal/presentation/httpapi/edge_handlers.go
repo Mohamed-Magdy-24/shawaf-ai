@@ -2,10 +2,14 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 )
+
+// maxEdgeEventBytes caps one ingest body so a leaked worker token cannot stream unbounded data.
+const maxEdgeEventBytes = 1 << 20
 
 func (s *Server) handleEdgeSubmitEvent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -19,12 +23,16 @@ func (s *Server) handleEdgeSubmitEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req application.SubmitEventRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxEdgeEventBytes)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
 
 	event, err := s.ingestionSvc.SubmitEvent(r.Context(), &req)
+	if errors.Is(err, application.ErrInvalidEvent) {
+		http.Error(w, `{"error":"invalid event"}`, http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return

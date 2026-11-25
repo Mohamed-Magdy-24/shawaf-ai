@@ -737,11 +737,9 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 
 	// date=YYYY-MM-DD limits the list to one calendar day in the site's own timezone.
 	dateFilter := r.URL.Query().Get("date")
-	if dateFilter != "" {
-		if _, e := time.Parse("2006-01-02", dateFilter); e != nil {
-			s.writeError(w, http.StatusBadRequest, "INVALID_DATE", "Use a date like 2026-11-25.", nil)
-			return
-		}
+	if !validDateParam(dateFilter) {
+		s.writeError(w, http.StatusBadRequest, "INVALID_DATE", "Use a date like 2026-11-25.", nil)
+		return
 	}
 
 	results := []Violation{}
@@ -1778,4 +1776,13 @@ func (s *Server) siteLocation(ctx context.Context, siteID string) *time.Location
 		return time.UTC
 	}
 	return loc
+}
+
+// validDateParam accepts an empty value (no filter) or a real calendar day as YYYY-MM-DD.
+func validDateParam(v string) bool {
+	if v == "" {
+		return true
+	}
+	_, err := time.Parse("2006-01-02", v)
+	return err == nil
 }
