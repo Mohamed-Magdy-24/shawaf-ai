@@ -42,6 +42,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
         _brand, int.tryParse(_channelController.text.trim()), _stream);
     if (built != null) _pathController.text = built;
   }
+
   String? _nameError, _hostError, _pathError, _fpsError;
   void _clearFieldErrors() {
     _nameError = _hostError = _pathError = _fpsError = null;
@@ -261,7 +262,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
         title: const Text('Add camera'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/cameras'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/cameras'),
         ),
       ),
       body: SingleChildScrollView(
@@ -321,11 +323,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
                     ],
                   ),
                   AppSpacing.vGap16,
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
+                  LayoutBuilder(builder: (context, c) {
+                    // On a phone the host gets its own row so no label is cut off.
+                    final host = TextField(
                           controller: _hostIpController,
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
@@ -334,12 +334,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             labelText: 'Device IP / Host *',
                             hintText: 'e.g. 192.168.1.100',
                           ),
-                        ),
-                      ),
-                      AppSpacing.hGap12,
-                      Expanded(
-                        flex: 1,
-                        child: TextField(
+                        );
+                    final port = TextField(
                           controller: _portController,
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
@@ -347,12 +343,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             labelText: 'RTSP Port',
                             hintText: '554',
                           ),
-                        ),
-                      ),
-                      AppSpacing.hGap12,
-                      Expanded(
-                        flex: 1,
-                        child: TextField(
+                        );
+                    final fps = TextField(
                           controller: _fpsController,
                           style: AppTypography.tabularMonoSmall
                               .copyWith(color: AppColors.ink),
@@ -361,10 +353,26 @@ class _AddCameraPageState extends State<AddCameraPage> {
                             labelText: 'FPS Target *',
                             hintText: '1 to 60',
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
+                        );
+                    if (c.maxWidth < 520) {
+                      return Column(children: [
+                        host,
+                        AppSpacing.vGap16,
+                        Row(children: [
+                          Expanded(child: port),
+                          AppSpacing.hGap12,
+                          Expanded(child: fps),
+                        ]),
+                      ]);
+                    }
+                    return Row(children: [
+                      Expanded(flex: 3, child: host),
+                      AppSpacing.hGap12,
+                      Expanded(child: port),
+                      AppSpacing.hGap12,
+                      Expanded(child: fps),
+                    ]);
+                  }),
                   AppSpacing.vGap16,
                   Row(
                     children: [
@@ -434,7 +442,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           hint: const Text('Select stream'),
                           decoration: const InputDecoration(
                               labelText: 'Stream',
-                              helperText: 'Sub is lighter, Main is full quality'),
+                              helperText:
+                                  'Sub is lighter, Main is full quality'),
                           items: const [
                             DropdownMenuItem(
                                 value: 'main', child: Text('Main stream')),
@@ -456,7 +465,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           errorText: _pathError,
                           labelText:
                               'RTSP stream path * (used for BOTH test and save)',
-                          hintText: 'Built from the brand above, or paste it from the camera or NVR manual',
+                          hintText:
+                              'Built from the brand above, or paste it from the camera or NVR manual',
                           helperText:
                               'Required. Editable. This exact value is tested and saved.',
                           helperMaxLines: 4)),

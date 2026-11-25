@@ -55,6 +55,20 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 
 ---
 
+
+## 2.4 Face models (optional, off by default, verified 25 Nov 2026)
+
+These two files are not in git. They are used only when an admin turns on Face matching. Section 1 above says no face recognition; that text predates the identity feature and is superseded by this section for the models listed here. The detection and landmark weights of InsightFace (non-commercial) are NOT used.
+
+| Role | Model | Licence (read from the source) | Source | sha256 |
+| --- | --- | --- | --- | --- |
+| Face detector with 5 landmarks | YuNet `face_detection_yunet_2023mar.onnx` | MIT, "Copyright (c) 2020 Shiqi Yu" | https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_detection_yunet/LICENSE ; model from https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` |
+| Face embedding (512-d) | AuraFace v1, recognition graph only, ONNX export `imagent/auraface-onnx` of `fal/AuraFace-v1` commit af6d057c9b0ec4071d4c49c80e3539258798b609 | Apache-2.0 (front matter of https://huggingface.co/fal/AuraFace-v1/raw/main/README.md; "trained on commercially and publicly available data") | https://huggingface.co/imagent/auraface-onnx | `d2c9d76203c75749d9fee70353eb7698894f751cd9b6f562752596c553222c01` |
+
+Not verified: the training-data licences themselves beyond the model card's statement, and Egyptian Personal Data Protection Law 151/2020 compliance (needs a lawyer). Enrolment photos are stored as AES-GCM ciphertext, admin-only.
+
+---
+
 ## 3. Verbatim Quoted License Texts (Code & Weights)
 
 ### 3.1 Upstream Code License (Megvii YOLOX — Apache License 2.0)

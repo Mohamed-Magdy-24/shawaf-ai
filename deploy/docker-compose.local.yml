@@ -183,6 +183,10 @@ services:
       WORKER_MAX_PIPELINES: ${WORKER_MAX_PIPELINES:-1}
       WORKER_CONTROL_ENABLED: "true"
       ONNX_MODEL_PATH: "/app/models/yolox_nano_fp32.onnx"
+      # Face models are not in git. Put yunet.onnx and auraface.onnx in data/models/face (see docs/WINDOWS_TEST_STEPS.md).
+      # Each file must match its pinned sha256 or the worker refuses it and identity stays off.
+      FACE_MODEL_DIR: "/app/models/face"
+      FACE_MODEL_SHA256: ${FACE_MODEL_SHA256:-yunet=8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4,auraface=d2c9d76203c75749d9fee70353eb7698894f751cd9b6f562752596c553222c01}
       EVIDENCE_DIR: "/var/lib/surveillance/evidence"
       SNAPSHOT_BASE_DIR: "/var/lib/surveillance/evidence"
     depends_on:
