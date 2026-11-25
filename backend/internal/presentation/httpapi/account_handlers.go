@@ -14,20 +14,18 @@ func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		rows, e := s.db.QueryContext(r.Context(), `SELECT id,username,disabled,role='admin' FROM operators ORDER BY username`)
+		if s.sessions == nil {
+			s.writeError(w, 503, "UNAVAILABLE", "Account list unavailable.", nil)
+			return
+		}
+		ops, e := s.sessions.ListOperators(r.Context())
 		if e != nil {
 			s.writeError(w, 503, "UNAVAILABLE", "Account list unavailable.", nil)
 			return
 		}
-		defer rows.Close()
 		result := []map[string]interface{}{}
-		for rows.Next() {
-			var id, user string
-			var disabled, admin bool
-			if rows.Scan(&id, &user, &disabled, &admin) != nil {
-				continue
-			}
-			result = append(result, map[string]interface{}{"id": id, "username": user, "disabled": disabled, "is_admin": admin})
+		for _, o := range ops {
+			result = append(result, map[string]interface{}{"id": o.ID, "username": o.Username, "disabled": o.Disabled, "is_admin": o.IsAdmin})
 		}
 		s.writeJSON(w, 200, map[string]interface{}{"accounts": result})
 		return
@@ -61,14 +59,14 @@ func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, 400, "INPUT", "The IT admin cannot disable their own account.", nil)
 			return
 		}
-		var n int64
-		res, e := s.db.ExecContext(r.Context(), `UPDATE operators SET disabled=$1,credential_version=credential_version+1 WHERE id=$2 AND role='operator'`, in.Disabled, in.ID)
+		if s.sessions == nil {
+			err = accounts.ErrUnavailable
+			break
+		}
+		n, e := s.sessions.SetOperatorDisabled(r.Context(), in.ID, in.Disabled)
 		err = e
-		if e == nil {
-			n, _ = res.RowsAffected()
-			if n != 1 {
-				err = accounts.ErrUnavailable
-			}
+		if e == nil && n != 1 {
+			err = accounts.ErrUnavailable
 		}
 	default:
 		err = accounts.ErrInput

@@ -45,12 +45,10 @@ func (l *sessionLimits) acquire(user, camera string) (func(), error) {
 var negotiateLimiter = NewRateLimiter(1, 4)
 
 func (s *Server) liveSessionValid(claims *UserClaims, site string) bool {
-	if claims.ExpiresAt == nil || claims.ExpiresAt.Time.Before(time.Now()) || s.db == nil {
+	if claims.ExpiresAt == nil || claims.ExpiresAt.Time.Before(time.Now()) || s.sessions == nil {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	var ok bool
-	e := s.db.QueryRowContext(ctx, `SELECT NOT disabled AND credential_version=$2 AND role IN ('admin','operator') AND (role='admin' OR $3=ANY(allowed_sites)) AND NOT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id=$4) FROM operators WHERE id=$1`, claims.UserID, claims.CredentialVersion, site, claims.ID).Scan(&ok)
-	return e == nil && ok
+	return s.sessions.SessionStillValid(ctx, claims.UserID, claims.CredentialVersion, site, claims.ID)
 }

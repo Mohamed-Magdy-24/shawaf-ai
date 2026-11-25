@@ -265,9 +265,9 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		// Revocation & operator disabled check (ORDER 2 requirement)
-		if s.db != nil {
-			var isRevoked bool
-			if e := s.db.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM revoked_tokens WHERE token_id = $1)", claims.ID).Scan(&isRevoked); e != nil {
+		if s.sessions != nil {
+			isRevoked, e := s.sessions.IsTokenRevoked(r.Context(), claims.ID)
+			if e != nil {
 				s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
 				return
 			}
@@ -275,16 +275,15 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 				http.Error(w, `{"error":"unauthorized: token has been revoked"}`, http.StatusUnauthorized)
 				return
 			}
-
-			var isDisabled bool
-			var version int64
-			var role string
-			err := s.db.QueryRowContext(r.Context(), "SELECT disabled,credential_version,role FROM operators WHERE id=$1", claims.UserID).Scan(&isDisabled, &version, &role)
-			if err != nil || isDisabled || claims.CredentialVersion != version || claims.Role != role || (role != "admin" && role != "operator") {
+			op, err := s.sessions.GetOperatorState(r.Context(), claims.UserID)
+			if err != nil || op.Disabled || claims.CredentialVersion != op.CredentialVersion || claims.Role != op.Role || (op.Role != "admin" && op.Role != "operator") {
 				s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 				return
 			}
-
+		} else if s.db != nil {
+			// A database is configured but no session store is wired: fail closed.
+			s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
+			return
 		}
 
 		ctx := context.WithValue(r.Context(), "user_claims", claims)

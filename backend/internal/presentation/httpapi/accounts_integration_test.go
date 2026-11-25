@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +32,7 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 	}
 	defer db.Exec(`DELETE FROM operators WHERE id=$1`, id)
 	resetLoginLimiter()
-	s := NewServer(db, nil, nil, nil, nil, "test-signing-key-not-a-real-secret-32")
+	s := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test-signing-key-not-a-real-secret-32")
 	call := func(path, body, token string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "/"+path, strings.NewReader(body))
 		if token != "" {
@@ -88,7 +89,7 @@ func TestLogoutRevokesRetainedRefreshAndLiveAuthorization(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Exec(`DELETE FROM operators WHERE username=$1`, user)
-	s := NewServer(db, nil, nil, nil, nil, "test-logout-signing-key-long-enough")
+	s := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test-logout-signing-key-long-enough")
 	body, _ := json.Marshal(map[string]string{"username": user, "password": pw})
 	w := httptest.NewRecorder()
 	s.handleLogin(w, httptest.NewRequest("POST", "/", strings.NewReader(string(body))))

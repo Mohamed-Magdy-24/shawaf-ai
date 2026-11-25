@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -79,7 +80,7 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 	ctx := context.Background()
-	s := NewServer(db, nil, nil, nil, nil, "test-route-matrix-signing-key-long-enough")
+	s := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test-route-matrix-signing-key-long-enough")
 	mux := http.NewServeMux()
 	s.RegisterRoutes(mux)
 
