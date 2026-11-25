@@ -10,6 +10,8 @@ a grace period then stops; a violation after the incident closed opens a NEW inc
 All thresholds are constructor arguments sourced from configuration.
 """
 import os
+import time
+import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -153,13 +155,28 @@ class Incident:
     ended: Optional[float] = None
     end_reason: str = ""
     cameras: List[str] = field(default_factory=list)
+    uid: str = field(default_factory=lambda: str(uuid.uuid4()))
+    wall_start: float = 0.0
+    wall_identified: Optional[float] = None
+    wall_end: Optional[float] = None
+    match_score: float = 0.0
+    sightings: Dict[str, List[float]] = field(default_factory=dict)  # camera -> [first, last] wall seconds
+    clip_rel: str = ""
+    finalised: bool = False  # the combined clip has been joined (or failed); safe to store
+
+    def to_dict(self) -> dict:
+        return {"id": self.uid, "employee_id": self.employee_id, "match_score": round(self.match_score, 3),
+                "started_at": self.wall_start, "identified_at": self.wall_identified, "ended_at": self.wall_end,
+                "end_reason": self.end_reason, "cameras": list(self.cameras), "clip_rel": self.clip_rel,
+                "sightings": [{"camera_id": c, "first_seen": v[0], "last_seen": v[1]} for c, v in self.sightings.items()]}
 
 
 class IncidentManager:
     """One open incident per journey. Violation opens one; a later violation after close opens a new one."""
 
-    def __init__(self, cfg: IdentityConfig) -> None:
+    def __init__(self, cfg: IdentityConfig, wall=time.time) -> None:
         self.cfg = cfg
+        self._wall = wall
         self._next = 1
         self.open: Dict[int, Incident] = {}
         self.closed: List[Incident] = []
@@ -168,22 +185,30 @@ class IncidentManager:
         inc = self.open.get(journey_id)
         created = inc is None
         if created:
-            inc = Incident(self._next, journey_id, now)
+            inc = Incident(self._next, journey_id, now, wall_start=self._wall())
             self._next += 1
             self.open[journey_id] = inc
+        self._touch(inc, camera)
+        return inc, created
+
+    def _touch(self, inc: Incident, camera: str) -> None:
+        w = self._wall()
         if camera not in inc.cameras:
             inc.cameras.append(camera)
-        return inc, created
+            inc.sightings[camera] = [w, w]
+        else:
+            inc.sightings[camera][1] = w
 
     def identified(self, journey_id: int, employee_id: str, now: float) -> None:
         inc = self.open.get(journey_id)
         if inc and inc.identified_at is None:
             inc.employee_id, inc.identified_at = employee_id, now
+            inc.wall_identified = self._wall()
 
     def seen_on(self, journey_id: int, camera: str) -> None:
         inc = self.open.get(journey_id)
-        if inc and camera not in inc.cameras:
-            inc.cameras.append(camera)
+        if inc:
+            self._touch(inc, camera)
 
     def tick(self, now: float, last_seen: Dict[int, float]) -> List[Incident]:
         done = []
@@ -196,7 +221,7 @@ class IncidentManager:
             elif now - inc.started >= self.cfg.incident_hard_cap_sec:
                 reason = "hard_cap"
             if reason:
-                inc.ended, inc.end_reason = now, reason
+                inc.ended, inc.end_reason, inc.wall_end = now, reason, self._wall()
                 del self.open[jid]
                 self.closed.append(inc)
                 done.append(inc)
@@ -237,6 +262,8 @@ class IdentityCoordinator:
         self.incidents = IncidentManager(self.cfg)
         self._who: Dict[int, Identity] = {}
         self._last_face_try: Dict[Tuple[str, int], float] = {}
+        self.on_close: List = []     # callbacks(incident) run when an incident ends
+        self.pending: List[Incident] = []  # closed incidents waiting for edged to store them
 
     @property
     def active(self) -> bool:
@@ -264,6 +291,9 @@ class IdentityCoordinator:
                     if m:
                         who.employee_id, who.score = m
                         self.incidents.identified(jid, m[0], now)
+                        inc = self.incidents.open.get(jid)
+                        if inc:
+                            inc.match_score = m[1]
                         break
         return who
 
@@ -276,6 +306,8 @@ class IdentityCoordinator:
                 if j.tracks.get(camera) == track_id:
                     inc, created = self.incidents.violation(j.journey_id, camera, now)
                     who = self._who.get(j.journey_id)
+                    if who and who.employee_id:
+                        inc.match_score = who.score
                     if who and who.employee_id:  # already known before the violation: the 10 s clock starts now
                         self.incidents.identified(j.journey_id, who.employee_id, now)
                     return inc, created
@@ -288,7 +320,25 @@ class IdentityCoordinator:
         last = {j.journey_id: j.last_seen for j in lk.journeys.values()}
         done = self.incidents.tick(now, last)
         lk.expire(now)
+        for inc in done:
+            for cb in self.on_close:
+                try:
+                    cb(inc)
+                except Exception:
+                    pass
+            self.pending.append(inc)
+        del self.pending[:-200]  # never grow without bound if edged is away
         return done
+
+    def take_finalised(self) -> List[Incident]:
+        return [i for i in self.pending if i.finalised]
+
+    def ack(self, uids) -> None:
+        keep = set(uids)
+        self.pending = [i for i in self.pending if i.uid not in keep]
+
+    def open_incident(self, journey_id: int) -> Optional[Incident]:
+        return self.incidents.open.get(journey_id)
 
     def reset(self) -> None:
         """Called when a switch changes: forget journeys and identities (no biometric state lingers)."""

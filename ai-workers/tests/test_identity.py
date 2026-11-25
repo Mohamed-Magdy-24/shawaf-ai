@@ -138,3 +138,22 @@ def test_reset_forgets_everything():
 def test_appearance_distinguishes_clothing():
     a, b, d = (appearance_embedding(person(x)) for x in (RED_BLUE, RED_BLUE, GREEN_YEL))
     assert float(a @ b) > 0.99 and float(a @ d) < 0.5
+
+
+def test_closed_incident_waits_for_clip_then_is_handed_over_once():
+    eng = FakeEngine(vec(1)); g = Gallery(); g.set("E1", [vec(1)])
+    c = IdentityCoordinator(IdentityFlags(True, True), g, eng, CFG)
+    closed = []
+    c.on_close.append(closed.append)
+    c.observe("cam1", 1, person(RED_BLUE), 0)
+    c.violation("cam1", 1, 1)
+    c.observe("cam2", 9, person(RED_BLUE), 5)          # followed to a second camera
+    c.tick(11)
+    assert closed and c.take_finalised() == []         # clip not joined yet
+    closed[0].finalised = True
+    got = c.take_finalised()
+    d = got[0].to_dict()
+    assert d["employee_id"] == "E1" and d["end_reason"] == "identified" and d["cameras"] == ["cam1", "cam2"]
+    assert {s["camera_id"] for s in d["sightings"]} == {"cam1", "cam2"}
+    c.ack([d["id"]])
+    assert c.take_finalised() == []

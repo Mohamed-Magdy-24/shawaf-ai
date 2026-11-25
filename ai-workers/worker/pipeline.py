@@ -29,6 +29,7 @@ from worker.grpc_client import (
 logger = logging.getLogger(__name__)
 
 from worker.face_engine import FaceEngine
+from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 
 class CameraPipeline:
@@ -48,7 +49,8 @@ class CameraPipeline:
         detector: ONNXDetector,
         grpc_client: Optional[EdgeIngestionClient] = None,
         ppe_detector: Optional[PPEComplianceDetector] = None,
-        identity: Optional[IdentityCoordinator] = None
+        identity: Optional[IdentityCoordinator] = None,
+        incident_clips: Optional[IncidentClips] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -102,6 +104,8 @@ class CameraPipeline:
         self.tracker = IoUTracker()
         self.identity = identity  # None or switched off: the anonymous path below is unchanged
         self._who: dict = {}
+        self.incident_clips = incident_clips
+        self._incident_open_until = 0.0
         self._overlay: Optional[dict] = None
         self._overlay_lock = threading.Lock()
 
@@ -129,6 +133,7 @@ class CameraPipeline:
                 who = self.identity.observe(self.camera_id, int(d.track_id), crop, now)
                 if who is not None:
                     self._who[int(d.track_id)] = who
+                    self._follow_incident(who.journey_id, now)
             for inc in self.identity.tick(now):
                 logger.info("Incident %s closed (%s)", inc.incident_id, inc.end_reason)
         self._publish_overlay(people, w, h)
@@ -150,6 +155,28 @@ class CameraPipeline:
         with self._overlay_lock:
             self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
                              "zone_id": self.zone_id, "polygon": poly, "detections": items}
+
+    def _follow_incident(self, journey_id: int, now: float) -> None:
+        """While the followed person's incident is open, this camera records a segment of it."""
+        inc = self.identity.open_incident(journey_id)
+        if inc is None or self.incident_clips is None:
+            return
+        self._incident_open_until = now + 2.0
+        if not self.clips.recording:
+            rel = self.incident_clips.segment_rel(self.config.site_id, inc.uid, self.camera_id,
+                                                  self.incident_clips.count(inc.uid, self.camera_id))
+            self.clips.start(rel, time.monotonic())
+            self.incident_clips.add(inc.uid, self.camera_id, rel)
+
+    def _register_violation_segment(self, dets, clip_rel: str) -> None:
+        if self.identity is None or not self.identity.active or self.incident_clips is None:
+            return
+        for d in dets:
+            who = self._who.get(int(getattr(d, "track_id", -1)))
+            inc = self.identity.open_incident(who.journey_id) if who else None
+            if inc:
+                self.incident_clips.add(inc.uid, self.camera_id, clip_rel)
+                self._incident_open_until = time.monotonic() + 2.0
 
     def _identity_fields(self, track_id: int) -> dict:
         """Only present while an admin switch is on. A face match is a lead for a person to confirm."""
@@ -261,10 +288,12 @@ class CameraPipeline:
                         logger.error("Failed to transmit intrusion event: %s", e)
 
                 if event_id:
-                    self.clips.start(os.path.splitext(rel_path)[0] + ".mp4", now_mono)
+                    clip_rel = os.path.splitext(rel_path)[0] + ".mp4"
+                    self.clips.start(clip_rel, now_mono)
+                    self._register_violation_segment(intruders, clip_rel)
                 generated_events.append(event_id)
             if self.clips.recording:
-                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono))
+                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono) or now_mono < self._incident_open_until)
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
@@ -359,6 +388,8 @@ class AIWorkerSupervisor:
         self.gallery = Gallery()
         self.identity = IdentityFlags()
         self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine)
+        self.incident_clips = IncidentClips(config.snapshot_base_dir, config.ffmpeg_bin)
+        self.coordinator.on_close.append(self._close_incident_clips)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -378,10 +409,25 @@ class AIWorkerSupervisor:
             config=self.config,
             detector=self.detector,
             grpc_client=self.grpc_client,
-            identity=self.coordinator
+            identity=self.coordinator,
+            incident_clips=self.incident_clips
         )
         self.pipelines[camera_id] = pipe
         return pipe
+
+    def _close_incident_clips(self, inc) -> None:
+        """Finish every camera's segment, then join them into the incident's single clip."""
+        def work():
+            pipes = [p for p in list(self.pipelines.values()) if p.camera_id in inc.cameras]
+            for pipe in pipes:
+                pipe.clips.finish()
+            for pipe in pipes:
+                pipe.clips.wait()
+            try:
+                inc.clip_rel = self.incident_clips.assemble(self.config.site_id, inc.uid)
+            finally:
+                inc.finalised = True
+        threading.Thread(target=work, daemon=True, name="incident-clip").start()
 
     def start(self):
         self._running = True

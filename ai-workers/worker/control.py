@@ -79,6 +79,9 @@ def start_control_server(supervisor, bind=None, port=8091):
                                         'detail': '' if (eng and eng.available) else getattr(eng, 'error', '') or 'face models are not installed',
                                         'face_matching': fl.face_matching, 'cross_camera_linking': fl.cross_camera_linking,
                                         'gallery_employees': len(supervisor.gallery)})
+            if parsed.path == '/incidents/pending':
+                with lock:
+                    return self.reply(200, {'site_id': supervisor.config.site_id, 'incidents': [i.to_dict() for i in supervisor.coordinator.take_finalised()]})
             if self.path != '/runtime':
                 return self.reply(404, {'error': 'not found'})
             with lock:
@@ -149,6 +152,14 @@ def start_control_server(supervisor, bind=None, port=8091):
         def do_POST(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
+            if self.path == '/incidents/ack':
+                try:
+                    data = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', '0')), 65536)))
+                    with lock:
+                        supervisor.coordinator.ack([str(x) for x in data.get('ids', [])])
+                    return self.reply(200, {'status': 'ok'})
+                except (ValueError, TypeError, AttributeError):
+                    return self.reply(400, {'error': 'invalid payload'})
             if self.path in ('/faces/embed', '/faces/settings'):
                 return self.faces()
             if self.path not in ('/cameras/start', '/cameras/stop', '/cameras/zone'):
