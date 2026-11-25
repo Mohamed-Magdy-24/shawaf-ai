@@ -20,6 +20,7 @@ import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
+import '../../features/employees/presentation/widgets/employee_drawer.dart';
 import '../../features/sites/presentation/cubit/site_cubit.dart';
 import '../../features/sites/presentation/widgets/site_error_view.dart';
 
@@ -85,7 +86,29 @@ class _NavigationShellState extends State<NavigationShell> {
         icon: Icons.warning_amber_rounded,
         actionLabel: 'View',
         duration: const Duration(seconds: 8),
-        onAction: () => context.push('/alerts/${first.id}', extra: first));
+        onAction: () => _openViolation(first));
+  }
+
+  /// Identified violator: open their employee drawer. Unidentified: open the
+  /// violation view (clip and details).
+  Future<void> openViolationFor(SurveillanceEvent e) => _openViolation(e);
+
+  Future<void> _openViolation(SurveillanceEvent e) async {
+    final empId = e.employeeId;
+    if (empId != null && empId.isNotEmpty) {
+      final st = context.read<EmployeeCubit>().state;
+      final match = st is EmployeeLoaded
+          ? st.employees.where((x) => x.employeeId == empId)
+          : const <Employee>[];
+      if (match.isNotEmpty) {
+        final auth = context.read<AuthCubit>().state;
+        showEmployeeDrawer(context,
+            employee: match.first,
+            isAdmin: auth is AuthAuthenticated && auth.role == 'admin');
+        return;
+      }
+    }
+    context.push('/alerts/${e.id}', extra: e);
   }
 
   static const _primary = <_Dest>[
