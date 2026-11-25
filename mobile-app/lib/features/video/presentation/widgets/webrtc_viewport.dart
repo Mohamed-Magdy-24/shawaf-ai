@@ -14,6 +14,8 @@ import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'bounding_box_painter.dart';
 import 'detection_overlay.dart';
 
+part 'webrtc_viewport_surface.dart';
+
 enum StreamViewState { connecting, streaming, offline, failed, accessDenied }
 
 class WebRtcViewport extends StatefulWidget {
@@ -516,123 +518,5 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         ),
       ),
     );
-  }
-
-  Widget _buildStreamSurface() {
-    switch (_viewState) {
-      case StreamViewState.streaming:
-        return RTCVideoView(
-          _renderer,
-          objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
-        );
-
-      case StreamViewState.connecting:
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.0,
-                  color: AppColors.cobalt,
-                ),
-              ),
-              AppSpacing.vGap12,
-              Text(
-                _reconnectAttempts > 0
-                    ? 'RECONNECTING VIDEO · CHECKING YOUR SESSION...'
-                    : 'CONNECTING LIVE WEBRTC STREAM...',
-                style: AppTypography.tabularMonoSmall.copyWith(
-                  color: AppColors.muted,
-                  fontSize: 10,
-                ),
-              ),
-            ],
-          ),
-        );
-
-      case StreamViewState.accessDenied:
-        return Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
-          SizedBox(height: 8),
-          Text('ACCESS DENIED'),
-          Text('Your account cannot view this video. Contact your IT admin.',
-              textAlign: TextAlign.center),
-        ]));
-      case StreamViewState.offline:
-      case StreamViewState.failed:
-        return Center(
-          child: Padding(
-            padding: AppSpacing.p16,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.videocam_off_outlined,
-                    color: AppColors.crimson, size: 28),
-                AppSpacing.vGap8,
-                Text(
-                  _isCoverageLost(widget.camera)
-                      ? 'STREAM OFFLINE · COVERAGE LOST'
-                      : 'LIVE VIEW UNAVAILABLE',
-                  style: AppTypography.tabularMonoSmall.copyWith(
-                    color: AppColors.crimson,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 10,
-                  ),
-                ),
-                AppSpacing.vGap4,
-                Text(
-                  _errorMessage ??
-                      'Camera connection lost or stream proxy unavailable.',
-                  style: AppTypography.bodySmall
-                      .copyWith(color: AppColors.muted, fontSize: 10),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                AppSpacing.vGap12,
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.refresh, size: 12),
-                  label: const Text('RECONNECT NOW',
-                      style: TextStyle(fontSize: 10)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.cobalt,
-                    side: BorderSide(color: AppColors.borderline),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  ),
-                  onPressed: _manualReconnect,
-                ),
-              ],
-            ),
-          ),
-        );
-    }
-  }
-
-  Color _getStatusColor() {
-    switch (_viewState) {
-      case StreamViewState.streaming:
-        return AppColors.emerald;
-      case StreamViewState.connecting:
-        return AppColors.amber;
-      case StreamViewState.offline:
-      case StreamViewState.failed:
-      case StreamViewState.accessDenied:
-        return AppColors.crimson;
-    }
-  }
-
-  String _formatUtcTime(DateTime dt) {
-    final y = dt.year.toString().padLeft(4, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
-    final h = dt.hour.toString().padLeft(2, '0');
-    final min = dt.minute.toString().padLeft(2, '0');
-    final s = dt.second.toString().padLeft(2, '0');
-    return '$y-$m-$d $h:$min:$s UTC';
   }
 }
