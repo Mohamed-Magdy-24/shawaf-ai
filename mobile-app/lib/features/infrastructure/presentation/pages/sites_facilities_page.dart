@@ -86,7 +86,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                                           color: AppColors.emerald,
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
-                                          fontFamily: 'JetBrains Mono')),
+                                          fontFamily: AppTypography.fontFamily)),
                                 ),
                               ],
                             ),

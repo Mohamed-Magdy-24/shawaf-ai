@@ -103,7 +103,7 @@ class AppTypography {
   // Monospace & Tabular Figures
   static TextStyle get monospace => TextStyle(
     fontSize: 12,
-    fontFamily: 'JetBrains Mono',
+    fontFamily: fontFamily,
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
     letterSpacing: 0.1,
@@ -112,7 +112,7 @@ class AppTypography {
 
   static TextStyle get tabularMono => TextStyle(
     fontSize: 13,
-    fontFamily: 'JetBrains Mono',
+    fontFamily: fontFamily,
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
@@ -121,7 +121,7 @@ class AppTypography {
 
   static TextStyle get tabularMonoSmall => TextStyle(
     fontSize: 11,
-    fontFamily: 'JetBrains Mono',
+    fontFamily: fontFamily,
     fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,

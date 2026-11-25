@@ -344,7 +344,7 @@ class AlertDetailPage extends StatelessWidget {
                       controller: noteController,
                       maxLines: 3,
                       style: const TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: AppTypography.fontFamily,
                         fontSize: 13,
                         color: Colors.white,
                       ),

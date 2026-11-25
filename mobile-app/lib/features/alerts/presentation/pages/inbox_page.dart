@@ -456,7 +456,7 @@ class _InboxPageState extends State<InboxPage> {
     color: AppColors.textMuted,
     fontSize: 9.5,
     fontWeight: FontWeight.bold,
-    fontFamily: 'JetBrains Mono',
+    fontFamily: AppTypography.fontFamily,
     letterSpacing: 0.6,
   );
 }

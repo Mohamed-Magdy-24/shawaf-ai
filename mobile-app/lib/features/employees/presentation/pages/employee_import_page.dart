@@ -188,7 +188,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                                   style: TextStyle(
                                       color: AppColors.emerald,
                                       fontSize: 11,
-                                      fontFamily: 'JetBrains Mono')),
+                                      fontFamily: AppTypography.fontFamily)),
                             ],
                           ),
                         ),

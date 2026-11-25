@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../models/models.dart';
 
 class BoundingBoxPainter extends CustomPainter {
@@ -75,11 +76,11 @@ class BoundingBoxPainter extends CustomPainter {
 
         final textSpan = TextSpan(
           text: labelText,
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
             fontSize: 9.0,
             fontWeight: FontWeight.bold,
-            fontFamily: 'JetBrains Mono',
+            fontFamily: AppTypography.fontFamily,
           ),
         );
 

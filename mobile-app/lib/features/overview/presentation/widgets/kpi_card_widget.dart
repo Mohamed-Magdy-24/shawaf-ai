@@ -88,7 +88,7 @@ class KpiCardWidget extends StatelessWidget {
                   child: Text(
                     value,
                     style: AppTypography.displayLarge.copyWith(
-                      fontFamily: 'JetBrains Mono',
+                      fontFamily: AppTypography.fontFamily,
                       color: valueColor ?? AppColors.textOnDark,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -156,7 +156,7 @@ class KpiCardWidget extends StatelessWidget {
                 child: Text(
                   value,
                   style: AppTypography.displayLarge.copyWith(
-                    fontFamily: 'JetBrains Mono',
+                    fontFamily: AppTypography.fontFamily,
                     color: valueColor ?? AppColors.textPrimary,
                     fontSize: 24,
                     fontWeight: FontWeight.bold,

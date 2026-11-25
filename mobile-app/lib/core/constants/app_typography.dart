@@ -6,8 +6,8 @@ import '../theme/app_colors.dart';
 class AppTypography {
   const AppTypography._();
 
-  static const String fontFamilySans = 'Inter';
-  static const String fontFamilyMono = 'JetBrains Mono';
+  static const String fontFamilySans = 'Outfit';
+  static const String fontFamilyMono = 'Outfit';
 
   static TextStyle get display => TextStyle(
     fontSize: 28.0,

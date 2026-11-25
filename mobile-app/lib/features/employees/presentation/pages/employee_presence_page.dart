@@ -230,7 +230,7 @@ class EmployeePresencePage extends StatelessWidget {
         color: AppColors.muted,
         fontSize: 10,
         fontWeight: FontWeight.w600,
-        fontFamily: 'JetBrains Mono',
+        fontFamily: AppTypography.fontFamily,
         letterSpacing: 0.8,
       );
 }
