@@ -3,6 +3,7 @@ package httpapi
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"strings"
@@ -105,7 +106,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Constant-time mitigation against user enumeration: run dummy Argon2id hash on user-not-found path
 	if !found {
-		_, _ = crypto.VerifyPassword(req.Password, dummyArgonHash)
+		if _, dErr := crypto.VerifyPassword(req.Password, dummyArgonHash); errors.Is(dErr, crypto.ErrBusy) {
+			s.writeLoginBusy(w)
+			return
+		}
 		s.LogAuditAction(r.Context(), "", "", "LOGIN_FAILURE", "operators", map[string]interface{}{
 			"username": auditUser, "ip": clientIP, "reason": "user_not_found",
 		})
@@ -115,6 +119,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	// Verify password first so timing is identical for valid vs invalid credentials
 	valid, vErr := crypto.VerifyPassword(req.Password, passwordHash)
+	if errors.Is(vErr, crypto.ErrBusy) {
+		s.writeLoginBusy(w)
+		return
+	}
 	if vErr != nil || !valid {
 		_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=5 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
@@ -368,4 +376,11 @@ func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {
 		"ticket":     ticket,
 		"expires_in": 30,
 	})
+}
+
+// writeLoginBusy answers 503 when the server is already checking as many passwords as memory allows.
+// It does not count as a failed attempt, so a flood cannot lock a real operator out.
+func (s *Server) writeLoginBusy(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "2")
+	s.writeError(w, http.StatusServiceUnavailable, "LOGIN_BUSY", "The server is busy. Try again in a moment.", nil)
 }

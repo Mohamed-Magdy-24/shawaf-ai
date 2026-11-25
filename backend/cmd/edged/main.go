@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -23,7 +25,20 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 )
 
+// defaultMemoryLimitMB is the soft heap target. Past it the Go GC runs harder instead of letting
+// transient allocations (64 MB per password check) pile up. Override with EDGED_MEMORY_LIMIT_MB.
+const defaultMemoryLimitMB = 512
+
+func applyMemoryLimit() {
+	mb := int64(defaultMemoryLimitMB)
+	if v, err := strconv.ParseInt(os.Getenv("EDGED_MEMORY_LIMIT_MB"), 10, 64); err == nil && v > 0 {
+		mb = v
+	}
+	debug.SetMemoryLimit(mb << 20)
+}
+
 func main() {
+	applyMemoryLimit()
 	if len(os.Args) == 2 && os.Args[1] == "bootstrap-admin" {
 		os.Exit(bootstrap())
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -14,7 +15,31 @@ import (
 var (
 	ErrInvalidHash         = errors.New("argon2: invalid encoded hash format")
 	ErrIncompatibleVersion = errors.New("argon2: incompatible argon2 version")
+	// ErrBusy means too many password hashes are already running. Each one needs argonMemory,
+	// so an unbounded number would exhaust RAM; callers answer 503 and the client retries.
+	ErrBusy = errors.New("argon2: too many concurrent password checks")
 )
+
+const (
+	// maxConcurrentHashes bounds peak hashing memory to about maxConcurrentHashes x 64 MB.
+	maxConcurrentHashes = 4
+	hashQueueWait       = 2 * time.Second
+)
+
+var hashGate = make(chan struct{}, maxConcurrentHashes)
+
+func acquireHashSlot() bool {
+	t := time.NewTimer(hashQueueWait)
+	defer t.Stop()
+	select {
+	case hashGate <- struct{}{}:
+		return true
+	case <-t.C:
+		return false
+	}
+}
+
+func releaseHashSlot() { <-hashGate }
 
 const (
 	argonMemory      = 64 * 1024 // 64MB
@@ -31,7 +56,11 @@ func HashPassword(password string) (string, error) {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
 
+	if !acquireHashSlot() {
+		return "", ErrBusy
+	}
 	hash := argon2.IDKey([]byte(password), salt, argonIterations, argonMemory, argonParallelism, argonKeyLength)
+	releaseHashSlot()
 
 	b64Salt := base64.RawStdEncoding.EncodeToString(salt)
 	b64Hash := base64.RawStdEncoding.EncodeToString(hash)
@@ -78,7 +107,11 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 		return false, fmt.Errorf("decode hash: %w", err)
 	}
 
+	if !acquireHashSlot() {
+		return false, ErrBusy
+	}
 	computedHash := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(hash)))
+	releaseHashSlot()
 
 	if subtle.ConstantTimeCompare(hash, computedHash) == 1 {
 		return true, nil
