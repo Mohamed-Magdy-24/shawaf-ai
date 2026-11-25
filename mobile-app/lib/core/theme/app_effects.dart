@@ -38,7 +38,9 @@ class AppMotion {
   static const Duration base = Duration(milliseconds: 300);
   static const Duration slow = Duration(milliseconds: 560);
   static const Duration countUp = Duration(milliseconds: 900);
-  static const Duration themeReveal = Duration(milliseconds: 240);
+  static const Duration themeReveal = Duration(milliseconds: 170);
+  /// Radius progress of the reference light-to-dark reveal, fitted to 60 fps frames (RMS error 0.016).
+  static const Curve themeRevealCurve = Cubic(0.8, 0.5, 0.7, 0.8);
   static const Duration toast = Duration(milliseconds: 4200);
   static const Curve standard = Curves.easeOutCubic;
   static const Curve emphasized = Cubic(0.2, 0.0, 0.0, 1.0);

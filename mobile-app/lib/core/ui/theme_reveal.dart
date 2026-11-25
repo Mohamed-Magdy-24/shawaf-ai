@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../theme/app_effects.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 
@@ -87,7 +88,7 @@ class _ThemeRevealState extends State<ThemeReveal>
                     (Offset(0, size.height) - _origin).distance,
                     (Offset(size.width, size.height) - _origin).distance,
                   ].reduce((a, b) => a > b ? a : b);
-                  final radius = far * Curves.easeInOutQuad.transform(_c.value);
+                  final radius = far * AppMotion.themeRevealCurve.transform(_c.value);
                   return ClipPath(
                     clipper: _HoleClipper(_origin, radius),
                     child: RawImage(
