@@ -249,6 +249,7 @@ class _NavigationShellState extends State<NavigationShell> {
                         newCount: newCount,
                         isOffline: isOffline,
                         siteState: siteState,
+                        onOpenViolation: _openViolation,
                         alerts: _alerts(context),
                         onSearch: _openPalette,
                         onSwitchSite: (code) =>
@@ -388,7 +389,9 @@ class _FloatingBar extends StatelessWidget {
   final List<SurveillanceEvent> alerts;
   final VoidCallback onSearch;
   final void Function(String code) onSwitchSite;
+  final void Function(SurveillanceEvent e) onOpenViolation;
   const _FloatingBar({
+    required this.onOpenViolation,
     required this.compact,
     required this.medium,
     required this.selected,
@@ -552,9 +555,16 @@ class _FloatingBar extends StatelessWidget {
       offset: const Offset(0, 48),
       color: AppColors.panel,
       shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
-      onSelected: (e) => context.push('/alerts/${e.id}', extra: e),
-      itemBuilder: (_) {
-        final fresh = alerts
+      onSelected: onOpenViolation,
+      itemBuilder: (menuContext) {
+        // Read the inbox at open time so the list is never older than the badge.
+        final st = context.read<AlertInboxCubit>().state;
+        final live = st is AlertInboxLoaded
+            ? st.alerts
+            : st is AlertInboxDegradedOffline
+                ? st.cachedAlerts
+                : alerts;
+        final fresh = live
             .where((a) => a.state.toUpperCase() == 'NEW')
             .take(6)
             .toList();

@@ -17,6 +17,7 @@ type identitySettings struct {
 	FaceMatching       bool      `json:"face_matching"`
 	CrossCameraLinking bool      `json:"cross_camera_linking"`
 	UpdatedBy          string    `json:"updated_by"`
+	UpdatedByName      string    `json:"updated_by_name"`
 	UpdatedAt          time.Time `json:"updated_at"`
 	// Reported by the worker so the page can say why a switch has no effect yet.
 	WorkerReady  bool   `json:"worker_ready"`
@@ -43,6 +44,9 @@ func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, 
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "INTERNAL", "Could not read settings.", nil)
 			return
+		}
+		if st.UpdatedBy != "" && s.db != nil {
+			_ = s.db.QueryRowContext(r.Context(), `SELECT COALESCE(NULLIF(display_name,''), username) FROM operators WHERE id::text=$1`, st.UpdatedBy).Scan(&st.UpdatedByName)
 		}
 		st.WorkerReady, st.WorkerDetail = s.workerFacesReady(r.Context())
 		s.writeJSON(w, http.StatusOK, st)

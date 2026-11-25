@@ -99,7 +99,7 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
             if ((s['updated_by'] ?? '').toString().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('Last changed by ${s['updated_by']}', style: theme.textTheme.bodySmall),
+                child: Text('Last changed by ${(s['updated_by_name'] ?? '').toString().isNotEmpty ? s['updated_by_name'] : s['updated_by']}', style: theme.textTheme.bodySmall),
               ),
           ],
         ]),

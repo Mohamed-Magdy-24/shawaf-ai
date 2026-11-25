@@ -225,6 +225,7 @@ func (s *Server) handleCameraDetections(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	delete(result, "site_id")
+	s.addOverlayNames(r.Context(), site, result)
 	if result["overlay"] == nil {
 		if result["running"] == true {
 			result["reason"] = "no_frame_inferred_yet"
@@ -233,4 +234,25 @@ func (s *Server) handleCameraDetections(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 	s.writeJSON(w, 200, result)
+}
+
+// addOverlayNames adds the enrolled employee's name to each detection that carries a face-match
+// lead, from this site's directory (active employees only). The worker never sends names.
+func (s *Server) addOverlayNames(ctx context.Context, site string, result map[string]interface{}) {
+	ov, _ := result["overlay"].(map[string]interface{})
+	dets, _ := ov["detections"].([]interface{})
+	for _, d := range dets {
+		m, _ := d.(map[string]interface{})
+		id, _ := m["employee_id"].(string)
+		if m == nil || id == "" {
+			continue
+		}
+		var name string
+		_ = s.withSiteTx(ctx, site, func(tx *sql.Tx) error {
+			return tx.QueryRowContext(ctx, `SELECT full_name FROM employees WHERE site_id=$1 AND employee_id=$2 AND is_active`, site, id).Scan(&name)
+		})
+		if name != "" {
+			m["employee_name"] = name
+		}
+	}
 }
