@@ -188,15 +188,16 @@ class CameraPipeline:
             out.update({"employee_id": who.employee_id, "identity_confidence": round(float(who.score), 3)})
         return out
 
-    def _lead_for(self, dets) -> str:
+    def _lead_for(self, dets) -> Tuple[str, float]:
+        """(employee_id, score) of the first matched person, or ("", 0.0). Only a lead to confirm."""
         if self.identity is None or not self.identity.active:
-            return ""
+            return "", 0.0
         for d in dets:
             who = self._who.get(int(getattr(d, "track_id", -1)))
             self.identity.violation(self.camera_id, int(getattr(d, "track_id", -1)), time.monotonic())
             if who is not None and who.employee_id:
-                return "%s|%.3f" % (who.employee_id, who.score)
-        return ""
+                return who.employee_id, float(who.score)
+        return "", 0.0
 
     def get_overlay(self) -> Optional[dict]:
         """Latest real detections for this camera, or None before the first inferred frame."""
@@ -277,9 +278,10 @@ class CameraPipeline:
                     model_version=active_model_version
                 )
 
-                lead = self._lead_for(intruders)
-                if lead:
-                    req.subject_status = "IDENTIFIED_LEAD|" + lead
+                lead_id, lead_score = self._lead_for(intruders)
+                if lead_id:
+                    req.employee_id = lead_id
+                    req.identity_score = lead_score
                 if self.grpc_client:
                     try:
                         self.grpc_client.submit_event_reliable(req)
@@ -339,9 +341,10 @@ class CameraPipeline:
                     model_version=active_model_version
                 )
 
-                lead = self._lead_for([v.person])
-                if lead:
-                    req.subject_status = "IDENTIFIED_LEAD|" + lead
+                lead_id, lead_score = self._lead_for([v.person])
+                if lead_id:
+                    req.employee_id = lead_id
+                    req.identity_score = lead_score
                 if self.grpc_client:
                     try:
                         self.grpc_client.submit_event_reliable(req)

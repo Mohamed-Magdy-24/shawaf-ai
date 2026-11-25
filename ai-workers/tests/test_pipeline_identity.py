@@ -30,7 +30,7 @@ def test_default_off_overlay_is_anonymous_and_no_face_work():
     p._detect(FRAME)
     d = p.get_overlay()["detections"][0]
     assert d["label"] == "person" and "employee_id" not in d and "journey_id" not in d
-    assert eng.calls == 0 and p._lead_for([]) == ""
+    assert eng.calls == 0 and p._lead_for([]) == ("", 0.0)
 
 
 def test_cross_camera_only_adds_journey_but_never_a_name():
@@ -46,7 +46,8 @@ def test_face_on_overlay_carries_lead_with_confidence_and_event_claim():
     d = p.get_overlay()["detections"][0]
     assert d["employee_id"] == "EMP1" and d["identity_confidence"] > 0.99 and d["label"] == "person"
     dets = [SimpleNamespace(track_id=d["track_id"])]
-    assert p._lead_for(dets).startswith("EMP1|")
+    lead_id, lead_score = p._lead_for(dets)
+    assert lead_id == "EMP1" and 0 < lead_score <= 1
 
 
 def test_face_on_but_nobody_enrolled_stays_person():

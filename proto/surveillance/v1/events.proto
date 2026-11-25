@@ -11,6 +11,17 @@ service EdgeIngestionService {
   rpc SendHeartbeat(HeartbeatRequest) returns (HeartbeatResponse);
 }
 
+// BoundingBox is one detected person or object in normalised frame coordinates (0 to 1).
+message BoundingBox {
+  float x1 = 1;
+  float y1 = 2;
+  float x2 = 3;
+  float y2 = 4;
+  string label = 5;
+  float confidence = 6;
+  int64 track_id = 7;
+}
+
 message SubmitEventRequest {
   string schema_version = 1;
   string event_id = 2;
@@ -26,10 +37,17 @@ message SubmitEventRequest {
   string rule_id = 12;
   string rule_version = 13;
   float confidence = 14;
-  string snapshot_rel_path = 15;
-  string subject_status = 16;
-  string employee_id = 17;
-  string employee_name = 18;
+  repeated BoundingBox bboxes = 15;
+  string snapshot_rel_path = 16;
+  // UNKNOWN_PERSON or UNCONFIRMED_OBJECT. A face match never changes this: it is a lead, see employee_id.
+  string subject_status = 17;
+  // Face-match lead for a person to confirm, never a final identification. Only honoured by edged
+  // while the site's face-matching switch is on and the employee is active at that site.
+  string employee_id = 18;
+  // Display hint only. edged ignores it and looks the name up itself.
+  string employee_name = 19;
+  // Cosine similarity of the lead, 0 to 1. Zero when there is no lead.
+  float identity_score = 20;
 }
 
 message SubmitEventResponse {
