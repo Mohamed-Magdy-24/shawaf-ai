@@ -1,3 +1,4 @@
+import '../../../../core/ui/adaptive_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -98,8 +99,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                                 Container(
                                                   width: 8,
                                                   height: 8,
-                                                  decoration:
-                                                      BoxDecoration(
+                                                  decoration: BoxDecoration(
                                                     color: AppColors.emerald,
                                                     shape: BoxShape.circle,
                                                   ),
@@ -171,63 +171,59 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
   }
 
   Widget _buildHeader(BuildContext context, String siteCode) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AdaptiveHeader(
+      trailingWidth: 440,
+      stackBelow: 900,
+      lead: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                children: [
-                  Text('Live Control Room',
-                      style: AppTypography.titleLarge),
-                  AppSpacing.hGap8,
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.pillActiveBg,
-                      borderRadius: AppSpacing.roundedFull,
-                    ),
-                    child: Text(
-                      siteCode,
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.pillActiveFg,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                      ),
-                    ),
+              Text('Live Control Room', style: AppTypography.titleLarge),
+              AppSpacing.hGap8,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.pillActiveBg,
+                  borderRadius: AppSpacing.roundedFull,
+                ),
+                child: Text(
+                  siteCode,
+                  style: AppTypography.tabularMonoSmall.copyWith(
+                    color: AppColors.pillActiveFg,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 9.5,
                   ),
-                ],
-              ),
-              AppSpacing.vGap4,
-              Text(
-                'Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.',
-                style: AppTypography.bodySmall,
+                ),
               ),
             ],
           ),
-        ),
-        AppSpacing.hGap12,
-        Row(
-          children: [
-            AppButton(
-              label: 'CAMERA WALL (GRID)',
-              variant: ButtonVariant.outlined,
-              icon: Icons.grid_view_outlined,
-              onPressed: () => context.go('/camera-wall'),
-            ),
-            AppSpacing.hGap8,
-            AppButton(
-              label: '+ ONBOARD CAMERA',
-              variant: ButtonVariant.primary,
-              icon: Icons.add,
-              onPressed: () => context.push('/cameras/add'),
-            ),
-          ],
-        ),
-      ],
+          AppSpacing.vGap4,
+          Text(
+            'Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.',
+            style: AppTypography.bodySmall,
+          ),
+        ],
+      ),
+      trailing: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          AppButton(
+            label: 'CAMERA WALL (GRID)',
+            variant: ButtonVariant.outlined,
+            icon: Icons.grid_view_outlined,
+            onPressed: () => context.go('/camera-wall'),
+          ),
+          AppButton(
+            label: '+ ONBOARD CAMERA',
+            variant: ButtonVariant.primary,
+            icon: Icons.add,
+            onPressed: () => context.push('/cameras/add'),
+          ),
+        ],
+      ),
     );
   }
 
