@@ -295,17 +295,22 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			Count: 0,
 		}
 	}
+	// Daily labels follow the site's own calendar day (first site when several).
+	labelLoc := time.UTC
+	if s.db != nil && len(targetSites) > 0 {
+		labelLoc = s.siteLocation(r.Context(), targetSites[0])
+	}
 	resp.OverTime.Daily7d = make([]TimeBucket, 7)
 	for d := 6; d >= 0; d-- {
 		resp.OverTime.Daily7d[6-d] = TimeBucket{
-			Label: time.Now().UTC().AddDate(0, 0, -d).Format("2006-01-02"),
+			Label: time.Now().In(labelLoc).AddDate(0, 0, -d).Format("2006-01-02"),
 			Count: 0,
 		}
 	}
 	resp.OverTime.Daily30d = make([]TimeBucket, 30)
 	for d := 29; d >= 0; d-- {
 		resp.OverTime.Daily30d[29-d] = TimeBucket{
-			Label: time.Now().UTC().AddDate(0, 0, -d).Format("2006-01-02"),
+			Label: time.Now().In(labelLoc).AddDate(0, 0, -d).Format("2006-01-02"),
 			Count: 0,
 		}
 	}
@@ -458,7 +463,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 				}
 				if cAt.After(thirtyDaysAgo) {
 					totalMonth++
-					dtStr := cAt.Format("2006-01-02")
+					dtStr := cAt.In(siteLoc).Format("2006-01-02")
 					dailyMap[dtStr]++
 				}
 

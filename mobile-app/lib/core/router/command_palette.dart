@@ -67,7 +67,7 @@ class _PaletteState extends State<_Palette> {
                 onSubmitted: (_) {
                   if (shown.isEmpty) return;
                   Navigator.of(context).pop();
-                  shown.first.run();
+                  WidgetsBinding.instance.addPostFrameCallback((_) => shown.first.run());
                 },
                 style: AppTypography.bodyLarge,
                 decoration: InputDecoration(border: InputBorder.none, hintText: 'Search pages, cameras, violations', hintStyle: AppTypography.bodyLarge.copyWith(color: AppColors.textMuted), prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted)),
@@ -90,7 +90,7 @@ class _PaletteState extends State<_Palette> {
                             subtitle: Text(e.subtitle, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                             onTap: () {
                               Navigator.of(context).pop();
-                              e.run();
+                              WidgetsBinding.instance.addPostFrameCallback((_) => e.run());
                             },
                           ),
                       ],

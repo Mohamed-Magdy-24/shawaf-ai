@@ -59,16 +59,6 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             Text(
                 'Target FPS: ${cam.fpsTargetLabel}. Last stored health: ${cam.healthStatus}, measured decode FPS: ${cam.currentFPS}. This record may be stale; player and worker runtime provide separate current states.'),
             const SizedBox(height: 16),
-            if (_zoneMode)
-              ZoneEditor(camera: cam)
-            else
-              WebRtcViewport(
-                key: ValueKey('${cam.id}-$_playerVersion'),
-                camera: cam,
-                streamProfile: _overlayOn ? 'sub' : 'main',
-                showBoundingBoxes: _overlayOn,
-                showTelemetryHud: true),
-            const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
               FilterChip(
                   label: const Text('AI OVERLAY (sub stream)'),
@@ -88,7 +78,9 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   child: const Text('STOP INFERENCE')),
               OutlinedButton(
                   onPressed: () => setState(() => _zoneMode = !_zoneMode),
-                  child: Text(_zoneMode ? 'BACK TO LIVE VIEW' : 'DRAW RESTRICTED ZONE')),
+                  child: Text(_zoneMode
+                      ? 'BACK TO LIVE VIEW'
+                      : 'DRAW RESTRICTED ZONE')),
               OutlinedButton(
                   onPressed: () => context.go('/zones'),
                   child: const Text('ALL SAVED ZONES')),
@@ -99,6 +91,17 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                     if (mounted) context.go('/cameras');
                   }),
             ]),
+            const SizedBox(height: 16),
+            if (_zoneMode)
+              ZoneEditor(camera: cam)
+            else
+              WebRtcViewport(
+                  key: ValueKey('${cam.id}-$_playerVersion'),
+                  camera: cam,
+                  streamProfile: _overlayOn ? 'sub' : 'main',
+                  showBoundingBoxes: _overlayOn,
+                  showTelemetryHud: true),
+            const SizedBox(height: 16),
             const SizedBox(height: 12),
             const Text(
                 'No automatic inference on save. Capacity is not benchmarked: start one camera, then check decoded frames and a real event. START requests a pipeline; it does not prove successful inference.'),
