@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ui/press_scale.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -56,7 +57,8 @@ class AppButton extends StatelessWidget {
     return SizedBox(
       width: width,
       height: 38.0,
-      child: ElevatedButton(
+      child: PressScale(
+          child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: bg,
           foregroundColor: fg,
@@ -64,7 +66,8 @@ class AppButton extends StatelessWidget {
           disabledForegroundColor: fg.withValues(alpha: 0.4),
           side: side,
           elevation: 0,
-          shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
+          shape:
+              const RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         ),
         onPressed: disabled ? null : onPressed,
@@ -95,7 +98,7 @@ class AppButton extends StatelessWidget {
                   ),
                 ],
               ),
-      ),
+      )),
     );
   }
 }

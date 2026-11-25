@@ -180,11 +180,40 @@ class _SettingsPageState extends State<SettingsPage> {
                     TextButton(
                         onPressed: busy
                             ? null
-                            : () => action({
+                            : () async {
+                                final disabling = a['disabled'] != true;
+                                if (disabling) {
+                                  // Disabling signs the operator out everywhere, so it needs a deliberate second step.
+                                  final ok = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                            icon: const Icon(Icons.block),
+                                            title: Text(
+                                                'Disable ${a['username']}?'),
+                                            content: const Text(
+                                                'They are signed out at once and cannot sign in until you enable the account again.'),
+                                            actions: [
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx, false),
+                                                  child: const Text('Cancel')),
+                                              FilledButton(
+                                                  key: const Key(
+                                                      'confirm-disable'),
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx, true),
+                                                  child: const Text(
+                                                      'Disable account')),
+                                            ],
+                                          ));
+                                  if (ok != true) return;
+                                }
+                                await action({
                                   'action': 'disable',
                                   'id': a['id'],
-                                  'disabled': a['disabled'] != true
-                                }),
+                                  'disabled': disabling
+                                });
+                              },
                         child:
                             Text(a['disabled'] == true ? 'Enable' : 'Disable'))
                 ])),

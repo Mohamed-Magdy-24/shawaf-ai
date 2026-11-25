@@ -23,6 +23,7 @@ import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/employees/presentation/widgets/employee_drawer.dart';
 import '../../features/sites/presentation/cubit/site_cubit.dart';
 import '../../features/sites/presentation/widgets/site_error_view.dart';
+import '../ui/press_scale.dart';
 
 /// Navigation Shell: Compact top nav (brand left, pill tabs in center, search/operator profile on right).
 /// Follows light, dense B2B SaaS planner design language.
@@ -255,13 +256,18 @@ class _NavigationShellState extends State<NavigationShell> {
                       Expanded(
                         child: AnimatedSwitcher(
                           // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
-                          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.slow,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : AppMotion.slow,
                           switchInCurve: AppMotion.emphasized,
                           switchOutCurve: Curves.easeIn,
                           transitionBuilder: (child, a) => FadeTransition(
                               opacity: a,
                               child: SlideTransition(
-                                  position: Tween<Offset>(begin: const Offset(0, 0.025), end: Offset.zero).animate(a),
+                                  position: Tween<Offset>(
+                                          begin: const Offset(0, 0.025),
+                                          end: Offset.zero)
+                                      .animate(a),
                                   child: child)),
                           child: KeyedSubtree(
                               key: ValueKey(loc.split('?').first),
@@ -352,6 +358,7 @@ class _RoundButton extends StatefulWidget {
   final String tooltip;
   final void Function(Offset center)? onTapWithOrigin;
   final int badge;
+
   /// Filled with the ink colour (black in light mode, white in dark mode) with an inverted glyph.
   final bool solid;
   const _RoundButton(
@@ -375,7 +382,8 @@ class _RoundButtonState extends State<_RoundButton> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
+        child: PressScale(
+            child: GestureDetector(
           onTap: () {
             if (widget.onTapWithOrigin != null) {
               final box = context.findRenderObject() as RenderBox;
@@ -390,11 +398,17 @@ class _RoundButtonState extends State<_RoundButton> {
               height: 38,
               decoration: BoxDecoration(
                   color: widget.solid
-                      ? (_hover ? AppColors.ink.withValues(alpha: 0.86) : AppColors.ink)
+                      ? (_hover
+                          ? AppColors.ink.withValues(alpha: 0.86)
+                          : AppColors.ink)
                       : (_hover ? AppColors.pillInactiveBg : AppColors.panel),
                   shape: BoxShape.circle,
-                  border: Border.all(color: widget.solid ? AppColors.ink : AppColors.borderline)),
-              child: Icon(widget.icon, size: 18, color: widget.solid ? AppColors.onInk : AppColors.ink),
+                  border: Border.all(
+                      color:
+                          widget.solid ? AppColors.ink : AppColors.borderline)),
+              child: Icon(widget.icon,
+                  size: 18,
+                  color: widget.solid ? AppColors.onInk : AppColors.ink),
             ),
             if (widget.badge > 0)
               Positioned(
@@ -414,11 +428,12 @@ class _RoundButtonState extends State<_RoundButton> {
                       style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
-                          color: widget.solid ? AppColors.ink : AppColors.onInk)),
+                          color:
+                              widget.solid ? AppColors.ink : AppColors.onInk)),
                 ),
               ),
           ]),
-        ),
+        )),
       ),
     );
   }
@@ -474,7 +489,9 @@ class _FloatingBar extends StatelessWidget {
             // Offline is a hollow ring, online a filled dot: readable without colour.
             decoration: BoxDecoration(
                 color: isOffline ? Colors.transparent : AppColors.mintOnDark,
-                border: isOffline ? Border.all(color: AppColors.onInk, width: 2) : null,
+                border: isOffline
+                    ? Border.all(color: AppColors.onInk, width: 2)
+                    : null,
                 shape: BoxShape.circle)),
         if (!tight && !narrowDesktop) ...[
           const SizedBox(width: 9),

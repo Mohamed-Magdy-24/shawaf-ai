@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'press_scale.dart';
 import '../theme/app_theme.dart';
 
 /// The base surface of the design language: a large-radius soft card on the canvas.
@@ -32,7 +33,8 @@ class _SoftCardState extends State<SoftCard> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.color ?? (widget.inverted ? AppColors.surfaceDark : AppColors.panel);
+    final bg = widget.color ??
+        (widget.inverted ? AppColors.surfaceDark : AppColors.panel);
     final clickable = widget.onTap != null;
     final card = AnimatedContainer(
       duration: AppMotion.base,
@@ -44,9 +46,13 @@ class _SoftCardState extends State<SoftCard> {
         border: Border.all(
           color: widget.inverted
               ? (AppColors.dark ? AppColors.borderline : Colors.transparent)
-              : (AppColors.dark ? AppColors.borderSubtle : AppColors.cardEdgeLight),
+              : (AppColors.dark
+                  ? AppColors.borderSubtle
+                  : AppColors.cardEdgeLight),
         ),
-        boxShadow: widget.shadow ? (_hover && clickable ? AppShadows.floating : AppShadows.card) : null,
+        boxShadow: widget.shadow
+            ? (_hover && clickable ? AppShadows.floating : AppShadows.card)
+            : null,
       ),
       padding: widget.padding,
       child: widget.child,
@@ -56,7 +62,12 @@ class _SoftCardState extends State<SoftCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onTap, child: card),
+      child: PressScale(
+          scale: 0.985,
+          child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap,
+              child: card)),
     );
   }
 }
