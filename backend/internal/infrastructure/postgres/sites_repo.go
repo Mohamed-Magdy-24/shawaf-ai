@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/lib/pq"
@@ -34,4 +36,128 @@ func (d *DB) CreateSite(ctx context.Context, s ports.SiteRecord) error {
 		return ports.ErrSiteCodeExists
 	}
 	return err
+}
+
+func (d *DB) ListActiveSiteIDs(ctx context.Context) []string {
+	var ids []string
+	rows, err := d.pool.QueryContext(ctx, "SELECT id FROM sites WHERE is_active = true ORDER BY name")
+	if err != nil {
+		return ids
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (d *DB) SiteTimezone(ctx context.Context, siteID string) string {
+	var tz sql.NullString
+	if err := d.pool.QueryRowContext(ctx, `SELECT timezone FROM sites WHERE id = $1`, siteID).Scan(&tz); err != nil || !tz.Valid {
+		return ""
+	}
+	return tz.String
+}
+
+func (d *DB) ListZones(ctx context.Context, siteID string) ([]ports.ZoneRow, error) {
+	var out []ports.ZoneRow
+	// zones is protected by row level security: read it inside a site-scoped transaction.
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT zone_id, site_id, camera_id, name, polygon_geojson::text, risk_type FROM zones WHERE site_id = $1 ORDER BY camera_id, name`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var z ports.ZoneRow
+			if err := rows.Scan(&z.ID, &z.SiteID, &z.CameraID, &z.Name, &z.PolygonJSON, &z.RiskType); err != nil {
+				return err
+			}
+			out = append(out, z)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// SiteMetricCounts reads the counters inside a site-scoped transaction. Every table involved is
+// protected by row level security, so a plain pool query would see no rows and report zeros that look real.
+func (d *DB) SiteMetricCounts(ctx context.Context, siteID string) (map[string]int, error) {
+	m := map[string]int{}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		queries := []struct{ key, q string }{
+			{"total_cameras", "SELECT COUNT(*) FROM cameras WHERE site_id = $1"},
+			{"online_cameras", "SELECT COUNT(*) FROM camera_health WHERE site_id = $1 AND online = true"},
+			{"events_24h", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND occurred_at >= NOW() - INTERVAL '24 hours'"},
+			{"active_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'NEW'"},
+			{"acknowledged_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'ACKNOWLEDGED'"},
+			{"resolved_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'RESOLVED'"},
+			{"dismissed_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'DISMISSED'"},
+			{"critical_fire_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND severity = 'CRITICAL_FIRE' AND state IN ('NEW', 'ACKNOWLEDGED')"},
+			{"active_employees", "SELECT COUNT(*) FROM employees WHERE site_id = $1 AND is_active = true"},
+		}
+		for _, q := range queries {
+			var n int
+			if err := tx.QueryRowContext(ctx, q.q, siteID).Scan(&n); err != nil {
+				return err
+			}
+			m[q.key] = n
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	m["offline_cameras"] = m["total_cameras"] - m["online_cameras"]
+	if m["offline_cameras"] < 0 {
+		m["offline_cameras"] = 0
+	}
+	return m, nil
+}
+
+func (d *DB) ExportEventRows(ctx context.Context, siteID string) ([][]string, error) {
+	var out [][]string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `
+				SELECT event_id, site_id, camera_id, zone_id, event_type, severity, state, occurred_at, COALESCE(dismissed_reason, '')
+				FROM events WHERE site_id = $1 ORDER BY occurred_at DESC LIMIT 1000`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var eid, sid, cid, zid, etype, sev, st, occ, reason string
+			if err := rows.Scan(&eid, &sid, &cid, &zid, &etype, &sev, &st, &occ, &reason); err == nil {
+				out = append(out, []string{eid, sid, cid, zid, etype, sev, st, occ, reason})
+			}
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (d *DB) ExportEmployeeRows(ctx context.Context, siteID string) ([][]string, error) {
+	var out [][]string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `
+				SELECT employee_id, site_id, full_name, department, source_type, is_active
+				FROM employees WHERE site_id = $1 ORDER BY employee_id ASC`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var empid, sid, name, dept, stype string
+			var active bool
+			if err := rows.Scan(&empid, &sid, &name, &dept, &stype, &active); err != nil {
+				return err
+			}
+			out = append(out, []string{empid, sid, name, dept, stype, fmt.Sprintf("%t", active)})
+		}
+		return rows.Err()
+	})
+	return out, err
 }

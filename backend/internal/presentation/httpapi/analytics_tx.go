@@ -43,19 +43,8 @@ func (s *Server) violationLookupSites(r *http.Request) []string {
 
 // getActiveSiteIDs returns the list of active site IDs in the system
 func (s *Server) getActiveSiteIDs(ctx context.Context) []string {
-	if s.db == nil {
+	if s.siteStore == nil {
 		return []string{}
 	}
-	var sites []string
-	rows, err := s.db.QueryContext(ctx, "SELECT id FROM sites WHERE is_active = true ORDER BY name")
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var sid string
-			if err := rows.Scan(&sid); err == nil {
-				sites = append(sites, sid)
-			}
-		}
-	}
-	return sites
+	return s.siteStore.ListActiveSiteIDs(ctx)
 }

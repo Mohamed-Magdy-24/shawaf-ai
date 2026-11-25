@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"time"
 )
@@ -12,11 +11,14 @@ func mustJSON(value interface{}) []byte { data, _ := json.Marshal(value); return
 // siteLocation returns the site's configured timezone, or UTC when the site
 // has none or the stored name is not a valid IANA zone.
 func (s *Server) siteLocation(ctx context.Context, siteID string) *time.Location {
-	var tz sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT timezone FROM sites WHERE id = $1`, siteID).Scan(&tz); err != nil || !tz.Valid || tz.String == "" {
+	tz := ""
+	if s.siteStore != nil {
+		tz = s.siteStore.SiteTimezone(ctx, siteID)
+	}
+	if tz == "" {
 		return time.UTC
 	}
-	loc, err := time.LoadLocation(tz.String)
+	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		return time.UTC
 	}

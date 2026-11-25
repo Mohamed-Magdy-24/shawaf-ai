@@ -17,4 +17,18 @@ type SiteRecord struct {
 type SiteStore interface {
 	ListSites(ctx context.Context) ([]SiteRecord, error)
 	CreateSite(ctx context.Context, s SiteRecord) error
+	// ListActiveSiteIDs returns the ids of active sites ordered by name.
+	ListActiveSiteIDs(ctx context.Context) []string
+	// SiteTimezone returns the stored IANA name, or "" when the site is unknown or has none.
+	SiteTimezone(ctx context.Context, siteID string) string
+	ListZones(ctx context.Context, siteID string) ([]ZoneRow, error)
+	// SiteMetricCounts returns the dashboard counters of one site.
+	SiteMetricCounts(ctx context.Context, siteID string) (map[string]int, error)
+	// ExportEventRows returns up to 1000 newest events as CSV-ready rows (no header).
+	ExportEventRows(ctx context.Context, siteID string) ([][]string, error)
+	ExportEmployeeRows(ctx context.Context, siteID string) ([][]string, error)
+}
+
+type ZoneRow struct {
+	ID, SiteID, CameraID, Name, PolygonJSON, RiskType string
 }

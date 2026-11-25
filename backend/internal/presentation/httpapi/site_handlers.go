@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"context"
-	"database/sql"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -158,24 +156,17 @@ func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
 
 	// zones is protected by row level security: read it inside a site-scoped transaction.
 	zones := []map[string]interface{}{}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(r.Context(), `SELECT zone_id, site_id, camera_id, name, polygon_geojson::text, risk_type FROM zones WHERE site_id = $1 ORDER BY camera_id, name`, siteID)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var zid, sid, cid, name, poly, risk string
-			if err := rows.Scan(&zid, &sid, &cid, &name, &poly, &risk); err != nil {
-				return err
-			}
-			zones = append(zones, map[string]interface{}{
-				"id": zid, "site_id": sid, "camera_id": cid, "name": name, "zone_type": risk,
-				"polygon": json.RawMessage(poly), "is_active": true,
-			})
-		}
-		return rows.Err()
-	})
+	var zrows []ports.ZoneRow
+	var err error
+	if s.siteStore != nil {
+		zrows, err = s.siteStore.ListZones(r.Context(), siteID)
+	}
+	for _, z := range zrows {
+		zones = append(zones, map[string]interface{}{
+			"id": z.ID, "site_id": z.SiteID, "camera_id": z.CameraID, "name": z.Name, "zone_type": z.RiskType,
+			"polygon": json.RawMessage(z.PolygonJSON), "is_active": true,
+		})
+	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Zones could not be read.", err)
 		return
@@ -183,48 +174,13 @@ func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
 	s.writeDataList(w, http.StatusOK, "zones", zones, map[string]interface{}{"site_id": siteID, "total": len(zones)})
 }
 
-// siteMetricCounts reads the dashboard counters for one site inside a site-scoped transaction.
-// Every table involved is protected by row level security, so a plain pool query would see
-// no rows and report zeros that look real.
-func siteMetricCounts(ctx context.Context, tx *sql.Tx, siteID string) (map[string]int, error) {
-	m := map[string]int{}
-	queries := []struct{ key, q string }{
-		{"total_cameras", "SELECT COUNT(*) FROM cameras WHERE site_id = $1"},
-		{"online_cameras", "SELECT COUNT(*) FROM camera_health WHERE site_id = $1 AND online = true"},
-		{"events_24h", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND occurred_at >= NOW() - INTERVAL '24 hours'"},
-		{"active_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'NEW'"},
-		{"acknowledged_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'ACKNOWLEDGED'"},
-		{"resolved_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'RESOLVED'"},
-		{"dismissed_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'DISMISSED'"},
-		{"critical_fire_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND severity = 'CRITICAL_FIRE' AND state IN ('NEW', 'ACKNOWLEDGED')"},
-		{"active_employees", "SELECT COUNT(*) FROM employees WHERE site_id = $1 AND is_active = true"},
-	}
-	for _, q := range queries {
-		var n int
-		if err := tx.QueryRowContext(ctx, q.q, siteID).Scan(&n); err != nil {
-			return nil, err
-		}
-		m[q.key] = n
-	}
-	m["offline_cameras"] = m["total_cameras"] - m["online_cameras"]
-	if m["offline_cameras"] < 0 {
-		m["offline_cameras"] = 0
-	}
-	return m, nil
-}
-
 // handleSiteDashboardMetrics computes live operational and safety metrics directly from Postgres for a site
 func (s *Server) handleSiteDashboardMetrics(w http.ResponseWriter, r *http.Request, siteID string) {
-	if s.db == nil {
+	if s.siteStore == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "Metrics are unavailable", nil)
 		return
 	}
-	var counts map[string]int
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		var e error
-		counts, e = siteMetricCounts(r.Context(), tx, siteID)
-		return e
-	})
+	counts, err := s.siteStore.SiteMetricCounts(r.Context(), siteID)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Metrics could not be read.", err)
 		return
@@ -257,32 +213,15 @@ func (s *Server) handleGlobalDashboardMetrics(w http.ResponseWriter, r *http.Req
 		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "forbidden: site-scoped operator must specify an authorized site_id; ALL/omitted not permitted", nil)
 		return
 	}
-	if s.db == nil {
+	if s.siteStore == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "Metrics are unavailable", nil)
 		return
 	}
-	rows, err := s.db.QueryContext(r.Context(), `SELECT id FROM sites WHERE is_active = true`)
-	if err != nil {
-		s.fail(w, http.StatusInternalServerError, "Metrics could not be read.", err)
-		return
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
+	ids := s.siteStore.ListActiveSiteIDs(r.Context())
 	total := map[string]int{"total_cameras": 0, "online_cameras": 0, "offline_cameras": 0, "events_24h": 0, "active_alerts": 0,
 		"acknowledged_alerts": 0, "resolved_alerts": 0, "dismissed_alerts": 0, "critical_fire_alerts": 0, "active_employees": 0}
 	for _, id := range ids {
-		var counts map[string]int
-		err := s.withSiteTx(r.Context(), id, func(tx *sql.Tx) error {
-			var e error
-			counts, e = siteMetricCounts(r.Context(), tx, id)
-			return e
-		})
+		counts, err := s.siteStore.SiteMetricCounts(r.Context(), id)
 		if err != nil {
 			s.fail(w, http.StatusInternalServerError, "Metrics could not be read.", err)
 			return
@@ -306,24 +245,12 @@ func (s *Server) handleExportEvents(w http.ResponseWriter, r *http.Request, site
 	writer := csv.NewWriter(w)
 	_ = writer.Write([]string{"event_id", "site_id", "camera_id", "zone_id", "event_type", "severity", "state", "occurred_at", "dismissed_reason"})
 
-	if s.db != nil {
-		// events is protected by row level security: read inside a site-scoped transaction.
-		_ = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-			rows, err := tx.QueryContext(r.Context(), `
-				SELECT event_id, site_id, camera_id, zone_id, event_type, severity, state, occurred_at, COALESCE(dismissed_reason, '')
-				FROM events WHERE site_id = $1 ORDER BY occurred_at DESC LIMIT 1000`, siteID)
-			if err != nil {
-				return err
-			}
-			defer rows.Close()
-			for rows.Next() {
-				var eid, sid, cid, zid, etype, sev, st, occ, reason string
-				if err := rows.Scan(&eid, &sid, &cid, &zid, &etype, &sev, &st, &occ, &reason); err == nil {
-					_ = writer.Write([]string{eid, sid, cid, zid, etype, sev, st, occ, reason})
-				}
-			}
-			return rows.Err()
-		})
+	if s.siteStore != nil {
+		// events is protected by row level security: the store reads inside a site-scoped transaction.
+		rows, _ := s.siteStore.ExportEventRows(r.Context(), siteID)
+		for _, row := range rows {
+			_ = writer.Write(row)
+		}
 	}
 	writer.Flush()
 }
@@ -332,25 +259,9 @@ func (s *Server) handleExportEvents(w http.ResponseWriter, r *http.Request, site
 // row level security, so it is read inside a site-scoped transaction (a plain pool query sees no rows).
 func (s *Server) handleExportEmployees(w http.ResponseWriter, r *http.Request, siteID string) {
 	var out [][]string
-	if s.db != nil {
-		err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-			rows, err := tx.QueryContext(r.Context(), `
-				SELECT employee_id, site_id, full_name, department, source_type, is_active
-				FROM employees WHERE site_id = $1 ORDER BY employee_id ASC`, siteID)
-			if err != nil {
-				return err
-			}
-			defer rows.Close()
-			for rows.Next() {
-				var empid, sid, name, dept, stype string
-				var active bool
-				if err := rows.Scan(&empid, &sid, &name, &dept, &stype, &active); err != nil {
-					return err
-				}
-				out = append(out, []string{empid, sid, name, dept, stype, fmt.Sprintf("%t", active)})
-			}
-			return rows.Err()
-		})
+	if s.siteStore != nil {
+		var err error
+		out, err = s.siteStore.ExportEmployeeRows(r.Context(), siteID)
 		if err != nil {
 			s.fail(w, http.StatusInternalServerError, "The export could not be generated.", err)
 			return
