@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
@@ -138,4 +139,85 @@ func (d *DB) TransitionViolation(ctx context.Context, siteID, violationID, newSt
 		return nil
 	})
 	return out, err
+}
+
+func (d *DB) ListViolations(ctx context.Context, siteID string, f ports.ViolationFilter) ([]ports.ViolationRecord, error) {
+	out := []ports.ViolationRecord{}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
+				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
+				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.site_id = $1`
+		args := []interface{}{siteID}
+		argIdx := 2
+		if f.Status != "" && f.Status != "ALL" {
+			query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
+			args = append(args, f.Status)
+			argIdx++
+		}
+		if f.Type != "" && f.Type != "ALL" {
+			query += fmt.Sprintf(" AND v.type = $%d", argIdx)
+			args = append(args, f.Type)
+			argIdx++
+		}
+		if f.CameraID != "" {
+			query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
+			args = append(args, f.CameraID)
+			argIdx++
+		}
+		if f.PersonID != "" {
+			if f.PersonID == "unidentified" {
+				query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
+			} else {
+				query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
+				args = append(args, f.PersonID)
+				argIdx++
+			}
+		}
+		if !f.DayStart.IsZero() {
+			query += fmt.Sprintf(" AND v.created_at >= $%d AND v.created_at < $%d", argIdx, argIdx+1)
+			args = append(args, f.DayStart, f.DayEnd)
+		}
+		query += " ORDER BY v.created_at DESC LIMIT 500"
+		rows, err := tx.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v ports.ViolationRecord
+			var pID, ackBy, resBy, incID sql.NullString
+			var ackAt, resAt sql.NullTime
+			if err := rows.Scan(&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
+				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes, &v.CreatedAt, &v.UpdatedAt,
+				&ackBy, &ackAt, &resBy, &resAt, &incID); err != nil {
+				continue
+			}
+			v.PersonID, v.AcknowledgedBy, v.ResolvedBy, v.IncidentID = nullStr(pID), nullStr(ackBy), nullStr(resBy), nullStr(incID)
+			v.AcknowledgedAt, v.ResolvedAt = nullTime(ackAt), nullTime(resAt)
+			out = append(out, v)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (d *DB) CreateViolation(ctx context.Context, v ports.NewViolation) error {
+	return d.WithSiteTx(ctx, v.SiteID, func(tx *sql.Tx) error {
+		var cameraExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cameras WHERE site_id = $1 AND camera_id = $2)`, v.SiteID, v.CameraID).Scan(&cameraExists); err != nil {
+			return err
+		}
+		if !cameraExists {
+			return ports.ErrUnknownCamera
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO violations
+			(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, v.ID, v.PersonID, v.CameraID, v.SiteID, v.Type, v.SnapshotPath, v.Status, v.Notes, v.CreatedAt, v.CreatedAt)
+		return err
+	})
 }

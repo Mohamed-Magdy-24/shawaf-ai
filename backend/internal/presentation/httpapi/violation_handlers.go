@@ -1,10 +1,9 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"net/http"
 	"strings"
 	"time"
@@ -33,7 +32,7 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.db == nil {
+	if s.violations == nil {
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{
 			"data":  []Violation{},
 			"total": 0,
@@ -58,105 +57,22 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	results := []Violation{}
 
 	for _, sid := range targetSites {
-		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
-				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
-				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
-				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text
-				FROM violations v
-				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
-				LEFT JOIN sites s ON v.site_id = s.id
-				WHERE v.site_id = $1`
-
-			var args []interface{}
-			args = append(args, sid)
-			argIdx := 2
-
-			if statusFilter != "" && statusFilter != "ALL" {
-				query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
-				args = append(args, statusFilter)
-				argIdx++
-			}
-			if typeFilter != "" && typeFilter != "ALL" {
-				query += fmt.Sprintf(" AND v.type = $%d", argIdx)
-				args = append(args, typeFilter)
-				argIdx++
-			}
-			if cameraFilter != "" {
-				query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
-				args = append(args, cameraFilter)
-				argIdx++
-			}
-			if personFilter != "" {
-				if personFilter == "unidentified" {
-					query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
-				} else {
-					query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
-					args = append(args, personFilter)
-					argIdx++
-				}
-			}
-
-			if dateFilter != "" {
-				loc := s.siteLocation(ctx, sid)
-				day, _ := time.ParseInLocation("2006-01-02", dateFilter, loc)
-				query += fmt.Sprintf(" AND v.created_at >= $%d AND v.created_at < $%d", argIdx, argIdx+1)
-				args = append(args, day, day.AddDate(0, 0, 1))
-				argIdx += 2
-			}
-
-			query += " ORDER BY v.created_at DESC LIMIT 500"
-
-			rows, err := tx.QueryContext(ctx, query, args...)
-			if err != nil {
-				return err
-			}
-			defer rows.Close()
-
-			for rows.Next() {
-				var v Violation
-				var pID, ackBy, resBy, incID sql.NullString
-				var ackAt, resAt sql.NullTime
-				var cAt, uAt time.Time
-
-				if err := rows.Scan(
-					&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
-					&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
-					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt, &incID,
-				); err != nil {
-					continue
-				}
-
-				if incID.Valid {
-					v.IncidentID = &incID.String
-				}
-				if pID.Valid {
-					v.PersonID = &pID.String
-				}
-				if ackBy.Valid {
-					v.AcknowledgedBy = &ackBy.String
-				}
-				if ackAt.Valid {
-					tStr := ackAt.Time.UTC().Format(time.RFC3339)
-					v.AcknowledgedAt = &tStr
-				}
-				if resBy.Valid {
-					v.ResolvedBy = &resBy.String
-				}
-				if resAt.Valid {
-					tStr := resAt.Time.UTC().Format(time.RFC3339)
-					v.ResolvedAt = &tStr
-				}
-				v.CreatedAt = cAt.UTC().Format(time.RFC3339)
-				v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
-
-				results = append(results, v)
-			}
-			return nil
-		})
+		f := ports.ViolationFilter{Status: statusFilter, Type: typeFilter, CameraID: cameraFilter, PersonID: personFilter}
+		if dateFilter != "" {
+			day, _ := time.ParseInLocation("2006-01-02", dateFilter, s.siteLocation(ctx, sid))
+			f.DayStart, f.DayEnd = day, day.AddDate(0, 0, 1)
+		}
+		recs, queryErr := s.violations.ListViolations(ctx, sid, f)
 		if queryErr != nil {
 			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
 			return
+		}
+		for _, rec := range recs {
+			v := violationFromRecord(rec)
+			if rec.IncidentID != nil {
+				v.IncidentID = rec.IncidentID
+			}
+			results = append(results, v)
 		}
 	}
 
@@ -168,7 +84,7 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 
 // handleCreateViolation handles POST /api/v1/violations
 func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
-	if s.db == nil {
+	if s.violations == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database connection unavailable", nil)
 		return
 	}
@@ -227,23 +143,10 @@ func (s *Server) handleCreateViolation(w http.ResponseWriter, r *http.Request) {
 	newID := uuid.New().String()
 	now := time.Now().UTC()
 
-	ctx := r.Context()
-	err := s.withSiteTx(ctx, req.SiteID, func(tx *sql.Tx) error {
-		var cameraExists bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cameras WHERE site_id = $1 AND camera_id = $2)`, req.SiteID, req.CameraID).Scan(&cameraExists); err != nil {
-			return err
-		}
-		if !cameraExists {
-			return errUnknownCamera
-		}
-		insertQuery := `INSERT INTO violations 
-			(id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
-		_, err := tx.ExecContext(ctx, insertQuery, newID, req.PersonID, req.CameraID, req.SiteID, req.Type, req.SnapshotPath, status, req.Notes, now, now)
-		return err
-	})
+	err := s.violations.CreateViolation(r.Context(), ports.NewViolation{ID: newID, SiteID: req.SiteID, CameraID: req.CameraID,
+		PersonID: req.PersonID, Type: req.Type, SnapshotPath: req.SnapshotPath, Status: status, Notes: req.Notes, CreatedAt: now})
 
-	if errors.Is(err, errUnknownCamera) {
+	if errors.Is(err, ports.ErrUnknownCamera) {
 		s.writeError(w, http.StatusBadRequest, "UNKNOWN_CAMERA", "That camera is not registered for this site.", nil)
 		return
 	}

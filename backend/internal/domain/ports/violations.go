@@ -2,8 +2,26 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrUnknownCamera is returned when a violation names a camera that is not registered for the site.
+var ErrUnknownCamera = errors.New("unknown camera")
+
+// ViolationFilter narrows a violation list. Empty fields mean no filter.
+type ViolationFilter struct {
+	Status, Type, CameraID, PersonID string
+	// DayStart and DayEnd bound created_at when non-zero.
+	DayStart, DayEnd time.Time
+}
+
+// NewViolation is a hand-recorded violation.
+type NewViolation struct {
+	ID, SiteID, CameraID, Type, SnapshotPath, Status, Notes string
+	PersonID                                                *string
+	CreatedAt                                               time.Time
+}
 
 // ViolationRecord is a stored violation with its camera and site names.
 type ViolationRecord struct {
@@ -12,10 +30,14 @@ type ViolationRecord struct {
 	PersonID, AcknowledgedBy, ResolvedBy       *string
 	AcknowledgedAt, ResolvedAt                 *time.Time
 	CreatedAt, UpdatedAt                       time.Time
+	IncidentID                                 *string
 }
 
 // ViolationStore reads and transitions violations inside one site's tenant scope.
 type ViolationStore interface {
+	ListViolations(ctx context.Context, siteID string, f ViolationFilter) ([]ViolationRecord, error)
+	// CreateViolation returns ErrUnknownCamera when the camera is not registered for the site.
+	CreateViolation(ctx context.Context, v NewViolation) error
 	// FindViolation returns found=false when the violation is not in that site.
 	FindViolation(ctx context.Context, siteID, violationID string) (rec ViolationRecord, found bool)
 	// TransitionViolation applies ACKNOWLEDGED, RESOLVED or FALSE_POSITIVE to the violation and its linked event

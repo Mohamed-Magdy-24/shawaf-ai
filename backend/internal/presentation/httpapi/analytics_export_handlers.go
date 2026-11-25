@@ -2,15 +2,12 @@ package httpapi
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"sort"
 	"time"
 )
-
-var errUnknownCamera = errors.New("unknown camera")
 
 // Violation represents a workplace safety / rule violation record in the system
 // The repeat offender rule lives here once; the dashboard response carries it so the UI
