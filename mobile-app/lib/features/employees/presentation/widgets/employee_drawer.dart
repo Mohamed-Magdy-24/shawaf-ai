@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -139,7 +140,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
             else if (p!.violations.isEmpty)
               const _Note(icon: Icons.verified_outlined, text: 'No violations recorded for this person.')
             else
-              for (final v in p.violations) _ViolationRow(v: v),
+              for (final v in p.violations) _ViolationRow(v: v, siteId: _site),
             if (widget.isAdmin && p != null && p.audit.isNotEmpty) ...[
               const SizedBox(height: 26),
               const _SectionTitle('Access log'),
@@ -289,11 +290,13 @@ class _UploadFeedback extends StatelessWidget {
 
 class _ViolationRow extends StatelessWidget {
   final EmployeeViolation v;
-  const _ViolationRow({required this.v});
+  final String siteId;
+  const _ViolationRow({required this.v, required this.siteId});
   @override
   Widget build(BuildContext context) {
     final label = v.type.replaceAll('_', ' ').toLowerCase();
-    return Container(
+    final inc = v.incidentId;
+    final row = Container(
       key: Key('violation-${v.id}'),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
@@ -310,7 +313,19 @@ class _ViolationRow extends StatelessWidget {
         ),
         if (v.hasClip) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(Icons.videocam_outlined, size: 18, color: AppColors.textMuted)),
         Text(v.status.toLowerCase(), style: AppTypography.labelSmall.copyWith(color: AppColors.textSecondary)),
+        if (inc != null) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted)),
       ]),
+    );
+    if (inc == null) return row;
+    return InkWell(
+      key: Key('open-incident-${v.id}'),
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      onTap: () {
+        final router = GoRouter.of(context);
+        Navigator.of(context, rootNavigator: true).maybePop();
+        router.push('/incident/$siteId/$inc');
+      },
+      child: row,
     );
   }
 }

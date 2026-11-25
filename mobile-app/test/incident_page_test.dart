@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
+import 'package:shawaf_ai_mobile/features/alerts/presentation/pages/incident_page.dart';
+import 'package:shawaf_ai_mobile/services/api_service.dart';
+
+class _Api implements ApiService {
+  Map<String, dynamic> data = {};
+  @override
+  Future<Map<String, dynamic>> getJourney(String s, String i) async => data;
+  @override
+  Future<List<int>?> getJourneyClip(String s, String i) async => null;
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+}
+
+void main() {
+  late _Api api;
+  setUp(() {
+    api = _Api();
+    if (sl.isRegistered<ApiService>()) sl.unregister<ApiService>();
+    sl.registerSingleton<ApiService>(api);
+  });
+  tearDown(() => sl.unregister<ApiService>());
+
+  testWidgets('identified incident shows a lead note with confidence', (t) async {
+    api.data = {'employee_name': 'Sara Ali', 'department': 'Ops', 'match_score': 0.62, 'started_at': '2026-11-25T10:00:00Z', 'ended_at': '2026-11-25T10:01:00Z',
+      'journey': [{'camera_id': 'c1', 'camera_name': 'Gate', 'first_seen': '2026-11-25T10:00:00Z', 'last_seen': '2026-11-25T10:00:30Z'}],
+      'violations': [{'id': 'v1', 'type': 'ZONE_INTRUSION', 'camera_id': 'c1', 'created_at': '2026-11-25T10:00:05Z'}]};
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'i')));
+    await t.pumpAndSettle();
+    expect(find.text('Possible match: Sara Ali'), findsOneWidget);
+    expect(find.textContaining('lead for a person to confirm'), findsOneWidget);
+    expect(find.textContaining('62%'), findsOneWidget);
+    expect(find.text('Gate'), findsOneWidget);
+    expect(find.byKey(const Key('incident-violation-v1')), findsOneWidget);
+    expect(find.textContaining('No combined clip'), findsOneWidget);
+  });
+
+  testWidgets('anonymous incident says unidentified', (t) async {
+    api.data = {'journey': [], 'violations': []};
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'i')));
+    await t.pumpAndSettle();
+    expect(find.text('Unidentified person'), findsOneWidget);
+    expect(find.textContaining('No violations are linked'), findsOneWidget);
+  });
+}

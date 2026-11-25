@@ -1,3 +1,4 @@
+import '../../features/alerts/presentation/pages/incident_page.dart';
 import '../ui/deep_link.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/alerts/domain/repositories/alert_repository.dart';
@@ -158,6 +159,13 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/employees/import',
       builder: (context, state) => const EmployeeImportPage(),
+    ),
+    GoRoute(
+      path: '/incident/:site/:id',
+      builder: (context, state) => IncidentPage(
+        siteId: state.pathParameters['site'] ?? '',
+        incidentId: state.pathParameters['id'] ?? '',
+      ),
     ),
     GoRoute(
       path: '/alerts/:id',

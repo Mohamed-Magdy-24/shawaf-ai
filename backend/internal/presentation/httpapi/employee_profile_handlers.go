@@ -71,6 +71,7 @@ type employeeViolation struct {
 	Status     string    `json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
 	HasClip    bool      `json:"has_clip"`
+	IncidentID *string   `json:"incident_id"`
 }
 
 type auditEntry struct {
@@ -155,7 +156,7 @@ func (s *Server) getEmployeeProfile(w http.ResponseWriter, r *http.Request, site
 		out["photo_count"] = len(photos)
 
 		viol := []employeeViolation{}
-		vr, err := tx.Query(`SELECT v.id, v.type, v.camera_id, COALESCE(c.name, v.camera_id), v.status, v.created_at, v.snapshot_path <> ''
+		vr, err := tx.Query(`SELECT v.id, v.type, v.camera_id, COALESCE(c.name, v.camera_id), v.status, v.created_at, v.snapshot_path <> '', v.incident_id::text
 			FROM violations v LEFT JOIN cameras c ON c.site_id=v.site_id AND c.camera_id=v.camera_id
 			WHERE v.site_id=$1 AND v.person_id=$2 ORDER BY v.created_at DESC LIMIT $3`, siteID, empID, violationsPerPage)
 		if err != nil {
@@ -163,7 +164,7 @@ func (s *Server) getEmployeeProfile(w http.ResponseWriter, r *http.Request, site
 		}
 		for vr.Next() {
 			var v employeeViolation
-			if err := vr.Scan(&v.ID, &v.Type, &v.CameraID, &v.CameraName, &v.Status, &v.CreatedAt, &v.HasClip); err != nil {
+			if err := vr.Scan(&v.ID, &v.Type, &v.CameraID, &v.CameraName, &v.Status, &v.CreatedAt, &v.HasClip, &v.IncidentID); err != nil {
 				vr.Close()
 				return err
 			}

@@ -108,6 +108,12 @@ class _NavigationShellState extends State<NavigationShell> {
         return;
       }
     }
+    final inc = e.incidentId;
+    final site = e.metadata['site_id'] as String?;
+    if (inc != null && inc.isNotEmpty && site != null && site.isNotEmpty) {
+      context.push('/incident/$site/$inc');
+      return;
+    }
     context.push('/alerts/${e.id}', extra: e);
   }
 

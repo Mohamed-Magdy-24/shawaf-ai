@@ -15,7 +15,8 @@ class EmployeeViolation extends Equatable {
   final String id, type, cameraName, status;
   final DateTime createdAt;
   final bool hasClip;
-  const EmployeeViolation({required this.id, required this.type, required this.cameraName, required this.status, required this.createdAt, required this.hasClip});
+  final String? incidentId;
+  const EmployeeViolation({this.incidentId, required this.id, required this.type, required this.cameraName, required this.status, required this.createdAt, required this.hasClip});
   factory EmployeeViolation.fromJson(Map<String, dynamic> j) => EmployeeViolation(
         id: j['id'] as String? ?? '',
         type: j['type'] as String? ?? '',
@@ -23,9 +24,10 @@ class EmployeeViolation extends Equatable {
         status: j['status'] as String? ?? '',
         createdAt: DateTime.tryParse(j['created_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
         hasClip: j['has_clip'] == true,
+        incidentId: j['incident_id'] as String?,
       );
   @override
-  List<Object?> get props => [id, type, cameraName, status, createdAt, hasClip];
+  List<Object?> get props => [id, type, cameraName, status, createdAt, hasClip, incidentId];
 }
 
 class AuditEntry extends Equatable {

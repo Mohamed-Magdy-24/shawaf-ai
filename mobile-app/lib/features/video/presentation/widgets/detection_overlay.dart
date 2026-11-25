@@ -10,7 +10,10 @@ class OverlayPerson {
   final double x1, y1, x2, y2, confidence;
   final int trackId;
   final bool inZone;
-  const OverlayPerson(this.x1, this.y1, this.x2, this.y2, this.confidence, this.trackId, this.inZone);
+  /// Face-match lead, present only while the admin has face matching on.
+  final String? employeeId;
+  final double? identityConfidence;
+  const OverlayPerson(this.x1, this.y1, this.x2, this.y2, this.confidence, this.trackId, this.inZone, {this.employeeId, this.identityConfidence});
 }
 
 /// Worker overlay snapshot. [people] is empty when the worker looked and saw nobody.
@@ -33,7 +36,8 @@ class LiveOverlay {
       for (final b in (o['detections'] as List? ?? const []))
         if (b is Map)
           OverlayPerson(d(b['x1']), d(b['y1']), d(b['x2']), d(b['y2']), d(b['confidence']),
-              (b['track_id'] as num?)?.toInt() ?? -1, b['in_zone'] == true)
+              (b['track_id'] as num?)?.toInt() ?? -1, b['in_zone'] == true,
+              employeeId: b['employee_id'] as String?, identityConfidence: (b['identity_confidence'] as num?)?.toDouble())
     ];
     return LiveOverlay((o['frame_width'] as num?)?.toInt() ?? 0, (o['frame_height'] as num?)?.toInt() ?? 0,
         (o['age_ms'] as num?)?.toInt() ?? 1 << 30, poly, people);
@@ -77,7 +81,9 @@ class DetectionOverlayPainter extends CustomPainter {
       canvas.drawRect(rect, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2);
       final tp = TextPainter(
         text: TextSpan(
-            text: ' ID ${p.trackId} · ${(p.confidence * 100).round()}%${p.inZone ? ' · IN ZONE' : ''} ',
+            text: p.employeeId != null
+                ? ' ${p.employeeId} · ${((p.identityConfidence ?? 0) * 100).round()}% · lead to confirm${p.inZone ? ' · IN ZONE' : ''} '
+                : ' ID ${p.trackId} · ${(p.confidence * 100).round()}%${p.inZone ? ' · IN ZONE' : ''} ',
             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, backgroundColor: Color(0xCC000000))),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: 220);

@@ -546,6 +546,24 @@ class ApiService {
     return response.bodyBytes;
   }
 
+  /// One cross-camera incident (journey) with its stops and linked violations.
+  Future<Map<String, dynamic>> getJourney(String siteId, String id) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/${Uri.encodeComponent(siteId)}/journeys/${Uri.encodeComponent(id)}');
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) throw Exception('Incident unavailable (HTTP ${response.statusCode})');
+    final body = jsonDecode(response.body);
+    return body is Map<String, dynamic> ? (body['data'] as Map<String, dynamic>? ?? body) : <String, dynamic>{};
+  }
+
+  /// The combined clip of an incident; null while none exists (404).
+  Future<List<int>?> getJourneyClip(String siteId, String id) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/${Uri.encodeComponent(siteId)}/journeys/${Uri.encodeComponent(id)}/clip');
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 60));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) throw Exception('Clip unavailable (HTTP ${response.statusCode})');
+    return response.bodyBytes;
+  }
+
   /// Person Profile Dossier
   Future<Map<String, dynamic>> getPersonProfile(String siteId, String personId) async {
     final uri = Uri.parse('$baseUrl/api/v1/persons/$personId?site_id=$siteId');

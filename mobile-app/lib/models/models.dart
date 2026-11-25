@@ -223,6 +223,7 @@ class SurveillanceEvent extends Equatable {
   String get label => eventType.replaceAll(RegExp(r'[_.]+'), ' ').trim().toLowerCase();
 
   String? get employeeName => metadata['employee_name'] as String?;
+  String? get incidentId => metadata['incident_id'] as String?;
   String? get employeeId => metadata['employee_id'] as String?;
   String? get siteName => metadata['site_name'] as String?;
   String? get cameraName => metadata['camera_name'] as String?;

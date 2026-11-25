@@ -32,6 +32,7 @@ const (
 type Violation struct {
 	ID             string  `json:"id"`
 	PersonID       *string `json:"person_id"`
+	IncidentID     *string `json:"incident_id"`
 	CameraID       string  `json:"camera_id"`
 	CameraName     string  `json:"camera_name,omitempty"`
 	SiteID         string  `json:"site_id"`
@@ -741,7 +742,7 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
-				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
@@ -786,18 +787,21 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 
 			for rows.Next() {
 				var v Violation
-				var pID, ackBy, resBy sql.NullString
+				var pID, ackBy, resBy, incID sql.NullString
 				var ackAt, resAt sql.NullTime
 				var cAt, uAt time.Time
 
 				if err := rows.Scan(
 					&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 					&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
-					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
+					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt, &incID,
 				); err != nil {
 					continue
 				}
 
+				if incID.Valid {
+					v.IncidentID = &incID.String
+				}
 				if pID.Valid {
 					v.PersonID = &pID.String
 				}
