@@ -31,6 +31,12 @@ class AlertRepositoryImpl implements IAlertRepository {
   }
 
   @override
+  Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) async {
+    final violations = await _api.getViolations(siteId, date: date);
+    return violations.map(_toEvent).toList();
+  }
+
+  @override
   Future<SurveillanceEvent> getAlert(String eventId) async => _toEvent(await _api.getViolationDetail(eventId));
 
   @override

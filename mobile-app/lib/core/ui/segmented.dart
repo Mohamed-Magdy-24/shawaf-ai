@@ -37,10 +37,10 @@ class Segmented<T> extends StatelessWidget {
                   onTap: () => onChanged(o),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (icon?.call(o) != null) ...[Icon(icon!(o), size: 15, color: o == selected ? AppColors.ink : AppColors.textMuted), const SizedBox(width: 6)],
                       Text(label(o), style: AppTypography.labelLarge.copyWith(fontSize: 12.5, color: o == selected ? AppColors.ink : AppColors.textMuted, fontWeight: o == selected ? FontWeight.w600 : FontWeight.w500)),
-                    ]),
+                    ])),
                   ),
                 ),
               ),

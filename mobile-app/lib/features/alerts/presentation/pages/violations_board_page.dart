@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../domain/repositories/alert_repository.dart';
+import '../cubit/alert_inbox_state.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/count_up.dart';
@@ -20,17 +23,58 @@ enum _View { board, list }
 /// Violations page: a kanban board (New, Acknowledged, Resolved, Dismissed) and the table view.
 /// Dropping a card asks for the mandatory audit note, then commits after a short Undo window.
 class ViolationsPage extends StatefulWidget {
-  const ViolationsPage({super.key});
+  /// yyyy-MM-dd in the site's timezone: show only that day's violations (from the Reports page).
+  final String? date;
+  /// Test hook replacing the HTTP call that lists the ids of that day's violations.
+  final Future<List<SurveillanceEvent>> Function(String siteId, String date)? dayLoader;
+  const ViolationsPage({super.key, this.date, this.dayLoader});
   @override
   State<ViolationsPage> createState() => _ViolationsPageState();
 }
 
 class _ViolationsPageState extends State<ViolationsPage> {
   _View _view = _View.board;
+  List<SurveillanceEvent>? _dayEvents;
+  String? _dayError;
+  String? _loadedFor;
+
+  Future<void> _loadDay() async {
+    final d = widget.date;
+    final site = context.read<SiteCubit>().state;
+    if (d == null || site is! SiteLoaded) return;
+    final key = '${site.selectedSite.id}|$d';
+    if (_loadedFor == key) return;
+    _loadedFor = key;
+    setState(() { _dayEvents = null; _dayError = null; });
+    try {
+      final ev = widget.dayLoader != null ? await widget.dayLoader!(site.selectedSite.id, d) : await sl<IAlertRepository>().getAlertsForDay(site.selectedSite.id, d);
+      if (mounted && _loadedFor == key) setState(() => _dayEvents = ev);
+    } catch (e) {
+      if (mounted && _loadedFor == key) setState(() => _dayError = 'The violations of this day could not be loaded.');
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadDay();
+  }
+
+  @override
+  void didUpdateWidget(ViolationsPage old) {
+    super.didUpdateWidget(old);
+    if (old.date != widget.date) _loadDay();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
+    final day = widget.date;
+    final ev = day == null ? null : (_dayEvents ?? const <SurveillanceEvent>[]);
+    return BlocListener<AlertInboxCubit, AlertInboxState>(
+      // After a move on the board the inbox reloads; reload the day too so the cards show the new state.
+      listenWhen: (a, b) => day != null && b is AlertInboxLoaded && a is! AlertInboxLoaded,
+      listener: (_, __) { _loadedFor = null; _loadDay(); },
+      child: Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
         child: AdaptiveHeader(
@@ -39,8 +83,22 @@ class _ViolationsPageState extends State<ViolationsPage> {
           trailing: Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v)),
         ),
       ),
-      Expanded(child: AnimatedSwitcher(duration: AppMotion.base, child: _view == _View.board ? const _Board(key: ValueKey('board')) : const InboxPage(key: ValueKey('list')))),
-    ]);
+      if (day != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: InputChip(
+              key: const Key('day-filter'),
+              avatar: const Icon(Icons.event_rounded, size: 16),
+              label: Text(_dayError ?? (_dayEvents == null ? 'Loading ${DateFormat('EEE d MMM').format(DateTime.parse(day))}…' : '${DateFormat('EEE d MMM').format(DateTime.parse(day))}: ${_dayEvents!.length} violation${_dayEvents!.length == 1 ? '' : 's'}')),
+              onDeleted: () => context.go('/inbox'),
+              deleteButtonTooltipMessage: 'Show all days',
+            ),
+          ),
+        ),
+      Expanded(child: AnimatedSwitcher(duration: AppMotion.base, child: _view == _View.board ? _Board(key: const ValueKey('board'), events: ev) : InboxPage(key: const ValueKey('list'), events: ev))),
+    ]));
   }
 }
 
@@ -77,7 +135,8 @@ class _Pending {
 }
 
 class _Board extends StatefulWidget {
-  const _Board({super.key});
+  final List<SurveillanceEvent>? events;
+  const _Board({super.key, this.events});
   @override
   State<_Board> createState() => _BoardState();
 }
@@ -165,7 +224,8 @@ class _BoardState extends State<_Board> {
     final st = context.watch<AlertInboxCubit>().state;
     final site = context.watch<SiteCubit>().state;
     final siteId = site is SiteLoaded ? site.selectedSite.id : '';
-    final alerts = st is AlertInboxLoaded ? st.alerts : st is AlertInboxDegradedOffline ? st.cachedAlerts : <SurveillanceEvent>[];
+    final all = st is AlertInboxLoaded ? st.alerts : st is AlertInboxDegradedOffline ? st.cachedAlerts : <SurveillanceEvent>[];
+    final alerts = widget.events ?? all;
     if (st is AlertInboxLoading && alerts.isEmpty) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     if (st is AlertInboxError) return Center(child: Text(st.message, style: AppTypography.bodyMedium));
 

@@ -467,10 +467,20 @@ class ApiService {
     }
   }
 
+  /// By-day violation counts for the Reports page. Day boundaries are computed by the server
+  /// in the site's timezone. [metric] is all, open, resolved or identified.
+  Future<Map<String, dynamic>> getDailyAnalytics(String siteId, {required int days, String metric = 'all'}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/analytics/daily').replace(queryParameters: {'days': '$days', 'metric': metric});
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    if (response.statusCode == 200) return jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
   /// Violations List
   Future<List<Map<String, dynamic>>> getViolations(String siteId,
-      {String? status, String? type, String? personId, String? cameraId, String? startDate, String? endDate}) async {
+      {String? status, String? type, String? personId, String? cameraId, String? startDate, String? endDate, String? date}) async {
     final queryParams = <String, String>{'site_id': siteId};
+    if (date != null && date.isNotEmpty) queryParams['date'] = date;
     if (status != null && status.isNotEmpty) queryParams['status'] = status;
     if (type != null && type.isNotEmpty) queryParams['type'] = type;
     if (personId != null && personId.isNotEmpty) queryParams['person_id'] = personId;

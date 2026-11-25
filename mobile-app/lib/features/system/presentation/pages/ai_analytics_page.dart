@@ -1,84 +1,87 @@
-import '../../../../core/ui/adaptive_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/charts.dart';
 import '../../../../core/ui/count_up.dart';
-import '../../../../core/ui/progress_ring.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/ui/segmented.dart';
 import '../../../../core/ui/soft_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../services/api_service.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/report_buckets.dart';
 
-enum _Range { today, week, month }
+enum _Metric { all, open, resolved, identified }
 
-extension on _Range {
-  String get api => switch (this) { _Range.today => 'TODAY', _Range.week => '7D', _Range.month => '30D' };
-  String get label => switch (this) { _Range.today => 'Today', _Range.week => '7 days', _Range.month => '30 days' };
-  String get series => switch (this) { _Range.today => 'over_time_today', _Range.week => 'over_time_7d', _Range.month => 'over_time_30d' };
+extension on _Metric {
+  String get label => switch (this) { _Metric.all => 'Violations', _Metric.open => 'Open', _Metric.resolved => 'Resolved', _Metric.identified => 'Identified' };
+  String get api => name;
+  String get noun => switch (this) { _Metric.all => 'Violations', _Metric.open => 'Open violations', _Metric.resolved => 'Resolved violations', _Metric.identified => 'Identified violations' };
 }
 
-/// Reports: line and bar charts over the stored violations, breakdown tabs and CSV export.
-/// All numbers come from the analytics endpoint; empty data draws an empty state, never samples.
+typedef DailyLoader = Future<Map<String, dynamic>> Function(String siteId, int days, String metric);
+
+/// Reports: violations by day, week or month, ranked peak days, comparison with the previous period,
+/// and a table by type. Every number comes from the by-day analytics endpoint (day boundaries are
+/// computed by the server in the site's timezone); an empty period shows an empty state, never samples.
 class AiAnalyticsPage extends StatefulWidget {
-  final Map<String, dynamic>? initialData;
-  const AiAnalyticsPage({super.key, this.initialData});
+  /// Test hooks: a fixed site id and a loader that replaces the HTTP call.
+  final String? siteIdOverride;
+  final DailyLoader? loader;
+  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
 
 class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
-  _Range _range = _Range.week;
-  int _tab = 0;
-  bool _exporting = false, _loading = false;
+  _Metric _metric = _Metric.all;
+  ReportGroup _group = ReportGroup.week;
+  int _spanIx = 1;
+  bool _exporting = false, _loading = true;
   String? _error;
   Map<String, dynamic>? _data;
+  DateTimeRange? _focus; // set when a week or month bar was opened into its days
+  int _seq = 0;
+
+  static const _spans = {
+    ReportGroup.day: [14, 30],
+    ReportGroup.week: [6, 12],
+    ReportGroup.month: [6, 12],
+  };
+
+  int get _span => _spans[_group]![_spanIx];
+  String _spanLabel(int i) => '${_spans[_group]![i]} ${_group.name}s';
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialData != null) {
-      _data = _normalize(widget.initialData!);
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    }
-  }
-
-  Map<String, dynamic> _normalize(Map<String, dynamic> res) {
-    final n = Map<String, dynamic>.from(res);
-    if (res['over_time'] is Map) {
-      final ot = res['over_time'] as Map;
-      n['over_time_today'] = ot['hourly_today'] ?? [];
-      n['over_time_7d'] = ot['daily_7d'] ?? [];
-      n['over_time_30d'] = ot['daily_30d'] ?? [];
-    }
-    return n;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
   String? get _siteId {
+    if (widget.siteIdOverride != null) return widget.siteIdOverride;
     final s = context.read<SiteCubit>().state;
     return s is SiteLoaded ? s.selectedSite.id : null;
   }
 
   Future<void> _load() async {
-    if (widget.initialData != null) return;
     final id = _siteId;
     if (id == null) return;
+    final seq = ++_seq;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final api = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-      final res = await api.getAnalyticsDashboard(id, range: _range.api);
-      if (mounted) setState(() { _data = _normalize(res); _loading = false; });
+      final days = _focus != null ? reportDaysFor(ReportGroup.day, 84, DateTime.now()) : reportDaysFor(_group, _span, DateTime.now());
+      final res = widget.loader != null ? await widget.loader!(id, days, _metric.api) : await (sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService()).getDailyAnalytics(id, days: days, metric: _metric.api);
+      if (mounted && seq == _seq) setState(() { _data = res; _loading = false; });
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted && seq == _seq) setState(() { _error = e.toString(); _loading = false; });
     }
   }
 
@@ -101,134 +104,251 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
 
   List<Map<String, dynamic>> _list(String key) => ((_data?[key] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
 
+  List<ReportBucket> get _buckets {
+    var days = _list('days');
+    if (_focus != null) {
+      final a = DateFormat('yyyy-MM-dd').format(_focus!.start), b = DateFormat('yyyy-MM-dd').format(_focus!.end);
+      days = days.where((d) => '${d['date']}'.compareTo(a) >= 0 && '${d['date']}'.compareTo(b) <= 0).toList();
+      return bucketDays(days, ReportGroup.day);
+    }
+    return bucketDays(days, _group);
+  }
+
+  void _openDay(DateTime d) => context.go('/inbox?date=${DateFormat('yyyy-MM-dd').format(d)}');
+
+  void _barTap(List<ReportBucket> b, int i) {
+    if (_focus != null || _group == ReportGroup.day) {
+      _openDay(b[i].from);
+    } else {
+      setState(() => _focus = DateTimeRange(start: b[i].from, end: b[i].to));
+      _load();
+    }
+  }
+
+  String _prettyType(String t) => t.replaceAll(RegExp(r'[_.]+'), ' ').toLowerCase();
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) return ErrorStateView(errorMessage: _error!, actionLabel: 'RETRY', onRetry: _load);
-    final d = _data;
-    final series = _list(_range.series);
-    final values = [for (final b in series) (b['count'] as num).toDouble()];
-    final labels = [for (final b in series) '${b['label']}'];
-    final uptime = (d?['camera_uptime_percentage'] as num?)?.toDouble();
+    final buckets = _buckets;
+    final focused = _focus != null;
+    final grp = focused ? ReportGroup.day : _group;
+    final peak = topBuckets(buckets, n: 1);
+    final values = [for (final b in buckets) b.count.toDouble()];
+    final labels = [for (final b in buckets) b.label];
+    final total = buckets.fold<int>(0, (a, b) => a + b.count);
+    final nBuckets = buckets.length;
+    final peakB = peak.isEmpty ? null : buckets[peak.first];
+    final latest = buckets.isEmpty ? null : buckets.last;
+    final daysInView = _data == null ? 0 : (focused ? (_focus!.end.difference(_focus!.start).inDays + 1) : (_list('days').length));
+    final avg = daysInView == 0 ? 0.0 : total / daysInView;
+    final change = (_data?['change_pct'] as num?)?.toDouble();
+    final prev = _data?['previous'] as Map?;
+    final unit = switch (grp) { ReportGroup.day => 'day', ReportGroup.week => 'week', ReportGroup.month => 'month' };
+    final tz = '${_data?['timezone'] ?? ''}';
     final byType = _list('by_type');
-    final byCamera = _list('by_camera');
-    final bySite = _list('by_site');
-    final offenders = _list('repeat_offenders');
-    final total = values.fold<double>(0, (a, b) => a + b).round();
+    final top = _list('top_days');
 
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= AppBreakpoints.medium;
       final pad = box.maxWidth >= AppBreakpoints.compact ? 24.0 : 14.0;
-      final kpis = [
-        _Kpi('Today', d?['total_today'] as int? ?? 0),
-        _Kpi('Last 7 days', d?['total_week'] as int? ?? 0),
-        _Kpi('Last 30 days', d?['total_month'] as int? ?? 0),
-      ];
+      final inner = box.maxWidth - 2 * pad;
+      final cardW = wide ? (inner - 16 * 3) / 4 : (inner - 16) / 2;
+      final empty = !_loading && total == 0;
+
+      Widget tabs() => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(width: 500, child: Segmented<_Metric>(options: _Metric.values, selected: _metric, label: (m) => m.label, onChanged: (m) { setState(() => _metric = m); _load(); })),
+          );
+      Widget range() => Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: [
+            _scroll(SizedBox(width: 270, child: Segmented<ReportGroup>(options: ReportGroup.values, selected: _group, label: (g) => g == ReportGroup.day ? 'Day' : g == ReportGroup.week ? 'Week' : 'Month', onChanged: (g) { setState(() { _group = g; _spanIx = 1; _focus = null; }); _load(); }))),
+            _scroll(SizedBox(width: 310, child: Segmented<int>(options: const [0, 1], selected: _spanIx, label: _spanLabel, onChanged: (i) { setState(() { _spanIx = i; _focus = null; }); _load(); }))),
+          ]);
+
       return ListView(padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
         Reveal(
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 16, runSpacing: 12, children: [
             SizedBox(
-              width: wide ? box.maxWidth - 2 * pad - 380 : box.maxWidth - 2 * pad,
+              width: wide ? inner - 380 : inner,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Reports', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
                 const SizedBox(height: 4),
-                Text('Violations stored by the edge server, by time, type and camera.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                Text('How the site\'s violations fall across the days', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
               ]),
             ),
-            Row(mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(key: const Key('export-csv'), onPressed: _exporting ? null : () => _export('csv'), icon: _exporting ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_rounded, size: 18), label: const Text('Export CSV')),
-              const SizedBox(width: 8),
               OutlinedButton.icon(key: const Key('export-xlsx'), onPressed: _exporting ? null : () => _export('xlsx'), icon: const Icon(Icons.table_chart_outlined, size: 18), label: const Text('Export Excel')),
             ]),
           ]),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Reveal(
           index: 1,
-          child: Wrap(spacing: 16, runSpacing: 16, children: [
-            for (var i = 0; i < kpis.length; i++)
-              SizedBox(
-                width: wide ? (box.maxWidth - 2 * pad - 16 * 3) / 4 : (box.maxWidth - 2 * pad - 16) / 2,
-                child: SoftCard(inverted: i == 0, padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(kpis[i].label, style: AppTypography.bodyMedium.copyWith(color: i == 0 ? Colors.white70 : AppColors.textSecondary)),
-                  const SizedBox(height: 8),
-                  CountUp(value: kpis[i].value, style: AppTypography.displayLarge.copyWith(fontSize: 40, color: i == 0 ? Colors.white : AppColors.ink)),
-                ])),
-              ),
-            SizedBox(
-              width: wide ? (box.maxWidth - 2 * pad - 16 * 3) / 4 : (box.maxWidth - 2 * pad - 16) / 2,
-              child: SoftCard(padding: const EdgeInsets.all(22), child: Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Camera uptime', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                  const SizedBox(height: 8),
-                  Text(uptime == null ? 'No data' : '${uptime.toStringAsFixed(1)}%', style: AppTypography.headlineMedium),
-                ])),
-                ProgressRing(value: uptime == null ? null : uptime / 100, centerText: uptime == null ? '–' : '${uptime.round()}', size: 54),
-              ])),
-            ),
-          ]),
+          child: wide
+              ? Row(children: [tabs(), const Spacer(), range()])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [tabs(), const SizedBox(height: 10), range()]),
         ),
-        const SizedBox(height: 16),
-        Reveal(
-          index: 2,
-          child: SoftCard(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AdaptiveHeader(trailingWidth: 300, lead: Text('Violations over time', style: AppTypography.titleLarge), trailing: Segmented<_Range>(options: _Range.values, selected: _range, label: (r) => r.label, onChanged: (r) { setState(() => _range = r); _load(); })),
-              const SizedBox(height: 4),
-              Text('$total in this range', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
-              const SizedBox(height: 14),
-              if (_loading)
-                const SizedBox(height: 260, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
-              else if (values.isEmpty || total == 0)
-                SizedBox(height: 200, child: Center(child: Text('No violations in this range.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))))
-              else
-                LineAreaChart(key: ValueKey(_range), values: values, labels: labels),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Reveal(
-          index: 3,
-          child: SoftCard(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AdaptiveHeader(trailingWidth: 380, lead: Text('Breakdown', style: AppTypography.titleLarge), trailing: Segmented<int>(options: const [0, 1, 2], selected: _tab, label: (t) => ['By type', 'By camera', 'By site'][t], onChanged: (t) => setState(() => _tab = t))),
-              const SizedBox(height: 14),
-              Builder(builder: (_) {
-                final rows = _tab == 0 ? byType : _tab == 1 ? byCamera : bySite;
-                final nameKey = _tab == 0 ? 'type' : _tab == 1 ? 'camera_name' : 'site_name';
-                if (rows.isEmpty) return SizedBox(height: 160, child: Center(child: Text('Nothing recorded yet.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))));
-                return BarChartWidget(
-                  key: ValueKey(_tab),
-                  values: [for (final r in rows) (r['count'] as num).toDouble()],
-                  labels: [for (final r in rows) '${r[nameKey]}'.replaceAll('_', ' ').toLowerCase()],
-                );
-              }),
-            ]),
-          ),
-        ),
-        if (offenders.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Reveal(
-            index: 4,
-            child: SoftCard(
-              padding: const EdgeInsets.all(22),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Repeat offenders', style: AppTypography.titleLarge),
-                const SizedBox(height: 8),
-                for (final o in offenders)
-                  ListTile(contentPadding: EdgeInsets.zero, title: Text('${o['person_name']}', style: AppTypography.titleSmall), subtitle: Text('${o['violation_count']} violations, ${o['violations_7d'] ?? 0} in the last 7 days', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted))),
-              ]),
+        if (focused) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              key: const Key('reports-back'),
+              avatar: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: Text('Days of ${DateFormat('d MMM').format(_focus!.start)} to ${DateFormat('d MMM').format(_focus!.end)}. Back to ${_group.name}s'),
+              onPressed: () { setState(() => _focus = null); _load(); },
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        Reveal(
+          index: 2,
+          child: Wrap(spacing: 16, runSpacing: 16, children: [
+            SizedBox(width: cardW, child: SoftCard(inverted: true, padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Total · ${_metric.noun.toLowerCase()}', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+              const SizedBox(height: 8),
+              CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 40, color: Colors.white)),
+              const SizedBox(height: 10),
+              if (focused)
+                Text('$daysInView days', style: AppTypography.bodySmall.copyWith(color: Colors.white70))
+              else if (change != null)
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+                  Container(
+                    key: const Key('reports-change'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: AppRadius.pillAll),
+                    child: Text('${change >= 0 ? '↑' : '↓'} ${change.abs().round()}%', style: AppTypography.labelSmall.copyWith(color: Colors.white)),
+                  ),
+                  Text('vs the ${_list('days').length} days before', style: AppTypography.bodySmall.copyWith(color: Colors.white70)),
+                ])
+              else
+                Text(prev != null && (prev['total'] as num) == 0 ? 'Nothing in the ${_list('days').length} days before' : '', style: AppTypography.bodySmall.copyWith(color: Colors.white70)),
+            ]))),
+            _stat(cardW, 'Peak $unit', peakB == null ? '–' : '${peakB.count}', peakB?.full ?? 'No violations yet'),
+            _stat(cardW, 'Latest $unit', latest == null ? '–' : '${latest.count}', latest?.full ?? 'No data'),
+            _stat(cardW, 'Average per day', avg.toStringAsFixed(1), 'Across $daysInView days'),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Wrap(spacing: 16, runSpacing: 16, children: [
+          SizedBox(
+            width: wide ? (inner - 16) * 0.62 : inner,
+            child: Reveal(index: 3, child: SoftCard(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_metric.noun, style: AppTypography.titleLarge),
+                const SizedBox(height: 4),
+                Text('Counted by $unit${tz.isEmpty ? '' : ', site time ($tz)'}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                const SizedBox(height: 14),
+                if (_loading)
+                  const SizedBox(height: 260, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                else if (empty)
+                  SizedBox(height: 200, child: Center(child: Text('No ${_metric.noun.toLowerCase()} in this period.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))))
+                else
+                  LineAreaChart(key: ValueKey('line-${_metric.name}-${grp.name}-$nBuckets-$total'), values: values, labels: labels),
+              ]),
+            )),
+          ),
+          SizedBox(
+            width: wide ? (inner - 16) * 0.38 : inner,
+            child: Reveal(index: 4, child: SoftCard(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('By $unit', style: AppTypography.titleLarge),
+                const SizedBox(height: 4),
+                Text(grp == ReportGroup.day || focused ? 'Hover a bar to read it, click a day to open it' : 'Hover a bar to read it, click to see its days', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                const SizedBox(height: 14),
+                if (_loading)
+                  const SizedBox(height: 260, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                else if (empty)
+                  SizedBox(height: 200, child: Center(child: Text('Nothing to chart.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))))
+                else
+                  BarChartWidget(key: ValueKey('bar-${_metric.name}-${grp.name}-$nBuckets-$total'), values: values, labels: labels, highlight: topBuckets(buckets), onTap: (i) => _barTap(buckets, i)),
+              ]),
+            )),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Reveal(
+          index: 5,
+          child: SoftCard(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Busiest days', style: AppTypography.titleLarge),
+              const SizedBox(height: 4),
+              Text('The days with the most violations in the period. Click one to open it.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 12),
+              if (top.isEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('No busy days: nothing was recorded in this period.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted)))
+              else
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final d in top)
+                    ActionChip(
+                      key: Key('top-day-${d['date']}'),
+                      avatar: CircleAvatar(radius: 11, backgroundColor: AppColors.ink, child: Text('${d['rank']}', style: AppTypography.labelSmall.copyWith(color: AppColors.canvas, fontSize: 11))),
+                      label: Text('${DateFormat('EEE d MMM').format(DateTime.parse('${d['date']}'))}  ·  ${d['count']}'),
+                      onPressed: () => _openDay(DateTime.parse('${d['date']}')),
+                    ),
+                ]),
+              const SizedBox(height: 14),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Reveal(
+          index: 6,
+          child: SoftCard(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Violations by type', style: AppTypography.titleLarge),
+              const SizedBox(height: 4),
+              Text('Share of the period, and how many were resolved', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 14),
+              if (byType.isEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Nothing recorded in this period.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted)))
+              else ...[
+                _typeRow(wide, header: true),
+                for (final r in byType) _typeRow(wide, row: r, grand: byType.fold<int>(0, (a, b) => a + (b['count'] as num).toInt())),
+              ],
+            ]),
+          ),
+        ),
       ]);
     });
   }
-}
 
-class _Kpi {
-  final String label;
-  final int value;
-  _Kpi(this.label, this.value);
+  Widget _scroll(Widget child) => ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: child));
+
+  Widget _stat(double w, String title, String value, String sub) => SizedBox(
+        width: w,
+        child: SoftCard(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+          const SizedBox(height: 8),
+          Text(value, style: AppTypography.displayLarge.copyWith(fontSize: 40)),
+          const SizedBox(height: 10),
+          Text(sub, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ])),
+      );
+
+  Widget _typeRow(bool wide, {bool header = false, Map<String, dynamic>? row, int grand = 1}) {
+    final style = header ? AppTypography.bodySmall.copyWith(color: AppColors.textMuted) : AppTypography.bodyMedium;
+    final count = row == null ? 0 : (row['count'] as num).toInt();
+    final resolved = row == null ? 0 : (row['resolved'] as num).toInt();
+    final share = grand == 0 ? 0.0 : count / grand;
+    final doneShare = count == 0 ? 0.0 : resolved / count;
+    final last = row?['last_at'] == null ? '–' : DateFormat('d MMM, HH:mm').format(DateTime.parse('${row!['last_at']}'));
+    Widget bar(double v) => ClipRRect(borderRadius: AppRadius.pillAll, child: LinearProgressIndicator(value: v, minHeight: 6, color: AppColors.ink, backgroundColor: AppColors.borderline));
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.borderline))),
+      child: Row(children: [
+        Expanded(flex: 4, child: Text(header ? 'Type' : _prettyType('${row!['type']}'), style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        if (wide) Expanded(flex: 4, child: header ? Text('Share', style: style) : Padding(padding: const EdgeInsets.only(right: 24), child: Row(children: [Expanded(child: bar(share)), const SizedBox(width: 10), SizedBox(width: 40, child: Text('${(share * 100).round()}%', style: style))]))),
+        Expanded(flex: 2, child: Text(header ? 'Count' : '$count', style: style)),
+        Expanded(flex: wide ? 4 : 3, child: header ? Text('Resolved', style: style) : Padding(padding: const EdgeInsets.only(right: 16), child: Row(children: [Expanded(child: bar(doneShare)), const SizedBox(width: 10), SizedBox(width: 40, child: Text('${(doneShare * 100).round()}%', style: style))]))),
+        if (wide) Expanded(flex: 3, child: Text(header ? 'Last seen' : last, style: style, textAlign: TextAlign.end)),
+      ]),
+    );
+  }
 }

@@ -138,7 +138,11 @@ class BarChartWidget extends StatefulWidget {
   final List<String> labels;
   final String Function(double)? format;
   final double height;
-  const BarChartWidget({super.key, required this.values, required this.labels, this.format, this.height = 260});
+  /// Called with the bar index when a bar is clicked. Bars are then shown as clickable.
+  final ValueChanged<int>? onTap;
+  /// Bars drawn solid (for example the peak days). When null the last bar is solid.
+  final Set<int>? highlight;
+  const BarChartWidget({super.key, required this.values, required this.labels, this.format, this.height = 260, this.onTap, this.highlight});
   @override
   State<BarChartWidget> createState() => _BarChartWidgetState();
 }
@@ -164,21 +168,46 @@ class _BarChartWidgetState extends State<BarChartWidget> with SingleTickerProvid
     return SizedBox(
       height: widget.height,
       child: LayoutBuilder(builder: (context, box) {
+        int? indexAt(double dx) {
+          if (widget.values.isEmpty) return null;
+          final plotW = box.maxWidth - _ChartGeom.left - _ChartGeom.right;
+          final i = ((dx - _ChartGeom.left) / plotW * widget.values.length).floor();
+          return i < 0 || i >= widget.values.length ? null : i;
+        }
         return MouseRegion(
+          cursor: widget.onTap != null && _hover != null ? SystemMouseCursors.click : MouseCursor.defer,
           onHover: (e) {
-            if (widget.values.isEmpty) return;
-            final plotW = box.maxWidth - _ChartGeom.left - _ChartGeom.right;
-            final i = ((e.localPosition.dx - _ChartGeom.left) / plotW * widget.values.length).floor();
-            final n = i < 0 || i >= widget.values.length ? null : i;
+            final n = indexAt(e.localPosition.dx);
             if (n != _hover) setState(() => _hover = n);
           },
           onExit: (_) => setState(() => _hover = null),
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) => CustomPaint(
-              size: Size(box.maxWidth, widget.height),
-              painter: _BarPainter(widget.values, widget.labels, widget.format ?? _defaultFmt, Curves.easeOutCubic.transform(_c.value), _hover),
-            ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: widget.onTap == null ? null : (d) {
+              final i = indexAt(d.localPosition.dx);
+              if (i != null) widget.onTap!(i);
+            },
+            child: Stack(children: [
+              AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => CustomPaint(
+                  size: Size(box.maxWidth, widget.height),
+                  painter: _BarPainter(widget.values, widget.labels, widget.format ?? _defaultFmt, Curves.easeOutCubic.transform(_c.value), _hover, widget.highlight),
+                ),
+              ),
+              // One accessible button per bar, so keyboard and screen-reader users reach each one.
+              if (widget.onTap != null)
+                Positioned(
+                  left: _ChartGeom.left,
+                  right: _ChartGeom.right,
+                  top: _ChartGeom.top,
+                  bottom: _ChartGeom.bottom,
+                  child: Row(children: [
+                    for (var i = 0; i < widget.values.length; i++)
+                      Expanded(child: Semantics(button: true, label: '${widget.labels[i]}: ${(widget.format ?? _defaultFmt)(widget.values[i])}', onTap: () => widget.onTap!(i), child: const SizedBox.expand())),
+                  ]),
+                ),
+            ]),
           ),
         );
       }),
@@ -192,7 +221,8 @@ class _BarPainter extends CustomPainter {
   final String Function(double) fmt;
   final double t;
   final int? hover;
-  _BarPainter(this.values, this.labels, this.fmt, this.t, this.hover);
+  final Set<int>? highlight;
+  _BarPainter(this.values, this.labels, this.fmt, this.t, this.hover, [this.highlight]);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -206,8 +236,8 @@ class _BarPainter extends CustomPainter {
       final h = plotH * (values[i] / max) * t;
       final w = math.min(26.0, slot * 0.62);
       final r = RRect.fromRectAndCorners(Rect.fromLTWH(xCenter(i) - w / 2, _ChartGeom.top + plotH - h, w, h), topLeft: const Radius.circular(6), topRight: const Radius.circular(6));
-      final isLast = i == values.length - 1;
-      canvas.drawRRect(r, Paint()..color = (hover == i || (hover == null && isLast)) ? AppColors.ink : AppColors.ink.withValues(alpha: 0.38));
+      final solid = highlight != null ? highlight!.contains(i) : i == values.length - 1;
+      canvas.drawRRect(r, Paint()..color = (hover == i || (hover == null && solid)) ? AppColors.ink : AppColors.ink.withValues(alpha: 0.38));
     }
     if (hover != null && hover! < values.length) {
       final h = hover!;
@@ -216,5 +246,5 @@ class _BarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarPainter o) => o.t != t || o.hover != hover || o.values != values;
+  bool shouldRepaint(_BarPainter o) => o.t != t || o.hover != hover || o.values != values || o.highlight != highlight;
 }

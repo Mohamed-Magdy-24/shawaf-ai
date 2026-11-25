@@ -735,6 +735,15 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 	personFilter := r.URL.Query().Get("person_id")
 	cameraFilter := r.URL.Query().Get("camera_id")
 
+	// date=YYYY-MM-DD limits the list to one calendar day in the site's own timezone.
+	dateFilter := r.URL.Query().Get("date")
+	if dateFilter != "" {
+		if _, e := time.Parse("2006-01-02", dateFilter); e != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_DATE", "Use a date like 2026-11-25.", nil)
+			return
+		}
+	}
+
 	results := []Violation{}
 
 	for _, sid := range targetSites {
@@ -775,6 +784,14 @@ func (s *Server) handleListViolations(w http.ResponseWriter, r *http.Request) {
 					args = append(args, personFilter)
 					argIdx++
 				}
+			}
+
+			if dateFilter != "" {
+				loc := s.siteLocation(ctx, sid)
+				day, _ := time.ParseInLocation("2006-01-02", dateFilter, loc)
+				query += fmt.Sprintf(" AND v.created_at >= $%d AND v.created_at < $%d", argIdx, argIdx+1)
+				args = append(args, day, day.AddDate(0, 0, 1))
+				argIdx += 2
 			}
 
 			query += " ORDER BY v.created_at DESC LIMIT 500"

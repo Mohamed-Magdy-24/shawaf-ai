@@ -25,7 +25,9 @@ import '../cubit/alert_inbox_cubit.dart';
 /// - Table with light styled rows, subtle 1px dividers, and status pills
 ///   (black pill for active/new, muted gray for resolved/acknowledged).
 class InboxPage extends StatefulWidget {
-  const InboxPage({super.key});
+  /// When set, these violations are listed instead of the inbox (the day chosen on the Reports page).
+  final List<SurveillanceEvent>? events;
+  const InboxPage({super.key, this.events});
 
   @override
   State<InboxPage> createState() => _InboxPageState();
@@ -125,6 +127,7 @@ class _InboxPageState extends State<InboxPage> {
                 degradedError = alertState.error;
               }
 
+              if (widget.events != null) allAlerts = widget.events!;
               final filteredAlerts = _selectedSeverity == 'ALL'
                   ? allAlerts
                   : allAlerts.where((a) => a.severity.toUpperCase() == _selectedSeverity).toList();

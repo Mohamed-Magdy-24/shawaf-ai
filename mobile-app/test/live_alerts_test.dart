@@ -10,6 +10,8 @@ SurveillanceEvent ev(String id, {String state = 'NEW'}) => SurveillanceEvent(
       occurredAt: DateTime.utc(2026, 1, 1), metadata: const {});
 
 class FakeRepo implements IAlertRepository {
+  @override
+  Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) async => [];
   List<SurveillanceEvent> data = [];
   bool fail = false;
   int calls = 0;

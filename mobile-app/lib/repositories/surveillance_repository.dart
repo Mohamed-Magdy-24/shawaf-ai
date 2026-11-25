@@ -185,6 +185,9 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
   Future<List<SurveillanceEvent>> getAlertsInbox(String siteId) => _apiService.getAlertsInbox(siteId);
 
   @override
+  Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) => AlertRepositoryImpl(apiService: _apiService).getAlertsForDay(siteId, date);
+
+  @override
   Future<bool> executeAlertAction(String siteId, String eventId, String action, String note) =>
       _apiService.executeAlertAction(siteId, eventId, action, note);
 

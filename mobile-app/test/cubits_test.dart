@@ -12,6 +12,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 class FakeSurveillanceRepository implements SurveillanceRepository {
   @override
+  Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) async => [];
+  @override
   Future<SurveillanceEvent> getAlert(String eventId) async => throw UnimplementedError();
   bool shouldFail = false;
   String? token;

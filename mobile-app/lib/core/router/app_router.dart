@@ -92,7 +92,7 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/inbox',
           pageBuilder: (context, state) =>
-              const NoTransitionPage(child: ViolationsPage()),
+              NoTransitionPage(child: ViolationsPage(date: _validDay(state.uri.queryParameters['date']))),
         ),
         GoRoute(
           path: '/employees',
@@ -250,3 +250,6 @@ final GoRouter appRouter = GoRouter(
     ),
   ],
 );
+
+/// Only a real yyyy-MM-dd date reaches the Violations page.
+String? _validDay(String? v) => v != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v) && DateTime.tryParse(v) != null ? v : null;

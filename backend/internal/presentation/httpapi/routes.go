@@ -97,6 +97,15 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			})(w, r)
 			return
 		case "analytics":
+			if subSubResource == "daily" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					q := r.URL.Query()
+					q.Set("site_id", siteID)
+					r.URL.RawQuery = q.Encode()
+					s.handleAnalyticsDaily(w, r)
+				})(w, r)
+				return
+			}
 			if subSubResource == "dashboard" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 					q := r.URL.Query()
