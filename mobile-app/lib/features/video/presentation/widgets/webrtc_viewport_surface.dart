@@ -119,4 +119,51 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
     final s = dt.second.toString().padLeft(2, '0');
     return '$y-$m-$d $h:$min:$s UTC';
   }
+
+  /// The UTC clock label. Only this label rebuilds each second.
+  Widget _buildClockBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.canvas.withValues(alpha: 0.85),
+        borderRadius: AppSpacing.roundedXs,
+        border: Border.all(color: AppColors.borderline),
+      ),
+      child: ValueListenableBuilder<DateTime>(
+        valueListenable: _currentUtc,
+        builder: (_, now, __) => Text(
+          _formatUtcTime(now),
+          style: AppTypography.tabularMonoSmall.copyWith(
+            color: AppColors.muted,
+            fontSize: 9,
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool _isCoverageLost(Camera camera) {
+    if (!camera.isActive) return true;
+    return camera.healthStatus.toUpperCase() == 'COVERAGE_LOST';
+  }
+
+  void _startClock() {
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) _currentUtc.value = DateTime.now().toUtc();
+    });
+  }
+
+  Future<void> _ensureRendererInitialized() async {
+    if (!_isRendererInitialized) {
+      await _renderer.initialize();
+      _isRendererInitialized = true;
+      _renderer.onResize = () {
+        final w = _renderer.videoWidth, h = _renderer.videoHeight;
+        if (w > 0 && h > 0) {
+          widget.videoSize?.value = Size(w.toDouble(), h.toDouble());
+          _renderedSize.value = Size(w.toDouble(), h.toDouble());
+        }
+      };
+    }
+  }
 }

@@ -16,6 +16,7 @@ import '../cubit/camera_management_cubit.dart';
 import '../cubit/camera_stream_cubit.dart';
 
 part 'add_camera_probe_view.dart';
+part 'add_camera_helpers.dart';
 
 class AddCameraPage extends StatefulWidget {
   const AddCameraPage({super.key});
@@ -41,26 +42,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
   String? _stream; // 'main' or 'sub'
   final _channelController = TextEditingController(text: '1');
 
-  void _applyVendorPath() {
-    final built = vendorStreamPath(
-        _brand, int.tryParse(_channelController.text.trim()), _stream);
-    if (built != null) _pathController.text = built;
-  }
-
   String? _nameError, _hostError, _pathError, _fpsError;
   void _clearFieldErrors() {
     _nameError = _hostError = _pathError = _fpsError = null;
-  }
-
-  String _rtspUrl() {
-    final host = _hostIpController.text.trim();
-    final user = _usernameController.text;
-    final pass = _passwordController.text;
-    final auth = user.isEmpty
-        ? ''
-        : '${Uri.encodeComponent(user)}:${Uri.encodeComponent(pass)}@';
-    final port = int.tryParse(_portController.text.trim()) ?? 554;
-    return 'rtsp://$auth$host:$port${_pathController.text.trim().startsWith('/') ? '' : '/'}${_pathController.text.trim()}';
   }
 
   @override
@@ -161,22 +145,6 @@ class _AddCameraPageState extends State<AddCameraPage> {
               };
       });
     }
-  }
-
-  String _saveErrorText(Object e) {
-    if (e is ServerException) {
-      return 'Camera was not saved: ${e.message}';
-    }
-    if (e is ForbiddenException) {
-      return 'Camera was not saved: your account is not allowed to add cameras.';
-    }
-    if (e is AuthException) {
-      return 'Camera was not saved: your session expired. Sign in again.';
-    }
-    if (e is NetworkException) {
-      return 'No confirmation from the server (${e.message}). The camera may already be saved: check the Cameras list before saving again, or you will create a duplicate.';
-    }
-    return 'Camera was not saved. Check that the server is running and try again.';
   }
 
   void _saveCamera() async {
@@ -330,34 +298,34 @@ class _AddCameraPageState extends State<AddCameraPage> {
                   LayoutBuilder(builder: (context, c) {
                     // On a phone the host gets its own row so no label is cut off.
                     final host = TextField(
-                          controller: _hostIpController,
-                          style: AppTypography.tabularMonoSmall
-                              .copyWith(color: AppColors.ink),
-                          decoration: InputDecoration(
-                            errorText: _hostError,
-                            labelText: 'Device IP / Host *',
-                            hintText: 'e.g. 192.168.1.100',
-                          ),
-                        );
+                      controller: _hostIpController,
+                      style: AppTypography.tabularMonoSmall
+                          .copyWith(color: AppColors.ink),
+                      decoration: InputDecoration(
+                        errorText: _hostError,
+                        labelText: 'Device IP / Host *',
+                        hintText: 'e.g. 192.168.1.100',
+                      ),
+                    );
                     final port = TextField(
-                          controller: _portController,
-                          style: AppTypography.tabularMonoSmall
-                              .copyWith(color: AppColors.ink),
-                          decoration: const InputDecoration(
-                            labelText: 'RTSP Port',
-                            hintText: '554',
-                          ),
-                        );
+                      controller: _portController,
+                      style: AppTypography.tabularMonoSmall
+                          .copyWith(color: AppColors.ink),
+                      decoration: const InputDecoration(
+                        labelText: 'RTSP Port',
+                        hintText: '554',
+                      ),
+                    );
                     final fps = TextField(
-                          controller: _fpsController,
-                          style: AppTypography.tabularMonoSmall
-                              .copyWith(color: AppColors.ink),
-                          decoration: InputDecoration(
-                            errorText: _fpsError,
-                            labelText: 'FPS Target *',
-                            hintText: '1 to 60',
-                          ),
-                        );
+                      controller: _fpsController,
+                      style: AppTypography.tabularMonoSmall
+                          .copyWith(color: AppColors.ink),
+                      decoration: InputDecoration(
+                        errorText: _fpsError,
+                        labelText: 'FPS Target *',
+                        hintText: '1 to 60',
+                      ),
+                    );
                     if (c.maxWidth < 520) {
                       return Column(children: [
                         host,

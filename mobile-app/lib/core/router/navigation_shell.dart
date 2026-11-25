@@ -27,6 +27,7 @@ import '../../features/sites/presentation/widgets/site_error_view.dart';
 import '../ui/press_scale.dart';
 
 part 'navigation_shell_bar.dart';
+part 'navigation_shell_buttons.dart';
 
 /// Navigation Shell: Compact top nav (brand left, pill tabs in center, search/operator profile on right).
 /// Follows light, dense B2B SaaS planner design language.

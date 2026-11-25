@@ -60,7 +60,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   num _receivedBytes = -1;
   DateTime _lastMediaProgress = DateTime.now();
   // Ticks once a second; only the small timestamp label listens, so the video tree is not rebuilt.
-  final ValueNotifier<DateTime> _currentUtc = ValueNotifier<DateTime>(DateTime.now().toUtc());
+  final ValueNotifier<DateTime> _currentUtc =
+      ValueNotifier<DateTime>(DateTime.now().toUtc());
   int _reconnectAttempts = 0;
   int _connectionSessionId = 0;
   static const int _maxBackoffSeconds = 60;
@@ -93,32 +94,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   // stale worker heartbeat only means inference is not running, so it must not
   // block the player. Only a disabled camera or an explicit watchdog
   // COVERAGE_LOST flag does.
-  bool _isCoverageLost(Camera camera) {
-    if (!camera.isActive) return true;
-    return camera.healthStatus.toUpperCase() == 'COVERAGE_LOST';
-  }
-
-  void _startClock() {
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) _currentUtc.value = DateTime.now().toUtc();
-    });
-  }
 
   final ValueNotifier<Size?> _renderedSize = ValueNotifier<Size?>(null);
-
-  Future<void> _ensureRendererInitialized() async {
-    if (!_isRendererInitialized) {
-      await _renderer.initialize();
-      _isRendererInitialized = true;
-      _renderer.onResize = () {
-        final w = _renderer.videoWidth, h = _renderer.videoHeight;
-        if (w > 0 && h > 0) {
-          widget.videoSize?.value = Size(w.toDouble(), h.toDouble());
-          _renderedSize.value = Size(w.toDouble(), h.toDouble());
-        }
-      };
-    }
-  }
 
   Future<void> _initializeWebRTC() async {
     if (!mounted) return;
@@ -409,8 +386,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
               // 2b. Real worker detections (people, track ids, restricted zone). Only for the
               // sub stream: that is the stream the worker analyses, so coordinates line up.
-              if (widget.showBoundingBoxes && widget.streamProfile == 'sub' && _viewState == StreamViewState.streaming)
-                DetectionOverlay(siteId: camera.siteId, cameraId: camera.id, videoSize: _renderedSize),
+              if (widget.showBoundingBoxes &&
+                  widget.streamProfile == 'sub' &&
+                  _viewState == StreamViewState.streaming)
+                DetectionOverlay(
+                    siteId: camera.siteId,
+                    cameraId: camera.id,
+                    videoSize: _renderedSize),
 
               // 3. Top Telemetry HUD
               if (widget.showTelemetryHud)
@@ -459,25 +441,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                         ),
                       ),
                       AppSpacing.hGap8,
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.canvas.withValues(alpha: 0.85),
-                          borderRadius: AppSpacing.roundedXs,
-                          border: Border.all(color: AppColors.borderline),
-                        ),
-                        child: ValueListenableBuilder<DateTime>(
-                          valueListenable: _currentUtc,
-                          builder: (_, now, __) => Text(
-                            _formatUtcTime(now),
-                            style: AppTypography.tabularMonoSmall.copyWith(
-                              color: AppColors.muted,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ),
-                      ),
+                      _buildClockBadge(),
                     ],
                   ),
                 ),
