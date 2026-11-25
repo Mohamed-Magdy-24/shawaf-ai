@@ -196,7 +196,7 @@ class CameraPipeline:
             who = self._who.get(int(getattr(d, "track_id", -1)))
             self.identity.violation(self.camera_id, int(getattr(d, "track_id", -1)), time.monotonic())
             if who is not None and who.employee_id:
-                return who.employee_id, float(who.score)
+                return who.employee_id, min(1.0, max(0.0, float(who.score)))  # float rounding can exceed 1
         return "", 0.0
 
     def get_overlay(self) -> Optional[dict]:
