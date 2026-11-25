@@ -103,8 +103,9 @@ class Journey:
 class JourneyLinker:
     """Assigns a journey to each (camera, track) sighting, linking across cameras by appearance."""
 
-    def __init__(self, cfg: IdentityConfig) -> None:
+    def __init__(self, cfg: IdentityConfig, link_cameras: bool = True) -> None:
         self.cfg = cfg
+        self.link_cameras = link_cameras  # False: a journey never leaves its camera track
         self._next = 1
         self.journeys: Dict[int, Journey] = {}
 
@@ -115,7 +116,7 @@ class JourneyLinker:
                 self._touch(j, camera, track_id, e, now)
                 return j.journey_id
         best, best_s = None, self.cfg.reid_threshold
-        for j in self.journeys.values():
+        for j in (self.journeys.values() if self.link_cameras else ()):
             if now - j.last_seen > self.cfg.journey_gap_sec or camera in j.tracks and j.tracks[camera] != track_id and j.last_camera == camera and now - j.last_seen < 1.0:
                 continue
             s = float(e @ j.embedding)
@@ -200,3 +201,97 @@ class IncidentManager:
                 self.closed.append(inc)
                 done.append(inc)
         return done
+
+
+def appearance_embedding(bgr: np.ndarray) -> np.ndarray:
+    """Clothing-colour descriptor: hue/saturation histograms of the upper and lower body.
+    Cheap, licence-free, and only good enough to link a person between cameras inside a short window
+    when clothing differs. It is NOT biometric identification and is never used to name anyone."""
+    import cv2
+    h, w = bgr.shape[:2]
+    if h < 8 or w < 4:
+        return np.zeros(64, np.float32)
+    hsv = cv2.cvtColor(bgr[:, int(w * 0.15):int(w * 0.85)], cv2.COLOR_BGR2HSV)
+    parts = []
+    for a, b in ((0.15, 0.5), (0.5, 0.95)):
+        roi = hsv[int(h * a):int(h * b)]
+        hist = cv2.calcHist([roi], [0, 1], None, [8, 4], [0, 180, 0, 256]).flatten().astype(np.float32)
+        parts.append(hist / (hist.sum() + 1e-6))
+    return normalise(np.concatenate(parts))
+
+
+@dataclass
+class Identity:
+    journey_id: int
+    employee_id: Optional[str] = None
+    score: float = 0.0
+
+
+class IdentityCoordinator:
+    """Shared by all camera pipelines of one site. Does nothing while both switches are off."""
+
+    def __init__(self, flags: "IdentityFlags", gallery: Gallery, engine, cfg: Optional[IdentityConfig] = None) -> None:
+        self.cfg = cfg or IdentityConfig()
+        self.flags, self.gallery, self.engine = flags, gallery, engine
+        self._linkers = {True: JourneyLinker(self.cfg, True), False: JourneyLinker(self.cfg, False)}
+        self.incidents = IncidentManager(self.cfg)
+        self._who: Dict[int, Identity] = {}
+        self._last_face_try: Dict[Tuple[str, int], float] = {}
+
+    @property
+    def active(self) -> bool:
+        return self.flags.face_matching or self.flags.cross_camera_linking
+
+    def _linker(self) -> JourneyLinker:
+        return self._linkers[self.flags.cross_camera_linking]
+
+    def observe(self, camera: str, track_id: int, crop_bgr: np.ndarray, now: float,
+                face_every_sec: float = 1.0) -> Optional[Identity]:
+        if not self.active or crop_bgr is None or crop_bgr.size == 0:
+            return None
+        lk = self._linker()
+        jid = lk.observe(camera, track_id, appearance_embedding(crop_bgr), now)
+        who = self._who.setdefault(jid, Identity(jid))
+        self.incidents.seen_on(jid, camera)
+        if (self.flags.face_matching and who.employee_id is None and self.engine is not None
+                and self.engine.available and len(self.gallery)
+                and now - self._last_face_try.get((camera, track_id), -1e9) >= face_every_sec):
+            self._last_face_try[(camera, track_id)] = now
+            head = crop_bgr[: max(int(crop_bgr.shape[0] * 0.45), 1)]
+            for f in self.engine.analyse(head):
+                if f.ok and f.embedding is not None:
+                    m = self.gallery.match(f.embedding, self.cfg)
+                    if m:
+                        who.employee_id, who.score = m
+                        self.incidents.identified(jid, m[0], now)
+                        break
+        return who
+
+    def violation(self, camera: str, track_id: int, now: float):
+        """Opens (or extends) the incident of this person's journey. None while the switches are off."""
+        if not self.active:
+            return None
+        for lk in (self._linker(),):
+            for j in lk.journeys.values():
+                if j.tracks.get(camera) == track_id:
+                    inc, created = self.incidents.violation(j.journey_id, camera, now)
+                    who = self._who.get(j.journey_id)
+                    if who and who.employee_id:  # already known before the violation: the 10 s clock starts now
+                        self.incidents.identified(j.journey_id, who.employee_id, now)
+                    return inc, created
+        return None
+
+    def tick(self, now: float) -> List[Incident]:
+        if not self.active:
+            return []
+        lk = self._linker()
+        last = {j.journey_id: j.last_seen for j in lk.journeys.values()}
+        done = self.incidents.tick(now, last)
+        lk.expire(now)
+        return done
+
+    def reset(self) -> None:
+        """Called when a switch changes: forget journeys and identities (no biometric state lingers)."""
+        self._linkers = {True: JourneyLinker(self.cfg, True), False: JourneyLinker(self.cfg, False)}
+        self._who.clear()
+        self._last_face_try.clear()

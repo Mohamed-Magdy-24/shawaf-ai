@@ -29,7 +29,7 @@ from worker.grpc_client import (
 logger = logging.getLogger(__name__)
 
 from worker.face_engine import FaceEngine
-from worker.identity import Gallery, IdentityFlags
+from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 
 class CameraPipeline:
     """
@@ -47,7 +47,8 @@ class CameraPipeline:
         config: WorkerConfig,
         detector: ONNXDetector,
         grpc_client: Optional[EdgeIngestionClient] = None,
-        ppe_detector: Optional[PPEComplianceDetector] = None
+        ppe_detector: Optional[PPEComplianceDetector] = None,
+        identity: Optional[IdentityCoordinator] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -99,6 +100,8 @@ class CameraPipeline:
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self.tracker = IoUTracker()
+        self.identity = identity  # None or switched off: the anonymous path below is unchanged
+        self._who: dict = {}
         self._overlay: Optional[dict] = None
         self._overlay_lock = threading.Lock()
 
@@ -118,6 +121,16 @@ class CameraPipeline:
         people = [d for d in detections if "person" in d.label.lower()]
         self.tracker.update(people)
         h, w = frame.shape[:2]
+        self._who = {}
+        if self.identity is not None and self.identity.active:
+            now = time.monotonic()
+            for d in people:
+                crop = frame[max(int(d.y1), 0):max(int(d.y2), 0), max(int(d.x1), 0):max(int(d.x2), 0)]
+                who = self.identity.observe(self.camera_id, int(d.track_id), crop, now)
+                if who is not None:
+                    self._who[int(d.track_id)] = who
+            for inc in self.identity.tick(now):
+                logger.info("Incident %s closed (%s)", inc.incident_id, inc.end_reason)
         self._publish_overlay(people, w, h)
         return detections
 
@@ -131,11 +144,32 @@ class CameraPipeline:
                 "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
                 "label": "person", "confidence": round(float(d.confidence), 3),
                 "track_id": int(d.track_id),
+                **self._identity_fields(int(d.track_id)),
                 "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly) if len(px_poly) >= 3 else False,
             })
         with self._overlay_lock:
             self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
                              "zone_id": self.zone_id, "polygon": poly, "detections": items}
+
+    def _identity_fields(self, track_id: int) -> dict:
+        """Only present while an admin switch is on. A face match is a lead for a person to confirm."""
+        who = self._who.get(track_id)
+        if who is None:
+            return {}
+        out = {"journey_id": who.journey_id}
+        if who.employee_id:
+            out.update({"employee_id": who.employee_id, "identity_confidence": round(float(who.score), 3)})
+        return out
+
+    def _lead_for(self, dets) -> str:
+        if self.identity is None or not self.identity.active:
+            return ""
+        for d in dets:
+            who = self._who.get(int(getattr(d, "track_id", -1)))
+            self.identity.violation(self.camera_id, int(getattr(d, "track_id", -1)), time.monotonic())
+            if who is not None and who.employee_id:
+                return "%s|%.3f" % (who.employee_id, who.score)
+        return ""
 
     def get_overlay(self) -> Optional[dict]:
         """Latest real detections for this camera, or None before the first inferred frame."""
@@ -216,6 +250,9 @@ class CameraPipeline:
                     model_version=active_model_version
                 )
 
+                lead = self._lead_for(intruders)
+                if lead:
+                    req.subject_status = "IDENTIFIED_LEAD|" + lead
                 if self.grpc_client:
                     try:
                         self.grpc_client.submit_event_reliable(req)
@@ -321,6 +358,7 @@ class AIWorkerSupervisor:
         self.face_engine = FaceEngine()
         self.gallery = Gallery()
         self.identity = IdentityFlags()
+        self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -339,7 +377,8 @@ class AIWorkerSupervisor:
             restricted_polygon=polygon,
             config=self.config,
             detector=self.detector,
-            grpc_client=self.grpc_client
+            grpc_client=self.grpc_client,
+            identity=self.coordinator
         )
         self.pipelines[camera_id] = pipe
         return pipe

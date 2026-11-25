@@ -67,3 +67,74 @@ def test_unidentified_ends_on_exit_timeout_and_hard_cap():
     assert m.tick(31, {1: 0})[0].end_reason == "left"
     m.violation(2, "cam1", 1000)
     assert m.tick(1300, {2: 1299})[0].end_reason == "hard_cap"
+
+
+# ---- coordinator: default off, anonymous path, face gate ----
+import cv2
+from worker.identity import IdentityCoordinator, IdentityFlags, appearance_embedding
+
+
+def person(color):
+    img = np.zeros((200, 80, 3), np.uint8)
+    img[:100] = color[0]
+    img[100:] = color[1]
+    return img
+
+
+RED_BLUE = ((0, 0, 200), (200, 0, 0))
+GREEN_YEL = ((0, 200, 0), (0, 220, 220))
+
+
+class FakeEngine:
+    available = True
+    def __init__(self, emb): self.emb, self.calls = emb, 0
+    def analyse(self, img):
+        self.calls += 1
+        from types import SimpleNamespace
+        return [SimpleNamespace(ok=True, embedding=self.emb)]
+
+
+def test_everything_off_does_no_work_and_holds_nothing():
+    eng = FakeEngine(vec(1)); g = Gallery(); g.set("E1", [vec(1)])
+    c = IdentityCoordinator(IdentityFlags(), g, eng, CFG)
+    assert c.observe("cam1", 1, person(RED_BLUE), 0) is None
+    assert c.violation("cam1", 1, 0) is None and c.tick(100) == []
+    assert eng.calls == 0 and not c._linkers[True].journeys and not c._linkers[False].journeys
+
+
+def test_linking_on_face_off_never_names_anyone():
+    eng = FakeEngine(vec(1)); g = Gallery(); g.set("E1", [vec(1)])
+    c = IdentityCoordinator(IdentityFlags(False, True), g, eng, CFG)
+    a = c.observe("cam1", 1, person(RED_BLUE), 0)
+    b = c.observe("cam2", 5, person(RED_BLUE), 10)
+    d = c.observe("cam2", 6, person(GREEN_YEL), 11)
+    assert a.journey_id == b.journey_id != d.journey_id
+    assert a.employee_id is None and eng.calls == 0
+
+
+def test_face_on_names_with_confidence_and_stops_incident_10s_later():
+    eng = FakeEngine(vec(1)); g = Gallery(); g.set("E1", [vec(1)])
+    c = IdentityCoordinator(IdentityFlags(True, True), g, eng, CFG)
+    c.observe("cam1", 1, person(RED_BLUE), 0)
+    inc, created = c.violation("cam1", 1, 1); assert created
+    who = c.observe("cam1", 1, person(RED_BLUE), 2)
+    assert who.employee_id == "E1" and who.score > 0.99
+    assert c.tick(10) == []
+    assert c.tick(11)[0].end_reason == "identified"
+
+
+def test_stranger_face_stays_person():
+    eng = FakeEngine(vec(50)); g = Gallery(); g.set("E1", [vec(1)])
+    c = IdentityCoordinator(IdentityFlags(True, False), g, eng, CFG)
+    assert c.observe("cam1", 1, person(RED_BLUE), 0).employee_id is None
+
+
+def test_reset_forgets_everything():
+    c = IdentityCoordinator(IdentityFlags(False, True), Gallery(), None, CFG)
+    c.observe("cam1", 1, person(RED_BLUE), 0); c.reset()
+    assert not c._linkers[True].journeys
+
+
+def test_appearance_distinguishes_clothing():
+    a, b, d = (appearance_embedding(person(x)) for x in (RED_BLUE, RED_BLUE, GREEN_YEL))
+    assert float(a @ b) > 0.99 and float(a @ d) < 0.5

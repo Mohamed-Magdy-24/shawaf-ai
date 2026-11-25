@@ -14,7 +14,7 @@ class Engine:
 def serve(monkeypatch, engine):
     token = secrets.token_hex(16)
     monkeypatch.setenv("WORKER_CONTROL_TOKEN", token)
-    sup = SimpleNamespace(face_engine=engine, gallery=Gallery(), identity=IdentityFlags(), pipelines={}, config=SimpleNamespace(site_id="s"), detector=None)
+    sup = SimpleNamespace(face_engine=engine, gallery=Gallery(), identity=IdentityFlags(), coordinator=SimpleNamespace(reset=lambda: None), pipelines={}, config=SimpleNamespace(site_id="s"), detector=None)
     srv = start_control_server(sup, "127.0.0.1", 0)
     def call(path, body, auth=token):
         r = urllib.request.Request("http://127.0.0.1:%d%s" % (srv.server_port, path), data=body,

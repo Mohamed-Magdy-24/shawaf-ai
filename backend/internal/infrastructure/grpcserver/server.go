@@ -82,6 +82,7 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 		occurredAt = time.Now().UTC()
 	}
 
+	subjectStatus, leadEmployee := parseSubjectStatus(req.GetSubjectStatus())
 	metaMap := map[string]interface{}{
 		"model_id":          req.GetModelId(),
 		"model_version":     req.GetModelVersion(),
@@ -106,7 +107,8 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 		RuleID:          req.GetRuleId(),
 		RuleVersion:     req.GetRuleVersion(),
 		SnapshotRelPath: req.GetSnapshotRelPath(),
-		SubjectStatus:   req.GetSubjectStatus(),
+		SubjectStatus:   subjectStatus,
+		EmployeeID:      leadEmployee,
 		Payload:         metaBytes,
 	}
 
@@ -197,4 +199,22 @@ func (s *IngestionServer) Stop() {
 	if s.grpcServer != nil {
 		s.grpcServer.GracefulStop()
 	}
+}
+
+// leadPrefix marks a face-match lead in subject_status: "IDENTIFIED_LEAD|<employee_id>|<score>".
+// The generated pb in the repo has no employee field, and the .proto next to it is older than the
+// generated code, so the lead rides in this existing string until the proto is regenerated.
+// The employee id is only a claim: the store accepts it for an active employee of the site while
+// the admin's face-matching switch is on, and drops it otherwise.
+const leadPrefix = "IDENTIFIED_LEAD|"
+
+func parseSubjectStatus(raw string) (status, employeeID string) {
+	if !strings.HasPrefix(raw, leadPrefix) {
+		return raw, ""
+	}
+	parts := strings.Split(raw, "|")
+	if len(parts) < 2 || parts[1] == "" || len(parts[1]) > 100 {
+		return "UNKNOWN_PERSON", ""
+	}
+	return "UNKNOWN_PERSON", parts[1]
 }

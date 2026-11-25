@@ -118,6 +118,7 @@ def start_control_server(supervisor, bind=None, port=8091):
                         fl.face_matching = want_faces
                         fl.cross_camera_linking = data.get('cross_camera_linking') is True
                         supervisor.gallery.clear()
+                        supervisor.coordinator.reset()
                         if want_faces:
                             for eid, embs in (data.get('employees') or {}).items():
                                 supervisor.gallery.set(str(eid), [np.asarray(e, np.float32) for e in embs])

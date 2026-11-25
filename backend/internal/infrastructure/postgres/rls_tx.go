@@ -83,6 +83,24 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 			return domain.ErrInvalidCameraID
 		}
 
+		// 0b. A worker may claim a face match. It is accepted only for an active employee of this site
+		// while the admin's face-matching switch is on, and it is stored as a lead for a person to
+		// confirm (never as a confirmed identification). Anything else is stored anonymously.
+		if event.EmployeeID != "" {
+			var name string
+			err := tx.QueryRowContext(ctx, `SELECT e.full_name FROM employees e
+				JOIN site_identity_settings s ON s.site_id = e.site_id AND s.face_matching
+				WHERE e.site_id = $1 AND e.employee_id = $2 AND e.is_active`, event.SiteID, event.EmployeeID).Scan(&name)
+			if err == nil {
+				event.EmployeeName = name
+				event.SubjectStatus = "IDENTIFIED_LEAD"
+			} else if err == sql.ErrNoRows {
+				event.EmployeeID, event.EmployeeName = "", ""
+			} else {
+				return fmt.Errorf("check employee: %w", err)
+			}
+		}
+
 		// 1. Insert into partitioned events table
 		eventQuery := `
 			INSERT INTO events (
