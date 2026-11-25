@@ -105,8 +105,8 @@ class _NavButtonState extends State<_NavButton> {
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(color: widget.active ? Colors.white : AppColors.sev1Red, borderRadius: AppRadius.pillAll),
-                  child: Text('${widget.item.badge}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: widget.active ? Colors.black : Colors.white)),
+                  decoration: BoxDecoration(color: widget.active ? AppColors.onInk : AppColors.ink, borderRadius: AppRadius.pillAll),
+                  child: Text('${widget.item.badge}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: widget.active ? AppColors.ink : AppColors.onInk)),
                 ),
               ],
             ]),

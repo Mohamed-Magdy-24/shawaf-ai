@@ -96,7 +96,7 @@ class TimelineBoard extends StatelessWidget {
     final left = (mins / 1440 * trackW).clamp(0.0, trackW - w);
     final sev = e.severity.toUpperCase();
     final bg = e.state.toUpperCase() == 'NEW' ? (sev.contains('1') || sev == 'CRITICAL' || sev == 'HIGH' ? AppColors.sev1Red : AppColors.ink) : AppColors.pillInactiveBg;
-    final fg = bg == AppColors.pillInactiveBg ? AppColors.textSecondary : Colors.white;
+    final fg = bg == AppColors.pillInactiveBg ? AppColors.textSecondary : AppColors.onInk;
     final label = e.label;
     return Positioned(
       left: left,

@@ -71,14 +71,15 @@ class DetectionOverlayPainter extends CustomPainter {
         path.lineTo(m.dx, m.dy);
       }
       path.close();
-      canvas.drawPath(path, Paint()..color = AppColors.crimson.withValues(alpha: 0.10));
-      canvas.drawPath(path, Paint()..color = AppColors.crimson..style = PaintingStyle.stroke..strokeWidth = 2);
+      // Over live video the overlay is always white: the zone is a white outline, a person inside it a thicker white box.
+      canvas.drawPath(path, Paint()..color = Colors.white.withValues(alpha: 0.08));
+      canvas.drawPath(path, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2);
     }
     for (final p in overlay.people) {
-      final color = p.inZone ? AppColors.crimson : AppColors.emerald;
+      final color = p.inZone ? Colors.white : Colors.white.withValues(alpha: 0.6);
       final a = map(p.x1, p.y1), b = map(p.x2, p.y2);
       final rect = Rect.fromPoints(a, b);
-      canvas.drawRect(rect, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2);
+      canvas.drawRect(rect, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = p.inZone ? 3 : 1.5);
       final tp = TextPainter(
         text: TextSpan(
             text: p.employeeId != null

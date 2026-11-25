@@ -18,12 +18,21 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   late final Animation<double> _t = CurvedAnimation(parent: _c, curve: AppMotion.emphasized);
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Reduced motion: show the block at once.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 1;
+      return;
+    }
     Future.delayed(Duration(milliseconds: 70 * widget.index.clamp(0, 12)), () {
       if (mounted) _c.forward();
     });
   }
+
+  bool _started = false;
 
   @override
   void dispose() {

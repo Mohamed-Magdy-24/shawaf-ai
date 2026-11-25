@@ -188,6 +188,35 @@ class _NavigationShellState extends State<NavigationShell> {
     );
   }
 
+  void _openMore(BuildContext context) {
+    final dests = [..._primary.skip(5), ..._more];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.panel,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListView(shrinkWrap: true, children: [
+            for (final d in dests)
+              ListTile(
+                key: Key('more-${d.path}'),
+                minTileHeight: 52,
+                leading: Icon(d.icon),
+                title: Text(d.label),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.go(d.path);
+                },
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = GoRouterState.of(context).uri.toString();
@@ -225,10 +254,15 @@ class _NavigationShellState extends State<NavigationShell> {
                       SizedBox(height: compact ? 72 : 92),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: AppMotion.base,
+                          // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
+                          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.slow,
                           switchInCurve: AppMotion.emphasized,
-                          transitionBuilder: (child, a) =>
-                              FadeTransition(opacity: a, child: child),
+                          switchOutCurve: Curves.easeIn,
+                          transitionBuilder: (child, a) => FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                  position: Tween<Offset>(begin: const Offset(0, 0.025), end: Offset.zero).animate(a),
+                                  child: child)),
                           child: KeyedSubtree(
                               key: ValueKey(loc.split('?').first),
                               child: widget.child),
@@ -269,10 +303,14 @@ class _NavigationShellState extends State<NavigationShell> {
                                 for (final d in _primary.take(5))
                                   PillNavItem(d.label, d.icon,
                                       badge: d.path == '/inbox' ? newCount : 0),
+                                // Team, Reports and every other page live behind "More" on a phone.
+                                const PillNavItem('More', Icons.apps_rounded),
                               ],
                               selected:
-                                  selected >= 0 && selected < 5 ? selected : -1,
-                              onSelect: (i) => context.go(_primary[i].path),
+                                  selected >= 0 && selected < 5 ? selected : 5,
+                              onSelect: (i) => i < 5
+                                  ? context.go(_primary[i].path)
+                                  : _openMore(context),
                             ),
                           ),
                         ),
@@ -314,12 +352,15 @@ class _RoundButton extends StatefulWidget {
   final String tooltip;
   final void Function(Offset center)? onTapWithOrigin;
   final int badge;
+  /// Filled with the ink colour (black in light mode, white in dark mode) with an inverted glyph.
+  final bool solid;
   const _RoundButton(
       {super.key,
       required this.icon,
       required this.tooltip,
       this.onTapWithOrigin,
-      this.badge = 0});
+      this.badge = 0,
+      this.solid = false});
   @override
   State<_RoundButton> createState() => _RoundButtonState();
 }
@@ -348,10 +389,12 @@ class _RoundButtonState extends State<_RoundButton> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                  color: _hover ? AppColors.pillInactiveBg : AppColors.panel,
+                  color: widget.solid
+                      ? (_hover ? AppColors.ink.withValues(alpha: 0.86) : AppColors.ink)
+                      : (_hover ? AppColors.pillInactiveBg : AppColors.panel),
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.borderline)),
-              child: Icon(widget.icon, size: 18, color: AppColors.ink),
+                  border: Border.all(color: widget.solid ? AppColors.ink : AppColors.borderline)),
+              child: Icon(widget.icon, size: 18, color: widget.solid ? AppColors.onInk : AppColors.ink),
             ),
             if (widget.badge > 0)
               Positioned(
@@ -361,16 +404,17 @@ class _RoundButtonState extends State<_RoundButton> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   constraints: const BoxConstraints(minWidth: 17),
+                  // Reference: the badge is the inverse of the button it sits on, never a colour.
                   decoration: BoxDecoration(
-                      color: AppColors.sev1Red,
+                      color: widget.solid ? AppColors.onInk : AppColors.ink,
                       borderRadius: AppRadius.pillAll,
                       border: Border.all(color: AppColors.canvas, width: 2)),
                   child: Text(widget.badge > 99 ? '99+' : '${widget.badge}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white)),
+                          color: widget.solid ? AppColors.ink : AppColors.onInk)),
                 ),
               ),
           ]),
@@ -564,10 +608,8 @@ class _FloatingBar extends StatelessWidget {
             : st is AlertInboxDegradedOffline
                 ? st.cachedAlerts
                 : alerts;
-        final fresh = live
-            .where((a) => a.state.toUpperCase() == 'NEW')
-            .take(6)
-            .toList();
+        final fresh =
+            live.where((a) => a.state.toUpperCase() == 'NEW').take(6).toList();
         if (fresh.isEmpty) {
           return [
             PopupMenuItem<SurveillanceEvent>(
@@ -596,6 +638,7 @@ class _FloatingBar extends StatelessWidget {
               icon: Icons.notifications_none_rounded,
               tooltip: '',
               onTapWithOrigin: (_) {},
+              solid: true,
               badge: newCount)),
     );
 

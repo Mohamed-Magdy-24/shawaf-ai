@@ -38,6 +38,8 @@ class AppColors {
   static Color get borderLight => borderSubtle;
 
   // Typography Tokens
+  /// Glyph and text colour on a surface filled with [ink]: white in light mode, black in dark mode.
+  static Color get onInk => dark ? const Color(0xFF0A0C0C) : const Color(0xFFFFFFFF);
   static Color get ink => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // primary charcoal
   static Color get textPrimary => ink;
   static Color get textSecondary => dark ? const Color(0xFFB4B6B2) : Color(0xFF4A4B47); // medium charcoal / readable secondary
@@ -50,9 +52,9 @@ class AppColors {
 
   // Operational Action & Status Tokens
   static Color get cobalt => dark ? const Color(0xFFD3D5D0) : Color(0xFF3B3C39); // neutral charcoal accent (no blue in the theme)
-  static Color get emerald => Color(0xFF16A34A); // B2B SaaS emerald
-  static Color get amber => Color(0xFFD97706); // B2B SaaS amber
-  static Color get crimson => Color(0xFFDC2626); // B2B SaaS crimson
+  static Color get emerald => ink; // black and white only: success reads by icon and label, never by hue
+  static Color get amber => textSecondary; // caution is a mid grey plus an icon
+  static Color get crimson => ink; // errors are the strongest ink plus an icon and text
 
   // Brand & Action Aliases
   static Color get primary => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // black for primary CTA
@@ -68,33 +70,33 @@ class AppColors {
 
   // Severity Badges (Light Mode)
   static Color get sev1Red => crimson;
-  static Color get sev1RedDark => dark ? const Color(0xFFFCA5A5) : Color(0xFF991B1B);
-  static Color get sev1RedGlow => dark ? const Color(0x33DC2626) : Color(0xFFFEE2E2); // light red background tint
+  static Color get sev1RedDark => ink;
+  static Color get sev1RedGlow => pillInactiveBg;
 
   static Color get sev2Amber => amber;
-  static Color get sev2AmberDark => dark ? const Color(0xFFFCD34D) : Color(0xFF92400E);
-  static Color get sev2AmberGlow => dark ? const Color(0x33D97706) : Color(0xFFFEF3C7); // light amber background tint
-  static Color get amberDark => dark ? const Color(0xFFFCD34D) : Color(0xFF78350F);
+  static Color get sev2AmberDark => textSecondary;
+  static Color get sev2AmberGlow => pillInactiveBg;
+  static Color get amberDark => textSecondary;
 
   static Color get sev3Blue => cobalt;
   static Color get sev3BlueDark => ink;
   static Color get sev3BlueGlow => dark ? const Color(0x33D6D5CE) : Color(0xFFE3E5DE); // neutral tint
 
   static Color get successGreen => emerald;
-  static Color get successDark => dark ? const Color(0xFF86EFAC) : Color(0xFF14532D);
-  static Color get successGlow => dark ? const Color(0x3316A34A) : Color(0xFFDCFCE7); // light green background tint
+  static Color get successDark => ink;
+  static Color get successGlow => pillInactiveBg;
 
   // Overlays
   static Color get overlayDark => Color(0x66000000);
   static Color get transparent => Colors.transparent;
 
   // Palette entries used by feature screens (previously inline literals).
-  static Color get mintOnDark => Color(0xFF34D399);
+  static Color get mintOnDark => const Color(0xFFB4B6B2); // grey on the always-dark cards
   static Color get darkBorder => Color(0xFF3F3F46);
-  static Color get sev1RedSoft => dark ? const Color(0x55DC2626) : Color(0xFFFECACA);
-  static Color get successSoft => dark ? const Color(0x5516A34A) : Color(0xFFBBF7D0);
+  static Color get sev1RedSoft => borderStrong;
+  static Color get successSoft => borderStrong;
   static Color get darkSurfaceRaised => Color(0xFF27272A);
-  static Color get sev2AmberSoft => dark ? const Color(0x55D97706) : Color(0xFFFDE68A);
+  static Color get sev2AmberSoft => borderStrong;
   static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
   static Color get borderStrong => dark ? const Color(0xFF2E3030) : Color(0xFFD4D3CB);
   static Color get cobaltLight => Color(0xFFB9B8B0);

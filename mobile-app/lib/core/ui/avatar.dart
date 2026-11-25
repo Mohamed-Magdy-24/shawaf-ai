@@ -17,13 +17,13 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = dark ? AppColors.surfaceDark : AppColors.pillInactiveBg;
-    final fg = dark ? Colors.white : AppColors.textSecondary;
+    final bg = dark ? AppColors.ink : AppColors.pillInactiveBg;
+    final fg = dark ? AppColors.onInk : AppColors.textSecondary;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: AppColors.panel, width: 2)),
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: dark ? AppColors.ink : AppColors.panel, width: 2)),
       child: Text(initialsOf(name), style: AppTypography.labelSmall.copyWith(fontSize: size * 0.34, color: fg, fontWeight: FontWeight.w600)),
     );
   }

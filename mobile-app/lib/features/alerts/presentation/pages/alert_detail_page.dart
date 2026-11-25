@@ -383,7 +383,7 @@ class AlertDetailPage extends StatelessWidget {
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.sev1Red,
-                            foregroundColor: Colors.white,
+                            foregroundColor: AppColors.onInk,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),

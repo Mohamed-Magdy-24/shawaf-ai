@@ -17,14 +17,14 @@ class BoundingBoxPainter extends CustomPainter {
   Color _resolveBoxColor(String label) {
     final lower = label.toLowerCase();
     if (lower.contains('fire') || lower.contains('smoke') || lower.contains('restricted') || lower.contains('danger')) {
-      return AppColors.crimson;
+      return Colors.white;
     } else if (lower.contains('no_helmet') ||
         lower.contains('no_vest') ||
         lower.contains('fall') ||
         lower.contains('worker_down')) {
-      return AppColors.amber;
+      return Colors.white.withValues(alpha: 0.75);
     } else {
-      return AppColors.cobalt;
+      return Colors.white.withValues(alpha: 0.55);
     }
   }
 
