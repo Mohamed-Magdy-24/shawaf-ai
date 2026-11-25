@@ -21,8 +21,22 @@ class TimelineBoard extends StatelessWidget {
     for (final e in events) {
       byCamera.putIfAbsent(e.cameraId, () => []).add(e);
     }
+    return LayoutBuilder(builder: (context, outer) {
+      if (outer.maxWidth < _minW) {
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: _minW, child: _board(context, _minW, now, byCamera)),
+        );
+      }
+      return _board(context, outer.maxWidth, now, byCamera);
+    });
+  }
+
+  static const double _minW = 600;
+
+  Widget _board(BuildContext context, double width, DateTime now, Map<String, List<SurveillanceEvent>> byCamera) {
     return LayoutBuilder(builder: (context, box) {
-      final trackW = (box.maxWidth - _labelW).clamp(240.0, 4000.0);
+      final trackW = (width - _labelW).clamp(240.0, 4000.0);
       final nowX = (now.hour * 60 + now.minute) / 1440 * trackW;
       return Column(children: [
         Row(children: [

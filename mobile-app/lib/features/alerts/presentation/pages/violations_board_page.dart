@@ -1,3 +1,4 @@
+import '../../../../core/ui/adaptive_header.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,10 +33,11 @@ class _ViolationsPageState extends State<ViolationsPage> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-        child: Row(children: [
-          Expanded(child: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
-          SizedBox(width: 200, child: Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v))),
-        ]),
+        child: AdaptiveHeader(
+          trailingWidth: 200,
+          lead: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+          trailing: Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v)),
+        ),
       ),
       Expanded(child: AnimatedSwitcher(duration: AppMotion.base, child: _view == _View.board ? const _Board(key: ValueKey('board')) : const InboxPage(key: ValueKey('list')))),
     ]);

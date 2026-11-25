@@ -1,3 +1,4 @@
+import '../../../../core/ui/adaptive_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -47,22 +48,19 @@ class _TimelinePageState extends State<TimelinePage> {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
       children: [
         Reveal(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
-                const SizedBox(height: 4),
-                Row(children: [
-                  CountUp(value: dayEvents.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                  Text(' violations across ${byCamera.length} of ${cameras.length} cameras', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                ]),
+          child: AdaptiveHeader(
+            trailingWidth: 220,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            lead: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+              const SizedBox(height: 4),
+              Wrap(children: [
+                CountUp(value: dayEvents.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                Text(' violations across ${byCamera.length} of ${cameras.length} cameras', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
               ]),
-            ),
-            SizedBox(
-              width: 220,
-              child: Segmented<TimelineDay>(options: TimelineDay.values, selected: _day, label: (d) => d == TimelineDay.today ? 'Today' : 'Yesterday', onChanged: (d) => setState(() => _day = d)),
-            ),
-          ]),
+            ]),
+            trailing: Segmented<TimelineDay>(options: TimelineDay.values, selected: _day, label: (d) => d == TimelineDay.today ? 'Today' : 'Yesterday', onChanged: (d) => setState(() => _day = d)),
+          ),
         ),
         const SizedBox(height: 20),
         Reveal(

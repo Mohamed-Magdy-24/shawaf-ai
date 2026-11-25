@@ -1,3 +1,4 @@
+import '../../../../core/ui/adaptive_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -172,10 +173,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           child: SoftCard(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text('Violations over time', style: AppTypography.titleLarge)),
-                SizedBox(width: 300, child: Segmented<_Range>(options: _Range.values, selected: _range, label: (r) => r.label, onChanged: (r) { setState(() => _range = r); _load(); })),
-              ]),
+              AdaptiveHeader(trailingWidth: 300, lead: Text('Violations over time', style: AppTypography.titleLarge), trailing: Segmented<_Range>(options: _Range.values, selected: _range, label: (r) => r.label, onChanged: (r) { setState(() => _range = r); _load(); })),
               const SizedBox(height: 4),
               Text('$total in this range', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 14),
@@ -194,10 +192,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           child: SoftCard(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text('Breakdown', style: AppTypography.titleLarge)),
-                SizedBox(width: 380, child: Segmented<int>(options: const [0, 1, 2], selected: _tab, label: (t) => ['By type', 'By camera', 'By site'][t], onChanged: (t) => setState(() => _tab = t))),
-              ]),
+              AdaptiveHeader(trailingWidth: 380, lead: Text('Breakdown', style: AppTypography.titleLarge), trailing: Segmented<int>(options: const [0, 1, 2], selected: _tab, label: (t) => ['By type', 'By camera', 'By site'][t], onChanged: (t) => setState(() => _tab = t))),
               const SizedBox(height: 14),
               Builder(builder: (_) {
                 final rows = _tab == 0 ? byType : _tab == 1 ? byCamera : bySite;
