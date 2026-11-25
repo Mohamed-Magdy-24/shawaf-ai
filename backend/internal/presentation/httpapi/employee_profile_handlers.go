@@ -23,13 +23,20 @@ import (
 )
 
 const (
-	maxPhotoBytes     = 5 << 20
-	maxPhotosPerEmp   = 8
-	minPhotoSidePx    = 160
-	maxPhotoSidePx    = 8000
-	maxUploadRequest  = 40 << 20
-	violationsPerPage = 100
+	maxPhotoBytes   = 5 << 20
+	maxPhotosPerEmp = 8
+	minPhotoSidePx  = 160
+	maxPhotoSidePx  = 8000
+	// maxPhotoPixels caps decoded memory (about 4 bytes per pixel): 16 MP covers any phone photo.
+	maxPhotoPixels = 16_000_000
+	// maxConcurrentPhotoDecodes bounds peak memory to about 2 x 64 MB however many uploads arrive.
+	maxConcurrentPhotoDecodes = 2
+	photoDecodeWait           = 3 * time.Second
+	maxUploadRequest          = 40 << 20
+	violationsPerPage         = 100
 )
+
+var photoDecodeGate = make(chan struct{}, maxConcurrentPhotoDecodes)
 
 func (s *Server) photoSeal() (*photovault.Vault, error) {
 	s.vaultOnce.Do(func() { s.vault, s.vaultErr = photovault.New(s.encryptionKey) })
@@ -240,7 +247,8 @@ func (s *Server) addEmployeePhotos(w http.ResponseWriter, r *http.Request, siteI
 	added := 0
 	err = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM employees WHERE site_id=$1 AND employee_id=$2)`, siteID, empID).Scan(&exists); err != nil {
+		// FOR UPDATE serialises parallel uploads for one employee so the 8-photo limit and the duplicate check cannot be raced.
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM employees WHERE site_id=$1 AND employee_id=$2 FOR UPDATE)`, siteID, empID).Scan(&exists); err != nil {
 			return err
 		}
 		if !exists {
@@ -343,8 +351,14 @@ func sanitizePhoto(raw []byte) ([]byte, string) {
 	if cfg.Width < minPhotoSidePx || cfg.Height < minPhotoSidePx {
 		return nil, fmt.Sprintf("too small (%dx%d); at least %dx%d pixels are needed for a usable face", cfg.Width, cfg.Height, minPhotoSidePx, minPhotoSidePx)
 	}
-	if cfg.Width > maxPhotoSidePx || cfg.Height > maxPhotoSidePx {
-		return nil, "dimensions are too large"
+	if cfg.Width > maxPhotoSidePx || cfg.Height > maxPhotoSidePx || cfg.Width*cfg.Height > maxPhotoPixels {
+		return nil, "dimensions are too large (16 megapixels at most)"
+	}
+	select {
+	case photoDecodeGate <- struct{}{}:
+		defer func() { <-photoDecodeGate }()
+	case <-time.After(photoDecodeWait):
+		return nil, "the server is busy processing other photos; try this one again in a moment"
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
