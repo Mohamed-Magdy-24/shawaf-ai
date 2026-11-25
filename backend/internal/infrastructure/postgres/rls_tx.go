@@ -16,23 +16,6 @@ type DB struct {
 	pool *sql.DB
 }
 
-func NewDB(dsn string) (*DB, error) {
-	db, err := sql.Open("postgres", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("postgres open error: %w", err)
-	}
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(5)
-	db.SetConnMaxLifetime(15 * time.Minute)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
-		return nil, fmt.Errorf("postgres ping error: %w", err)
-	}
-	return &DB{pool: db}, nil
-}
-
 func (d *DB) Close() error {
 	return d.pool.Close()
 }
