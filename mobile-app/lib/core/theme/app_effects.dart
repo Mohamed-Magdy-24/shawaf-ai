@@ -55,4 +55,6 @@ class AppBreakpoints {
   static const double shellCompact = 1000;
   static const double medium = 1100;
   static const double wide = 1440;
+  /// Width from which the top bar shows the full search field and pill labels without overflowing.
+  static const double shellWide = 1600;
 }

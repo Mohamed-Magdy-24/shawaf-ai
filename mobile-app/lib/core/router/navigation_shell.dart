@@ -236,7 +236,7 @@ class _NavigationShellState extends State<NavigationShell> {
               child: LayoutBuilder(builder: (context, c) {
                 final w = c.maxWidth;
                 final compact = w < AppBreakpoints.shellCompact;
-                final medium = w < AppBreakpoints.wide;
+                final medium = w < AppBreakpoints.shellWide;
                 final newCount = _alerts(context)
                     .where((a) => a.state.toUpperCase() == 'NEW')
                     .length;
