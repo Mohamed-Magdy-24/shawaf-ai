@@ -109,7 +109,10 @@ class _RoundButtonState extends State<_RoundButton> {
 /// and Enter/Space opens the menu. Pointer taps still go to the popup button itself.
 class _FocusOutline extends StatefulWidget {
   final Widget child;
-  const _FocusOutline({required this.child});
+
+  /// When set, Enter/Space calls this instead of opening a popup menu.
+  final VoidCallback? onActivate;
+  const _FocusOutline({required this.child, this.onActivate});
   @override
   State<_FocusOutline> createState() => _FocusOutlineState();
 }
@@ -136,7 +139,11 @@ class _FocusOutlineState extends State<_FocusOutline> {
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
-          _openMenu();
+          if (widget.onActivate != null) {
+            widget.onActivate!();
+          } else {
+            _openMenu();
+          }
           return null;
         }),
       },

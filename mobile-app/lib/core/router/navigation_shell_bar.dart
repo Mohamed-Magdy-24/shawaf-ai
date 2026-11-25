@@ -410,7 +410,7 @@ class _FloatingBar extends StatelessWidget {
         const SizedBox(width: 8),
         siteMenu,
         const Spacer(),
-        search,
+        _FocusOutline(onActivate: onSearch, child: search),
         if (!tight) ...[const SizedBox(width: 8), _FocusOutline(child: bell)],
         const SizedBox(width: 8),
         themeBtn,
@@ -444,7 +444,7 @@ class _FloatingBar extends StatelessWidget {
         ]),
       ),
       const Spacer(),
-      search,
+      _FocusOutline(onActivate: onSearch, child: search),
       const SizedBox(width: 10),
       themeBtn,
       if (!narrowDesktop) ...[
