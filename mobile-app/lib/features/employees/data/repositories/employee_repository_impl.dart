@@ -1,12 +1,17 @@
+import 'dart:typed_data';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/media_api.dart';
 import '../../../../models/models.dart';
+import '../../domain/entities/employee_profile.dart';
 import '../../domain/repositories/employee_repository.dart';
 
-class EmployeeRepositoryImpl implements IEmployeeRepository {
+class EmployeeRepositoryImpl implements IEmployeeRepository, IEmployeeProfileRepository {
   final IApiClient _apiClient;
+  final MediaApi _media;
 
-  EmployeeRepositoryImpl({required IApiClient apiClient})
-      : _apiClient = apiClient;
+  EmployeeRepositoryImpl({required IApiClient apiClient, required MediaApi media})
+      : _apiClient = apiClient,
+        _media = media;
 
   @override
   Future<List<Employee>> getEmployees(String siteId) async {
@@ -64,5 +69,34 @@ class EmployeeRepositoryImpl implements IEmployeeRepository {
           .toList();
     }
     return [];
+  }
+
+  String _emp(String siteId, String id) => '/api/v1/sites/$siteId/employees/${Uri.encodeComponent(id)}';
+
+  @override
+  Future<EmployeeProfile> getProfile(String siteId, String employeeId) async {
+    final r = await _apiClient.get(_emp(siteId, employeeId));
+    if (r is Map<String, dynamic>) return EmployeeProfile.fromJson(r);
+    throw Exception('Unexpected profile response');
+  }
+
+  @override
+  Future<Uint8List> getPhoto(String siteId, String employeeId, String photoId) =>
+      _media.getBytes('${_emp(siteId, employeeId)}/photos/$photoId');
+
+  @override
+  Future<List<PhotoVerdict>> addPhotos(String siteId, String employeeId, List<UploadFile> files) async {
+    final r = await _media.postFiles('${_emp(siteId, employeeId)}/photos', field: 'photos', files: files);
+    return [for (final v in (r['results'] as List? ?? const [])) PhotoVerdict.fromJson(v as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<void> deletePhoto(String siteId, String employeeId, String photoId) async {
+    await _apiClient.delete('${_emp(siteId, employeeId)}/photos/$photoId');
+  }
+
+  @override
+  Future<void> deleteEmployee(String siteId, String employeeId) async {
+    await _apiClient.delete(_emp(siteId, employeeId));
   }
 }

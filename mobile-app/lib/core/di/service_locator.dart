@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import '../network/media_api.dart';
 import '../network/api_client.dart';
 import '../network/ws_client.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
@@ -45,13 +46,14 @@ void setupServiceLocator() {
   final siteRepo = SiteRepositoryImpl(apiClient: sl<IApiClient>());
   final alertRepo = AlertRepositoryImpl(apiService: sl<ApiService>());
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
-  final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>());
+  final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
 
   sl.registerSingleton<IAuthRepository>(authRepo);
   sl.registerSingleton<ISiteRepository>(siteRepo);
   sl.registerSingleton<IAlertRepository>(alertRepo);
   sl.registerSingleton<ICameraRepository>(cameraRepo);
   sl.registerSingleton<IEmployeeRepository>(employeeRepo);
+  sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
 
   // Legacy unified repository
   final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());

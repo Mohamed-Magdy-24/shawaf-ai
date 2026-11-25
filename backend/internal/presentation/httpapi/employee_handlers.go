@@ -84,6 +84,7 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 		if employees == nil {
 			employees = []*ports.Employee{}
 		}
+		s.attachPhotoHandles(r, siteID, employees)
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"employees": employees})
 		return
 	}

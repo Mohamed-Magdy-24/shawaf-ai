@@ -13,14 +13,17 @@ var (
 
 // Employee represents an enrolled industrial employee under multi-site tenant isolation
 type Employee struct {
-	SiteID       string    `json:"site_id"`
-	EmployeeID   string    `json:"employee_id"`
-	FullName     string    `json:"full_name"`
-	Department   string    `json:"department"`
-	PhotoRelPath string    `json:"photo_rel_path,omitempty"`
-	SourceType   string    `json:"source_type"` // MANUAL_UPLOAD, CSV_IMPORT, ZKTECO_SYNC, SQLSERVER_SYNC
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	SiteID       string `json:"site_id"`
+	EmployeeID   string `json:"employee_id"`
+	FullName     string `json:"full_name"`
+	Department   string `json:"department"`
+	PhotoRelPath string `json:"photo_rel_path,omitempty"`
+	// PrimaryPhotoID is the first enrolled photo (administrators only); the photo itself is fetched separately.
+	PrimaryPhotoID string    `json:"primary_photo_id,omitempty"`
+	PhotoCount     int       `json:"photo_count"`
+	SourceType     string    `json:"source_type"` // MANUAL_UPLOAD, CSV_IMPORT, ZKTECO_SYNC, SQLSERVER_SYNC
+	IsActive       bool      `json:"is_active"`
+	CreatedAt      time.Time `json:"created_at,omitempty"`
 }
 
 // EmployeePresenceRecord represents the real-time "Who & Where" presence state

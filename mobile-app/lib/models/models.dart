@@ -396,6 +396,9 @@ class Employee extends Equatable {
   final String? photoRelPath;
   final String sourceType;
   final bool isActive;
+  /// First enrolled photo (administrators only) and how many are on file.
+  final String? primaryPhotoId;
+  final int photoCount;
 
   String get id => employeeId;
 
@@ -407,6 +410,8 @@ class Employee extends Equatable {
     this.photoRelPath,
     required this.sourceType,
     required this.isActive,
+    this.primaryPhotoId,
+    this.photoCount = 0,
   });
 
   factory Employee.fromJson(Map<String, dynamic> json) {
@@ -418,6 +423,8 @@ class Employee extends Equatable {
       photoRelPath: json['photo_rel_path'],
       sourceType: json['source_type'] ?? 'MANUAL_UPLOAD',
       isActive: json['is_active'] ?? true,
+      primaryPhotoId: json['primary_photo_id'] as String?,
+      photoCount: (json['photo_count'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -439,7 +446,9 @@ class Employee extends Equatable {
         department,
         photoRelPath,
         sourceType,
-        isActive
+        isActive,
+        primaryPhotoId,
+        photoCount
       ];
 }
 

@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/photovault"
 )
 
@@ -462,4 +463,45 @@ func (s *Server) sealFirstPhoto(r *http.Request, siteID, empID string, raw []byt
 		}
 		return audit(tx, siteID, empID, "PHOTO_ADDED", actor, id)
 	})
+}
+
+// attachPhotoHandles adds the photo count to every employee, and the first photo id for administrators.
+// A failure here only hides avatars; the directory itself still loads.
+func (s *Server) attachPhotoHandles(r *http.Request, siteID string, list []*ports.Employee) {
+	if len(list) == 0 {
+		return
+	}
+	admin := false
+	if c := requestClaims(r); c != nil {
+		admin = c.Role == "admin"
+	}
+	type info struct {
+		first string
+		n     int
+	}
+	found := map[string]info{}
+	_ = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+		rows, err := tx.Query(`SELECT employee_id, count(*), (array_agg(id ORDER BY created_at))[1]::text FROM employee_photos WHERE site_id=$1 GROUP BY employee_id`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id, first string
+			var n int
+			if err := rows.Scan(&id, &n, &first); err != nil {
+				return err
+			}
+			found[id] = info{first, n}
+		}
+		return rows.Err()
+	})
+	for _, e := range list {
+		if i, ok := found[e.EmployeeID]; ok {
+			e.PhotoCount = i.n
+			if admin {
+				e.PrimaryPhotoID = i.first
+			}
+		}
+	}
 }

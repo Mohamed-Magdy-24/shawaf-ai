@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
-import '../../../../core/ui/avatar.dart';
 import '../../../../core/ui/count_up.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/ui/segmented.dart';
@@ -14,10 +12,14 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/cubit/auth_state.dart';
 import '../cubit/employee_cubit.dart';
+import '../widgets/employee_drawer.dart';
+import '../widgets/employee_photo.dart';
 
 /// Team: enrolled employees as soft cards with department filter pills and search.
-/// "Last seen" comes from stored presence records only; face recognition is not implemented.
+/// "Last seen" comes from stored presence records only. A card opens the employee record in the side drawer.
 class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key});
   @override
@@ -41,7 +43,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
           content: SizedBox(
             width: 420,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Stores the record only. Face recognition is not implemented.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+              Text('Add photos to the record after saving. They are encrypted on the server and only administrators can see them.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
               const SizedBox(height: 14),
               TextField(key: const Key('enroll-id'), controller: id, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Employee ID')),
               const SizedBox(height: 10),
@@ -58,8 +60,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   ? null
                   : () async {
                       try {
-                        await context.read<EmployeeCubit>().enrollEmployee(siteId, {'employee_id': id.text.trim(), 'full_name': name.text.trim(), 'department': dept.text.trim()});
+                        final created = await context.read<EmployeeCubit>().enrollEmployee(siteId, {'employee_id': id.text.trim(), 'full_name': name.text.trim(), 'department': dept.text.trim()});
                         if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          final auth = context.read<AuthCubit>().state;
+                          final admin = auth is AuthAuthenticated && auth.role == 'admin';
+                          showEmployeeDrawer(context, employee: created, isAdmin: admin, onChanged: () => context.read<EmployeeCubit>().load(siteId));
+                        }
                       } catch (_) {
                         if (ctx.mounted) AppToast.show(ctx, 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);
                       }
@@ -189,7 +196,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
             for (var i = 0; i < shown.length; i++)
               SizedBox(
                 width: (box.maxWidth - 2 * pad - 16 * (cols - 1)) / cols,
-                child: Reveal(index: i + 2, child: _Person(emp: shown[i], presence: presence[shown[i].employeeId])),
+                child: Reveal(index: i + 2, child: _Person(emp: shown[i], presence: presence[shown[i].employeeId], onChanged: () => context.read<EmployeeCubit>().load(site.id))),
               ),
           ]),
       ]);
@@ -200,17 +207,21 @@ class _EmployeesPageState extends State<EmployeesPage> {
 class _Person extends StatelessWidget {
   final Employee emp;
   final EmployeePresence? presence;
-  const _Person({required this.emp, required this.presence});
+  final VoidCallback onChanged;
+  const _Person({required this.emp, required this.presence, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     final p = presence;
     return SoftCard(
       key: Key('person-${emp.employeeId}'),
-      onTap: () => context.push('/employees/${emp.employeeId}', extra: emp),
+      onTap: () {
+        final auth = context.read<AuthCubit>().state;
+        showEmployeeDrawer(context, employee: emp, isAdmin: auth is AuthAuthenticated && auth.role == 'admin', onChanged: onChanged);
+      },
       padding: const EdgeInsets.all(18),
       child: Row(children: [
-        InitialsAvatar(name: emp.fullName, size: 46),
+        EmployeePhoto(siteId: emp.siteId, employeeId: emp.employeeId, name: emp.fullName, photoId: emp.primaryPhotoId, size: 46),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
