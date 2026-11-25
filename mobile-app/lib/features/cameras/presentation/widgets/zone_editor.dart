@@ -144,7 +144,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
             ? 'Loading saved zone...'
             : _saved.isEmpty
                 ? 'No zone drawn: NO intrusion alerts are raised for this camera. ${canEdit ? 'Click on the video to place the corners of the area, then SAVE ZONE.' : 'An admin or operator can draw one.'}'
-                : 'A zone is saved (red). Anyone whose feet are inside it raises an intrusion alert.'),
+                : 'A zone is saved (white outline on the video). Anyone whose feet are inside it raises an intrusion alert.'),
         const SizedBox(height: 8),
         AspectRatio(
           aspectRatio: 16 / 9,
