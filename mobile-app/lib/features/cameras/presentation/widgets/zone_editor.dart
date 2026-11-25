@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../models/models.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../video/presentation/widgets/detection_overlay.dart';

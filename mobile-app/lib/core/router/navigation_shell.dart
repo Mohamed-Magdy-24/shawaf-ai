@@ -471,8 +471,10 @@ class _FloatingBar extends StatelessWidget {
         Container(
             width: 8,
             height: 8,
+            // Offline is a hollow ring, online a filled dot: readable without colour.
             decoration: BoxDecoration(
-                color: isOffline ? AppColors.sev1Red : AppColors.mintOnDark,
+                color: isOffline ? Colors.transparent : AppColors.mintOnDark,
+                border: isOffline ? Border.all(color: AppColors.onInk, width: 2) : null,
                 shape: BoxShape.circle)),
         if (!tight && !narrowDesktop) ...[
           const SizedBox(width: 9),
