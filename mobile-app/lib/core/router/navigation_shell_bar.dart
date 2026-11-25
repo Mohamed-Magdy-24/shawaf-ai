@@ -42,14 +42,29 @@ class _RoundButton extends StatefulWidget {
 
 class _RoundButtonState extends State<_RoundButton> {
   bool _hover = false;
+  bool _focused = false;
+
+  void _activate() {
+    if (widget.onTapWithOrigin != null) {
+      final box = context.findRenderObject() as RenderBox;
+      widget.onTapWithOrigin!(box.localToGlobal(box.size.center(Offset.zero)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: widget.tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            _activate();
+            return null;
+          }),
+        },
         child: PressScale(
             child: GestureDetector(
           onTap: () {
@@ -72,8 +87,12 @@ class _RoundButtonState extends State<_RoundButton> {
                       : (_hover ? AppColors.pillInactiveBg : AppColors.panel),
                   shape: BoxShape.circle,
                   border: Border.all(
-                      color:
-                          widget.solid ? AppColors.ink : AppColors.borderline)),
+                      width: _focused ? 2 : 1,
+                      color: _focused
+                          ? (widget.solid ? AppColors.onInk : AppColors.ink)
+                          : (widget.solid
+                              ? AppColors.ink
+                              : AppColors.borderline))),
               child: Icon(widget.icon,
                   size: 18,
                   color: widget.solid ? AppColors.onInk : AppColors.ink),
