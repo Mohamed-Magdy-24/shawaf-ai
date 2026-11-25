@@ -59,7 +59,8 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   Timer? _mediaHealthTimer;
   num _receivedBytes = -1;
   DateTime _lastMediaProgress = DateTime.now();
-  DateTime _currentUtc = DateTime.now().toUtc();
+  // Ticks once a second; only the small timestamp label listens, so the video tree is not rebuilt.
+  final ValueNotifier<DateTime> _currentUtc = ValueNotifier<DateTime>(DateTime.now().toUtc());
   int _reconnectAttempts = 0;
   int _connectionSessionId = 0;
   static const int _maxBackoffSeconds = 60;
@@ -99,9 +100,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   void _startClock() {
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() => _currentUtc = DateTime.now().toUtc());
-      }
+      if (mounted) _currentUtc.value = DateTime.now().toUtc();
     });
   }
 
@@ -360,6 +359,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   void dispose() {
     _renderedSize.dispose();
     _clockTimer?.cancel();
+    _currentUtc.dispose();
     _reconnectTimer?.cancel();
     _connectionSessionId++;
     _cleanUpConnection();
@@ -467,11 +467,14 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                           borderRadius: AppSpacing.roundedXs,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: Text(
-                          _formatUtcTime(_currentUtc),
-                          style: AppTypography.tabularMonoSmall.copyWith(
-                            color: AppColors.muted,
-                            fontSize: 9,
+                        child: ValueListenableBuilder<DateTime>(
+                          valueListenable: _currentUtc,
+                          builder: (_, now, __) => Text(
+                            _formatUtcTime(now),
+                            style: AppTypography.tabularMonoSmall.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 9,
+                            ),
                           ),
                         ),
                       ),
