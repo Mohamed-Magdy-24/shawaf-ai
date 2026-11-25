@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -27,58 +26,37 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `
-		SELECT c.camera_id, c.site_id, c.name, c.rtsp_sub_url, c.status, COALESCE(c.fps_target, 0),
-		       COALESCE(h.online, false) AS online,
-		       COALESCE(h.fps_decoded, 0.0) AS fps_decoded,
-		       h.last_heartbeat_at
-		FROM cameras c
-		LEFT JOIN camera_health h ON c.site_id = h.site_id AND c.camera_id = h.camera_id
-		WHERE c.site_id = $1
-		ORDER BY c.name
-	`
 	cameras := []map[string]interface{}{}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(r.Context(), query, siteID)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var cid, sid, name, rtsp, status string
-			var fpsTarget int
-			var online bool
-			var fps float64
-			var lastHb *time.Time
-			if err := rows.Scan(&cid, &sid, &name, &rtsp, &status, &fpsTarget, &online, &fps, &lastHb); err != nil {
-				return err
-			}
-			healthStatus := "DISCONNECTED"
-			if online {
-				healthStatus = "STREAMING"
-			} else if status == "COVERAGE_LOST" {
-				healthStatus = "COVERAGE_LOST"
-			}
-			var fpsOut interface{} // null means "not set"
-			if fpsTarget > 0 {
-				fpsOut = fpsTarget
-			}
-			cameras = append(cameras, map[string]interface{}{
-				"id":             cid,
-				"site_id":        sid,
-				"name":           name,
-				"fps_target":     fpsOut,
-				"is_active":      status == "ACTIVE",
-				"health_status":  healthStatus,
-				"current_fps":    fps,
-				"last_heartbeat": lastHb,
-			})
-		}
-		return rows.Err()
-	})
+	var rowsOut []ports.CameraHealthRow
+	var err error
+	if s.cameraAdmin != nil {
+		rowsOut, err = s.cameraAdmin.ListCameraHealth(r.Context(), siteID)
+	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
+	}
+	for _, c := range rowsOut {
+		healthStatus := "DISCONNECTED"
+		if c.Online {
+			healthStatus = "STREAMING"
+		} else if c.Status == "COVERAGE_LOST" {
+			healthStatus = "COVERAGE_LOST"
+		}
+		var fpsOut interface{} // null means "not set"
+		if c.FPSTarget > 0 {
+			fpsOut = c.FPSTarget
+		}
+		cameras = append(cameras, map[string]interface{}{
+			"id":             c.CameraID,
+			"site_id":        c.SiteID,
+			"name":           c.Name,
+			"fps_target":     fpsOut,
+			"is_active":      c.Status == "ACTIVE",
+			"health_status":  healthStatus,
+			"current_fps":    c.FPSDecoded,
+			"last_heartbeat": c.LastHeartbeat,
+		})
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"cameras": cameras})
 }
@@ -103,17 +81,11 @@ func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, si
 			row["is_active"] = camera.Status == "ACTIVE"
 			row["health_status"] = "DISCONNECTED"
 			row["current_fps"] = 0
-			if s.db != nil {
-				var online bool
-				var fps float64
-				var heartbeat time.Time
-				err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-					return tx.QueryRowContext(r.Context(), `SELECT online,fps_decoded,last_heartbeat_at FROM camera_health WHERE site_id=$1 AND camera_id=$2`, siteID, camera.CameraID).Scan(&online, &fps, &heartbeat)
-				})
-				if err == nil {
-					row["last_heartbeat"] = heartbeat
-					row["current_fps"] = fps
-					if online && time.Since(heartbeat) < 15*time.Second {
+			if s.cameraAdmin != nil {
+				if beat, ok := s.cameraAdmin.CameraHeartbeat(r.Context(), siteID, camera.CameraID); ok {
+					row["last_heartbeat"] = beat.LastHeartbeat
+					row["current_fps"] = beat.FPS
+					if beat.Online && time.Since(beat.LastHeartbeat) < 15*time.Second {
 						row["health_status"] = "STREAMING"
 					} else {
 						row["health_status"] = "STALE"

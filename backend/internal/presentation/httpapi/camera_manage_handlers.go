@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -27,7 +26,7 @@ func (s *Server) handleCameraItem(w http.ResponseWriter, r *http.Request, siteID
 		s.writeError(w, http.StatusBadRequest, "INVALID_CAMERA_ID", "Camera id is not valid.", nil)
 		return
 	}
-	if s.db == nil {
+	if s.cameraAdmin == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "Camera registry unavailable.", nil)
 		return
 	}
@@ -59,17 +58,7 @@ func (s *Server) deleteCamera(w http.ResponseWriter, r *http.Request, claims *Us
 	}
 	workerLeases.Unlock()
 
-	var removed int64
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		// zones and camera_health rows follow through ON DELETE CASCADE. Events, violations and
-		// audit history are kept on purpose.
-		res, e := tx.ExecContext(r.Context(), `DELETE FROM cameras WHERE site_id=$1 AND camera_id=$2`, siteID, cameraID)
-		if e != nil {
-			return e
-		}
-		removed, _ = res.RowsAffected()
-		return nil
-	})
+	removed, err := s.cameraAdmin.DeleteCamera(r.Context(), siteID, cameraID)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Camera could not be deleted.", err)
 		return
@@ -134,20 +123,14 @@ func (s *Server) updateCamera(w http.ResponseWriter, r *http.Request, claims *Us
 		}
 		encrypted = enc
 	}
-	var found int64
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		res, e := tx.ExecContext(r.Context(), `UPDATE cameras SET
-			name = COALESCE($3, name),
-			fps_target = COALESCE($4, fps_target),
-			rtsp_sub_url = COALESCE($5, rtsp_sub_url)
-			WHERE site_id=$1 AND camera_id=$2`,
-			siteID, cameraID, nullableString(req.Name != nil, name), req.TargetFPS, nullableString(req.RTSPURL != nil, encrypted))
-		if e != nil {
-			return e
-		}
-		found, _ = res.RowsAffected()
-		return nil
-	})
+	var namePtr, urlPtr *string
+	if req.Name != nil {
+		namePtr = &name
+	}
+	if req.RTSPURL != nil {
+		urlPtr = &encrypted
+	}
+	found, err := s.cameraAdmin.UpdateCamera(r.Context(), siteID, cameraID, namePtr, req.TargetFPS, urlPtr)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Camera could not be updated.", err)
 		return
@@ -170,9 +153,3 @@ func (s *Server) updateCamera(w http.ResponseWriter, r *http.Request, claims *Us
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "camera_id": cameraID, "changed": changed})
 }
 
-func nullableString(set bool, v string) interface{} {
-	if !set {
-		return nil
-	}
-	return v
-}

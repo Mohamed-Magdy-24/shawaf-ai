@@ -1,0 +1,31 @@
+package ports
+
+import (
+	"context"
+	"time"
+)
+
+type CameraHealthRow struct {
+	CameraID, SiteID, Name, Status string
+	FPSTarget                      int
+	Online                         bool
+	FPSDecoded                     float64
+	LastHeartbeat                  *time.Time
+}
+
+type CameraBeat struct {
+	Online        bool
+	FPS           float64
+	LastHeartbeat time.Time
+}
+
+// CameraAdminStore lists, edits and removes cameras of one site.
+type CameraAdminStore interface {
+	ListCameraHealth(ctx context.Context, siteID string) ([]CameraHealthRow, error)
+	// CameraHeartbeat returns ok=false when the camera has no health row.
+	CameraHeartbeat(ctx context.Context, siteID, cameraID string) (CameraBeat, bool)
+	// DeleteCamera returns the number of rows removed. Zones and health follow by cascade; events, violations and audit stay.
+	DeleteCamera(ctx context.Context, siteID, cameraID string) (int64, error)
+	// UpdateCamera changes only the non-nil fields and returns the number of rows matched.
+	UpdateCamera(ctx context.Context, siteID, cameraID string, name *string, fpsTarget *int, encryptedURL *string) (int64, error)
+}
