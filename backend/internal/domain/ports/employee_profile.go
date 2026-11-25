@@ -65,6 +65,8 @@ type EmployeeProfileStore interface {
 	DeleteEmployeePhoto(ctx context.Context, siteID, empID, photoID, actor string) error
 	// PhotoCounts returns the photo count and first photo id per employee of the site.
 	PhotoCounts(ctx context.Context, siteID string) (map[string]EmployeePhotoCount, error)
+	// ActiveEmployeeName returns the name of an active employee, or "" when unknown.
+	ActiveEmployeeName(ctx context.Context, siteID, empID string) string
 }
 
 type EmployeePhotoCount struct {

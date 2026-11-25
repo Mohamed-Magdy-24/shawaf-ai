@@ -138,3 +138,11 @@ func (d *DB) DeleteNVR(ctx context.Context, siteID, nvrID string) (int, int64, e
 	})
 	return inUse, deleted, err
 }
+
+func (d *DB) CameraStreamURL(ctx context.Context, siteID, cameraID string) (string, error) {
+	var raw string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, siteID, cameraID).Scan(&raw)
+	})
+	return raw, notFound(err)
+}

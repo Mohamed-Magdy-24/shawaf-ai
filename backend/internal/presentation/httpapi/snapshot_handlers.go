@@ -1,7 +1,8 @@
 package httpapi
 
 import (
-	"database/sql"
+	"errors"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,7 +25,7 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
 		return
 	}
-	if s.db == nil {
+	if s.violations == nil {
 		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "database unavailable", nil)
 		return
 	}
@@ -37,14 +38,9 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 	if claims.Role == "admin" {
 		sites = s.getActiveSiteIDs(r.Context())
 	}
-	var err error
-
 	for _, site := range sites {
-		var path string
-		err = s.withSiteTx(r.Context(), site, func(tx *sql.Tx) error {
-			return tx.QueryRowContext(r.Context(), `SELECT snapshot_path FROM violations WHERE id=$1 AND site_id=$2`, id, site).Scan(&path)
-		})
-		if err == sql.ErrNoRows {
+		path, err := s.violations.ViolationSnapshotPath(r.Context(), site, id)
+		if errors.Is(err, ports.ErrNotFound) {
 			continue
 		}
 		if err != nil {

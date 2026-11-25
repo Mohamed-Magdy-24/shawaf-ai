@@ -229,3 +229,11 @@ func (d *DB) DeleteEmployeePhoto(ctx context.Context, siteID, empID, photoID, ac
 	})
 	return notFound(err)
 }
+
+func (d *DB) ActiveEmployeeName(ctx context.Context, siteID, empID string) string {
+	var name string
+	_ = d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT full_name FROM employees WHERE site_id=$1 AND employee_id=$2 AND is_active`, siteID, empID).Scan(&name)
+	})
+	return name
+}

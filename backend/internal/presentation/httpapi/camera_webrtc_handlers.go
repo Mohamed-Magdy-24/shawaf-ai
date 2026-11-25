@@ -153,22 +153,11 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 	if !negotiateLimiter.allow(claims.UserID + getClientIP(r)) {
 		return "", fmt.Errorf("live negotiation rate limited")
 	}
-	if s.db == nil || s.go2rtcProxy == nil {
+	if s.cameraAdmin == nil || s.go2rtcProxy == nil {
 		return "", fmt.Errorf("live service unavailable")
 	}
-	tx, e := s.db.BeginTx(r.Context(), nil)
+	raw, e := s.cameraAdmin.CameraStreamURL(r.Context(), site, camera)
 	if e != nil {
-		return "", e
-	}
-	defer tx.Rollback()
-	if _, e = tx.ExecContext(r.Context(), `SELECT set_config('app.site_id',$1,true)`, site); e != nil {
-		return "", e
-	}
-	var raw string
-	if e = tx.QueryRowContext(r.Context(), `SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, camera).Scan(&raw); e != nil {
-		return "", e
-	}
-	if e = tx.Commit(); e != nil {
 		return "", e
 	}
 	raw, e = crypto.DecryptCameraURL(raw)

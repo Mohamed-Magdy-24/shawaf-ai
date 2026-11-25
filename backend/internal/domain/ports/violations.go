@@ -43,4 +43,6 @@ type ViolationStore interface {
 	// TransitionViolation applies ACKNOWLEDGED, RESOLVED or FALSE_POSITIVE to the violation and its linked event
 	// in one transaction. It returns a domain.ErrInvalidState error when the workflow forbids the move.
 	TransitionViolation(ctx context.Context, siteID, violationID, newStatus, notes, actor string, now time.Time) (ViolationRecord, error)
+	// ViolationSnapshotPath returns the stored evidence path, or ErrNotFound when the violation is not in the site.
+	ViolationSnapshotPath(ctx context.Context, siteID, violationID string) (string, error)
 }

@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
@@ -102,7 +101,7 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, 403, "FORBIDDEN", "Camera management permission required", nil)
 		return
 	}
-	if s.db == nil {
+	if s.cameraAdmin == nil {
 		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "Camera registry unavailable", nil)
 		return
 	}
@@ -113,10 +112,7 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, 400, "INVALID_ACTION", "Use start or stop", nil)
 		return
 	}
-	var stream string
-	err := s.withSiteTx(r.Context(), site, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(r.Context(), `SELECT rtsp_sub_url FROM cameras WHERE site_id=$1 AND camera_id=$2`, site, cameraID).Scan(&stream)
-	})
+	stream, err := s.cameraAdmin.CameraStreamURL(r.Context(), site, cameraID)
 	if err != nil {
 		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
 		return
@@ -203,14 +199,11 @@ func (s *Server) handleCameraDetections(w http.ResponseWriter, r *http.Request, 
 		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
 		return
 	}
-	if s.db == nil {
+	if s.cameraAdmin == nil {
 		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "Camera registry unavailable", nil)
 		return
 	}
-	var exists bool
-	err := s.withSiteTx(r.Context(), site, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM cameras WHERE site_id=$1 AND camera_id=$2)`, site, cameraID).Scan(&exists)
-	})
+	exists, err := s.cameraAdmin.CameraExists(r.Context(), site, cameraID)
 	if err != nil || !exists {
 		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
 		return
@@ -247,10 +240,10 @@ func (s *Server) addOverlayNames(ctx context.Context, site string, result map[st
 		if m == nil || id == "" {
 			continue
 		}
-		var name string
-		_ = s.withSiteTx(ctx, site, func(tx *sql.Tx) error {
-			return tx.QueryRowContext(ctx, `SELECT full_name FROM employees WHERE site_id=$1 AND employee_id=$2 AND is_active`, site, id).Scan(&name)
-		})
+		name := ""
+		if s.employees != nil {
+			name = s.employees.ActiveEmployeeName(ctx, site, id)
+		}
 		if name != "" {
 			m["employee_name"] = name
 		}

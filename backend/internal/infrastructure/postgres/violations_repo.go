@@ -221,3 +221,11 @@ func (d *DB) CreateViolation(ctx context.Context, v ports.NewViolation) error {
 		return err
 	})
 }
+
+func (d *DB) ViolationSnapshotPath(ctx context.Context, siteID, violationID string) (string, error) {
+	var path string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT snapshot_path FROM violations WHERE id=$1 AND site_id=$2`, violationID, siteID).Scan(&path)
+	})
+	return path, notFound(err)
+}

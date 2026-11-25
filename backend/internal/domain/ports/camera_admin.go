@@ -35,4 +35,6 @@ type CameraAdminStore interface {
 	DeleteZone(ctx context.Context, siteID, cameraID, riskType string) error
 	// DeleteNVR refuses (inUse > 0, nothing deleted) while cameras still point at it.
 	DeleteNVR(ctx context.Context, siteID, nvrID string) (inUse int, deleted int64, err error)
+	// CameraStreamURL returns the stored (encrypted) stream URL, or ErrNotFound.
+	CameraStreamURL(ctx context.Context, siteID, cameraID string) (string, error)
 }
