@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -896,7 +897,7 @@ func TestAuditLogging_SystemAndOperatorActors(t *testing.T) {
 	testMockAuditDriver.shouldFail = false
 	testMockAuditDriver.mu.Unlock()
 
-	server := NewServer(mockDB, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(mockDB, postgres.NewDBFromPool(mockDB), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	if server.AuditFailureCount() != 0 {
 		t.Fatalf("expected initial audit failure count 0, got %d", server.AuditFailureCount())
 	}

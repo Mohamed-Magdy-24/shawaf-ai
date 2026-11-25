@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"sync"
@@ -22,7 +23,7 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if needCheck {
 		healthDbMu.Lock()
 		if time.Since(lastHealthTime) > 1*time.Second {
-			if s.db == nil || s.db.Ping() != nil {
+			if s.audit == nil || s.audit.Ping(context.Background()) != nil {
 				lastDbStatus = "DOWN"
 			} else {
 				lastDbStatus = "UP"

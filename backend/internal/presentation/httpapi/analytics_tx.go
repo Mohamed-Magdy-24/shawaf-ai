@@ -2,29 +2,8 @@ package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 )
-
-// withSiteTx executes a transaction with app.site_id RLS context set
-func (s *Server) withSiteTx(ctx context.Context, siteID string, fn func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if siteID != "" && siteID != "ALL" {
-		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.site_id', $1, true)", siteID); err != nil {
-			return err
-		}
-	}
-
-	if err := fn(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
 
 // violationLookupSites returns only the sites the caller may access, so a violation id
 // is never looked up (or its existence revealed) in a site the caller is not allowed to see.

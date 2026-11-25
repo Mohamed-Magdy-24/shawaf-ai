@@ -30,6 +30,7 @@ type Server struct {
 	sessions          ports.OperatorSessionStore
 	credentials       ports.CredentialStore
 	siteStore         ports.SiteStore
+	audit             ports.AuditStore
 	analytics         ports.AnalyticsStore
 	cameraAdmin       ports.CameraAdminStore
 	persons           ports.PersonProfileStore
@@ -177,6 +178,9 @@ func NewServer(
 	if an, ok := repo.(ports.AnalyticsStore); ok {
 		s.analytics = an
 	}
+	if au, ok := repo.(ports.AuditStore); ok {
+		s.audit = au
+	}
 	if st, ok := repo.(ports.SiteStore); ok {
 		s.siteStore = st
 	}
@@ -245,7 +249,7 @@ func (s *Server) AuditFailureCount() uint64 {
 
 // LogAuditAction records administrative operations into the immutable platform audit_logs table
 func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, resource string, details map[string]interface{}) {
-	if s.db == nil {
+	if s.audit == nil {
 		return
 	}
 	detailsJSON, _ := json.Marshal(details)
@@ -280,21 +284,11 @@ func (s *Server) LogAuditAction(ctx context.Context, siteID, userID, action, res
 		}
 	}
 
-	// Try inserting with actor_type and actor_label columns
-	query := `
-		INSERT INTO audit_logs (site_id, user_id, actor_type, actor_label, action, resource, details_json, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`
-
-	if _, err := s.db.ExecContext(ctx, query, sID, uID, actorType, actorLabel, action, resource, detailsJSON); err != nil {
-		// Fallback for schemas without the new columns
-		fallbackQuery := `
-			INSERT INTO audit_logs (site_id, user_id, action, resource, details_json, created_at)
-			VALUES ($1, $2, $3, $4, $5, NOW())`
-		if _, fallbackErr := s.db.ExecContext(ctx, fallbackQuery, sID, uID, action, resource, detailsJSON); fallbackErr != nil {
-			atomic.AddUint64(&s.auditFailureCount, 1)
-			log.Printf("[SECURITY_ALERT] [AUDIT_FAILURE] Critical: Failed to record platform audit log (total failures: %d): %v",
-				atomic.LoadUint64(&s.auditFailureCount), fallbackErr)
-		}
+	if err := s.audit.AppendAudit(ctx, ports.AuditEntry{SiteID: sID, UserID: uID, ActorType: actorType, ActorLabel: actorLabel,
+		Action: action, Resource: resource, DetailsJSON: detailsJSON}); err != nil {
+		atomic.AddUint64(&s.auditFailureCount, 1)
+		log.Printf("[SECURITY_ALERT] [AUDIT_FAILURE] Critical: Failed to record platform audit log (total failures: %d): %v",
+			atomic.LoadUint64(&s.auditFailureCount), err)
 	}
 }
 
