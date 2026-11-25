@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
@@ -226,15 +225,13 @@ void main() {
     });
 
     test('SiteCubit: the chosen site survives a reload (saved code is reselected)', () async {
-      SharedPreferences.setMockInitialValues({});
-      final first = SiteCubit(repository: repository);
+      final memory = _MemorySite();
+      final first = SiteCubit(repository: repository, memory: memory);
       await first.loadSites();
       first.selectSite('RNF');
-      await Future<void>.delayed(Duration.zero);
-      final reloaded = SiteCubit(repository: repository);
+      final reloaded = SiteCubit(repository: repository, memory: memory);
       await reloaded.loadSites();
       expect((reloaded.state as SiteLoaded).selectedSite.code, 'RNF');
-      SharedPreferences.setMockInitialValues({});
     });
 
     test('SiteCubit: empty list gives SiteEmptyError, createSite selects the new site', () async {
@@ -345,4 +342,12 @@ void main() {
       expect(count, 5);
     });
   });
+}
+
+class _MemorySite implements SiteMemory {
+  String? code;
+  @override
+  Future<String?> read() async => code;
+  @override
+  Future<void> write(String c) async => code = c;
 }

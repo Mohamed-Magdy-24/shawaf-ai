@@ -1,18 +1,24 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/repositories/site_repository.dart';
 import 'site_state.dart';
 
 export 'site_state.dart';
 
+/// Remembers the selected site code between page loads.
+abstract class SiteMemory {
+  Future<String?> read();
+  Future<void> write(String code);
+}
+
 class SiteCubit extends Cubit<SiteState> {
-  /// Where the last selected site code is kept so a browser reload stays on the same site.
-  static const selectedSiteKey = 'selected_site_code';
+  /// Optional store for the last selected site code, so a browser reload stays on the same site.
+  final SiteMemory? _memory;
 
   final ISiteRepository _repository;
 
-  SiteCubit({required ISiteRepository repository})
+  SiteCubit({required ISiteRepository repository, SiteMemory? memory})
       : _repository = repository,
+        _memory = memory,
         super(const SiteInitial());
 
   Future<void> loadSites({String? preferredSiteCode}) async {
@@ -25,7 +31,7 @@ class SiteCubit extends Cubit<SiteState> {
       }
 
       var selected = sites.first;
-      final wanted = preferredSiteCode ?? await _savedSiteCode();
+      final wanted = preferredSiteCode ?? await _recall();
       if (wanted != null) {
         selected = sites.firstWhere(
           (s) => s.code.toUpperCase() == wanted.toUpperCase(),
@@ -71,23 +77,22 @@ class SiteCubit extends Cubit<SiteState> {
       );
       if (target != current.selectedSite) {
         emit(SiteLoaded(sites: current.sites, selectedSite: target));
-        _saveSiteCode(target.code);
+        _remember(target.code);
       }
     }
   }
 
-  Future<String?> _savedSiteCode() async {
+
+  Future<String?> _recall() async {
     try {
-      return (await SharedPreferences.getInstance()).getString(selectedSiteKey);
+      return await _memory?.read();
     } catch (_) {
       return null; // storage unavailable: fall back to the first site
     }
   }
 
-  Future<void> _saveSiteCode(String code) async {
-    try {
-      await (await SharedPreferences.getInstance()).setString(selectedSiteKey, code);
-    } catch (_) {}
+  void _remember(String code) {
+    _memory?.write(code).catchError((_) {});
   }
 
   void switchSiteByCode(String code) {
