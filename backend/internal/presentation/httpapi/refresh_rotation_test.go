@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 )
 
 func rotationSetup(t *testing.T) (*Server, string, func(tok string) *httptest.ResponseRecorder, map[string]interface{}) {
@@ -29,7 +30,7 @@ func rotationSetup(t *testing.T) (*Server, string, func(tok string) *httptest.Re
 		db.Exec(`DELETE FROM operators WHERE id=$1`, id)
 	})
 	resetLoginLimiter()
-	s := NewServer(db, nil, nil, nil, nil, "test-rotation-signing-key-long-enough")
+	s := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test-rotation-signing-key-long-enough")
 	b, _ := json.Marshal(map[string]string{"username": user, "password": pw})
 	w := httptest.NewRecorder()
 	s.handleLogin(w, httptest.NewRequest("POST", "/", strings.NewReader(string(b))))

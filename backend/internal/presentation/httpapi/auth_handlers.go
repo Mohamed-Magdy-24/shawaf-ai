@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net"
@@ -13,7 +12,6 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
-	"github.com/lib/pq"
 )
 
 var (
@@ -80,23 +78,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		auditUser = auditUser[:64]
 	}
 
-	if s.db == nil {
+	if s.credentials == nil {
 		http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
 		return
 	}
 
-	var userID, role, passwordHash, displayName string
-	var allowedSites []string
-	var disabled bool
-	var version int64
-	var locked sql.NullTime
+	op, err := s.credentials.FindOperatorForLogin(r.Context(), req.Username)
+	userID, role, passwordHash, displayName := op.ID, op.Role, op.PasswordHash, op.DisplayName
+	allowedSites, disabled, version := op.AllowedSites, op.Disabled, op.CredentialVersion
 	var found bool
-
-	// 1. Check primary operators table (ORDER 2 requirement)
-	opQuery := `SELECT id, password_hash, role, display_name, allowed_sites, disabled, credential_version, locked_until FROM operators WHERE username = $1`
-	err := s.db.QueryRowContext(r.Context(), opQuery, req.Username).Scan(&userID, &passwordHash, &role, &displayName, pq.Array(&allowedSites), &disabled, &version, &locked)
 	found = err == nil && (role == "admin" || role == "operator")
-	if locked.Valid && locked.Time.After(time.Now()) {
+	if op.LockedUntil != nil && op.LockedUntil.After(time.Now()) {
 		s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
 		return
 	}
@@ -125,7 +117,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if vErr != nil || !valid {
-		_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=5 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
+		s.credentials.RecordFailedLogin(r.Context(), userID)
 		s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
 			"username": auditUser, "ip": clientIP, "reason": "bad_password",
 		})
@@ -141,7 +133,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET failed_logins=0,locked_until=NULL WHERE id=$1`, userID)
+	s.credentials.ClearFailedLogins(r.Context(), userID)
 	tokenID := uuid.New().String()
 	signingKey := s.tokenSigningKey
 	if len(signingKey) == 0 {
@@ -216,26 +208,12 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.db == nil {
+	if s.credentials == nil {
 		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed. Try again.", nil)
 		return
 	}
-	tx, e := s.db.BeginTx(r.Context(), nil)
-	if e != nil {
-		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
-		return
-	}
-	defer tx.Rollback()
 	// Logout invalidates every token of this account, including retained refresh tokens.
-	if _, e = tx.ExecContext(r.Context(), `UPDATE operators SET credential_version=credential_version+1 WHERE id=$1`, claims.UserID); e != nil {
-		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
-		return
-	}
-	if _, e = tx.ExecContext(r.Context(), `INSERT INTO revoked_tokens(token_id,operator_id,expires_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, claims.ID, claims.UserID, time.Now().Add(7*24*time.Hour)); e != nil {
-		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
-		return
-	}
-	if e = tx.Commit(); e != nil {
+	if e := s.credentials.SignOutEverywhere(r.Context(), claims.UserID, claims.ID, time.Now().Add(7*24*time.Hour)); e != nil {
 		s.writeError(w, 503, "LOGOUT_FAILED", "Sign-out could not be confirmed.", nil)
 		return
 	}
@@ -282,28 +260,23 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var role, username string
-	var allowedSites []string
-	var disabled bool
-
-	var version int64
-	opErr := s.db.QueryRowContext(r.Context(), `SELECT username, role, allowed_sites, disabled, credential_version FROM operators WHERE id=$1`, claims.UserID).Scan(&username, &role, pq.Array(&allowedSites), &disabled, &version)
+	if s.credentials == nil {
+		s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
+		return
+	}
+	op, opErr := s.credentials.GetOperatorRefreshState(r.Context(), claims.UserID)
+	role, username, allowedSites, disabled, version := op.Role, op.Username, op.AllowedSites, op.Disabled, op.CredentialVersion
 	if opErr != nil || disabled || version != claims.CredentialVersion || (role != "admin" && role != "operator") {
 		s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 		return
 	}
 
 	// Single-use rotation. Exactly one caller can flip used_at for a token id.
-	var familyID string
-	rotErr := s.db.QueryRowContext(r.Context(), `UPDATE refresh_tokens SET used_at=NOW() WHERE token_id=$1 AND operator_id=$2 AND used_at IS NULL AND expires_at>NOW() RETURNING family_id`, claims.ID, claims.UserID).Scan(&familyID)
-	if rotErr != nil {
-		var usedFamily string
-		var usedAt sql.NullTime
-		q := s.db.QueryRowContext(r.Context(), `SELECT family_id, used_at FROM refresh_tokens WHERE token_id=$1 AND operator_id=$2`, claims.ID, claims.UserID).Scan(&usedFamily, &usedAt)
-		if q == nil && usedAt.Valid {
+	familyID, rotated := s.credentials.RotateRefreshToken(r.Context(), claims.ID, claims.UserID)
+	if !rotated {
+		if usedFamily, wasUsed := s.credentials.UsedRefreshTokenFamily(r.Context(), claims.ID, claims.UserID); wasUsed {
 			// An already-used token came back: it was copied. End the family and sign the account out everywhere.
-			_, _ = s.db.ExecContext(r.Context(), `DELETE FROM refresh_tokens WHERE family_id=$1`, usedFamily)
-			_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET credential_version=credential_version+1 WHERE id=$1`, claims.UserID)
+			s.credentials.RevokeRefreshFamily(r.Context(), usedFamily, claims.UserID)
 			s.LogAuditAction(r.Context(), "", claims.UserID, "REFRESH_TOKEN_REUSE", "operators", map[string]interface{}{"family_id": usedFamily})
 		}
 		s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
@@ -366,11 +339,10 @@ func (s *Server) issueRefreshToken(ctx context.Context, userID string, version i
 	if err != nil {
 		return "", err
 	}
-	if s.db != nil {
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO refresh_tokens(token_id,family_id,operator_id,expires_at) VALUES($1,$2,$3,$4)`, id, familyID, userID, exp); err != nil {
+	if s.credentials != nil {
+		if err := s.credentials.StoreRefreshToken(ctx, id, familyID, userID, exp); err != nil {
 			return "", err
 		}
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM refresh_tokens WHERE expires_at < NOW() - INTERVAL '1 day'`)
 	}
 	return signed, nil
 }
