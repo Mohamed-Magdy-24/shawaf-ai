@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,7 +63,7 @@ func TestEmployeeExportReadsRowsUnderRLSAndNeutralisesFormulas(t *testing.T) {
 		_ = db.Close()
 	})
 
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	rec := httptest.NewRecorder()
 	server.handleExportEmployees(rec, httptest.NewRequest(http.MethodGet, "/x", nil), hardeningSite)
 	rows, err := csv.NewReader(rec.Body).ReadAll()
@@ -86,7 +87,7 @@ func TestEmployeeExportReadsRowsUnderRLSAndNeutralisesFormulas(t *testing.T) {
 func TestDashboardRejectsHugeCustomRange(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	for _, q := range []string{
 		"start_date=0001-01-01&end_date=9999-12-31",
 		"start_date=2020-01-01&end_date=2026-01-01",
@@ -111,7 +112,7 @@ func TestDashboardRejectsHugeCustomRange(t *testing.T) {
 func TestReportsExportRejectsBadDatesInsteadOfEmptyFile(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	req := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/reports/export?site_id="+hardeningSite+"&start_date=not-a-date", nil), []string{hardeningSite}, "admin")
 	rec := httptest.NewRecorder()
 	server.handleReportsExport(rec, req)
@@ -124,7 +125,7 @@ func TestReportsExportNeutralisesFormulaInNotes(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 	ensureTestCamera(t, db, hardeningSite, "fx_cam_export")
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	body, _ := json.Marshal(map[string]string{"site_id": hardeningSite, "camera_id": "fx_cam_export", "type": "ZONE_INTRUSION", "notes": "=cmd|' /C calc'!A0"})
 	rec := httptest.NewRecorder()
 	server.handleViolations(rec, withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(body)), []string{hardeningSite}, "admin"))
@@ -145,7 +146,7 @@ func TestCreateViolationValidation(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 	ensureTestCamera(t, db, hardeningSite, "fx_cam_create")
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	post := func(role string, m map[string]string) int {
 		b, _ := json.Marshal(m)
 		rec := httptest.NewRecorder()
@@ -194,7 +195,7 @@ func TestDashboardResolvesRepeatOffenderNameUnderRLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tx.Commit()
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	b, _ := json.Marshal(map[string]string{"site_id": hardeningSite, "camera_id": "fx_cam_dash", "type": "ZONE_INTRUSION", "person_id": "DASHNAME-1"})
 	rec := httptest.NewRecorder()
 	server.handleViolations(rec, withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(b)), []string{hardeningSite}, "admin"))
@@ -224,7 +225,7 @@ func TestGetViolationIsScopedToCallerSites(t *testing.T) {
 	db := getTestDB(t)
 	defer db.Close()
 	ensureTestCamera(t, db, hardeningSite, "fx_cam_scope")
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 	b, _ := json.Marshal(map[string]string{"site_id": hardeningSite, "camera_id": "fx_cam_scope", "type": "ZONE_INTRUSION"})
 	rec := httptest.NewRecorder()
 	server.handleViolations(rec, withClaims(httptest.NewRequest(http.MethodPost, "/api/v1/violations", bytes.NewReader(b)), nil, "admin"))

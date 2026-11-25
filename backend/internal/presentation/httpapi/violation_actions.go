@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
 
 // handleViolationItemSubRoutes routes /api/v1/violations/{id}/...
@@ -107,73 +107,45 @@ func (s *Server) handleSiteViolationAction(w http.ResponseWriter, r *http.Reques
 
 // handleGetViolation retrieves a single violation by ID
 func (s *Server) handleGetViolation(w http.ResponseWriter, r *http.Request, violationID string) {
-	if s.db == nil {
+	if s.violations == nil {
 		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)
 		return
 	}
 
 	ctx := r.Context()
-	targetSites := s.violationLookupSites(r)
-	for _, sid := range targetSites {
-		var v Violation
-		var pID, ackBy, resBy sql.NullString
-		var ackAt, resAt sql.NullTime
-		var cAt, uAt time.Time
-		found := false
-
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
-				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
-				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
-				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
-				FROM violations v
-				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
-				LEFT JOIN sites s ON v.site_id = s.id
-				WHERE v.id = $1`
-			err := tx.QueryRowContext(ctx, query, violationID).Scan(
-				&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
-				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
-				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
-			)
-			if err == nil {
-				found = true
-			}
-			return err
-		})
-
-		if found {
-			// Check AuthorizeSiteAccess for the target site BEFORE returning data (Part 1 requirement)
-			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
-				s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
-				return
-			}
-
-			if pID.Valid {
-				v.PersonID = &pID.String
-			}
-			if ackBy.Valid {
-				v.AcknowledgedBy = &ackBy.String
-			}
-			if ackAt.Valid {
-				tStr := ackAt.Time.UTC().Format(time.RFC3339)
-				v.AcknowledgedAt = &tStr
-			}
-			if resBy.Valid {
-				v.ResolvedBy = &resBy.String
-			}
-			if resAt.Valid {
-				tStr := resAt.Time.UTC().Format(time.RFC3339)
-				v.ResolvedAt = &tStr
-			}
-			v.CreatedAt = cAt.UTC().Format(time.RFC3339)
-			v.UpdatedAt = uAt.UTC().Format(time.RFC3339)
-
-			s.writeJSON(w, http.StatusOK, v)
+	for _, sid := range s.violationLookupSites(r) {
+		rec, found := s.violations.FindViolation(ctx, sid, violationID)
+		if !found {
+			continue
+		}
+		// Check AuthorizeSiteAccess for the target site BEFORE returning data (Part 1 requirement)
+		if err := s.AuthorizeSiteAccess(r, sid); err != nil {
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 			return
 		}
+		s.writeJSON(w, http.StatusOK, violationFromRecord(rec))
+		return
 	}
 
 	s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)
+}
+
+func violationFromRecord(rec ports.ViolationRecord) Violation {
+	ts := func(t *time.Time) *string {
+		if t == nil {
+			return nil
+		}
+		v := t.UTC().Format(time.RFC3339)
+		return &v
+	}
+	return Violation{
+		ID: rec.ID, PersonID: rec.PersonID, CameraID: rec.CameraID, CameraName: rec.CameraName,
+		SiteID: rec.SiteID, SiteName: rec.SiteName, Type: rec.Type, SnapshotPath: rec.SnapshotPath,
+		Status: rec.Status, Notes: rec.Notes,
+		CreatedAt: rec.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: rec.UpdatedAt.UTC().Format(time.RFC3339),
+		AcknowledgedBy: rec.AcknowledgedBy, AcknowledgedAt: ts(rec.AcknowledgedAt),
+		ResolvedBy: rec.ResolvedBy, ResolvedAt: ts(rec.ResolvedAt),
+	}
 }
 
 // transitionViolation executes workflow status transitions (NEW -> ACKNOWLEDGED -> RESOLVED)
@@ -187,7 +159,7 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 		s.writeError(w, 400, "INVALID_STATUS", "unsupported violation state", nil)
 		return
 	}
-	if s.db == nil {
+	if s.violations == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database unavailable", nil)
 		return
 	}
@@ -218,154 +190,30 @@ func (s *Server) transitionViolation(w http.ResponseWriter, r *http.Request, vio
 	}
 
 	ctx := r.Context()
-	targetSites := s.violationLookupSites(r)
 	now := time.Now().UTC()
 
-	for _, sid := range targetSites {
-		var found bool
-		var currStatus, currNotes, siteID, camID, vType, snapPath string
-		var pID, ackBy, resBy sql.NullString
-		var ackAt, resAt sql.NullTime
-		var cAt, uAt time.Time
-
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			checkQ := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
-				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
-				FROM violations WHERE id = $1`
-			err := tx.QueryRowContext(ctx, checkQ, violationID).Scan(
-				&violationID, &pID, &camID, &siteID, &vType, &snapPath, &currStatus, &currNotes,
-				&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
-			)
-			if err == nil {
-				found = true
-			}
-			return err
-		})
-
-		if found {
-			// Part 1 Item 2: Check AuthorizeSiteAccess for the target site BEFORE any mutation!
-			if err := s.AuthorizeSiteAccess(r, sid); err != nil {
-				s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
-				return
-			}
-
-			// Authorized: now execute mutation under tenant RLS transaction
-			var updatedViolation *Violation
-			mutationErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-				// Lock both records in the same order as event-originated actions.
-				// The event link includes occurred_at because events are partitioned.
-				var eventID sql.NullString
-				var eventAt sql.NullTime
-				if err := tx.QueryRowContext(ctx, `SELECT event_id, event_occurred_at FROM violations WHERE id=$1`, violationID).Scan(&eventID, &eventAt); err != nil {
-					return err
-				}
-				targetState := domain.EventState(newStatus)
-				if newStatus == "FALSE_POSITIVE" {
-					targetState = domain.StateDismissed
-				}
-				if eventID.Valid && eventAt.Valid {
-					var event domain.Event
-					if err := tx.QueryRowContext(ctx, `SELECT state FROM events WHERE site_id=$1 AND event_id=$2 AND occurred_at=$3 FOR UPDATE`, sid, eventID.String, eventAt.Time).Scan(&event.State); err != nil {
-						return err
-					}
-					if err := event.TransitionTo(targetState, reqBody.Notes); err != nil {
-						return err
-					}
-				}
-				if err := tx.QueryRowContext(ctx, `SELECT status, notes FROM violations WHERE id=$1 FOR UPDATE`, violationID).Scan(&currStatus, &currNotes); err != nil {
-					return err
-				}
-				currentState := domain.EventState(currStatus)
-				if currStatus == "FALSE_POSITIVE" {
-					currentState = domain.StateDismissed
-				}
-				current := domain.Event{State: currentState}
-				if err := current.TransitionTo(targetState, reqBody.Notes); err != nil {
-					return err
-				}
-				notes := currNotes
-				if reqBody.Notes != "" {
-					if notes != "" {
-						notes += " | " + reqBody.Notes
-					} else {
-						notes = reqBody.Notes
-					}
-				}
-
-				if newStatus == "ACKNOWLEDGED" {
-					updateQ := `UPDATE violations SET status = 'ACKNOWLEDGED', acknowledged_by = $1, acknowledged_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
-					if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
-						return err
-					}
-					ackBy = sql.NullString{String: actor, Valid: true}
-					ackAt = sql.NullTime{Time: now, Valid: true}
-				} else if newStatus == "RESOLVED" {
-					updateQ := `UPDATE violations SET status = 'RESOLVED', resolved_by = $1, resolved_at = $2, notes = $3, updated_at = $4 WHERE id = $5`
-					if _, err := tx.ExecContext(ctx, updateQ, actor, now, notes, now, violationID); err != nil {
-						return err
-					}
-					resBy = sql.NullString{String: actor, Valid: true}
-					resAt = sql.NullTime{Time: now, Valid: true}
-				} else {
-					updateQ := `UPDATE violations SET status = $1, notes = $2, updated_at = $3 WHERE id = $4`
-					if _, err := tx.ExecContext(ctx, updateQ, newStatus, notes, now, violationID); err != nil {
-						return err
-					}
-				}
-
-				v := &Violation{
-					ID:           violationID,
-					CameraID:     camID,
-					SiteID:       siteID,
-					Type:         vType,
-					SnapshotPath: snapPath,
-					Status:       newStatus,
-					Notes:        notes,
-					CreatedAt:    cAt.UTC().Format(time.RFC3339),
-					UpdatedAt:    now.Format(time.RFC3339),
-				}
-				if pID.Valid {
-					v.PersonID = &pID.String
-				}
-				if ackBy.Valid {
-					v.AcknowledgedBy = &ackBy.String
-				}
-				if ackAt.Valid {
-					tStr := ackAt.Time.UTC().Format(time.RFC3339)
-					v.AcknowledgedAt = &tStr
-				}
-				if resBy.Valid {
-					v.ResolvedBy = &resBy.String
-				}
-				if resAt.Valid {
-					tStr := resAt.Time.UTC().Format(time.RFC3339)
-					v.ResolvedAt = &tStr
-				}
-				if eventID.Valid && eventAt.Valid {
-					if _, err := tx.ExecContext(ctx, `UPDATE events SET state=$1, dismissed_reason=$2 WHERE site_id=$3 AND event_id=$4 AND occurred_at=$5`, string(targetState), reqBody.Notes, sid, eventID.String, eventAt.Time); err != nil {
-						return err
-					}
-					if _, err := tx.ExecContext(ctx, `INSERT INTO incident_actions (event_id,site_id,user_id,action_type,note) VALUES ($1,$2,$3,$4,$5)`, eventID.String, sid, actor, string(targetState), reqBody.Notes); err != nil {
-						return err
-					}
-				}
-				updatedViolation = v
-				return nil
-			})
-
-			if mutationErr != nil || updatedViolation == nil {
-				status := http.StatusInternalServerError
-				if errors.Is(mutationErr, domain.ErrInvalidState) {
-					status = http.StatusConflict
-				}
-				s.writeError(w, status, "UPDATE_FAILED", "failed to update violation", nil)
-				return
-			}
-
-			InvalidateAlertCache(sid)
-			s.writeJSON(w, http.StatusOK, updatedViolation)
+	for _, sid := range s.violationLookupSites(r) {
+		if _, found := s.violations.FindViolation(ctx, sid, violationID); !found {
+			continue
+		}
+		// Part 1 Item 2: Check AuthorizeSiteAccess for the target site BEFORE any mutation!
+		if err := s.AuthorizeSiteAccess(r, sid); err != nil {
+			s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 			return
 		}
+		// Authorized: the store runs the mutation under the tenant RLS transaction.
+		rec, mutationErr := s.violations.TransitionViolation(ctx, sid, violationID, newStatus, reqBody.Notes, actor, now)
+		if mutationErr != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(mutationErr, domain.ErrInvalidState) {
+				status = http.StatusConflict
+			}
+			s.writeError(w, status, "UPDATE_FAILED", "failed to update violation", nil)
+			return
+		}
+		InvalidateAlertCache(sid)
+		s.writeJSON(w, http.StatusOK, violationFromRecord(rec))
+		return
 	}
 
 	s.writeError(w, http.StatusNotFound, "NOT_FOUND", "violation not found", nil)

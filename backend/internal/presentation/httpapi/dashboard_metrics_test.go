@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -133,7 +134,7 @@ func TestEmptyDatabase_AnalyticsEndpoints(t *testing.T) {
 	_, _ = tx.ExecContext(ctx, "DELETE FROM violations WHERE site_id = $1", emptySiteID)
 	_ = tx.Commit()
 
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	// 1. Dashboard Metrics on Empty Database
 	req := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+emptySiteID, nil), []string{emptySiteID}, "admin")
@@ -328,7 +329,7 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 		t.Fatalf("expected 30 seeded violations, got %d", totalSeeded)
 	}
 
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	// Query live analytics dashboard for the seeded site
 	reqDash := withClaims(httptest.NewRequest(http.MethodGet, "/api/v1/analytics/dashboard?site_id="+testSiteID, nil), []string{testSiteID}, "admin")
@@ -537,7 +538,7 @@ func TestWorkflow_ViolationTransitions(t *testing.T) {
 	defer db.Close()
 
 	testSiteID := "11111111-1111-1111-1111-111111111111"
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	ensureTestCamera(t, db, testSiteID, "bnf_cam_01")
 
@@ -658,7 +659,7 @@ func TestTenantIsolation_NegativeBoundaryChecks(t *testing.T) {
 	}
 	_ = tx.Commit()
 
-	server := NewServer(db, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	server := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 
 	// BNF-scoped operator claims: allowed ONLY BNF
 	bnfClaims := func(req *http.Request) *http.Request {

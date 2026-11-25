@@ -1,0 +1,141 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+)
+
+var _ ports.ViolationStore = (*DB)(nil)
+
+func nullStr(n sql.NullString) *string {
+	if !n.Valid {
+		return nil
+	}
+	v := n.String
+	return &v
+}
+
+func nullTime(n sql.NullTime) *time.Time {
+	if !n.Valid {
+		return nil
+	}
+	v := n.Time
+	return &v
+}
+
+func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (ports.ViolationRecord, bool) {
+	var v ports.ViolationRecord
+	var pID, ackBy, resBy sql.NullString
+	var ackAt, resAt sql.NullTime
+	found := false
+	_ = d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
+				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
+				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.id = $1`, violationID).Scan(
+			&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
+			&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
+			&v.CreatedAt, &v.UpdatedAt, &ackBy, &ackAt, &resBy, &resAt)
+		if err == nil {
+			found = true
+		}
+		return err
+	})
+	v.PersonID, v.AcknowledgedBy, v.ResolvedBy = nullStr(pID), nullStr(ackBy), nullStr(resBy)
+	v.AcknowledgedAt, v.ResolvedAt = nullTime(ackAt), nullTime(resAt)
+	return v, found
+}
+
+func (d *DB) TransitionViolation(ctx context.Context, siteID, violationID, newStatus, notes, actor string, now time.Time) (ports.ViolationRecord, error) {
+	var out ports.ViolationRecord
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var camID, vType, snapPath, currStatus, currNotes string
+		var pID, ackBy, resBy sql.NullString
+		var ackAt, resAt sql.NullTime
+		var cAt, uAt time.Time
+		if err := tx.QueryRowContext(ctx, `SELECT person_id, camera_id, type, snapshot_path, status, notes,
+				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+				FROM violations WHERE id = $1`, violationID).Scan(&pID, &camID, &vType, &snapPath, &currStatus, &currNotes, &cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt); err != nil {
+			return err
+		}
+		// Lock both records in the same order as event-originated actions.
+		// The event link includes occurred_at because events are partitioned.
+		var eventID sql.NullString
+		var eventAt sql.NullTime
+		if err := tx.QueryRowContext(ctx, `SELECT event_id, event_occurred_at FROM violations WHERE id=$1`, violationID).Scan(&eventID, &eventAt); err != nil {
+			return err
+		}
+		targetState := domain.EventState(newStatus)
+		if newStatus == "FALSE_POSITIVE" {
+			targetState = domain.StateDismissed
+		}
+		if eventID.Valid && eventAt.Valid {
+			var event domain.Event
+			if err := tx.QueryRowContext(ctx, `SELECT state FROM events WHERE site_id=$1 AND event_id=$2 AND occurred_at=$3 FOR UPDATE`, siteID, eventID.String, eventAt.Time).Scan(&event.State); err != nil {
+				return err
+			}
+			if err := event.TransitionTo(targetState, notes); err != nil {
+				return err
+			}
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT status, notes FROM violations WHERE id=$1 FOR UPDATE`, violationID).Scan(&currStatus, &currNotes); err != nil {
+			return err
+		}
+		currentState := domain.EventState(currStatus)
+		if currStatus == "FALSE_POSITIVE" {
+			currentState = domain.StateDismissed
+		}
+		current := domain.Event{State: currentState}
+		if err := current.TransitionTo(targetState, notes); err != nil {
+			return err
+		}
+		merged := currNotes
+		if notes != "" {
+			if merged != "" {
+				merged += " | " + notes
+			} else {
+				merged = notes
+			}
+		}
+		switch newStatus {
+		case "ACKNOWLEDGED":
+			if _, err := tx.ExecContext(ctx, `UPDATE violations SET status = 'ACKNOWLEDGED', acknowledged_by = $1, acknowledged_at = $2, notes = $3, updated_at = $4 WHERE id = $5`, actor, now, merged, now, violationID); err != nil {
+				return err
+			}
+			ackBy = sql.NullString{String: actor, Valid: true}
+			ackAt = sql.NullTime{Time: now, Valid: true}
+		case "RESOLVED":
+			if _, err := tx.ExecContext(ctx, `UPDATE violations SET status = 'RESOLVED', resolved_by = $1, resolved_at = $2, notes = $3, updated_at = $4 WHERE id = $5`, actor, now, merged, now, violationID); err != nil {
+				return err
+			}
+			resBy = sql.NullString{String: actor, Valid: true}
+			resAt = sql.NullTime{Time: now, Valid: true}
+		default:
+			if _, err := tx.ExecContext(ctx, `UPDATE violations SET status = $1, notes = $2, updated_at = $3 WHERE id = $4`, newStatus, merged, now, violationID); err != nil {
+				return err
+			}
+		}
+		if eventID.Valid && eventAt.Valid {
+			if _, err := tx.ExecContext(ctx, `UPDATE events SET state=$1, dismissed_reason=$2 WHERE site_id=$3 AND event_id=$4 AND occurred_at=$5`, string(targetState), notes, siteID, eventID.String, eventAt.Time); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO incident_actions (event_id,site_id,user_id,action_type,note) VALUES ($1,$2,$3,$4,$5)`, eventID.String, siteID, actor, string(targetState), notes); err != nil {
+				return err
+			}
+		}
+		out = ports.ViolationRecord{ID: violationID, CameraID: camID, SiteID: siteID, Type: vType, SnapshotPath: snapPath,
+			Status: newStatus, Notes: merged, CreatedAt: cAt, UpdatedAt: now,
+			PersonID: nullStr(pID), AcknowledgedBy: nullStr(ackBy), ResolvedBy: nullStr(resBy),
+			AcknowledgedAt: nullTime(ackAt), ResolvedAt: nullTime(resAt)}
+		return nil
+	})
+	return out, err
+}
