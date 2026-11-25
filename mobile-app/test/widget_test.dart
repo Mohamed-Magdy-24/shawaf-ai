@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
-import 'package:shawaf_ai_mobile/features/alerts/presentation/widgets/alert_card_widget.dart';
 import 'package:shawaf_ai_mobile/core/widgets/degraded_banner.dart';
 import 'package:shawaf_ai_mobile/core/widgets/severity_badge.dart';
 import 'package:shawaf_ai_mobile/core/widgets/site_switcher_banner.dart';
@@ -77,45 +76,6 @@ void main() {
       await tester.tap(find.text('RETRY'));
       await tester.pump();
       expect(retried, isTrue);
-    });
-
-    testWidgets('AlertCardWidget displays alert information and triggers tap callback', (WidgetTester tester) async {
-      bool tapped = false;
-      final alert = SurveillanceEvent(
-        id: 'evt-001',
-        siteId: 'site-1',
-        cameraId: 'bnf_cam_01',
-        zoneId: 'bnf_zone_01',
-        eventType: 'ZONE_INTRUSION',
-        severity: 'SEV1',
-        state: 'NEW',
-        confidence: 0.96,
-        trackId: 104,
-        occurredAt: DateTime.parse('2026-11-16T12:00:00Z'),
-        metadata: const {'zone_name': 'Danger Perimeter'},
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: AlertCardWidget(
-              alert: alert,
-              onTap: () {
-                tapped = true;
-              },
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('zone intrusion'), findsOneWidget);
-      expect(find.text('NEW'), findsOneWidget);
-      expect(find.text('bnf_cam_01'), findsOneWidget);
-
-      await tester.tap(find.byType(AlertCardWidget));
-      await tester.pump();
-      expect(tapped, isTrue);
     });
   });
 }

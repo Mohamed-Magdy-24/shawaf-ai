@@ -49,12 +49,15 @@ class AppTheme {
         onError: AppColors.primaryTextOn,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.canvas,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTypography.titleLarge,
+        toolbarHeight: 72,
+        titleSpacing: 24,
+        titleTextStyle: AppTypography.displayLarge.copyWith(fontSize: 30),
         iconTheme: IconThemeData(color: AppColors.textPrimary),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
