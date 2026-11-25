@@ -1,0 +1,209 @@
+part of 'api_service.dart';
+
+/// Analytics, violations, incidents, person profiles and report export.
+mixin _ApiReports on _ApiCore {
+  /// By-day violation counts for the Reports page. Day boundaries are computed by the server
+  /// in the site's timezone. [metric] is all, open, resolved or identified.
+  Future<Map<String, dynamic>> getDailyAnalytics(String siteId,
+      {required int days, String metric = 'all'}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/analytics/daily')
+        .replace(queryParameters: {'days': '$days', 'metric': metric});
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode == 200)
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
+  /// Violations List
+  Future<List<Map<String, dynamic>>> getViolations(String siteId,
+      {String? status,
+      String? type,
+      String? personId,
+      String? cameraId,
+      String? startDate,
+      String? endDate,
+      String? date}) async {
+    final queryParams = <String, String>{'site_id': siteId};
+    if (date != null && date.isNotEmpty) queryParams['date'] = date;
+    if (status != null && status.isNotEmpty) queryParams['status'] = status;
+    if (type != null && type.isNotEmpty) queryParams['type'] = type;
+    if (personId != null && personId.isNotEmpty)
+      queryParams['person_id'] = personId;
+    if (cameraId != null && cameraId.isNotEmpty)
+      queryParams['camera_id'] = cameraId;
+    if (startDate != null && startDate.isNotEmpty)
+      queryParams['start_date'] = startDate;
+    if (endDate != null && endDate.isNotEmpty)
+      queryParams['end_date'] = endDate;
+
+    final uri = Uri.parse('$baseUrl/api/v1/violations')
+        .replace(queryParameters: queryParams);
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      if (data is List) {
+        return data.cast<Map<String, dynamic>>();
+      } else if (data is Map) {
+        if (data['data'] is List) {
+          return (data['data'] as List).cast<Map<String, dynamic>>();
+        } else if (data['violations'] is List) {
+          return (data['violations'] as List).cast<Map<String, dynamic>>();
+        }
+      }
+      return [];
+    } else {
+      throw Exception(friendlyHttpError(response.statusCode));
+    }
+  }
+
+  /// Single Violation Detail
+  Future<Map<String, dynamic>> getViolationDetail(String violationId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/violations/$violationId');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception(friendlyHttpError(response.statusCode));
+    }
+  }
+
+  /// Mutate Violation Workflow State
+  Future<Map<String, dynamic>> transitionViolation(
+      String violationId, String action,
+      {String? notes}) async {
+    final cleanAction = action.toLowerCase().trim();
+    final uri =
+        Uri.parse('$baseUrl/api/v1/violations/$violationId/$cleanAction');
+    final response = await _client
+        .post(uri,
+            headers: _headers(), body: jsonEncode({'notes': notes ?? ''}))
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception(friendlyHttpError(response.statusCode));
+    }
+  }
+
+  Future<List<int>> getViolationSnapshot(String violationId) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/snapshot');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw Exception('Snapshot unavailable (HTTP ${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
+
+  /// Video clip for a violation. Returns null while no clip exists (HTTP 404), for example
+  /// when it is still being recorded or none was recorded.
+  Future<List<int>?> getViolationClip(String violationId) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/clip');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 60));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw Exception('Clip unavailable (HTTP ${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
+
+  /// One cross-camera incident (journey) with its stops and linked violations.
+  Future<Map<String, dynamic>> getJourney(String siteId, String id) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/sites/${Uri.encodeComponent(siteId)}/journeys/${Uri.encodeComponent(id)}');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200)
+      throw Exception('Incident unavailable (HTTP ${response.statusCode})');
+    final body = jsonDecode(response.body);
+    return body is Map<String, dynamic>
+        ? (body['data'] as Map<String, dynamic>? ?? body)
+        : <String, dynamic>{};
+  }
+
+  /// The combined clip of an incident; null while none exists (404).
+  Future<List<int>?> getJourneyClip(String siteId, String id) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/sites/${Uri.encodeComponent(siteId)}/journeys/${Uri.encodeComponent(id)}/clip');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 60));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200)
+      throw Exception('Clip unavailable (HTTP ${response.statusCode})');
+    return response.bodyBytes;
+  }
+
+  /// Person Profile Dossier
+  Future<Map<String, dynamic>> getPersonProfile(
+      String siteId, String personId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/persons/$personId?site_id=$siteId');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 5));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } else {
+      throw Exception(friendlyHttpError(response.statusCode));
+    }
+  }
+
+  /// Report Export (CSV or XLSX raw bytes)
+  Future<List<int>> downloadReportExport(String siteId, String format,
+      {String? startDate, String? endDate}) async {
+    final queryParams = <String, String>{
+      'site_id': siteId,
+      'format': format.toLowerCase(),
+    };
+    if (startDate != null && startDate.isNotEmpty)
+      queryParams['start_date'] = startDate;
+    if (endDate != null && endDate.isNotEmpty)
+      queryParams['end_date'] = endDate;
+
+    final uri = Uri.parse('$baseUrl/api/v1/reports/export')
+        .replace(queryParameters: queryParams);
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      return response.bodyBytes;
+    } else {
+      throw Exception(friendlyHttpError(response.statusCode));
+    }
+  }
+
+  /// Saves bytes using only the implementation supported by this platform.
+  Future<String> saveExportFile(String filename, List<int> bytes) =>
+      export_file.saveExportFile(filename, bytes);
+
+  /// Live roundtrip API latency measurement
+  Future<double> measureApiLatency() async {
+    final sw = Stopwatch()..start();
+    try {
+      final uri = Uri.parse('$baseUrl/healthz');
+      await _client.get(uri).timeout(const Duration(seconds: 3));
+      sw.stop();
+      return sw.elapsedMicroseconds / 1000.0;
+    } catch (_) {
+      sw.stop();
+      return 0.0;
+    }
+  }
+}
