@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+from worker.capacity import configured_capacity
 from worker.target_policy import validate_camera_target
 
 
@@ -38,9 +39,7 @@ def parse_zone(raw):
 def start_control_server(supervisor, bind=None, port=8091):
     if bind is None:
         bind = os.getenv('WORKER_CONTROL_BIND') or socket.gethostbyname(socket.gethostname())
-    capacity = int(os.getenv('WORKER_MAX_PIPELINES', '1'))
-    if capacity < 1:
-        raise ValueError('WORKER_MAX_PIPELINES must be positive')
+    capacity = configured_capacity()
     lock = threading.RLock()
 
     class Handler(BaseHTTPRequestHandler):
