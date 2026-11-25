@@ -40,7 +40,13 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, resp)
 }
 
+// handleMetrics is for the IT admin only; operational counters are not public.
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || claims.Role != "admin" {
+		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "Only the IT admin can read metrics.", nil)
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	uptime := time.Since(s.startTime).Seconds()
 	metrics := fmt.Sprintf("# TYPE edged_uptime_seconds gauge\nedged_uptime_seconds %.1f\n# TYPE platform_audit_failures_total counter\nplatform_audit_failures_total %d\n", uptime, s.AuditFailureCount())

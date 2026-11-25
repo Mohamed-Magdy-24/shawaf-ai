@@ -126,6 +126,9 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 	}
 
 	if err := s.repo.InsertEvent(ctx, event); err != nil {
+		if errors.Is(err, domain.ErrInvalidCameraID) {
+			return nil, fmt.Errorf("%w: camera is not registered for this site", ErrInvalidEvent)
+		}
 		return nil, err
 	}
 
