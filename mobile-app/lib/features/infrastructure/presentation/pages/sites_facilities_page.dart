@@ -22,8 +22,8 @@ class SitesFacilitiesPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Sites & Facilities Management',
-                    style: AppTypography.titleLarge),
+                Text('Sites & Facilities',
+                    style: AppTypography.displayLarge.copyWith(fontSize: 34)),
                 AppSpacing.vGap4,
                 Text(
                   'Site records returned by the authenticated backend. This page does not edit site configuration.',

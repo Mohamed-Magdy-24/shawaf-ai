@@ -36,7 +36,7 @@ class CameraWallPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Text('Camera Wall Grid', style: AppTypography.titleLarge),
+                              Text('Camera Wall Grid', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
                               AppSpacing.hGap8,
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
