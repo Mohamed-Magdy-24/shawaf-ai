@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -104,10 +106,12 @@ func (s *Server) handleEmployeeProfile(w http.ResponseWriter, r *http.Request, s
 		switch r.Method {
 		case http.MethodGet:
 			s.getEmployeeProfile(w, r, siteID, empID)
+		case http.MethodPut, http.MethodPatch:
+			s.updateEmployee(w, r, siteID, empID)
 		case http.MethodDelete:
 			s.deleteEmployee(w, r, siteID, empID)
 		default:
-			w.Header().Set("Allow", "GET, DELETE")
+			w.Header().Set("Allow", "GET, PUT, PATCH, DELETE")
 			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed.", nil)
 		}
 	case len(parts) == 7 && parts[6] == "photos" && r.Method == http.MethodPost:
@@ -448,6 +452,64 @@ func (s *Server) deleteEmployeePhoto(w http.ResponseWriter, r *http.Request, sit
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true})
+}
+
+// Limits for an employee's editable text fields (the same bound enrolment applies to the name).
+const (
+	maxEmployeeNameLen       = 128
+	maxEmployeeDepartmentLen = 128
+	maxEmployeeEditBodyBytes = 4096
+)
+
+// validEmployeeEdit reports whether the edited name and department may be saved.
+func validEmployeeEdit(fullName, department string) bool {
+	fullName = strings.TrimSpace(fullName)
+	return fullName != "" && len(fullName) <= maxEmployeeNameLen && len(department) <= maxEmployeeDepartmentLen
+}
+
+// updateEmployee changes the name and department of one employee. Admin only; the change is audited
+// by field name (never the values), and the worker gallery is refreshed because labels come from it.
+func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request, siteID, empID string) {
+	c := s.requireAdmin(w, r)
+	if c == nil {
+		return
+	}
+	var req struct {
+		FullName   string `json:"full_name"`
+		Department string `json:"department"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxEmployeeEditBodyBytes)).Decode(&req); err != nil {
+		s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "Send full_name and department as JSON.", nil)
+		return
+	}
+	req.FullName = strings.TrimSpace(req.FullName)
+	req.Department = strings.TrimSpace(req.Department)
+	if !validEmployeeEdit(req.FullName, req.Department) {
+		s.writeError(w, http.StatusBadRequest, "INVALID_EMPLOYEE", "Name is required (up to 128 characters); department up to 128.", nil)
+		return
+	}
+	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE employees SET full_name=$3, department=$4 WHERE site_id=$1 AND employee_id=$2`,
+			siteID, empID, req.FullName, req.Department)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return sql.ErrNoRows
+		}
+		return audit(tx, siteID, empID, "EMPLOYEE_UPDATED", c.UserID, "full_name,department")
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		s.writeError(w, http.StatusNotFound, "EMPLOYEE_NOT_FOUND", "No such employee on this site.", nil)
+		return
+	}
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "The employee could not be updated.", err)
+		return
+	}
+	InvalidatePresenceCache(siteID)
+	go s.syncIdentityToWorker(context.Background(), siteID)
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "employee_id": empID, "full_name": req.FullName, "department": req.Department})
 }
 
 func (s *Server) deleteEmployee(w http.ResponseWriter, r *http.Request, siteID, empID string) {

@@ -11,6 +11,7 @@ import '../../../../core/ui/side_drawer.dart';
 import '../../../../models/models.dart';
 import '../../domain/entities/employee_profile.dart';
 import '../../domain/repositories/employee_repository.dart';
+import 'edit_employee_dialog.dart';
 import 'employee_photo.dart';
 
 /// Opens an employee's full record in the side drawer. The header is drawn at once from the
@@ -77,6 +78,23 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
     }
   }
 
+  Future<void> _edit(Employee e) async {
+    final r = await showAppDialog<EmployeeEdit>(
+      context: context,
+      builder: (_) => EditEmployeeDialog(employeeId: e.employeeId, fullName: e.fullName, department: e.department),
+    );
+    if (r == null) return;
+    try {
+      await _repo.updateEmployee(_site, _id, fullName: r.fullName, department: r.department);
+      widget.onChanged?.call();
+      if (!mounted) return;
+      _reload();
+      AppToast.show(context, 'Saved.', icon: Icons.check_circle_outline);
+    } catch (_) {
+      if (mounted) AppToast.show(context, 'The changes could not be saved. Check your connection and try again.', icon: Icons.error_outline);
+    }
+  }
+
   Future<void> _removeEmployee() async {
     final ok = await _confirm('Delete ${widget.employee.fullName}?', 'Removes the employee and every photo. Past violations stay on record under the employee ID.');
     if (ok != true) return;
@@ -112,6 +130,18 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
         final loading = snap.connectionState != ConnectionState.done;
         return ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), children: [
           _Header(employee: p?.employee ?? widget.employee, photoId: p?.photos.isNotEmpty == true ? p!.photos.first.id : widget.employee.primaryPhotoId),
+          if (widget.isAdmin && p != null) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('edit-employee'),
+                onPressed: () => _edit(p.employee),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit name and department'),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           if (snap.hasError)
             _Note(icon: Icons.cloud_off_outlined, text: 'The record could not be loaded.', action: TextButton(onPressed: _reload, child: const Text('Retry')))

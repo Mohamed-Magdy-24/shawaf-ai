@@ -99,4 +99,9 @@ class EmployeeRepositoryImpl implements IEmployeeRepository, IEmployeeProfileRep
   Future<void> deleteEmployee(String siteId, String employeeId) async {
     await _apiClient.delete(_emp(siteId, employeeId));
   }
+
+  @override
+  Future<void> updateEmployee(String siteId, String employeeId, {required String fullName, required String department}) async {
+    await _apiClient.put(_emp(siteId, employeeId), body: {'full_name': fullName, 'department': department});
+  }
 }

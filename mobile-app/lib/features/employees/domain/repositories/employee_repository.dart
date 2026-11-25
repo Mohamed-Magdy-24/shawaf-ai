@@ -17,4 +17,6 @@ abstract class IEmployeeProfileRepository {
   Future<List<PhotoVerdict>> addPhotos(String siteId, String employeeId, List<UploadFile> files);
   Future<void> deletePhoto(String siteId, String employeeId, String photoId);
   Future<void> deleteEmployee(String siteId, String employeeId);
+  /// Saves a new name and department (administrator only). Throws on failure.
+  Future<void> updateEmployee(String siteId, String employeeId, {required String fullName, required String department});
 }
