@@ -216,6 +216,11 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			})(w, r)
 			return
 		case "nvrs":
+			if len(parts) == 6 && r.Method == http.MethodDelete {
+				nvrID := subSubResource
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleDeleteNVR(w, r, siteID, nvrID) })(w, r)
+				return
+			}
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteNVRs(w, r, siteID)
 			})(w, r)

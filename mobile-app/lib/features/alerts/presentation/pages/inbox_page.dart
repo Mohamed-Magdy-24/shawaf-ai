@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -48,34 +49,12 @@ class _InboxPageState extends State<InboxPage> {
 
       if (mounted) {
         setState(() => _isExporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
-                AppSpacing.hGap12,
-                Expanded(
-                  child: Text(
-                    'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath',
-                    style: AppTypography.tabularMonoSmall.copyWith(color: Colors.white),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: AppColors.primary,
-            duration: const Duration(seconds: 4),
-          ),
-        );
+        AppToast.show(context, 'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath', icon: Icons.check_circle_outline, duration: const Duration(seconds: 4));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export failed. Check your connection and permissions, then retry.'),
-            backgroundColor: AppColors.crimson,
-          ),
-        );
+        AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: Icons.error_outline);
       }
     }
   }

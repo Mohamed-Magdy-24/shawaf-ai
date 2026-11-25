@@ -17,12 +17,24 @@ import 'employee_photo.dart';
 /// Opens an employee's full record in the side drawer. The header is drawn at once from the
 /// directory row; photos, violations and the audit trail arrive with the profile request.
 Future<void> showEmployeeDrawer(BuildContext context, {required Employee employee, required bool isAdmin, VoidCallback? onChanged}) {
+  final title = ValueNotifier<String>(employee.fullName);
+  final subtitle = ValueNotifier<String>('${employee.department} · ${employee.employeeId}');
   return showSideDrawer<void>(
     context,
     title: employee.fullName,
-    subtitle: '${employee.department} · ${employee.employeeId}',
+    subtitle: subtitle.value,
+    titleListenable: title,
+    subtitleListenable: subtitle,
     width: 480,
-    builder: (_) => EmployeeDrawerBody(employee: employee, isAdmin: isAdmin, onChanged: onChanged),
+    builder: (_) => EmployeeDrawerBody(
+      employee: employee,
+      isAdmin: isAdmin,
+      onChanged: onChanged,
+      onRenamed: (name, dept) {
+        title.value = name;
+        subtitle.value = '$dept · ${employee.employeeId}';
+      },
+    ),
   );
 }
 
@@ -30,7 +42,8 @@ class EmployeeDrawerBody extends StatefulWidget {
   final Employee employee;
   final bool isAdmin;
   final VoidCallback? onChanged;
-  const EmployeeDrawerBody({super.key, required this.employee, required this.isAdmin, this.onChanged});
+  final void Function(String fullName, String department)? onRenamed;
+  const EmployeeDrawerBody({super.key, required this.employee, required this.isAdmin, this.onChanged, this.onRenamed});
   @override
   State<EmployeeDrawerBody> createState() => _EmployeeDrawerBodyState();
 }
@@ -88,6 +101,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
       await _repo.updateEmployee(_site, _id, fullName: r.fullName, department: r.department);
       widget.onChanged?.call();
       if (!mounted) return;
+      widget.onRenamed?.call(r.fullName, r.department);
       _reload();
       AppToast.show(context, 'Saved.', icon: Icons.check_circle_outline);
     } catch (_) {

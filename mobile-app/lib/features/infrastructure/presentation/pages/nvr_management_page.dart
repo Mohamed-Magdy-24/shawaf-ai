@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/app_dialog.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -49,6 +52,31 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
         ? '/cam/realmonitor?channel=$channel&subtype=0'
         : '/Streaming/Channels/${channel}01';
     return 'rtsp://$auth${_host.text.trim()}:${int.tryParse(_port.text) ?? 554}$path';
+  }
+
+  Future<void> _delete(String site, String nvrId, String name) async {
+    final ok = await showAppDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.panel,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+        title: Text('Delete $name?', style: AppTypography.titleLarge),
+        content: Text('Removes the saved NVR and its stored password. Cameras already added from it are not touched, but the NVR must have no cameras linked to it.', style: AppTypography.bodyMedium),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(key: const Key('confirm-delete-nvr'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await api.delete('/api/v1/sites/$site/nvrs/$nvrId');
+      if (!mounted) return;
+      setState(() => _load(site));
+      AppToast.show(context, 'NVR deleted.', icon: Icons.check_circle_outline);
+    } catch (e) {
+      if (mounted) AppToast.show(context, 'The NVR could not be deleted. It may still have cameras linked to it.', icon: Icons.error_outline);
+    }
   }
 
   Future<void> _run(String site, bool save) async {
@@ -161,7 +189,12 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                             title: Text(
                                 (raw as Map)['name']?.toString() ?? 'Unnamed'),
                             subtitle: Text(
-                                '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}'))
+                                '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}'),
+                            trailing: IconButton(
+                                key: Key('delete-nvr-${raw['nvr_id']}'),
+                                tooltip: 'Delete this NVR',
+                                onPressed: _busy ? null : () => _delete(site, raw['nvr_id'].toString(), raw['name']?.toString() ?? 'this NVR'),
+                                icon: const Icon(Icons.delete_outline)))
                     ]);
                   }),
               const SizedBox(height: 16),

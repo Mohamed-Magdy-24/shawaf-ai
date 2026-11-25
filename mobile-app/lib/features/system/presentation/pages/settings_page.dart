@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -43,15 +44,15 @@ class _SettingsPageState extends State<SettingsPage> {
       await api.post('/api/v1/admin/accounts', body: body);
       await load();
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Account updated. Existing sessions for changed accounts are invalidated.')));
+        AppToast.show(context,
+            'Account updated. Existing sessions for changed accounts are invalidated.',
+            icon: Icons.check_circle_outline);
       return true;
     } catch (e) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Account change failed. Check the details, permissions and connection.')));
+        AppToast.show(context,
+            'Account change failed. Check the details, permissions and connection.',
+            icon: Icons.error_outline);
       return false;
     } finally {
       if (mounted) setState(() => busy = false);
@@ -146,79 +147,85 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-          body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
-        Text('Accounts',
-            style: AppTypography.displayLarge.copyWith(fontSize: 34)),
-        const SizedBox(height: 12),
-        const Text(
-            'One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
-        const IdentitySettingsCard(),
-        if (error != null) ...[
-          Text(error!),
-          TextButton(onPressed: load, child: const Text('Retry'))
-        ] else if (accounts == null)
-          const Center(child: CircularProgressIndicator())
-        else ...[
-          Row(children: [
-            ElevatedButton(
-                onPressed: busy ? null : () => form(),
-                child: const Text('CREATE ACCOUNT')),
-            TextButton(onPressed: load, child: const Text('Refresh'))
-          ]),
-          if (accounts!.isEmpty) const Text('No accounts found.'),
-          for (final dynamic a in accounts!)
-            ListTile(
-                title: Text(a['username'] as String),
-                subtitle: Text(a['is_admin'] == true
-                    ? 'IT admin'
-                    : a['disabled'] == true
-                        ? 'Disabled'
-                        : 'Active account'),
-                trailing: Wrap(children: [
-                  TextButton(
-                      onPressed: busy ? null : () => form(account: a as Map),
-                      child: const Text('Reset password')),
-                  if (a['is_admin'] != true)
-                    TextButton(
-                        onPressed: busy
-                            ? null
-                            : () async {
-                                final disabling = a['disabled'] != true;
-                                if (disabling) {
-                                  // Disabling signs the operator out everywhere, so it needs a deliberate second step.
-                                  final ok = await showAppDialog<bool>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                            icon: const Icon(Icons.block),
-                                            title: Text(
-                                                'Disable ${a['username']}?'),
-                                            content: const Text(
-                                                'They are signed out at once and cannot sign in until you enable the account again.'),
-                                            actions: [
-                                              TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx, false),
-                                                  child: const Text('Cancel')),
-                                              FilledButton(
-                                                  key: const Key(
-                                                      'confirm-disable'),
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx, true),
-                                                  child: const Text(
-                                                      'Disable account')),
-                                            ],
-                                          ));
-                                  if (ok != true) return;
-                                }
-                                await action({
-                                  'action': 'disable',
-                                  'id': a['id'],
-                                  'disabled': disabling
-                                });
-                              },
-                        child:
-                            Text(a['disabled'] == true ? 'Enable' : 'Disable'))
-                ])),
-        ]
-      ])));
+      body: ListView(
+          padding: const EdgeInsets.all(24),
+          children: Reveal.stagger([
+            Text('Accounts',
+                style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            const SizedBox(height: 12),
+            const Text(
+                'One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
+            const IdentitySettingsCard(),
+            if (error != null) ...[
+              Text(error!),
+              TextButton(onPressed: load, child: const Text('Retry'))
+            ] else if (accounts == null)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              Row(children: [
+                ElevatedButton(
+                    onPressed: busy ? null : () => form(),
+                    child: const Text('CREATE ACCOUNT')),
+                TextButton(onPressed: load, child: const Text('Refresh'))
+              ]),
+              if (accounts!.isEmpty) const Text('No accounts found.'),
+              for (final dynamic a in accounts!)
+                ListTile(
+                    title: Text(a['username'] as String),
+                    subtitle: Text(a['is_admin'] == true
+                        ? 'IT admin'
+                        : a['disabled'] == true
+                            ? 'Disabled'
+                            : 'Active account'),
+                    trailing: Wrap(children: [
+                      TextButton(
+                          onPressed:
+                              busy ? null : () => form(account: a as Map),
+                          child: const Text('Reset password')),
+                      if (a['is_admin'] != true)
+                        TextButton(
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    final disabling = a['disabled'] != true;
+                                    if (disabling) {
+                                      // Disabling signs the operator out everywhere, so it needs a deliberate second step.
+                                      final ok = await showAppDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                                icon: const Icon(Icons.block),
+                                                title: Text(
+                                                    'Disable ${a['username']}?'),
+                                                content: const Text(
+                                                    'They are signed out at once and cannot sign in until you enable the account again.'),
+                                                actions: [
+                                                  TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              ctx, false),
+                                                      child:
+                                                          const Text('Cancel')),
+                                                  FilledButton(
+                                                      key: const Key(
+                                                          'confirm-disable'),
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              ctx, true),
+                                                      child: const Text(
+                                                          'Disable account')),
+                                                ],
+                                              ));
+                                      if (ok != true) return;
+                                    }
+                                    await action({
+                                      'action': 'disable',
+                                      'id': a['id'],
+                                      'disabled': disabling
+                                    });
+                                  },
+                            child: Text(
+                                a['disabled'] == true ? 'Enable' : 'Disable'))
+                    ])),
+            ]
+          ])));
 }

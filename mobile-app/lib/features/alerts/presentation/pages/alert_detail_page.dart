@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/ui/reveal.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/platform/clip_player.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../services/api_service.dart';
@@ -32,12 +33,7 @@ class AlertDetailPage extends StatelessWidget {
   void _execute(BuildContext context, String action) async {
     final note = noteController.text.trim();
     if ((action == 'DISMISS' || action == 'DISMISSED') && note.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('FR-ALT-008: Mandatory audit note required (min 10 characters).'),
-          backgroundColor: AppColors.sev1Red,
-        ),
-      );
+      AppToast.show(context, 'FR-ALT-008: Mandatory audit note required (min 10 characters).', icon: Icons.error_outline);
       return;
     }
 
@@ -54,19 +50,12 @@ class AlertDetailPage extends StatelessWidget {
             note,
           );
       if (success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Alert transitioned to $action'),
-            backgroundColor: AppColors.primary,
-          ),
-        );
+        AppToast.show(context, 'Alert transitioned to $action', icon: Icons.check_circle_outline);
         Navigator.of(context).pop();
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Action failed. Check your connection and permissions, then retry.'), backgroundColor: AppColors.sev1Red),
-        );
+        AppToast.show(context, 'Action failed. Check your connection and permissions, then retry.', icon: Icons.error_outline);
       }
     }
   }

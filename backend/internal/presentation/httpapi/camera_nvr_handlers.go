@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -119,4 +120,44 @@ func (s *Server) handleSiteNVRs(w http.ResponseWriter, r *http.Request, siteID s
 	}
 
 	http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+}
+
+// handleDeleteNVR removes a saved NVR appliance. It is refused (409) while cameras still point at it,
+// so a delete never leaves a camera with a dangling recorder. The password is erased with the row.
+func (s *Server) handleDeleteNVR(w http.ResponseWriter, r *http.Request, siteID, nvrID string) {
+	claims, _ := r.Context().Value("user_claims").(*UserClaims)
+	if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
+		s.writeError(w, 403, "FORBIDDEN", "NVR management permission required", nil)
+		return
+	}
+	var inUse int
+	var deleted int64
+	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
+		if err := tx.QueryRow(`SELECT count(*) FROM cameras WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID).Scan(&inUse); err != nil {
+			return err
+		}
+		if inUse > 0 {
+			return nil
+		}
+		res, err := tx.Exec(`DELETE FROM nvrs WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID)
+		if err != nil {
+			return err
+		}
+		deleted, _ = res.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "The NVR could not be deleted.", err)
+		return
+	}
+	if inUse > 0 {
+		s.writeError(w, http.StatusConflict, "NVR_IN_USE", "Cameras still use this NVR. Remove or move them first.", map[string]interface{}{"cameras": inUse})
+		return
+	}
+	if deleted == 0 {
+		s.writeError(w, http.StatusNotFound, "NVR_NOT_FOUND", "No such NVR on this site.", nil)
+		return
+	}
+	s.LogAuditAction(r.Context(), siteID, claims.UserID, "NVR_DELETED", "nvrs", map[string]interface{}{"nvr_id": nvrID})
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true})
 }
