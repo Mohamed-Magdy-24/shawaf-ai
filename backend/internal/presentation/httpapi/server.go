@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -106,7 +108,13 @@ func NewServer(
 		tokenSigningKey = os.Getenv("TOKEN_SIGNING_KEY")
 	}
 	if tokenSigningKey == "" {
-		tokenSigningKey = "local_dev_operator_token_signing_key_32bytes_min_04"
+		// Never a guessable default. config.Load requires the key in real deployments; an unset key
+		// here (tests only) gets a random per-process key, so tokens cannot be forged from source code.
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			panic("no secure random source for the token signing key: " + err.Error())
+		}
+		tokenSigningKey = hex.EncodeToString(buf)
 	}
 	sharedToken := os.Getenv("EDGE_SERVICE_TOKEN")
 	if sharedToken == "" {
