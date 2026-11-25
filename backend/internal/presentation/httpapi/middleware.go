@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"fmt"
+	"github.com/google/uuid"
 	"net"
 	"net/http"
 	"net/url"
@@ -324,6 +325,11 @@ func (s *Server) resolveRequestedSites(r *http.Request, siteID string) ([]string
 		}
 		// Global administrator requesting all active sites
 		return s.getActiveSiteIDs(r.Context()), nil
+	}
+
+	// A site id is always a UUID; anything else never reaches the database.
+	if _, err := uuid.Parse(siteID); err != nil {
+		return nil, fmt.Errorf("invalid site_id")
 	}
 
 	// Specific site requested: verify site authorization
