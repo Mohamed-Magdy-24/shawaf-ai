@@ -49,6 +49,8 @@ class AppMotion {
 class AppBreakpoints {
   const AppBreakpoints._();
   static const double compact = 768;
+  /// Below this the floating bar needs the bottom tab bar: the full top pill no longer fits.
+  static const double shellCompact = 1000;
   static const double medium = 1100;
   static const double wide = 1440;
 }

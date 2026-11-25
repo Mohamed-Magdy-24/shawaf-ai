@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../platform/alert_sound.dart';
@@ -147,8 +149,10 @@ class _NavigationShellState extends State<NavigationShell> {
     showCommandPalette(
       context,
       pages: [
-        for (final d in [..._primary, ..._more]) PaletteEntry(d.label, 'Page', d.icon, () => router.go(d.path)),
-        PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined, () => router.go('/cameras/add')),
+        for (final d in [..._primary, ..._more])
+          PaletteEntry(d.label, 'Page', d.icon, () => router.go(d.path)),
+        PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined,
+            () => router.go('/cameras/add')),
       ],
       cameras: _cameras(context),
       violations: _alerts(context),
@@ -172,26 +176,33 @@ class _NavigationShellState extends State<NavigationShell> {
               onSearch: _openPalette,
               child: LayoutBuilder(builder: (context, c) {
                 final w = c.maxWidth;
-                final compact = w < AppBreakpoints.compact;
+                final compact = w < AppBreakpoints.shellCompact;
                 final medium = w < AppBreakpoints.wide;
-                final newCount = _alerts(context).where((a) => a.state.toUpperCase() == 'NEW').length;
+                final newCount = _alerts(context)
+                    .where((a) => a.state.toUpperCase() == 'NEW')
+                    .length;
                 return Scaffold(
                   backgroundColor: AppColors.canvas,
                   body: Stack(children: [
                     Column(children: [
                       if (isOffline)
                         DegradedBanner(
-                          message: 'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
+                          message:
+                              'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
                           isOffline: true,
-                          onRetry: () => context.read<ConnectivityCubit>().setOnline(),
+                          onRetry: () =>
+                              context.read<ConnectivityCubit>().setOnline(),
                         ),
                       SizedBox(height: compact ? 72 : 92),
                       Expanded(
                         child: AnimatedSwitcher(
                           duration: AppMotion.base,
                           switchInCurve: AppMotion.emphasized,
-                          transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
-                          child: KeyedSubtree(key: ValueKey(loc.split('?').first), child: widget.child),
+                          transitionBuilder: (child, a) =>
+                              FadeTransition(opacity: a, child: child),
+                          child: KeyedSubtree(
+                              key: ValueKey(loc.split('?').first),
+                              child: widget.child),
                         ),
                       ),
                     ]),
@@ -211,7 +222,8 @@ class _NavigationShellState extends State<NavigationShell> {
                         siteState: siteState,
                         alerts: _alerts(context),
                         onSearch: _openPalette,
-                        onSwitchSite: (code) => _switchSite(context, code, siteState),
+                        onSwitchSite: (code) =>
+                            _switchSite(context, code, siteState),
                       ),
                     ),
                     if (compact)
@@ -224,9 +236,12 @@ class _NavigationShellState extends State<NavigationShell> {
                             child: PillNav(
                               iconsOnly: true,
                               items: [
-                                for (final d in _primary.take(5)) PillNavItem(d.label, d.icon, badge: d.path == '/inbox' ? newCount : 0),
+                                for (final d in _primary.take(5))
+                                  PillNavItem(d.label, d.icon,
+                                      badge: d.path == '/inbox' ? newCount : 0),
                               ],
-                              selected: selected >= 0 && selected < 5 ? selected : -1,
+                              selected:
+                                  selected >= 0 && selected < 5 ? selected : -1,
                               onSelect: (i) => context.go(_primary[i].path),
                             ),
                           ),
@@ -256,7 +271,10 @@ class _PillShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.floating),
+        decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: AppRadius.pillAll,
+            boxShadow: AppShadows.floating),
         child: child,
       );
 }
@@ -266,7 +284,12 @@ class _RoundButton extends StatefulWidget {
   final String tooltip;
   final void Function(Offset center)? onTapWithOrigin;
   final int badge;
-  const _RoundButton({super.key, required this.icon, required this.tooltip, this.onTapWithOrigin, this.badge = 0});
+  const _RoundButton(
+      {super.key,
+      required this.icon,
+      required this.tooltip,
+      this.onTapWithOrigin,
+      this.badge = 0});
   @override
   State<_RoundButton> createState() => _RoundButtonState();
 }
@@ -285,7 +308,8 @@ class _RoundButtonState extends State<_RoundButton> {
           onTap: () {
             if (widget.onTapWithOrigin != null) {
               final box = context.findRenderObject() as RenderBox;
-              widget.onTapWithOrigin!(box.localToGlobal(box.size.center(Offset.zero)));
+              widget.onTapWithOrigin!(
+                  box.localToGlobal(box.size.center(Offset.zero)));
             }
           },
           child: Stack(clipBehavior: Clip.none, children: [
@@ -293,7 +317,10 @@ class _RoundButtonState extends State<_RoundButton> {
               duration: AppMotion.fast,
               width: 38,
               height: 38,
-              decoration: BoxDecoration(color: _hover ? AppColors.pillInactiveBg : AppColors.panel, shape: BoxShape.circle, border: Border.all(color: AppColors.borderline)),
+              decoration: BoxDecoration(
+                  color: _hover ? AppColors.pillInactiveBg : AppColors.panel,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.borderline)),
               child: Icon(widget.icon, size: 18, color: AppColors.ink),
             ),
             if (widget.badge > 0)
@@ -301,10 +328,19 @@ class _RoundButtonState extends State<_RoundButton> {
                 right: -3,
                 top: -3,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   constraints: const BoxConstraints(minWidth: 17),
-                  decoration: BoxDecoration(color: AppColors.sev1Red, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.canvas, width: 2)),
-                  child: Text(widget.badge > 99 ? '99+' : '${widget.badge}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                  decoration: BoxDecoration(
+                      color: AppColors.sev1Red,
+                      borderRadius: AppRadius.pillAll,
+                      border: Border.all(color: AppColors.canvas, width: 2)),
+                  child: Text(widget.badge > 99 ? '99+' : '${widget.badge}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
                 ),
               ),
           ]),
@@ -343,18 +379,31 @@ class _FloatingBar extends StatelessWidget {
     final auth = context.watch<AuthCubit>().state;
     final username = auth is AuthAuthenticated ? auth.username : '';
     final isAdmin = auth is AuthAuthenticated && auth.role == 'admin';
-    final moreActive = selected < 0 && more.any((d) => location.startsWith(d.path));
+    final moreActive =
+        selected < 0 && more.any((d) => location.startsWith(d.path));
 
+    final tight = MediaQuery.sizeOf(context).width < 480;
+    final narrowDesktop = MediaQuery.sizeOf(context).width < 1180;
     final logo = Container(
       key: const Key('brand-logo'),
       height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: AppColors.surfaceDark, borderRadius: AppRadius.pillAll),
+      padding: EdgeInsets.symmetric(horizontal: tight ? 15 : 16),
+      decoration: BoxDecoration(
+          color: AppColors.surfaceDark, borderRadius: AppRadius.pillAll),
       alignment: Alignment.center,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: isOffline ? AppColors.sev1Red : AppColors.mintOnDark, shape: BoxShape.circle)),
-        const SizedBox(width: 9),
-        Text('Shawaf', style: AppTypography.titleMedium.copyWith(color: Colors.white, fontSize: 15, letterSpacing: -0.2)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+                color: isOffline ? AppColors.sev1Red : AppColors.mintOnDark,
+                shape: BoxShape.circle)),
+        if (!tight && !narrowDesktop) ...[
+          const SizedBox(width: 9),
+          Text('Shawaf',
+              style: AppTypography.titleMedium.copyWith(
+                  color: Colors.white, fontSize: 15, letterSpacing: -0.2)),
+        ],
       ]),
     );
 
@@ -371,7 +420,10 @@ class _FloatingBar extends StatelessWidget {
               if (v == '__add') {
                 showDialog<void>(
                   context: context,
-                  builder: (dialogContext) => Dialog(child: CreateSiteForm(title: 'Add a site', onCreated: () => Navigator.of(dialogContext).pop())),
+                  builder: (dialogContext) => Dialog(
+                      child: CreateSiteForm(
+                          title: 'Add a site',
+                          onCreated: () => Navigator.of(dialogContext).pop())),
                 );
               } else {
                 onSwitchSite(v);
@@ -379,22 +431,44 @@ class _FloatingBar extends StatelessWidget {
             },
             itemBuilder: (_) => [
               for (final s in sites.sites)
-                PopupMenuItem(value: s.code, child: Row(children: [
-                  Icon(s.code == sites.selectedSite.code ? Icons.check_rounded : Icons.apartment_outlined, size: 16),
-                  const SizedBox(width: 10),
-                  Text('${s.code}  ${s.name}', style: AppTypography.bodyMedium),
-                ])),
-              if (isAdmin) PopupMenuItem(key: const Key('add-site-pill'), value: '__add', child: Row(children: [const Icon(Icons.add, size: 16), const SizedBox(width: 10), Text('Add a site', style: AppTypography.bodyMedium)])),
+                PopupMenuItem(
+                    value: s.code,
+                    child: Row(children: [
+                      Icon(
+                          s.code == sites.selectedSite.code
+                              ? Icons.check_rounded
+                              : Icons.apartment_outlined,
+                          size: 16),
+                      const SizedBox(width: 10),
+                      Text('${s.code}  ${s.name}',
+                          style: AppTypography.bodyMedium),
+                    ])),
+              if (isAdmin)
+                PopupMenuItem(
+                    key: const Key('add-site-pill'),
+                    value: '__add',
+                    child: Row(children: [
+                      const Icon(Icons.add, size: 16),
+                      const SizedBox(width: 10),
+                      Text('Add a site', style: AppTypography.bodyMedium)
+                    ])),
             ],
             child: Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.borderline)),
+              decoration: BoxDecoration(
+                  color: AppColors.panel,
+                  borderRadius: AppRadius.pillAll,
+                  border: Border.all(color: AppColors.borderline)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.apartment_outlined, size: 15, color: AppColors.textSecondary),
+                Icon(Icons.apartment_outlined,
+                    size: 15, color: AppColors.textSecondary),
                 const SizedBox(width: 7),
-                Text(sites.selectedSite.code, style: AppTypography.labelLarge.copyWith(fontSize: 13, color: AppColors.ink)),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.textMuted),
+                Text(sites.selectedSite.code,
+                    style: AppTypography.labelLarge
+                        .copyWith(fontSize: 13, color: AppColors.ink)),
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 16, color: AppColors.textMuted),
               ]),
             ),
           );
@@ -408,18 +482,36 @@ class _FloatingBar extends StatelessWidget {
       onSelected: (p) => context.go(p),
       itemBuilder: (_) => [
         for (final d in more)
-          PopupMenuItem(value: d.path, child: Row(children: [Icon(d.icon, size: 17, color: AppColors.textSecondary), const SizedBox(width: 12), Text(d.label, style: AppTypography.bodyMedium)])),
+          PopupMenuItem(
+              value: d.path,
+              child: Row(children: [
+                Icon(d.icon, size: 17, color: AppColors.textSecondary),
+                const SizedBox(width: 12),
+                Text(d.label, style: AppTypography.bodyMedium)
+              ])),
       ],
       child: AnimatedContainer(
         duration: AppMotion.base,
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: moreActive ? AppColors.pillActiveBg : Colors.transparent, borderRadius: AppRadius.pillAll),
+        decoration: BoxDecoration(
+            color: moreActive ? AppColors.pillActiveBg : Colors.transparent,
+            borderRadius: AppRadius.pillAll),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.more_horiz_rounded, size: 16, color: moreActive ? AppColors.pillActiveFg : AppColors.textSecondary),
+          Icon(Icons.more_horiz_rounded,
+              size: 16,
+              color: moreActive
+                  ? AppColors.pillActiveFg
+                  : AppColors.textSecondary),
           if (!medium) ...[
             const SizedBox(width: 7),
-            Text('More', style: AppTypography.labelLarge.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: moreActive ? AppColors.pillActiveFg : AppColors.textSecondary)),
+            Text('More',
+                style: AppTypography.labelLarge.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: moreActive
+                        ? AppColors.pillActiveFg
+                        : AppColors.textSecondary)),
           ],
         ]),
       ),
@@ -433,24 +525,45 @@ class _FloatingBar extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: (e) => context.push('/alerts/${e.id}', extra: e),
       itemBuilder: (_) {
-        final fresh = alerts.where((a) => a.state.toUpperCase() == 'NEW').take(6).toList();
+        final fresh = alerts
+            .where((a) => a.state.toUpperCase() == 'NEW')
+            .take(6)
+            .toList();
         if (fresh.isEmpty) {
-          return [PopupMenuItem<SurveillanceEvent>(enabled: false, child: Text('No new violations', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted)))];
+          return [
+            PopupMenuItem<SurveillanceEvent>(
+                enabled: false,
+                child: Text('No new violations',
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: AppColors.textMuted)))
+          ];
         }
         return [
           for (final e in fresh)
-            PopupMenuItem(value: e, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.label, style: AppTypography.titleSmall),
-              Text(e.cameraName ?? e.cameraId, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
-            ])),
+            PopupMenuItem(
+                value: e,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.label, style: AppTypography.titleSmall),
+                      Text(e.cameraName ?? e.cameraId,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: AppColors.textMuted)),
+                    ])),
         ];
       },
-      child: IgnorePointer(child: _RoundButton(icon: Icons.notifications_none_rounded, tooltip: '', onTapWithOrigin: (_) {}, badge: newCount)),
+      child: IgnorePointer(
+          child: _RoundButton(
+              icon: Icons.notifications_none_rounded,
+              tooltip: '',
+              onTapWithOrigin: (_) {},
+              badge: newCount)),
     );
 
     final themeBtn = _RoundButton(
       key: const Key('theme-toggle'),
-      icon: AppColors.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+      icon:
+          AppColors.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
       tooltip: AppColors.dark ? 'Light theme' : 'Dark theme',
       onTapWithOrigin: ThemeReveal.toggleWithReveal,
     );
@@ -463,18 +576,35 @@ class _FloatingBar extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: (p) => context.go(p),
       itemBuilder: (_) => [
-        PopupMenuItem(value: '/cameras/add', child: Row(children: [const Icon(Icons.add_a_photo_outlined, size: 17), const SizedBox(width: 12), Text('Add camera', style: AppTypography.bodyMedium)])),
-        PopupMenuItem(value: '/employees/import', child: Row(children: [const Icon(Icons.upload_file_outlined, size: 17), const SizedBox(width: 12), Text('Import employees', style: AppTypography.bodyMedium)])),
+        PopupMenuItem(
+            value: '/cameras/add',
+            child: Row(children: [
+              const Icon(Icons.add_a_photo_outlined, size: 17),
+              const SizedBox(width: 12),
+              Text('Add camera', style: AppTypography.bodyMedium)
+            ])),
+        PopupMenuItem(
+            value: '/employees/import',
+            child: Row(children: [
+              const Icon(Icons.upload_file_outlined, size: 17),
+              const SizedBox(width: 12),
+              Text('Import employees', style: AppTypography.bodyMedium)
+            ])),
       ],
       child: Container(
         height: 44,
         padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
-        decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.button),
+        decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: AppRadius.pillAll,
+            boxShadow: AppShadows.button),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.add_rounded, size: 18, color: AppColors.primaryTextOn),
           if (!compact) ...[
             const SizedBox(width: 6),
-            Text('New', style: AppTypography.labelLarge.copyWith(color: AppColors.primaryTextOn, fontSize: 14)),
+            Text('New',
+                style: AppTypography.labelLarge
+                    .copyWith(color: AppColors.primaryTextOn, fontSize: 14)),
           ],
         ]),
       ),
@@ -492,16 +622,28 @@ class _FloatingBar extends StatelessWidget {
           context.go('/login');
         } else if (v == 'refresh') {
           final st = siteState;
-          context.read<SiteCubit>().loadSites(preferredSiteCode: st is SiteLoaded ? st.selectedSite.code : null);
+          context.read<SiteCubit>().loadSites(
+              preferredSiteCode:
+                  st is SiteLoaded ? st.selectedSite.code : null);
         } else {
           context.go(v);
         }
       },
       itemBuilder: (_) => [
-        PopupMenuItem(enabled: false, child: Text(username.isEmpty ? 'Signed in' : username, style: AppTypography.titleSmall)),
-        PopupMenuItem(value: '/settings', child: Text('Accounts', style: AppTypography.bodyMedium)),
-        PopupMenuItem(value: 'refresh', child: Text('Refresh sites and data', style: AppTypography.bodyMedium)),
-        PopupMenuItem(value: 'out', child: Text('Sign out', style: AppTypography.bodyMedium)),
+        PopupMenuItem(
+            enabled: false,
+            child: Text(username.isEmpty ? 'Signed in' : username,
+                style: AppTypography.titleSmall)),
+        PopupMenuItem(
+            value: '/settings',
+            child: Text('Accounts', style: AppTypography.bodyMedium)),
+        PopupMenuItem(
+            value: 'refresh',
+            child: Text('Refresh sites and data',
+                style: AppTypography.bodyMedium)),
+        PopupMenuItem(
+            value: 'out',
+            child: Text('Sign out', style: AppTypography.bodyMedium)),
       ],
       child: InitialsAvatar(name: username, size: 40, dark: true),
     );
@@ -515,17 +657,33 @@ class _FloatingBar extends StatelessWidget {
           height: 44,
           width: medium ? 44 : 190,
           padding: EdgeInsets.symmetric(horizontal: medium ? 0 : 14),
-          decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.borderline)),
+          decoration: BoxDecoration(
+              color: AppColors.panel,
+              borderRadius: AppRadius.pillAll,
+              border: Border.all(color: AppColors.borderline)),
           child: medium
-              ? Icon(Icons.search_rounded, size: 18, color: AppColors.textSecondary)
+              ? Icon(Icons.search_rounded,
+                  size: 18, color: AppColors.textSecondary)
               : Row(children: [
-                  Icon(Icons.search_rounded, size: 16, color: AppColors.textMuted),
+                  Icon(Icons.search_rounded,
+                      size: 16, color: AppColors.textMuted),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Search', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted, fontSize: 13))),
+                  Expanded(
+                      child: Text('Search',
+                          style: AppTypography.bodyMedium.copyWith(
+                              color: AppColors.textMuted, fontSize: 13))),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.pillInactiveBg, borderRadius: BorderRadius.circular(7)),
-                    child: Text('⌘K', style: AppTypography.labelSmall.copyWith(fontSize: 10.5, color: AppColors.textSecondary)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: AppColors.pillInactiveBg,
+                        borderRadius: BorderRadius.circular(7)),
+                    child: Text(
+                        defaultTargetPlatform == TargetPlatform.macOS
+                            ? '⌘K'
+                            : 'Ctrl K',
+                        style: AppTypography.labelSmall.copyWith(
+                            fontSize: 10.5, color: AppColors.textSecondary)),
                   ),
                 ]),
         ),
@@ -539,14 +697,12 @@ class _FloatingBar extends StatelessWidget {
         siteMenu,
         const Spacer(),
         search,
-        const SizedBox(width: 8),
-        bell,
+        if (!tight) ...[const SizedBox(width: 8), bell],
         const SizedBox(width: 8),
         themeBtn,
+        if (!tight) ...[const SizedBox(width: 8), newMenu],
         const SizedBox(width: 8),
-        newMenu,
-        const SizedBox(width: 8),
-        moreMenu,
+        avatar,
       ]);
     }
     return Row(children: [
@@ -558,7 +714,11 @@ class _FloatingBar extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           PillNav(
             textOnly: medium,
-            items: [for (final d in primary) PillNavItem(d.label, d.icon, badge: d.path == '/inbox' ? newCount : 0)],
+            items: [
+              for (final d in primary)
+                PillNavItem(d.label, d.icon,
+                    badge: d.path == '/inbox' ? newCount : 0)
+            ],
             selected: selected,
             onSelect: (i) => context.go(primary[i].path),
           ),
@@ -570,8 +730,7 @@ class _FloatingBar extends StatelessWidget {
       search,
       const SizedBox(width: 10),
       themeBtn,
-      const SizedBox(width: 10),
-      bell,
+      if (!narrowDesktop) ...[const SizedBox(width: 10), bell],
       const SizedBox(width: 12),
       avatar,
       const SizedBox(width: 12),
