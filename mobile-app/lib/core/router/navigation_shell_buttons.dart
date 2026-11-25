@@ -140,13 +140,17 @@ class _FocusOutlineState extends State<_FocusOutline> {
           return null;
         }),
       },
+      // The ring sits outside the trigger (2px gap) so it stays visible on the black filled buttons.
       child: DecoratedBox(
-        position: DecorationPosition.foreground,
         decoration: BoxDecoration(
             borderRadius: AppRadius.pillAll,
-            border:
-                _focused ? Border.all(color: AppColors.ink, width: 2) : null),
-        child: ExcludeFocus(child: widget.child),
+            border: Border.all(
+                color: _focused ? AppColors.ink : Colors.transparent,
+                width: 2)),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: ExcludeFocus(child: widget.child),
+        ),
       ),
     );
   }
