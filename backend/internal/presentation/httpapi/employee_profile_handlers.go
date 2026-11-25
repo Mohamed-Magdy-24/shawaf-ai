@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"image"
 	"net/http"
 	"strings"
@@ -129,83 +128,43 @@ func audit(tx *sql.Tx, siteID, empID, action, actor, detail string) error {
 
 func (s *Server) getEmployeeProfile(w http.ResponseWriter, r *http.Request, siteID, empID string) {
 	c := requestClaims(r)
-	out := map[string]interface{}{}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		var fullName, dept, source string
-		var active bool
-		var created time.Time
-		if err := tx.QueryRow(`SELECT full_name, department, source_type, is_active, created_at FROM employees WHERE site_id=$1 AND employee_id=$2`,
-			siteID, empID).Scan(&fullName, &dept, &source, &active, &created); err != nil {
-			return err
-		}
-		out["employee"] = map[string]interface{}{"site_id": siteID, "employee_id": empID, "full_name": fullName,
-			"department": dept, "source_type": source, "is_active": active, "created_at": created}
-
-		photos := []photoMeta{}
-		rows, err := tx.Query(`SELECT id, mime_type, byte_size, COALESCE((quality->>'width')::int,0), COALESCE((quality->>'height')::int,0), created_at
-			FROM employee_photos WHERE site_id=$1 AND employee_id=$2 ORDER BY created_at`, siteID, empID)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var p photoMeta
-			if err := rows.Scan(&p.ID, &p.MimeType, &p.ByteSize, &p.Width, &p.Height, &p.CreatedAt); err != nil {
-				rows.Close()
-				return err
-			}
-			photos = append(photos, p)
-		}
-		rows.Close()
-		if c != nil && c.Role != "admin" {
-			photos = []photoMeta{} // operators never receive photo handles
-		}
-		out["photos"] = photos
-		out["photo_count"] = len(photos)
-
-		viol := []employeeViolation{}
-		vr, err := tx.Query(`SELECT v.id, v.type, v.camera_id, COALESCE(c.name, v.camera_id), v.status, v.created_at, v.snapshot_path <> '', v.incident_id::text
-			FROM violations v LEFT JOIN cameras c ON c.site_id=v.site_id AND c.camera_id=v.camera_id
-			WHERE v.site_id=$1 AND v.person_id=$2 ORDER BY v.created_at DESC LIMIT $3`, siteID, empID, violationsPerPage)
-		if err != nil {
-			return err
-		}
-		for vr.Next() {
-			var v employeeViolation
-			if err := vr.Scan(&v.ID, &v.Type, &v.CameraID, &v.CameraName, &v.Status, &v.CreatedAt, &v.HasClip, &v.IncidentID); err != nil {
-				vr.Close()
-				return err
-			}
-			viol = append(viol, v)
-		}
-		vr.Close()
-		out["violations"] = viol
-
-		if c != nil && c.Role == "admin" {
-			log := []auditEntry{}
-			ar, err := tx.Query(`SELECT action, actor, detail, at FROM employee_audit WHERE site_id=$1 AND employee_id=$2 ORDER BY at DESC LIMIT 50`, siteID, empID)
-			if err != nil {
-				return err
-			}
-			for ar.Next() {
-				var a auditEntry
-				if err := ar.Scan(&a.Action, &a.Actor, &a.Detail, &a.At); err != nil {
-					ar.Close()
-					return err
-				}
-				log = append(log, a)
-			}
-			ar.Close()
-			out["audit"] = log
-		}
-		return nil
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Employee profiles are temporarily unavailable.", nil)
+		return
+	}
+	isAdmin := c != nil && c.Role == "admin"
+	rec, err := s.employees.GetEmployeeProfile(r.Context(), siteID, empID, violationsPerPage, isAdmin)
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "EMPLOYEE_NOT_FOUND", "No such employee on this site.", nil)
 		return
 	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The profile could not be loaded.", err)
 		return
+	}
+	out := map[string]interface{}{}
+	out["employee"] = map[string]interface{}{"site_id": siteID, "employee_id": empID, "full_name": rec.FullName,
+		"department": rec.Department, "source_type": rec.SourceType, "is_active": rec.IsActive, "created_at": rec.CreatedAt}
+	photos := []photoMeta{}
+	if isAdmin || c == nil { // operators never receive photo handles
+		for _, p := range rec.Photos {
+			photos = append(photos, photoMeta{ID: p.ID, MimeType: p.MimeType, ByteSize: p.ByteSize, Width: p.Width, Height: p.Height, CreatedAt: p.CreatedAt})
+		}
+	}
+	out["photos"] = photos
+	out["photo_count"] = len(photos)
+	viol := []employeeViolation{}
+	for _, v := range rec.Violations {
+		viol = append(viol, employeeViolation{ID: v.ID, Type: v.Type, CameraID: v.CameraID, CameraName: v.CameraName,
+			Status: v.Status, CreatedAt: v.CreatedAt, HasClip: v.HasClip, IncidentID: v.IncidentID})
+	}
+	out["violations"] = viol
+	if isAdmin {
+		log := []auditEntry{}
+		for _, a := range rec.Audit {
+			log = append(log, auditEntry{Action: a.Action, Actor: a.Actor, Detail: a.Detail, At: a.At})
+		}
+		out["audit"] = log
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	s.writeJSON(w, http.StatusOK, out)
@@ -243,74 +202,51 @@ func (s *Server) addEmployeePhotos(w http.ResponseWriter, r *http.Request, siteI
 		Width  int    `json:"width,omitempty"`
 		Height int    `json:"height,omitempty"`
 	}
-	results := make([]verdict, 0, len(files))
-	added := 0
-	err = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		var exists bool
-		// FOR UPDATE serialises parallel uploads for one employee so the 8-photo limit and the duplicate check cannot be raced.
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM employees WHERE site_id=$1 AND employee_id=$2 FOR UPDATE)`, siteID, empID).Scan(&exists); err != nil {
-			return err
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Photo storage is temporarily unavailable.", nil)
+		return
+	}
+	// Validate, hash and seal every file first; the store applies limits and duplicates under a row lock.
+	items := make([]ports.PhotoItem, 0, len(files))
+	for _, fh := range files {
+		it := ports.PhotoItem{Name: fh.Filename}
+		raw, reason := readPhoto(fh)
+		if reason != "" {
+			it.PreReason = reason
+			items = append(items, it)
+			continue
 		}
-		if !exists {
-			return sql.ErrNoRows
+		cfg, format, _ := image.DecodeConfig(bytes.NewReader(raw))
+		sum := sha256.Sum256(raw)
+		sealed, sErr := v.Seal(raw, photoAAD(siteID, empID))
+		if sErr != nil {
+			s.fail(w, http.StatusInternalServerError, "The photos could not be stored.", sErr)
+			return
 		}
-		var count int
-		if err := tx.QueryRow(`SELECT count(*) FROM employee_photos WHERE site_id=$1 AND employee_id=$2`, siteID, empID).Scan(&count); err != nil {
-			return err
-		}
-		for _, fh := range files {
-			res := verdict{Name: fh.Filename}
-			if count+added >= maxPhotosPerEmp {
-				res.Reason = "limit of 8 photos per employee reached"
-				results = append(results, res)
-				continue
-			}
-			raw, reason := readPhoto(fh)
-			if reason != "" {
-				res.Reason = reason
-				results = append(results, res)
-				continue
-			}
-			cfg, format, _ := image.DecodeConfig(bytes.NewReader(raw))
-			res.Width, res.Height = cfg.Width, cfg.Height
-			sum := sha256.Sum256(raw)
-			hash := hex.EncodeToString(sum[:])
-			var dup bool
-			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM employee_photos WHERE site_id=$1 AND employee_id=$2 AND sha256=$3)`, siteID, empID, hash).Scan(&dup); err != nil {
-				return err
-			}
-			if dup {
-				res.Reason = "this photo is already enrolled"
-				results = append(results, res)
-				continue
-			}
-			sealed, err := v.Seal(raw, photoAAD(siteID, empID))
-			if err != nil {
-				return err
-			}
-			id := uuid.NewString()
-			mime := "image/" + format
-			quality := fmt.Sprintf(`{"width":%d,"height":%d}`, cfg.Width, cfg.Height)
-			if _, err := tx.Exec(`INSERT INTO employee_photos (id, site_id, employee_id, sealed, mime_type, sha256, byte_size, quality, created_by)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)`, id, siteID, empID, sealed, mime, hash, len(raw), quality, c.UserID); err != nil {
-				return err
-			}
-			if err := audit(tx, siteID, empID, "PHOTO_ADDED", c.UserID, id); err != nil {
-				return err
-			}
-			res.OK, res.ID = true, id
-			added++
-			results = append(results, res)
-		}
-		return nil
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+		it.ID, it.Mime, it.Hash, it.Sealed, it.ByteSize = uuid.NewString(), "image/"+format, hex.EncodeToString(sum[:]), sealed, len(raw)
+		it.Width, it.Height = cfg.Width, cfg.Height
+		items = append(items, it)
+	}
+	outcomes, err := s.employees.AddEmployeePhotos(r.Context(), siteID, empID, c.UserID, maxPhotosPerEmp, items)
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "EMPLOYEE_NOT_FOUND", "No such employee on this site.", nil)
 		return
 	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The photos could not be stored.", err)
 		return
+	}
+	results := make([]verdict, 0, len(outcomes))
+	added := 0
+	for i, o := range outcomes {
+		res := verdict{Name: o.Name, OK: o.OK, Reason: o.Reason, ID: o.ID}
+		if o.OK || o.Reason == "this photo is already enrolled" {
+			res.Width, res.Height = items[i].Width, items[i].Height
+		}
+		if o.OK {
+			added++
+		}
+		results = append(results, res)
 	}
 	status := http.StatusCreated
 	if added == 0 {
@@ -346,18 +282,12 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request, siteID, 
 		s.writeError(w, http.StatusBadRequest, "INVALID_EMPLOYEE", "Name is required (up to 128 characters); department up to 128.", nil)
 		return
 	}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		res, err := tx.Exec(`UPDATE employees SET full_name=$3, department=$4 WHERE site_id=$1 AND employee_id=$2`,
-			siteID, empID, req.FullName, req.Department)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return sql.ErrNoRows
-		}
-		return audit(tx, siteID, empID, "EMPLOYEE_UPDATED", c.UserID, "full_name,department")
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Employees are temporarily unavailable.", nil)
+		return
+	}
+	err := s.employees.UpdateEmployee(r.Context(), siteID, empID, req.FullName, req.Department, c.UserID)
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "EMPLOYEE_NOT_FOUND", "No such employee on this site.", nil)
 		return
 	}
@@ -375,20 +305,12 @@ func (s *Server) deleteEmployee(w http.ResponseWriter, r *http.Request, siteID, 
 	if c == nil {
 		return
 	}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		if err := audit(tx, siteID, empID, "EMPLOYEE_DELETED", c.UserID, ""); err != nil {
-			return err
-		}
-		res, err := tx.Exec(`DELETE FROM employees WHERE site_id=$1 AND employee_id=$2`, siteID, empID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return sql.ErrNoRows
-		}
-		return nil
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Employees are temporarily unavailable.", nil)
+		return
+	}
+	err := s.employees.DeleteEmployee(r.Context(), siteID, empID, c.UserID)
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "EMPLOYEE_NOT_FOUND", "No such employee on this site.", nil)
 		return
 	}
@@ -414,16 +336,13 @@ func (s *Server) sealFirstPhoto(r *http.Request, siteID, empID string, raw []byt
 	if err != nil {
 		return err
 	}
+	if s.employees == nil {
+		return errors.New("employee store unavailable")
+	}
 	sum := sha256.Sum256(raw)
-	id := uuid.NewString()
-	return s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`INSERT INTO employee_photos (id, site_id, employee_id, sealed, mime_type, sha256, byte_size, quality, created_by)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) ON CONFLICT DO NOTHING`, id, siteID, empID, sealed, "image/"+format,
-			hex.EncodeToString(sum[:]), len(raw), fmt.Sprintf(`{"width":%d,"height":%d}`, cfg.Width, cfg.Height), actor); err != nil {
-			return err
-		}
-		return audit(tx, siteID, empID, "PHOTO_ADDED", actor, id)
-	})
+	return s.employees.AddFirstEmployeePhoto(r.Context(), siteID, empID, actor, ports.PhotoItem{
+		ID: uuid.NewString(), Mime: "image/" + format, Hash: hex.EncodeToString(sum[:]), Sealed: sealed,
+		ByteSize: len(raw), Width: cfg.Width, Height: cfg.Height})
 }
 
 // attachPhotoHandles adds the photo count to every employee, and the first photo id for administrators.
@@ -436,32 +355,15 @@ func (s *Server) attachPhotoHandles(r *http.Request, siteID string, list []*port
 	if c := requestClaims(r); c != nil {
 		admin = c.Role == "admin"
 	}
-	type info struct {
-		first string
-		n     int
+	found := map[string]ports.EmployeePhotoCount{}
+	if s.employees != nil {
+		found, _ = s.employees.PhotoCounts(r.Context(), siteID)
 	}
-	found := map[string]info{}
-	_ = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		rows, err := tx.Query(`SELECT employee_id, count(*), (array_agg(id ORDER BY created_at))[1]::text FROM employee_photos WHERE site_id=$1 GROUP BY employee_id`, siteID)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id, first string
-			var n int
-			if err := rows.Scan(&id, &n, &first); err != nil {
-				return err
-			}
-			found[id] = info{first, n}
-		}
-		return rows.Err()
-	})
 	for _, e := range list {
 		if i, ok := found[e.EmployeeID]; ok {
-			e.PhotoCount = i.n
+			e.PhotoCount = i.Count
 			if admin {
-				e.PrimaryPhotoID = i.first
+				e.PrimaryPhotoID = i.FirstID
 			}
 		}
 	}
