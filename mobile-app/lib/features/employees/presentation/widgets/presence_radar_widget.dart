@@ -28,7 +28,7 @@ class PresenceRadarWidget extends StatelessWidget {
                   style: AppTypography.titleMedium),
               AppSpacing.vGap8,
               Text(
-                'No stored presence records. Real face recognition is not implemented in this build.',
+                'No stored presence records. Matches appear here only when Face matching is on (Settings, Identity).',
                 textAlign: TextAlign.center,
                 style: AppTypography.bodyMedium,
               ),

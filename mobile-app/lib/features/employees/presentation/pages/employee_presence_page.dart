@@ -61,7 +61,7 @@ class EmployeePresencePage extends StatelessWidget {
                         ),
                         AppSpacing.vGap4,
                         Text(
-                          'Stored presence records only. Real face recognition is not implemented; this is not verified live employee tracking.',
+                          'Stored presence records. A name appears only when an admin has turned on Face matching, and every match is a lead for a person to confirm, not a final identification.',
                           style: AppTypography.bodySmall,
                         ),
                       ],
@@ -108,7 +108,7 @@ class EmployeePresencePage extends StatelessWidget {
                                 style: AppTypography.titleMedium),
                             AppSpacing.vGap8,
                             Text(
-                              'Identity recognition engine is actively scanning camera feeds. Workers will appear when detected in authorized safety zones.',
+                              'Nobody has been matched yet. Face matching is off by default; an admin turns it on in Settings, Identity.',
                               style: AppTypography.bodySmall
                                   .copyWith(color: AppColors.muted),
                               textAlign: TextAlign.center,
