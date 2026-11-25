@@ -18,7 +18,7 @@ func rotationSetup(t *testing.T) (*Server, string, func(tok string) *httptest.Re
 	t.Cleanup(func() { db.Close() })
 	user := "rot-" + uuid.NewString()[:8]
 	pw := uuid.NewString() + uuid.NewString()
-	if e := accounts.Create(context.Background(), db, user, pw); e != nil {
+	if e := accounts.Create(context.Background(), postgres.NewDBFromPool(db), user, pw); e != nil {
 		t.Fatal(e)
 	}
 	var id string
@@ -107,8 +107,8 @@ func TestParallelRefreshWithOneTokenSucceedsOnce(t *testing.T) {
 }
 
 func TestRefreshDeadAfterDisable(t *testing.T) {
-	s, id, refresh, auth := rotationSetup(t)
-	if _, e := s.db.Exec(`UPDATE operators SET disabled=true WHERE id=$1`, id); e != nil {
+	_, id, refresh, auth := rotationSetup(t)
+	if _, e := lastTestDB.Exec(`UPDATE operators SET disabled=true WHERE id=$1`, id); e != nil {
 		t.Fatal(e)
 	}
 	if r := refresh(auth["refresh_token"].(string)); r.Code != 401 {

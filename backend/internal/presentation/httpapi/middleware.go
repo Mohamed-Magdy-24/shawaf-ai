@@ -280,7 +280,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 				s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 				return
 			}
-		} else if s.db != nil {
+		} else if s.dbConfigured {
 			// A database is configured but no session store is wired: fail closed.
 			s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
 			return

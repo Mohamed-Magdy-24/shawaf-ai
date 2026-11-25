@@ -16,6 +16,10 @@ mixin _ApiSocket on _ApiCore {
   void Function(int attempt, Duration delay)? onReconnectScheduled;
   int connectCount = 0;
 
+  /// Called when the server says its buffer for this client overflowed and
+  /// events were dropped. The owner must refetch from the REST API.
+  void Function()? onResync;
+
   WebSocketChannel? get activeChannel => _activeChannel;
   bool get isWebSocketConnected => _activeChannel != null && !_isDisposed;
   int get reconnectAttempts => _reconnectAttempts;
@@ -66,6 +70,10 @@ mixin _ApiSocket on _ApiCore {
           _reconnectAttempts = 0;
           try {
             final data = jsonDecode(message.toString());
+            if (data is Map && data['type'] == 'resync') {
+              onResync?.call();
+              return;
+            }
             if (data['data'] != null) {
               final event = SurveillanceEvent.fromJson(
                   data['data'] as Map<String, dynamic>);

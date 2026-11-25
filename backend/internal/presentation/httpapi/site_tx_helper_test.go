@@ -7,7 +7,7 @@ import (
 
 // withSiteTx (test helper) executes a transaction with app.site_id RLS context set
 func (s *Server) withSiteTx(ctx context.Context, siteID string, fn func(tx *sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := lastTestDB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

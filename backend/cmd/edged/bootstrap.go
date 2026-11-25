@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/config"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
 	"io"
 	"os"
 	"time"
@@ -33,7 +34,7 @@ func bootstrap() int {
 	defer db.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if e = accounts.Bootstrap(ctx, db, in.Username, in.Password); e != nil {
+	if e = accounts.Bootstrap(ctx, postgres.NewPostgresRepo(db), in.Username, in.Password); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		return 1
 	}

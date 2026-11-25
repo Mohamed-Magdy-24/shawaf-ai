@@ -23,7 +23,7 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 	user := "test-" + uuid.NewString()[:8]
 	old := uuid.NewString() + uuid.NewString()
 	next := uuid.NewString() + uuid.NewString()
-	if e := accounts.Create(ctx, db, user, old); e != nil {
+	if e := accounts.Create(ctx, postgres.NewDBFromPool(db), user, old); e != nil {
 		t.Fatal(e)
 	}
 	var id string
@@ -58,7 +58,7 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 	}
 	var session map[string]interface{}
 	json.Unmarshal(w.Body.Bytes(), &session)
-	if e := accounts.Reset(ctx, db, id, next); e != nil {
+	if e := accounts.Reset(ctx, postgres.NewDBFromPool(db), id, next); e != nil {
 		t.Fatal(e)
 	}
 	if call("api", "", session["token"].(string)).Code != 401 {
@@ -85,7 +85,7 @@ func TestLogoutRevokesRetainedRefreshAndLiveAuthorization(t *testing.T) {
 	defer db.Close()
 	user := "logout-" + uuid.NewString()[:8]
 	pw := uuid.NewString() + uuid.NewString()
-	if e := accounts.Create(context.Background(), db, user, pw); e != nil {
+	if e := accounts.Create(context.Background(), postgres.NewDBFromPool(db), user, pw); e != nil {
 		t.Fatal(e)
 	}
 	defer db.Exec(`DELETE FROM operators WHERE username=$1`, user)

@@ -51,7 +51,7 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 	if err = db.QueryRow(`SELECT id FROM operators LIMIT 1`).Scan(&operatorID); err != nil {
 		// The test owns its fixture: an empty install has no accounts until the IT admin bootstraps one.
 		fixtureUser := "fixture-" + uuid.NewString()[:8]
-		if err = accounts.Create(context.Background(), db, fixtureUser, uuid.NewString()+uuid.NewString()); err != nil {
+		if err = accounts.Create(context.Background(), postgres.NewDBFromPool(db), fixtureUser, uuid.NewString()+uuid.NewString()); err != nil {
 			t.Fatalf("account fixture: %v", err)
 		}
 		if err = db.QueryRow(`SELECT id FROM operators WHERE username=$1`, fixtureUser).Scan(&operatorID); err != nil {
@@ -181,7 +181,7 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 
 	// Explicit downloads are sent as attachments and audited; plain viewing is not.
 	var before int
-	s.db.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&before)
+	lastTestDB.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&before)
 	rd := r.Clone(r.Context())
 	rd.URL.RawQuery = "download=1"
 	w = httptest.NewRecorder()
@@ -200,7 +200,7 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 		t.Fatal("plain view must not be an attachment")
 	}
 	var after int
-	s.db.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&after)
+	lastTestDB.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&after)
 	if after-before != 2 {
 		t.Fatalf("expected 2 audit rows for 2 downloads, got %d", after-before)
 	}

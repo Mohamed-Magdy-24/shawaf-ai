@@ -35,6 +35,9 @@ func redactDSN(dsn string) string {
 	return u.String()
 }
 
+// lastTestDB is the pool most recently returned by getTestDB, for test helpers that have no *testing.T.
+var lastTestDB *sql.DB
+
 // getTestDB connects to real PostgreSQL in Docker (or localhost) without hardcoded secrets
 func getTestDB(t *testing.T) *sql.DB {
 	dsn := os.Getenv("POSTGRES_DSN")
@@ -91,6 +94,7 @@ func getTestDB(t *testing.T) *sql.DB {
 	}
 
 	ensureTestSites(t, db)
+	lastTestDB = db
 	return db
 }
 

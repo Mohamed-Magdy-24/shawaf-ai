@@ -1,0 +1,20 @@
+package ports
+
+import "context"
+
+// StepError reports which step of a multi-step account operation failed, with the
+// database's non-secret reason, so a local operator can tell causes apart.
+type StepError struct{ Step, Reason string }
+
+func (e *StepError) Error() string { return e.Step + ": " + e.Reason }
+
+// AccountStore persists operator accounts. Hashes are produced by the caller.
+type AccountStore interface {
+	// BootstrapAdmin creates the first admin once; it fails with *StepError otherwise.
+	BootstrapAdmin(ctx context.Context, username, hash string) error
+	CreateOperator(ctx context.Context, username, hash string) error
+	// ResetOperatorPassword returns the number of accounts changed.
+	ResetOperatorPassword(ctx context.Context, id, hash string) (int64, error)
+	// ResetAdminPassword re-enables and resets the admin with that username.
+	ResetAdminPassword(ctx context.Context, username, hash string) (int64, error)
+}

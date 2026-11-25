@@ -88,7 +88,7 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 	other := uuid.NewString()
 	user := "matrix-" + uuid.NewString()[:8]
 	pw := uuid.NewString() + uuid.NewString()
-	if e := accounts.Create(ctx, db, user, pw); e != nil {
+	if e := accounts.Create(ctx, postgres.NewDBFromPool(db), user, pw); e != nil {
 		t.Fatal(e)
 	}
 	defer db.Exec(`DELETE FROM operators WHERE username=$1`, user)

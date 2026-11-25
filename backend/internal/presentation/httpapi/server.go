@@ -25,7 +25,8 @@ import (
 
 // Server coordinates HTTP REST endpoints, security middleware, and WebSocket upgrade
 type Server struct {
-	db                *sql.DB
+	accountStore      ports.AccountStore
+	dbConfigured      bool
 	identityStore     ports.IdentitySettingsStore
 	sessions          ports.OperatorSessionStore
 	credentials       ports.CredentialStore
@@ -139,7 +140,7 @@ func NewServer(
 		evDir = "/var/lib/surveillance/evidence"
 	}
 	s := &Server{
-		db:              db,
+		dbConfigured:    db != nil,
 		repo:            repo,
 		ingestionSvc:    ingestionSvc,
 		go2rtcProxy:     go2rtcProxy,
@@ -180,6 +181,9 @@ func NewServer(
 	}
 	if au, ok := repo.(ports.AuditStore); ok {
 		s.audit = au
+	}
+	if ac, ok := repo.(ports.AccountStore); ok {
+		s.accountStore = ac
 	}
 	if st, ok := repo.(ports.SiteStore); ok {
 		s.siteStore = st

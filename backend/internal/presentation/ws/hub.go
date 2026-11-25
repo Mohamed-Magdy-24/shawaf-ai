@@ -204,7 +204,7 @@ func (h *Hub) Run() {
 // Connection caps. One operator rarely needs more than a few tabs; the total protects memory
 // (each socket holds buffers). Both are refused with 503 before the upgrade.
 // MaxClientLag is how long a client may keep a full send buffer before it is disconnected.
-const MaxClientLag = 10 * time.Second
+var MaxClientLag = 10 * time.Second
 
 // resyncNotice tells a client that it missed events and should reload what it shows.
 var resyncNotice = []byte(`{"type":"resync"}`)

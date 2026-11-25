@@ -51,9 +51,9 @@ func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch in.Action {
 	case "create":
-		err = accounts.Create(r.Context(), s.db, in.Username, in.Password)
+		err = accounts.Create(r.Context(), s.accountStore, in.Username, in.Password)
 	case "reset":
-		err = accounts.Reset(r.Context(), s.db, in.ID, in.Password)
+		err = accounts.Reset(r.Context(), s.accountStore, in.ID, in.Password)
 	case "disable":
 		if in.ID == claims.UserID {
 			s.writeError(w, 400, "INPUT", "The IT admin cannot disable their own account.", nil)
