@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
@@ -129,6 +131,14 @@ class _SettingsPageState extends State<SettingsPage> {
                                   if (ctx.mounted) {
                                     if (ok) {
                                       Navigator.pop(ctx);
+                                      // Changing your own password ends this session on the server.
+                                      if (account != null &&
+                                          account['is_admin'] == true &&
+                                          mounted) {
+                                        context.read<AuthCubit>().logout(
+                                            notice:
+                                                'Password changed. Sign in again with the new password.');
+                                      }
                                     } else {
                                       update(() {
                                         sending = false;

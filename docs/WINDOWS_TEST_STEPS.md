@@ -15,7 +15,13 @@ Run one PowerShell command at a time, in the project folder (File Explorer, clic
    You should see yunet `8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4` and auraface `D2C9D76203C75749D9FEE70353EB7698894F751CD9B6F562752596C553222C01`. If either differs, delete the file and stop. The worker also refuses a file that does not match.
 7. For the two-camera test (section C) open `.env` and change `WORKER_MAX_PIPELINES=1` to `WORKER_MAX_PIPELINES=2`. Skip this for a one-camera test.
 8. `powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\provision-local.ps1`  (wait for `Local provisioning complete`)
-9. Open http://127.0.0.1:3000 (or the address your setup guide gives) and sign in as the IT admin.
+9. Create the IT admin account (first install only). On a fresh install no account exists yet and there is no default password.
+   Run: `powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\bootstrap-admin.ps1`
+   It asks three things, one after the other: a username (letters, numbers, dot, underscore, hyphen, 3 to 64 characters), a password (14 to 256 characters, nothing shows while you type), and the same password again.
+   Success: the script prints "First admin created. Bootstrap is now closed. Sign in with the password you entered." It works once only. If you run it again it stops with "already-initialized" and changes nothing.
+10. Open http://127.0.0.1:3000 (or the address your setup guide gives) and sign in with the username and password from step 9.
+11. Create your first site in the app. The site list starts empty: no demo sites or cameras are installed.
+12. To change the admin password later: Settings, Accounts, press "Reset password" on your own row and type a new one (14 or more characters).
 
 ## B. Enroll yourself
 
