@@ -358,12 +358,13 @@ class _FloatingBar extends StatelessWidget {
         ];
       },
       child: IgnorePointer(
-          child: _RoundButton(
-              icon: Icons.notifications_none_rounded,
-              tooltip: '',
-              onTapWithOrigin: (_) {},
-              solid: true,
-              badge: newCount)),
+          child: ExcludeFocus(
+              child: _RoundButton(
+                  icon: Icons.notifications_none_rounded,
+                  tooltip: '',
+                  onTapWithOrigin: (_) {},
+                  solid: true,
+                  badge: newCount))),
     );
 
     final themeBtn = _RoundButton(
@@ -515,12 +516,15 @@ class _FloatingBar extends StatelessWidget {
         siteMenu,
         const Spacer(),
         search,
-        if (!tight) ...[const SizedBox(width: 8), bell],
+        if (!tight) ...[const SizedBox(width: 8), _FocusOutline(child: bell)],
         const SizedBox(width: 8),
         themeBtn,
-        if (!tight) ...[const SizedBox(width: 8), newMenu],
+        if (!tight) ...[
+          const SizedBox(width: 8),
+          _FocusOutline(child: newMenu)
+        ],
         const SizedBox(width: 8),
-        avatar,
+        _FocusOutline(child: avatar),
       ]);
     }
     return Row(children: [
@@ -541,18 +545,49 @@ class _FloatingBar extends StatelessWidget {
             onSelect: (i) => context.go(primary[i].path),
           ),
           const SizedBox(width: 2),
-          moreMenu,
+          _FocusOutline(child: moreMenu),
         ]),
       ),
       const Spacer(),
       search,
       const SizedBox(width: 10),
       themeBtn,
-      if (!narrowDesktop) ...[const SizedBox(width: 10), bell],
+      if (!narrowDesktop) ...[
+        const SizedBox(width: 10),
+        _FocusOutline(child: bell)
+      ],
       const SizedBox(width: 12),
-      avatar,
+      _FocusOutline(child: avatar),
       const SizedBox(width: 12),
-      newMenu,
+      _FocusOutline(child: newMenu),
     ]);
+  }
+}
+
+/// Draws a 2px ink ring around a popup trigger while it has keyboard focus.
+class _FocusOutline extends StatefulWidget {
+  final Widget child;
+  const _FocusOutline({required this.child});
+  @override
+  State<_FocusOutline> createState() => _FocusOutlineState();
+}
+
+class _FocusOutlineState extends State<_FocusOutline> {
+  bool _focused = false;
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (v) => setState(() => _focused = v),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+            borderRadius: AppRadius.pillAll,
+            border:
+                _focused ? Border.all(color: AppColors.ink, width: 2) : null),
+        child: widget.child,
+      ),
+    );
   }
 }
