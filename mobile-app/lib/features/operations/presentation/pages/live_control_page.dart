@@ -314,6 +314,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 label: const Text('WORKER ZONES'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.onInk,
+                  backgroundColor: AppColors.onDarkFaint,
                   side: BorderSide(color: AppColors.darkBorder),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
