@@ -100,7 +100,7 @@ class AppColors {
   static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
   static Color get borderStrong => dark ? const Color(0xFF2E3030) : Color(0xFFD4D3CB);
   static Color get cobaltLight => Color(0xFFB9B8B0);
-  static Color get crimsonLight => Color(0xFFF87171);
+  static Color get crimsonLight => Color(0xFFEAECE7); // neutral light ink, no red
   static Color get surfaceSunken => dark ? const Color(0xFF0E1010) : Color(0xFFE0E2DB);
   static Color get sev3BlueSoft => dark ? const Color(0x55D6D5CE) : Color(0xFFD0D2CB);
   static Color get textOnDarkDim => Color(0xFF71717A);

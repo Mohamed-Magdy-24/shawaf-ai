@@ -318,7 +318,12 @@ class _CardBody extends StatelessWidget {
       color: AppColors.elevated,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: event.severity.toUpperCase().contains('1') || event.severity.toUpperCase() == 'CRITICAL' ? AppColors.sev1Red : AppColors.amber)),
+          Icon(
+              event.severity.toUpperCase().contains('1') || event.severity.toUpperCase() == 'CRITICAL'
+                  ? Icons.priority_high_rounded // critical: filled mark, distinct shape
+                  : Icons.circle_outlined, // lower severity: hollow ring
+              size: 12,
+              color: AppColors.ink),
           const SizedBox(width: 8),
           Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.titleSmall)),
         ]),
