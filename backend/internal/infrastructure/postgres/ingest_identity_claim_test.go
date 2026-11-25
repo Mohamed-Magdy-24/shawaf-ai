@@ -25,7 +25,7 @@ func TestIngestionAcceptsFaceLeadOnlyWhenSwitchedOnForARealEmployee(t *testing.T
 	}
 	defer db.Close()
 	const site = "55555555-5555-4555-8555-555555555561"
-	if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Lead test','x','LDT','UTC',true) ON CONFLICT DO NOTHING`, site); err != nil {
+	if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Lead test','x','LDX','UTC',true) ON CONFLICT DO NOTHING`, site); err != nil {
 		t.Skipf("cannot create site: %v", err)
 	}
 	run := func(q string, args ...interface{}) {
