@@ -113,6 +113,9 @@ func main() {
 	apiServer.SetEvidenceDir(cfg.EvidenceDir)
 	apiServer.SetPorts(pgRepo, streamGateway, identityAdapter, identityAdapter)
 	watchdog.SetInferenceProbe(apiServer.InferenceRunning)
+	incidentCtx, stopIncidents := context.WithCancel(context.Background())
+	defer stopIncidents()
+	apiServer.StartIncidentSync(incidentCtx, 5*time.Second)
 	// Live producers are created only for authenticated viewing sessions.
 
 	mux := http.NewServeMux()

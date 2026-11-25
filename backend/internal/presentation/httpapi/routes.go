@@ -239,6 +239,11 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteEmployees(w, r, siteID)
 			})(w, r)
 			return
+		case "journeys":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleIncidents(w, r, siteID, parts)
+			})(w, r)
+			return
 		case "identity-settings":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleIdentitySettings(w, r, siteID)
