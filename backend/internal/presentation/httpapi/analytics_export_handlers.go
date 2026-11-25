@@ -83,7 +83,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	}
 
 	// If database is nil, return gracefully with standard empty state
-	if s.violations == nil || s.cameraAdmin == nil || s.siteStore == nil || s.employees == nil {
+	if s.violationAgg == nil || s.cameraAdmin == nil || s.siteStore == nil || s.employees == nil {
 		s.writeJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -123,6 +123,10 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	customFrom, customTo := time.Time{}, time.Time{}
+	if hasCustomRange {
+		customFrom, customTo = customStart, customEnd
+	}
 	customMap := make(map[string]int)
 	var customBucketOrder []string
 	if hasCustomRange {
@@ -174,56 +178,51 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		siteLoc := s.siteLocation(ctx, sid)
 		nowLocal := now.In(siteLoc)
 		siteTodayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, siteLoc)
-		queryErr := s.violations.ScanViolations(ctx, sid, func(rec ports.ViolationRecord) {
-			v := violationFromRecord(rec)
-			cAt := rec.CreatedAt.UTC()
-			totalViolationsAllTime++
-			if !cAt.Before(siteTodayStart) {
-				totalToday++
-				hourlyMap[cAt.In(siteLoc).Hour()]++
-			}
-			if cAt.After(sevenDaysAgo) {
-				totalWeek++
-			}
-			if cAt.After(thirtyDaysAgo) {
-				totalMonth++
-				dtStr := cAt.In(siteLoc).Format("2006-01-02")
-				dailyMap[dtStr]++
-			}
-
-			if hasCustomRange && !cAt.Before(customStart) && !cAt.After(customEnd) {
-				var lbl string
-				if customEnd.Sub(customStart) <= 48*time.Hour {
-					lbl = cAt.Format("2006-01-02 15:00")
-				} else {
-					lbl = cAt.Format("2006-01-02")
-				}
-				customMap[lbl]++
-			}
-
-			statusCounts[v.Status]++
-			typeCounts[v.Type]++
-			camCountMap[v.CameraID]++
-			siteCountMap[v.SiteID]++
-
-			// Track repeat offenders
-			pidKey := "unidentified"
-			if v.PersonID != nil && *v.PersonID != "" {
-				pidKey = *v.PersonID
-			}
-			if _, ok := offenderMap[pidKey]; !ok {
-				offenderMap[pidKey] = &offenderAgg{name: pidKey}
-			}
-			offenderMap[pidKey].total++
-			if cAt.After(sevenDaysAgo) {
-				offenderMap[pidKey].seven7d++
-			}
-
-			recentList = append(recentList, v)
+		agg, queryErr := s.violationAgg.AggregateViolations(ctx, sid, ports.ViolationAggregateQuery{
+			TimeZone: siteLoc.String(), TodayStart: siteTodayStart, WeekStart: sevenDaysAgo, MonthStart: thirtyDaysAgo,
+			WeekStartForOffenders: sevenDaysAgo, CustomFrom: customFrom, CustomTo: customTo,
+			CustomHourly: hasCustomRange && customEnd.Sub(customStart) <= 48*time.Hour,
 		})
+		if queryErr == nil {
+			var recent []ports.ViolationRecord
+			recent, queryErr = s.violationAgg.RecentViolations(ctx, sid, 20)
+			for _, rec := range recent {
+				recentList = append(recentList, violationFromRecord(rec))
+			}
+		}
 		if queryErr != nil {
 			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
 			return
+		}
+		totalViolationsAllTime += agg.Total
+		totalToday += agg.Today
+		totalWeek += agg.Week
+		totalMonth += agg.Month
+		for h, c := range agg.Hourly {
+			hourlyMap[h] += c
+		}
+		for k, c := range agg.Daily {
+			dailyMap[k] += c
+		}
+		for k, c := range agg.Custom {
+			customMap[k] += c
+		}
+		for k, c := range agg.Status {
+			statusCounts[k] += c
+		}
+		for k, c := range agg.Type {
+			typeCounts[k] += c
+		}
+		for k, c := range agg.Camera {
+			camCountMap[k] += c
+		}
+		siteCountMap[sid] += agg.Total
+		for k, o := range agg.Offenders {
+			if _, ok := offenderMap[k]; !ok {
+				offenderMap[k] = &offenderAgg{name: k}
+			}
+			offenderMap[k].total += o.Total
+			offenderMap[k].seven7d += o.InWindow
 		}
 	}
 

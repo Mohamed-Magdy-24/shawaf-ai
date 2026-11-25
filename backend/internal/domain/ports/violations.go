@@ -61,3 +61,33 @@ type ViolationExportRow struct {
 	Type, SnapshotPath, Status, UpdatedBy, Notes         string
 	CreatedAt                                            time.Time
 }
+
+// ViolationAggregateQuery names the windows the analytics dashboard needs, so the database
+// does the counting instead of the server reading every row.
+type ViolationAggregateQuery struct {
+	TimeZone                          string // IANA name for "today", hourly and daily buckets
+	TodayStart, WeekStart, MonthStart time.Time
+	WeekStartForOffenders             time.Time
+	CustomFrom, CustomTo              time.Time // zero when no custom range
+	CustomHourly                      bool      // hour buckets (range <= 48h) instead of day buckets; labels are UTC
+}
+
+// OffenderCount is one person's violation counts.
+type OffenderCount struct{ Total, InWindow int }
+
+// ViolationAggregate is the counted result for one site.
+type ViolationAggregate struct {
+	Total, Today, Week, Month int
+	Hourly                    map[int]int    // site-local hour -> count, today only
+	Daily                     map[string]int // site-local YYYY-MM-DD -> count, last 30 days
+	Custom                    map[string]int // UTC bucket label -> count
+	Status, Type, Camera      map[string]int
+	Offenders                 map[string]OffenderCount // "unidentified" when no person
+}
+
+// ViolationAggregator counts violations in SQL.
+type ViolationAggregator interface {
+	AggregateViolations(ctx context.Context, siteID string, q ViolationAggregateQuery) (ViolationAggregate, error)
+	// RecentViolations returns the newest violations of the site, at most limit.
+	RecentViolations(ctx context.Context, siteID string, limit int) ([]ViolationRecord, error)
+}

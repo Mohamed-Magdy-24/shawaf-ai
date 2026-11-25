@@ -26,6 +26,7 @@ import (
 // Server coordinates HTTP REST endpoints, security middleware, and WebSocket upgrade
 type Server struct {
 	accountStore      ports.AccountStore
+	violationAgg      ports.ViolationAggregator
 	dbConfigured      bool
 	identityStore     ports.IdentitySettingsStore
 	sessions          ports.OperatorSessionStore
@@ -181,6 +182,9 @@ func NewServer(
 	}
 	if au, ok := repo.(ports.AuditStore); ok {
 		s.audit = au
+	}
+	if va, ok := repo.(ports.ViolationAggregator); ok {
+		s.violationAgg = va
 	}
 	if ac, ok := repo.(ports.AccountStore); ok {
 		s.accountStore = ac
