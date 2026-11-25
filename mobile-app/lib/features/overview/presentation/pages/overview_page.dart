@@ -146,7 +146,7 @@ class _Hero extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: AppRadius.pillAll),
+              decoration: BoxDecoration(color: AppColors.onDarkFaint, borderRadius: AppRadius.pillAll),
               child: Text(diff == 0 ? 'same as yesterday' : '${diff > 0 ? '+' : ''}$diff vs yesterday', style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 11.5)),
             ),
           ),
@@ -165,7 +165,7 @@ class _SparkPainter extends CustomPainter {
   _SparkPainter(this.v);
   @override
   void paint(Canvas canvas, Size size) {
-    final base = Paint()..color = const Color(0x22FFFFFF)..strokeWidth = 1;
+    final base = Paint()..color = AppColors.onDarkLine..strokeWidth = 1;
     canvas.drawLine(Offset(0, size.height - 1), Offset(size.width, size.height - 1), base);
     if (v.length < 2) return;
     final m = math.max(1.0, v.reduce(math.max));
@@ -176,7 +176,7 @@ class _SparkPainter extends CustomPainter {
       path.cubicTo(c, p(i - 1).dy, c, p(i).dy, p(i).dx, p(i).dy);
     }
     final area = Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
-    canvas.drawPath(area, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)]).createShader(Offset.zero & size));
+    canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.onDarkFaint, AppColors.transparent]).createShader(Offset.zero & size));
     canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round..color = Colors.white);
     canvas.drawCircle(p(v.length - 1), 4.5, Paint()..color = Colors.white);
   }

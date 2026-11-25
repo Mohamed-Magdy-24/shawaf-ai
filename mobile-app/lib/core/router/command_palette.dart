@@ -24,7 +24,7 @@ Future<void> showCommandPalette(BuildContext context, {required List<PaletteEntr
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close search',
-    barrierColor: const Color(0x4D000000),
+    barrierColor: AppColors.scrimLight,
     transitionDuration: AppMotion.base,
     pageBuilder: (ctx, a, b) => _Palette(entries: all),
     transitionBuilder: (ctx, a, b, child) => FadeTransition(

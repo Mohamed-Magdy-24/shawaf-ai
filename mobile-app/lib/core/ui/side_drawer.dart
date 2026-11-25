@@ -7,7 +7,7 @@ Future<T?> showSideDrawer<T>(BuildContext context, {required String title, Strin
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close',
-    barrierColor: const Color(0x66000000),
+    barrierColor: AppColors.scrim,
     transitionDuration: AppMotion.slow,
     pageBuilder: (ctx, a, b) {
       final w = MediaQuery.of(ctx).size.width;

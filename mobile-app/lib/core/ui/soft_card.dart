@@ -44,7 +44,7 @@ class _SoftCardState extends State<SoftCard> {
         border: Border.all(
           color: widget.inverted
               ? (AppColors.dark ? AppColors.borderline : Colors.transparent)
-              : (AppColors.dark ? AppColors.borderSubtle : const Color(0x80FFFFFF)),
+              : (AppColors.dark ? AppColors.borderSubtle : AppColors.cardEdgeLight),
         ),
         boxShadow: widget.shadow ? (_hover && clickable ? AppShadows.floating : AppShadows.card) : null,
       ),

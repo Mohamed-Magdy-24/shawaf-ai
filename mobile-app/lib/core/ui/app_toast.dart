@@ -55,7 +55,7 @@ class _ToastView extends StatelessWidget {
               key: const Key('app-toast'),
               constraints: const BoxConstraints(maxWidth: 560),
               padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
-              decoration: BoxDecoration(color: const Color(0xFF0A0A0A), borderRadius: AppRadius.pillAll, boxShadow: AppShadows.floating, border: Border.all(color: const Color(0x22FFFFFF))),
+              decoration: BoxDecoration(color: AppColors.fixedInk, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.floating, border: Border.all(color: AppColors.onDarkLine)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, size: 16, color: Colors.white70),
                 const SizedBox(width: 10),
@@ -68,7 +68,7 @@ class _ToastView extends StatelessWidget {
                       cursor: SystemMouseCursors.click,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: AppRadius.pillAll),
+                        decoration: BoxDecoration(color: AppColors.onDarkFaint, borderRadius: AppRadius.pillAll),
                         child: Text(actionLabel!, style: AppTypography.labelLarge.copyWith(color: Colors.white, fontSize: 12)),
                       ),
                     ),

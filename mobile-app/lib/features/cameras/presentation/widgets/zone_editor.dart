@@ -43,7 +43,7 @@ class _ZonePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = containedVideoRect(size, video.width.round(), video.height.round());
     _draw(canvas, r, saved, AppColors.crimson, true);
-    _draw(canvas, r, draft, Colors.amber, draft.length >= 3);
+    _draw(canvas, r, draft, AppColors.amber, draft.length >= 3);
   }
 
   @override

@@ -162,7 +162,7 @@ class _DetectionOverlayState extends State<DetectionOverlay> {
         child: Container(
           key: const ValueKey('ai-overlay-status'),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          color: const Color(0xCC000000),
+          color: AppColors.mediaScrim,
           child: Text(_status, style: const TextStyle(color: Colors.white, fontSize: 10)),
         ),
       ),

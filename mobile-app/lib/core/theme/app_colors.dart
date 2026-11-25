@@ -7,6 +7,15 @@ import 'package:flutter/material.dart';
 /// Text: charcoal (#1A1A1A), secondary (#57564F), muted (#6E6D68), tiny metadata (#8C8B85).
 /// Emphasis: inverted dark charcoal (#1C1D1F).
 class AppColors {
+  // Fixed overlay and emphasis tokens (identical in light and dark).
+  static const Color fixedInk = Color(0xFF0A0A0A);
+  static const Color scrim = Color(0x66000000);
+  static const Color scrimLight = Color(0x4D000000);
+  static const Color mediaScrim = Color(0xCC000000);
+  static const Color onDarkFaint = Color(0x26FFFFFF);
+  static const Color onDarkLine = Color(0x22FFFFFF);
+  static const Color cardEdgeLight = Color(0x80FFFFFF);
+
   const AppColors._();
 
   /// Current palette. Flipped by ThemeController; every token below reads it.
