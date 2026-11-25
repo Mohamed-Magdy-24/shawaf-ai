@@ -3,6 +3,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../widgets/identity_settings_card.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -149,6 +150,7 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 12),
         const Text(
             'One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
+        const IdentitySettingsCard(),
         if (error != null) ...[
           Text(error!),
           TextButton(onPressed: load, child: const Text('Retry'))
