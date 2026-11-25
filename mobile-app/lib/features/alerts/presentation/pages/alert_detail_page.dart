@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../core/platform/clip_player.dart';
@@ -87,9 +88,11 @@ class AlertDetailPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: Text('Violation Record: ${event.id}', style: AppTypography.titleMedium),
-        elevation: 0,
+        title: const Text('Violation'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/inbox'),
+        ),
       ),
       body: SingleChildScrollView(
         padding: AppSpacing.p20,

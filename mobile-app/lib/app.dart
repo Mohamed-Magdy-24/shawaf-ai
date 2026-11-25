@@ -29,13 +29,13 @@ class _ShawafAppState extends State<ShawafApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
+    return ThemeReveal(
+        child: MaterialApp.router(
       key: ValueKey(ThemeController.instance.isDark),
       title: 'Shawaf AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.current,
       routerConfig: appRouter,
-      builder: (context, child) => ThemeReveal(child: child ?? const SizedBox.shrink()),
-    );
+    ));
   }
 }
