@@ -87,7 +87,7 @@ void _paintAxes(Canvas canvas, Size size, double max, String Function(double) fm
 }
 
 void _paintTooltip(Canvas canvas, Size size, Offset anchor, String text) {
-  final tp = TextPainter(text: TextSpan(text: text, style: AppTypography.labelLarge.copyWith(fontSize: 12, color: Colors.white)), textDirection: TextDirection.ltr)..layout();
+  final tp = TextPainter(text: TextSpan(text: text, style: AppTypography.labelLarge.copyWith(fontSize: 12, color: AppColors.onInk)), textDirection: TextDirection.ltr)..layout();
   final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(anchor.dx.clamp(tp.width / 2 + 18, size.width - tp.width / 2 - 18), anchor.dy - 26), width: tp.width + 22, height: tp.height + 14), const Radius.circular(10));
   canvas.drawRRect(r, Paint()..color = AppColors.fixedInk);
   tp.paint(canvas, Offset(r.center.dx - tp.width / 2, r.center.dy - tp.height / 2));

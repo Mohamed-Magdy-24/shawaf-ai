@@ -8,12 +8,13 @@ import 'package:flutter/material.dart';
 /// Emphasis: inverted dark charcoal (#1C1D1F).
 class AppColors {
   // Fixed overlay and emphasis tokens (identical in light and dark).
-  static const Color fixedInk = Color(0xFF0A0A0A);
+  // Inverse emphasis surfaces: near-black in light, near-white in dark. Content on them uses onInk.
+  static Color get fixedInk => dark ? const Color(0xFFEAECE7) : const Color(0xFF0A0A0A);
   static const Color scrim = Color(0x66000000);
   static const Color scrimLight = Color(0x4D000000);
   static const Color mediaScrim = Color(0xCC000000);
-  static const Color onDarkFaint = Color(0x26FFFFFF);
-  static const Color onDarkLine = Color(0x22FFFFFF);
+  static Color get onDarkFaint => dark ? const Color(0x260A0C0C) : const Color(0x26FFFFFF);
+  static Color get onDarkLine => dark ? const Color(0x220A0C0C) : const Color(0x22FFFFFF);
   static const Color cardEdgeLight = Color(0x80FFFFFF);
 
   const AppColors._();
@@ -33,12 +34,15 @@ class AppColors {
   static Color get surface => panel;
   static Color get surfaceLight => elevated;
   static Color get surfaceCard => panel;
-  static Color get surfaceDark => dark ? const Color(0xFF030505) : Color(0xFF0A0A0A); // inverted dark charcoal emphasis
+  static Color get surfaceDark => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // inverse emphasis surface
   static Color get border => borderline;
   static Color get borderLight => borderSubtle;
 
   // Typography Tokens
   /// Glyph and text colour on a surface filled with [ink]: white in light mode, black in dark mode.
+  static Color get onInk54 => onInk.withValues(alpha: 0.54);
+  static Color get onInk60 => onInk.withValues(alpha: 0.6);
+  static Color get onInk70 => onInk.withValues(alpha: 0.7);
   static Color get onInk => dark ? const Color(0xFF0A0C0C) : const Color(0xFFFFFFFF);
   static Color get ink => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // primary charcoal
   static Color get textPrimary => ink;
@@ -47,8 +51,8 @@ class AppColors {
   static Color get muted => Color(0xFF6E6D68); // alias for backward compatibility
   static Color get dim => dark ? const Color(0xFF6A6C68) : Color(0xFF8E8F89); // tiny muted metadata
   static Color get textDisabled => dark ? const Color(0xFF474946) : Color(0xFFBDBCAF);
-  static Color get textOnDark => Color(0xFFFFFFFF);
-  static Color get textOnDarkMuted => Color(0xFFA1A1AA);
+  static Color get textOnDark => onInk;
+  static Color get textOnDarkMuted => dark ? const Color(0xFF4A4B47) : const Color(0xFFA1A1AA);
 
   // Operational Action & Status Tokens
   static Color get cobalt => dark ? const Color(0xFFD3D5D0) : Color(0xFF3B3C39); // neutral charcoal accent (no blue in the theme)
@@ -91,13 +95,13 @@ class AppColors {
   static Color get transparent => Colors.transparent;
 
   // Palette entries used by feature screens (previously inline literals).
-  static Color get mintOnDark => const Color(0xFFB4B6B2); // grey on the always-dark cards
-  static Color get darkBorder => Color(0xFF3F3F46);
+  static Color get mintOnDark => dark ? const Color(0xFF4A4B47) : const Color(0xFFB4B6B2); // grey on the always-dark cards
+  static Color get darkBorder => dark ? const Color(0xFFC9CBC5) : const Color(0xFF3F3F46);
   static Color get sev1RedSoft => borderStrong;
   static Color get successSoft => borderStrong;
-  static Color get darkSurfaceRaised => Color(0xFF27272A);
+  static Color get darkSurfaceRaised => dark ? const Color(0xFFD4D6D0) : const Color(0xFF27272A);
   static Color get sev2AmberSoft => borderStrong;
-  static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
+  static Color get textOnDarkSecondary => dark ? const Color(0xFF2E2F2C) : const Color(0xFFD4D4D8);
   static Color get borderStrong => dark ? const Color(0xFF2E3030) : Color(0xFFD4D3CB);
   static Color get cobaltLight => Color(0xFFB9B8B0);
   static Color get crimsonLight => Color(0xFFEAECE7); // neutral light ink, no red

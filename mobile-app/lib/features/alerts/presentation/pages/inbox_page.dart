@@ -200,11 +200,11 @@ class _InboxPageState extends State<InboxPage> {
             ),
             AppSpacing.hGap8,
             ElevatedButton.icon(
-              icon: const Icon(Icons.table_view, size: 14, color: Colors.white),
+              icon: Icon(Icons.table_view, size: 14, color: AppColors.primaryTextOn),
               label: Text('EXPORT EXCEL', style: AppTypography.tabularMonoSmall),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                foregroundColor: AppColors.primaryTextOn,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),

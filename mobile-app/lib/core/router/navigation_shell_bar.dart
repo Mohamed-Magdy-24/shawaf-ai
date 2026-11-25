@@ -79,7 +79,7 @@ class _FloatingBar extends StatelessWidget {
           const SizedBox(width: 9),
           Text('Shawaf',
               style: AppTypography.titleMedium.copyWith(
-                  color: Colors.white, fontSize: 15, letterSpacing: -0.2)),
+                  color: AppColors.onInk, fontSize: 15, letterSpacing: -0.2)),
         ],
       ]),
     );

@@ -230,7 +230,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                         child: Text(
                           'REPEAT OFFENDER (>3 in 7d)',
                           style: AppTypography.tabularMonoSmall.copyWith(
-                            color: Colors.white,
+                            color: AppColors.onInk,
                             fontWeight: FontWeight.bold,
                             fontSize: 9.5,
                           ),

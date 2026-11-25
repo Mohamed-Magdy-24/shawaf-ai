@@ -57,9 +57,9 @@ class _ToastView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
               decoration: BoxDecoration(color: AppColors.fixedInk, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.floating, border: Border.all(color: AppColors.onDarkLine)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 16, color: Colors.white70),
+                Icon(icon, size: 16, color: AppColors.onInk.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Flexible(child: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodyMedium.copyWith(color: Colors.white, fontSize: 13))),
+                Flexible(child: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk, fontSize: 13))),
                 if (actionLabel != null) ...[
                   const SizedBox(width: 14),
                   GestureDetector(
@@ -69,7 +69,7 @@ class _ToastView extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(color: AppColors.onDarkFaint, borderRadius: AppRadius.pillAll),
-                        child: Text(actionLabel!, style: AppTypography.labelLarge.copyWith(color: Colors.white, fontSize: 12)),
+                        child: Text(actionLabel!, style: AppTypography.labelLarge.copyWith(color: AppColors.onInk, fontSize: 12)),
                       ),
                     ),
                   ),

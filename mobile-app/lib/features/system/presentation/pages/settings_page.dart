@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/app_dialog.dart';
@@ -138,6 +139,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                         context.read<AuthCubit>().logout(
                                             notice:
                                                 'Password changed. Sign in again with the new password.');
+                                        context.go('/login');
                                       }
                                     } else {
                                       update(() {

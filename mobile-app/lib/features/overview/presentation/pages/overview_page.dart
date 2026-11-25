@@ -137,24 +137,24 @@ class _Hero extends StatelessWidget {
       inverted: true,
       padding: const EdgeInsets.all(26),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Violations today', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+        Text('Violations today', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
         const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 64, color: Colors.white, height: 1)),
+          CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 64, color: AppColors.onInk, height: 1)),
           const SizedBox(width: 14),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(color: AppColors.onDarkFaint, borderRadius: AppRadius.pillAll),
-              child: Text(diff == 0 ? 'same as yesterday' : '${diff > 0 ? '+' : ''}$diff vs yesterday', style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 11.5)),
+              child: Text(diff == 0 ? 'same as yesterday' : '${diff > 0 ? '+' : ''}$diff vs yesterday', style: AppTypography.labelSmall.copyWith(color: AppColors.onInk, fontSize: 11.5)),
             ),
           ),
         ]),
         const SizedBox(height: 22),
         SizedBox(height: 110, width: double.infinity, child: CustomPaint(painter: _SparkPainter(hourly))),
         const SizedBox(height: 6),
-        Text('Per hour since midnight', style: AppTypography.labelSmall.copyWith(color: Colors.white54)),
+        Text('Per hour since midnight', style: AppTypography.labelSmall.copyWith(color: AppColors.onInk54)),
       ]),
     );
   }
@@ -177,8 +177,8 @@ class _SparkPainter extends CustomPainter {
     }
     final area = Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
     canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.onDarkFaint, AppColors.transparent]).createShader(Offset.zero & size));
-    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round..color = Colors.white);
-    canvas.drawCircle(p(v.length - 1), 4.5, Paint()..color = Colors.white);
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round..color = AppColors.onInk);
+    canvas.drawCircle(p(v.length - 1), 4.5, Paint()..color = AppColors.onInk);
   }
 
   @override
@@ -221,24 +221,24 @@ class _NextUp extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: e == null
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Next up', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+              Text('Next up', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
               const SizedBox(height: 22),
-              const Icon(Icons.check_circle_outline, color: Colors.white, size: 30),
+              Icon(Icons.check_circle_outline, color: AppColors.onInk, size: 30),
               const SizedBox(height: 12),
-              Text('All clear', style: AppTypography.headlineMedium.copyWith(color: Colors.white)),
+              Text('All clear', style: AppTypography.headlineMedium.copyWith(color: AppColors.onInk)),
               const SizedBox(height: 4),
-              Text('No violations are waiting for review.', style: AppTypography.bodyMedium.copyWith(color: Colors.white60)),
+              Text('No violations are waiting for review.', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk60)),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text('Next up', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+                Text('Next up', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
                 const Spacer(),
-                if (more > 0) Text('+$more more', style: AppTypography.labelSmall.copyWith(color: Colors.white60)),
+                if (more > 0) Text('+$more more', style: AppTypography.labelSmall.copyWith(color: AppColors.onInk60)),
               ]),
               const SizedBox(height: 18),
-              Text(e.label, style: AppTypography.headlineMedium.copyWith(color: Colors.white, fontSize: 24)),
+              Text(e.label, style: AppTypography.headlineMedium.copyWith(color: AppColors.onInk, fontSize: 24)),
               const SizedBox(height: 6),
-              Text('${e.cameraName ?? e.cameraId} · ${DateFormat('HH:mm, d MMM').format(e.occurredAt.toLocal())}', style: AppTypography.bodyMedium.copyWith(color: Colors.white60)),
+              Text('${e.cameraName ?? e.cameraId} · ${DateFormat('HH:mm, d MMM').format(e.occurredAt.toLocal())}', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk60)),
               const SizedBox(height: 22),
               GestureDetector(
                 onTap: () => context.push('/alerts/${e.id}', extra: e),
@@ -247,7 +247,7 @@ class _NextUp extends StatelessWidget {
                   child: Container(
                     key: const Key('next-up-review'),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: AppRadius.pillAll),
+                    decoration: BoxDecoration(color: AppColors.onInk, borderRadius: AppRadius.pillAll),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: Colors.black)), const SizedBox(width: 6), const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.black)]),
                   ),
                 ),

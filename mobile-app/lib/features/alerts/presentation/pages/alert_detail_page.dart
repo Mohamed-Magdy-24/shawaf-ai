@@ -340,10 +340,10 @@ class AlertDetailPage extends StatelessWidget {
                     child: TextField(
                       controller: noteController,
                       maxLines: 3,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: 13,
-                        color: Colors.white,
+                        color: AppColors.onInk,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Enter reason or action details...',
@@ -362,7 +362,7 @@ class AlertDetailPage extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
+                            foregroundColor: AppColors.onInk,
                             backgroundColor: AppColors.darkSurfaceRaised,
                             side: BorderSide(color: AppColors.darkBorder),
                             padding: const EdgeInsets.symmetric(vertical: 11),
@@ -390,7 +390,7 @@ class AlertDetailPage extends StatelessWidget {
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
+                            backgroundColor: AppColors.onInk,
                             foregroundColor: AppColors.surfaceDark,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
