@@ -49,7 +49,7 @@ class AppColors {
   static Color get textOnDarkMuted => Color(0xFFA1A1AA);
 
   // Operational Action & Status Tokens
-  static Color get cobalt => Color(0xFF2563EB); // B2B SaaS cobalt
+  static Color get cobalt => dark ? const Color(0xFFD6D5CE) : Color(0xFF3B3C39); // neutral charcoal accent (no blue in the theme)
   static Color get emerald => Color(0xFF16A34A); // B2B SaaS emerald
   static Color get amber => Color(0xFFD97706); // B2B SaaS amber
   static Color get crimson => Color(0xFFDC2626); // B2B SaaS crimson
@@ -77,8 +77,8 @@ class AppColors {
   static Color get amberDark => dark ? const Color(0xFFFCD34D) : Color(0xFF78350F);
 
   static Color get sev3Blue => cobalt;
-  static Color get sev3BlueDark => dark ? const Color(0xFF93C5FD) : Color(0xFF1E40AF);
-  static Color get sev3BlueGlow => dark ? const Color(0x332563EB) : Color(0xFFDBEAFE); // light blue background tint
+  static Color get sev3BlueDark => ink;
+  static Color get sev3BlueGlow => dark ? const Color(0x33D6D5CE) : Color(0xFFE3E5DE); // neutral tint
 
   static Color get successGreen => emerald;
   static Color get successDark => dark ? const Color(0xFF86EFAC) : Color(0xFF14532D);
@@ -97,16 +97,12 @@ class AppColors {
   static Color get sev2AmberSoft => dark ? const Color(0x55D97706) : Color(0xFFFDE68A);
   static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
   static Color get borderStrong => dark ? const Color(0xFF3A3B40) : Color(0xFFD4D3CB);
-  static Color get cobaltLight => Color(0xFF60A5FA);
+  static Color get cobaltLight => Color(0xFFB9B8B0);
   static Color get crimsonLight => Color(0xFFF87171);
   static Color get surfaceSunken => dark ? const Color(0xFF151618) : Color(0xFFE0E2DB);
-  static Color get sev3BlueSoft => dark ? const Color(0x552563EB) : Color(0xFFBFDBFE);
-  static Color get violet => Color(0xFF8B5CF6);
+  static Color get sev3BlueSoft => dark ? const Color(0x55D6D5CE) : Color(0xFFD0D2CB);
   static Color get textOnDarkDim => Color(0xFF71717A);
-  static Color get darkSurfaceHover => Color(0xFF2C2D30);
   static Color get darkSurfaceDeep => Color(0xFF141517);
-  static Color get emeraldBright => Color(0xFF10B981);
-  static Color get skyBlue => Color(0xFF0284C7);
   static Color get shadowFaint => dark ? const Color(0x20000000) : Color(0x06000000);
   static Color get shadowSoft => dark ? const Color(0x40000000) : Color(0x10000000);
 
@@ -119,6 +115,4 @@ class AppColors {
   static Color get statusNormal => emerald;
   static Color get statusInfo => cobalt;
   static Color get statusStale => textMuted;
-  static Color get statusPurple => violet;
-  static Color get accentCyan => skyBlue;
 }

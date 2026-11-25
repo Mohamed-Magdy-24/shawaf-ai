@@ -243,13 +243,13 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.cobalt,
+                  color: AppColors.onDarkFaint,
                   borderRadius: AppSpacing.roundedFull,
                 ),
                 child: Text(
                   'FOCUS CAMERA · LIVE PLAYER BELOW',
                   style: AppTypography.tabularMonoSmall.copyWith(
-                    color: Colors.white,
+                    color: AppColors.textOnDark,
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.3,
