@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 )
 
 type sitesCacheEntry struct {
@@ -59,33 +59,27 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Fail-closed: operator with zero assigned sites gets ZERO sites
-	if claims != nil && !isAdmin && len(allowedSites) == 0 || s.db == nil {
+	if claims != nil && !isAdmin && len(allowedSites) == 0 || s.siteStore == nil {
 		respond()
 		return
 	}
 
-	rows, err := s.db.QueryContext(r.Context(), `SELECT id, name, location, code, timezone, is_active FROM sites ORDER BY name`)
+	list, err := s.siteStore.ListSites(r.Context())
 	if err != nil {
 		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Sites are temporarily unavailable.", nil)
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name, loc, code, tz string
-		var active bool
-		if err := rows.Scan(&id, &name, &loc, &code, &tz, &active); err != nil {
-			continue
-		}
-		if !isAdmin && allowedSites != nil && !allowedSites[id] {
+	for _, st := range list {
+		if !isAdmin && allowedSites != nil && !allowedSites[st.ID] {
 			continue
 		}
 		sites = append(sites, map[string]interface{}{
-			"id":        id,
-			"code":      code,
-			"name":      name,
-			"location":  loc,
-			"timezone":  tz,
-			"is_active": active,
+			"id":        st.ID,
+			"code":      st.Code,
+			"name":      st.Name,
+			"location":  st.Location,
+			"timezone":  st.Timezone,
+			"is_active": st.IsActive,
 		})
 	}
 	respond()
@@ -100,7 +94,7 @@ func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request, claims
 		s.writeError(w, http.StatusForbidden, "FORBIDDEN", "Only the IT admin can create sites.", nil)
 		return
 	}
-	if s.db == nil {
+	if s.siteStore == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Sites are temporarily unavailable.", nil)
 		return
 	}
@@ -134,12 +128,9 @@ func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request, claims
 		in.Location = in.Name
 	}
 	id := uuid.NewString()
-	_, err := s.db.ExecContext(r.Context(),
-		`INSERT INTO sites (id, name, location, code, timezone, is_active) VALUES ($1,$2,$3,$4,$5,true)`,
-		id, in.Name, in.Location, in.Code, in.Timezone)
+	err := s.siteStore.CreateSite(r.Context(), ports.SiteRecord{ID: id, Name: in.Name, Location: in.Location, Code: in.Code, Timezone: in.Timezone})
 	if err != nil {
-		var pgErr *pq.Error
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if errors.Is(err, ports.ErrSiteCodeExists) {
 			s.writeError(w, http.StatusConflict, "CONFLICT", "A site with this code already exists.", nil)
 			return
 		}
