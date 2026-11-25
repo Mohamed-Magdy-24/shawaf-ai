@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -85,6 +86,10 @@ func (s *Server) handleEmployeeProfile(w http.ResponseWriter, r *http.Request, s
 	if !accounts.ValidUsername(empID) {
 		s.writeError(w, http.StatusBadRequest, "INVALID_EMPLOYEE_ID", "Employee ID is not valid.", nil)
 		return
+	}
+	if r.Method == http.MethodPost || r.Method == http.MethodDelete {
+		// Keep the worker's gallery in step with enrolment changes. It is a no-op while face matching is off.
+		defer func() { go s.syncIdentityToWorker(context.Background(), siteID) }()
 	}
 	switch {
 	case len(parts) == 6:

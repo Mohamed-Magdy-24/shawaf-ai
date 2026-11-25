@@ -29,7 +29,7 @@ from worker.grpc_client import (
 logger = logging.getLogger(__name__)
 
 from worker.face_engine import FaceEngine
-from worker.identity import Gallery
+from worker.identity import Gallery, IdentityFlags
 
 class CameraPipeline:
     """
@@ -320,6 +320,7 @@ class AIWorkerSupervisor:
         self.grpc_client = grpc_client
         self.face_engine = FaceEngine()
         self.gallery = Gallery()
+        self.identity = IdentityFlags()
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None

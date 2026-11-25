@@ -16,6 +16,13 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 
+@dataclass
+class IdentityFlags:
+    """Admin switches pushed by edged. Both default OFF; the worker never turns them on itself."""
+    face_matching: bool = False
+    cross_camera_linking: bool = False
+
+
 def _f(name: str, default: float) -> float:
     return float(os.getenv(name, default))
 
@@ -64,6 +71,9 @@ class Gallery:
 
     def remove(self, employee_id: str) -> None:
         self._emb.pop(employee_id, None)
+
+    def clear(self) -> None:
+        self._emb.clear()
 
     def __len__(self) -> int:
         return len(self._emb)

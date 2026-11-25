@@ -72,6 +72,13 @@ def start_control_server(supervisor, bind=None, port=8091):
                         return self.reply(200, {'site_id': supervisor.config.site_id, 'running': False, 'overlay': None})
                     return self.reply(200, {'site_id': supervisor.config.site_id, 'running': True,
                                             'overlay': pipe.get_overlay()})
+            if parsed.path == '/faces/status':
+                eng = getattr(supervisor, 'face_engine', None)
+                fl = supervisor.identity
+                return self.reply(200, {'models_loaded': bool(eng and eng.available),
+                                        'detail': '' if (eng and eng.available) else getattr(eng, 'error', '') or 'face models are not installed',
+                                        'face_matching': fl.face_matching, 'cross_camera_linking': fl.cross_camera_linking,
+                                        'gallery_employees': len(supervisor.gallery)})
             if self.path != '/runtime':
                 return self.reply(404, {'error': 'not found'})
             with lock:
@@ -88,24 +95,38 @@ def start_control_server(supervisor, bind=None, port=8091):
                                     'cameras': cameras})
 
         def faces(self):
-            """Embed an enrolled photo, or replace the site gallery. Private network only."""
+            """Identity switches, gallery and photo embedding. Private network only.
+            Both switches default off; while face matching is off nothing is embedded or matched."""
             engine = getattr(supervisor, 'face_engine', None)
-            if engine is None or not engine.available:
-                return self.reply(503, {'error': 'face models are not loaded', 'detail': getattr(engine, 'error', '')})
+            fl = supervisor.identity
             try:
                 size = int(self.headers.get('Content-Length', '0'))
                 if size <= 0 or size > 8 * 1024 * 1024:
                     return self.reply(400, {'error': 'invalid payload size'})
                 raw = self.rfile.read(size)
-                if self.path == '/faces/gallery':
+                if self.path == '/faces/settings':
                     data = json.loads(raw)
-                    g = supervisor.gallery
+                    if data.get('site_id') != supervisor.config.site_id and supervisor.config.site_id:
+                        return self.reply(403, {'error': 'worker belongs to a different site'})
+                    want_faces = data.get('face_matching') is True
+                    if want_faces and (engine is None or not engine.available):
+                        want_faces = False
+                        note = 'face models are not loaded'
+                    else:
+                        note = ''
                     with lock:
-                        for eid, embs in (data.get('employees') or {}).items():
-                            g.set(str(eid), [np.asarray(e, np.float32) for e in embs])
-                        for eid in data.get('remove') or []:
-                            g.remove(str(eid))
-                    return self.reply(200, {'employees': len(g)})
+                        fl.face_matching = want_faces
+                        fl.cross_camera_linking = data.get('cross_camera_linking') is True
+                        supervisor.gallery.clear()
+                        if want_faces:
+                            for eid, embs in (data.get('employees') or {}).items():
+                                supervisor.gallery.set(str(eid), [np.asarray(e, np.float32) for e in embs])
+                    return self.reply(200, {'face_matching': fl.face_matching, 'cross_camera_linking': fl.cross_camera_linking,
+                                            'gallery_employees': len(supervisor.gallery), 'note': note})
+                if not fl.face_matching:
+                    return self.reply(409, {'error': 'face matching is switched off'})
+                if engine is None or not engine.available:
+                    return self.reply(503, {'error': 'face models are not loaded', 'detail': getattr(engine, 'error', '')})
                 img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
                 if img is None:
                     return self.reply(400, {'error': 'not a decodable image'})
@@ -127,7 +148,7 @@ def start_control_server(supervisor, bind=None, port=8091):
         def do_POST(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
-            if self.path in ('/faces/embed', '/faces/gallery'):
+            if self.path in ('/faces/embed', '/faces/settings'):
                 return self.faces()
             if self.path not in ('/cameras/start', '/cameras/stop', '/cameras/zone'):
                 return self.reply(404, {'error': 'not found'})

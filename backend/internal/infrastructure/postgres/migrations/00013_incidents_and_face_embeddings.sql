@@ -51,3 +51,22 @@ GRANT SELECT, INSERT, UPDATE ON incidents TO app_runtime;
 GRANT SELECT, INSERT ON incident_sightings TO app_runtime;
 GRANT USAGE ON SEQUENCE incident_sightings_id_seq TO app_runtime;
 GRANT UPDATE (embedding_sealed) ON employee_photos TO app_runtime;
+
+-- Admin-controlled switches. Both default OFF; a missing row means OFF.
+-- While face_matching is off no gallery is loaded and no identity is computed.
+CREATE TABLE IF NOT EXISTS site_identity_settings (
+    site_id UUID PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
+    face_matching BOOLEAN NOT NULL DEFAULT FALSE,
+    cross_camera_linking BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_by VARCHAR(100) NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE site_identity_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_identity_settings FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS site_identity_settings_site_isolation_policy ON site_identity_settings;
+CREATE POLICY site_identity_settings_site_isolation_policy ON site_identity_settings
+    FOR ALL TO app_runtime
+    USING (site_id = NULLIF(current_setting('app.site_id', true), '')::uuid)
+    WITH CHECK (site_id = NULLIF(current_setting('app.site_id', true), '')::uuid);
+GRANT SELECT, INSERT, UPDATE ON site_identity_settings TO app_runtime;
+GRANT ALL ON site_identity_settings TO app_migrator;
