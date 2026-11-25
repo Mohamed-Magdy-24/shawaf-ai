@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -147,5 +148,11 @@ func TestSecurityHeadersPresent(t *testing.T) {
 		if w.Header().Get(k) == "" {
 			t.Errorf("missing %s", k)
 		}
+	}
+}
+
+func TestWebSocketRefusesForeignOrigin(t *testing.T) {
+	if ws.OriginAllowed == nil || ws.OriginAllowed("https://evil.example") || !ws.OriginAllowed("http://127.0.0.1:3000") {
+		t.Fatal("websocket origin policy must match CORS: loopback allowed, foreign refused")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 	"net"
 	"net/http"
 	"net/url"
@@ -405,3 +406,5 @@ func (s *Server) BodyLimitMiddleware(next http.Handler) http.Handler {
 func (s *Server) Handler(mux http.Handler) http.Handler {
 	return s.TimingMiddleware(s.CORSMiddleware(s.SecurityHeadersMiddleware(s.RateLimiterMiddleware(s.BodyLimitMiddleware(mux)))))
 }
+
+func init() { ws.OriginAllowed = isAllowedOrigin }

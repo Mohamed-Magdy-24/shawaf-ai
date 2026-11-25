@@ -17,10 +17,15 @@ var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
 	CheckOrigin: func(r *http.Request) bool {
-		// Enforce local/controlled origin or allow standard local dev
-		return true
+		// Browsers always send Origin; refuse a page from any origin the admin has not allowed.
+		// Requests without Origin come from non-browser clients, which hold no ambient cookies.
+		o := r.Header.Get("Origin")
+		return o == "" || OriginAllowed == nil || OriginAllowed(o)
 	},
 }
+
+// OriginAllowed is set by the HTTP layer to the same origin policy CORS uses.
+var OriginAllowed func(origin string) bool
 
 // Client represents a connected WebSocket operator
 type Client struct {

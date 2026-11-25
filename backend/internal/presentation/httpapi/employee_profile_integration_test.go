@@ -109,8 +109,8 @@ func TestEmployeeProfilePhotosAreSealedRoleGatedAndSiteIsolated(t *testing.T) {
 		t.Fatal("photo stored in the clear")
 	}
 
-	// Admin reads the exact bytes back; operator gets none.
-	if g := call("GET", base+"/photos/"+up.Results[0].ID, "admin", site, nil, ""); g.Code != 200 || !bytes.Equal(g.Body.Bytes(), good) {
+	// Admin reads the stored (re-encoded) image back; operator gets none.
+	if g := call("GET", base+"/photos/"+up.Results[0].ID, "admin", site, nil, ""); g.Code != 200 || !isSameSizeImage(g.Body.Bytes(), 320, 320) {
 		t.Fatalf("admin read failed: %d", g.Code)
 	}
 	if g := call("GET", base+"/photos/"+up.Results[0].ID, "operator", site, nil, ""); g.Code != http.StatusForbidden {
@@ -149,4 +149,10 @@ func TestEmployeeProfilePhotosAreSealedRoleGatedAndSiteIsolated(t *testing.T) {
 	if g := call("GET", "api/v1/sites/"+site+"/employees/bad%20id", "admin", site, nil, ""); g.Code != http.StatusBadRequest {
 		t.Fatalf("bad id accepted: %d", g.Code)
 	}
+}
+
+// Stored photos are re-encoded, so bytes differ from the upload; the image must still decode to the same size.
+func isSameSizeImage(b []byte, w, h int) bool {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	return err == nil && cfg.Width == w && cfg.Height == h
 }

@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/jpeg"
-	_ "image/png"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -325,7 +325,15 @@ func readPhoto(fh *multipart.FileHeader) ([]byte, string) {
 	if err != nil || len(raw) > maxPhotoBytes {
 		return nil, "larger than 5 MB"
 	}
-	if ct := http.DetectContentType(raw); ct != "image/jpeg" && ct != "image/png" {
+	return sanitizePhoto(raw)
+}
+
+// sanitizePhoto checks the bytes are a real, fully decodable JPEG or PNG of a sane size, then
+// re-encodes the pixels. Re-encoding drops everything that is not image data: trailing payloads
+// (polyglot files), embedded scripts or archives, and EXIF metadata such as GPS position.
+func sanitizePhoto(raw []byte) ([]byte, string) {
+	ct := http.DetectContentType(raw)
+	if ct != "image/jpeg" && ct != "image/png" {
 		return nil, "not a JPEG or PNG image"
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
@@ -338,7 +346,20 @@ func readPhoto(fh *multipart.FileHeader) ([]byte, string) {
 	if cfg.Width > maxPhotoSidePx || cfg.Height > maxPhotoSidePx {
 		return nil, "dimensions are too large"
 	}
-	return raw, ""
+	img, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, "the image file is damaged"
+	}
+	var out bytes.Buffer
+	if ct == "image/png" {
+		err = png.Encode(&out, img)
+	} else {
+		err = jpeg.Encode(&out, img, &jpeg.Options{Quality: 95})
+	}
+	if err != nil {
+		return nil, "the image could not be processed"
+	}
+	return out.Bytes(), ""
 }
 
 func (s *Server) getEmployeePhoto(w http.ResponseWriter, r *http.Request, siteID, empID, photoID string) {

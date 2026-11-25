@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/google/uuid"
 	"net/http"
 	"strings"
 )
@@ -65,6 +66,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			return s.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
 				if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
 					s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
+					return
+				}
+				if _, err := uuid.Parse(siteID); err != nil {
+					s.writeError(w, http.StatusBadRequest, "INVALID_SITE_ID", "The site id is not valid.", nil)
 					return
 				}
 				next(w, r)
