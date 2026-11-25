@@ -97,7 +97,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                                 style: AppTypography.tabularMonoSmall.copyWith(
                                     color: AppColors.dim, fontSize: 11)),
                             AppSpacing.vGap4,
-                            Text('Timezone: ${s.timezone}',
+                            Text('Timezone: ${s.timezone.isEmpty ? 'not reported' : s.timezone}',
                                 style: AppTypography.tabularMonoSmall.copyWith(
                                     color: AppColors.dim, fontSize: 11)),
                           ],

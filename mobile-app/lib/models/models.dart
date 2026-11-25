@@ -21,7 +21,7 @@ class Site extends Equatable {
       id: json['id'] ?? '',
       code: json['code'] ?? '',
       name: json['name'] ?? '',
-      timezone: json['timezone'] ?? 'UTC',
+      timezone: json['timezone'] ?? '', // empty = the server sent none; the UI says so instead of inventing a zone
       isActive: json['is_active'] ?? true,
     );
   }
