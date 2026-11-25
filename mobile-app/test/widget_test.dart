@@ -109,7 +109,7 @@ void main() {
         ),
       );
 
-      expect(find.text('ZONE INTRUSION'), findsOneWidget);
+      expect(find.text('zone intrusion'), findsOneWidget);
       expect(find.text('NEW'), findsOneWidget);
       expect(find.text('bnf_cam_01'), findsOneWidget);
 
