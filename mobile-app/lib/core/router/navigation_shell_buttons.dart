@@ -105,7 +105,8 @@ class _RoundButtonState extends State<_RoundButton> {
   }
 }
 
-/// Draws a 2px ink ring around a popup trigger while it has keyboard focus.
+/// Keyboard access for a popup trigger: one Tab stop, a 2px ink ring while focused,
+/// and Enter/Space opens the menu. Pointer taps still go to the popup button itself.
 class _FocusOutline extends StatefulWidget {
   final Widget child;
   const _FocusOutline({required this.child});
@@ -115,19 +116,37 @@ class _FocusOutline extends StatefulWidget {
 
 class _FocusOutlineState extends State<_FocusOutline> {
   bool _focused = false;
+
+  void _openMenu() {
+    void visit(Element e) {
+      if (e is StatefulElement && e.state is PopupMenuButtonState) {
+        // ignore: avoid_dynamic_calls
+        (e.state as dynamic).showButtonMenu();
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    (context as Element).visitChildElements(visit);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (v) => setState(() => _focused = v),
+    return FocusableActionDetector(
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          _openMenu();
+          return null;
+        }),
+      },
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
             borderRadius: AppRadius.pillAll,
             border:
                 _focused ? Border.all(color: AppColors.ink, width: 2) : null),
-        child: widget.child,
+        child: ExcludeFocus(child: widget.child),
       ),
     );
   }
