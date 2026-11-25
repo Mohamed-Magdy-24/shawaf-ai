@@ -82,7 +82,7 @@ class AlertCardWidget extends StatelessWidget {
             ),
             AppSpacing.vGap8,
             Text(
-              alert.eventType.replaceAll('_', ' '),
+              alert.label,
               style: AppTypography.titleSmall.copyWith(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.bold,

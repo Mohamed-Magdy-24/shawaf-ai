@@ -29,7 +29,7 @@ void main() {
     final key = GlobalKey();
     await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: RepaintBoundary(key: key, child: AiAnalyticsPage(initialData: data))));
     await tester.pumpAndSettle();
-    expect(find.text('VIOLATIONS TODAY'), findsOneWidget);
+    expect(find.text('Violations over time'), findsOneWidget);
     expect(find.text('Failed to load analytics dashboard'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {

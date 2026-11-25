@@ -219,6 +219,9 @@ class SurveillanceEvent extends Equatable {
   final DateTime occurredAt;
   final Map<String, dynamic> metadata;
 
+  /// Human label for the stored event type, e.g. restricted_zone.entry.detected -> restricted zone entry detected.
+  String get label => eventType.replaceAll(RegExp(r'[_.]+'), ' ').trim().toLowerCase();
+
   String? get employeeName => metadata['employee_name'] as String?;
   String? get employeeId => metadata['employee_id'] as String?;
   String? get siteName => metadata['site_name'] as String?;

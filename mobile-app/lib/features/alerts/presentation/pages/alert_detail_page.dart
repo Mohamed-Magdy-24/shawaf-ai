@@ -133,7 +133,7 @@ class AlertDetailPage extends StatelessWidget {
                     ],
                   ),
                   AppSpacing.vGap16,
-                  Text(event.eventType.replaceAll('_', ' '), style: AppTypography.headlineMedium),
+                  Text(event.label, style: AppTypography.headlineMedium),
                   AppSpacing.vGap8,
                   Wrap(
                     spacing: 16,

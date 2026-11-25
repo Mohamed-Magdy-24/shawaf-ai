@@ -83,7 +83,7 @@ class TimelineBoard extends StatelessWidget {
     final sev = e.severity.toUpperCase();
     final bg = e.state.toUpperCase() == 'NEW' ? (sev.contains('1') || sev == 'CRITICAL' || sev == 'HIGH' ? AppColors.sev1Red : AppColors.ink) : AppColors.pillInactiveBg;
     final fg = bg == AppColors.pillInactiveBg ? AppColors.textSecondary : Colors.white;
-    final label = e.eventType.replaceAll('_', ' ').toLowerCase();
+    final label = e.label;
     return Positioned(
       left: left,
       child: Tooltip(

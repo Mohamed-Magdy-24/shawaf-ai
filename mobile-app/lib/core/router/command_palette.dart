@@ -18,7 +18,7 @@ Future<void> showCommandPalette(BuildContext context, {required List<PaletteEntr
     ...pages,
     for (final c in cameras) PaletteEntry(c.name, 'Camera', Icons.videocam_outlined, () => router.go('/cameras')),
     for (final v in violations.take(30))
-      PaletteEntry(v.eventType.replaceAll('_', ' ').toLowerCase(), '${v.cameraName ?? v.cameraId} · ${v.state.toLowerCase()}', Icons.warning_amber_rounded, () => router.push('/alerts/${v.id}', extra: v)),
+      PaletteEntry(v.label, '${v.cameraName ?? v.cameraId} · ${v.state.toLowerCase()}', Icons.warning_amber_rounded, () => router.push('/alerts/${v.id}', extra: v)),
   ];
   return showGeneralDialog<void>(
     context: context,

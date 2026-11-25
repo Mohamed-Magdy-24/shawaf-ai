@@ -333,7 +333,7 @@ class _InboxPageState extends State<InboxPage> {
                       Expanded(
                         flex: 3,
                         child: Text(
-                          a.eventType.replaceAll('_', ' '),
+                          a.label,
                           style: AppTypography.titleSmall.copyWith(fontSize: 12.5),
                           overflow: TextOverflow.ellipsis,
                         ),

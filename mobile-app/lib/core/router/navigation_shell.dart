@@ -74,7 +74,7 @@ class _NavigationShellState extends State<NavigationShell> {
     if (!mounted || events.isEmpty) return;
     playAlertSound();
     final first = events.first;
-    final what = first.eventType.replaceAll('_', ' ').toLowerCase();
+    final what = first.label;
     final cam = first.cameraName ?? first.cameraId;
     final text = events.length == 1
         ? 'New violation: $what on $cam'
@@ -440,7 +440,7 @@ class _FloatingBar extends StatelessWidget {
         return [
           for (final e in fresh)
             PopupMenuItem(value: e, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e.eventType.replaceAll('_', ' ').toLowerCase(), style: AppTypography.titleSmall),
+              Text(e.label, style: AppTypography.titleSmall),
               Text(e.cameraName ?? e.cameraId, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
             ])),
         ];

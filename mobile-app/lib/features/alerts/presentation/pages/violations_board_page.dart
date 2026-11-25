@@ -248,7 +248,7 @@ class _CardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = event.eventType.replaceAll('_', ' ').toLowerCase();
+    final label = event.label;
     return SoftCard(
       onTap: onOpen,
       radius: AppRadius.inner,

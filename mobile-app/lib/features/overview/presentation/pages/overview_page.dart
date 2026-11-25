@@ -236,7 +236,7 @@ class _NextUp extends StatelessWidget {
                 if (more > 0) Text('+$more more', style: AppTypography.labelSmall.copyWith(color: Colors.white60)),
               ]),
               const SizedBox(height: 18),
-              Text(e.eventType.replaceAll('_', ' ').toLowerCase(), style: AppTypography.headlineMedium.copyWith(color: Colors.white, fontSize: 24)),
+              Text(e.label, style: AppTypography.headlineMedium.copyWith(color: Colors.white, fontSize: 24)),
               const SizedBox(height: 6),
               Text('${e.cameraName ?? e.cameraId} · ${DateFormat('HH:mm, d MMM').format(e.occurredAt.toLocal())}', style: AppTypography.bodyMedium.copyWith(color: Colors.white60)),
               const SizedBox(height: 22),

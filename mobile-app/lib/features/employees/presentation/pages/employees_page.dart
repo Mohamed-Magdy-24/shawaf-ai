@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/empty_state_view.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/app_toast.dart';
+import '../../../../core/ui/avatar.dart';
+import '../../../../core/ui/count_up.dart';
+import '../../../../core/ui/reveal.dart';
+import '../../../../core/ui/segmented.dart';
+import '../../../../core/ui/soft_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
@@ -13,476 +16,217 @@ import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../cubit/employee_cubit.dart';
 
-class EmployeesPage extends StatelessWidget {
+/// Team: enrolled employees as soft cards with department filter pills and search.
+/// "Last seen" comes from stored presence records only; face recognition is not implemented.
+class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key});
+  @override
+  State<EmployeesPage> createState() => _EmployeesPageState();
+}
 
-  void _showEnrollDialog(BuildContext context, String siteId) {
-    final idCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final deptCtrl = TextEditingController();
+class _EmployeesPageState extends State<EmployeesPage> {
+  String? _dept;
+  String _q = '';
 
-    showDialog(
+  void _enroll(BuildContext context, String siteId) {
+    final id = TextEditingController(), name = TextEditingController(), dept = TextEditingController();
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppSpacing.roundedMd,
-          side: BorderSide(color: AppColors.borderline),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.elevated,
-                borderRadius: AppSpacing.roundedXs,
-                border: Border.all(color: AppColors.borderline),
-              ),
-              child: Icon(Icons.person_add_alt_1,
-                  color: AppColors.cobalt, size: 18),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final ok = id.text.trim().isNotEmpty && name.text.trim().isNotEmpty && dept.text.trim().isNotEmpty;
+        return AlertDialog(
+          backgroundColor: AppColors.panel,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          title: Text('Enroll employee', style: AppTypography.titleLarge),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Stores the record only. Face recognition is not implemented.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 14),
+              TextField(key: const Key('enroll-id'), controller: id, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Employee ID')),
+              const SizedBox(height: 10),
+              TextField(key: const Key('enroll-name'), controller: name, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Full name')),
+              const SizedBox(height: 10),
+              TextField(key: const Key('enroll-dept'), controller: dept, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Department')),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('enroll-save'),
+              onPressed: !ok
+                  ? null
+                  : () async {
+                      try {
+                        await context.read<EmployeeCubit>().enrollEmployee(siteId, {'employee_id': id.text.trim(), 'full_name': name.text.trim(), 'department': dept.text.trim()});
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (_) {
+                        if (ctx.mounted) AppToast.show(ctx, 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);
+                      }
+                    },
+              child: const Text('Enroll'),
             ),
-            AppSpacing.hGap12,
-            Text('Enroll Employee', style: AppTypography.titleMedium),
           ],
-        ),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Store employee details and enrollment data. Real face recognition is not implemented. Leave fields empty until real data is entered.',
-                style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
-              ),
-              AppSpacing.vGap16,
-              TextField(
-                controller: idCtrl,
-                style: AppTypography.tabularMonoSmall
-                    .copyWith(color: AppColors.ink),
-                decoration: const InputDecoration(
-                  labelText: 'Employee ID *',
-                  hintText: 'e.g. EMP-1050',
-                ),
-              ),
-              AppSpacing.vGap12,
-              TextField(
-                controller: nameCtrl,
-                style: AppTypography.bodySmall.copyWith(color: AppColors.ink),
-                decoration: const InputDecoration(
-                  labelText: 'Full Name *',
-                  hintText: 'e.g. Ahmed Ali',
-                ),
-              ),
-              AppSpacing.vGap12,
-              TextField(
-                controller: deptCtrl,
-                style: AppTypography.bodySmall.copyWith(color: AppColors.ink),
-                decoration: const InputDecoration(
-                  labelText: 'Department *',
-                  hintText: 'e.g. Operations / Safety',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel',
-                style:
-                    AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-          ),
-          AppButton(
-            label: 'SAVE & ENROLL',
-            variant: ButtonVariant.primary,
-            onPressed: () async {
-              final empId = idCtrl.text.trim();
-              final name = nameCtrl.text.trim();
-              final dept = deptCtrl.text.trim().isEmpty
-                  ? 'Operations'
-                  : deptCtrl.text.trim();
-              if (empId.isEmpty || name.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Employee ID and full name are required.')));
-                return;
-              }
-              try {
-                await context.read<EmployeeCubit>().enrollEmployee(siteId, {
-                  'employee_id': empId,
-                  'full_name': name,
-                  'department': dept,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-              } catch (e) {
-                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Enrollment failed. Check the photo, fields and connection.')));
-              }
-            },
-          ),
-        ],
-      ),
+        );
+      }),
     );
   }
 
-  void _showImportDialog(BuildContext context, String siteId) {
-    final csvCtrl = TextEditingController();
-
-    showDialog(
+  void _import(BuildContext context, String siteId) {
+    final csv = TextEditingController();
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
         backgroundColor: AppColors.panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppSpacing.roundedMd,
-          side: BorderSide(color: AppColors.borderline),
-        ),
-        title: Text('Bulk Import Employees (CSV)',
-            style: AppTypography.titleMedium),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+        title: Text('Import employees (CSV)', style: AppTypography.titleLarge),
         content: SizedBox(
-          width: 500,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Paste CSV rows, optional header: employee_id,full_name,department',
-                style: AppTypography.bodySmall.copyWith(color: AppColors.muted),
-              ),
-              AppSpacing.vGap12,
-              TextField(
-                controller: csvCtrl,
-                maxLines: 6,
-                style: AppTypography.tabularMonoSmall
-                    .copyWith(color: AppColors.ink, fontSize: 11),
-                decoration: const InputDecoration(
-                  hintText:
-                      'EMP-101,Ahmed Ali,Operations\nEMP-102,Khaled Omar,Safety',
-                ),
-              ),
-            ],
-          ),
+          width: 480,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Paste rows as employee_id,full_name,department. A header row is optional.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            TextField(key: const Key('import-csv'), controller: csv, maxLines: 6, onChanged: (_) => set(() {}), style: AppTypography.tabularMonoSmall),
+          ]),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel',
-                style:
-                    AppTypography.bodySmall.copyWith(color: AppColors.muted)),
-          ),
-          AppButton(
-            label: 'IMPORT ROWS',
-            variant: ButtonVariant.primary,
-            onPressed: () async {
-              final text = csvCtrl.text.trim();
-              if (text.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Paste at least one CSV row.')));
-                return;
-              }
-              try {
-                final count = await context.read<EmployeeCubit>().bulkImport(siteId, text);
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported $count employee records. Existing IDs and invalid rows are skipped.')));
-              } catch (e) {
-                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Import failed. Check the CSV columns and connection.')));
-              }
-            },
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            key: const Key('import-save'),
+            onPressed: csv.text.trim().isEmpty
+                ? null
+                : () async {
+                    try {
+                      final n = await context.read<EmployeeCubit>().bulkImport(siteId, csv.text.trim());
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) AppToast.show(context, 'Imported $n records. Existing IDs and invalid rows were skipped.');
+                    } catch (_) {
+                      if (ctx.mounted) AppToast.show(ctx, 'Import failed. Check the CSV columns and connection.', icon: Icons.error_outline);
+                    }
+                  },
+            child: const Text('Import'),
           ),
         ],
-      ),
+      )),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SiteCubit, SiteState>(
-      builder: (context, siteState) {
-        if (siteState is SiteInitial) {
-          context.read<SiteCubit>().loadSites();
-          return Center(
-              child: CircularProgressIndicator(color: AppColors.cobalt));
-        }
-
-        if (siteState is SiteError) {
-          return SiteErrorView(state: siteState);
-        }
-
-        if (siteState is! SiteLoaded) {
-          return Center(
-              child: CircularProgressIndicator(color: AppColors.cobalt));
-        }
-
-        final currentSite = siteState.selectedSite;
-
-        return Scaffold(
-          backgroundColor: AppColors.canvas,
-          body: SingleChildScrollView(
-            padding: AppSpacing.p20,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(context, currentSite),
-                AppSpacing.vGap20,
-                BlocBuilder<EmployeeCubit, EmployeeState>(
-                  builder: (context, empState) {
-                    if (empState is EmployeeInitial) {
-                      context.read<EmployeeCubit>().load(currentSite.id);
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: 4,
-                        itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-                      );
-                    }
-
-                    if (empState is EmployeeLoading) {
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: 4,
-                        itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-                      );
-                    }
-
-                    if (empState is EmployeeError) {
-                      return ErrorStateView(
-                        errorMessage: empState.message,
-                        onRetry: () =>
-                            context.read<EmployeeCubit>().load(currentSite.id),
-                      );
-                    }
-
-                    final loaded = empState as EmployeeLoaded;
-                    if (loaded.employees.isEmpty) {
-                      return EmptyStateView(
-                        icon: Icons.people_outline,
-                        title: 'No Enrolled Personnel',
-                        description:
-                            'Enroll staff for ${currentSite.code} using the button above.',
-                        actionLabel: 'REFRESH',
-                        onAction: () =>
-                            context.read<EmployeeCubit>().load(currentSite.id),
-                      );
-                    }
-
-                    return _buildTable(context, currentSite, loaded);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, Site site) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text('Employees & Live Presence',
-                      style: AppTypography.titleLarge),
-                  AppSpacing.hGap8,
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.pillActiveBg,
-                      borderRadius: AppSpacing.roundedFull,
-                    ),
-                    child: Text(
-                      site.code,
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.pillActiveFg,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              AppSpacing.vGap4,
-              Text(
-                'Stored employee records. Real face recognition is not implemented.',
-                style: AppTypography.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            AppButton(
-              label: '+ ENROLL EMPLOYEE',
-              variant: ButtonVariant.primary,
-              onPressed: () => _showEnrollDialog(context, site.id),
-            ),
-            AppSpacing.hGap8,
-            AppButton(
-              label: 'IMPORT CSV',
-              variant: ButtonVariant.outlined,
-              onPressed: () => _showImportDialog(context, site.id),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTable(BuildContext context, Site site, EmployeeLoaded loaded) {
-    final presenceMap = <String, EmployeePresence>{};
-    for (final p in loaded.presence) {
-      presenceMap[p.employeeId] = p;
+    final siteState = context.watch<SiteCubit>().state;
+    if (siteState is SiteInitial) {
+      context.read<SiteCubit>().loadSites();
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     }
+    if (siteState is SiteError) return SiteErrorView(state: siteState);
+    if (siteState is! SiteLoaded) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    final site = siteState.selectedSite;
+    final emp = context.watch<EmployeeCubit>().state;
+    if (emp is EmployeeInitial) context.read<EmployeeCubit>().load(site.id);
 
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.canvas,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(bottom: BorderSide(color: AppColors.borderline)),
+    return LayoutBuilder(builder: (context, box) {
+      final pad = box.maxWidth >= AppBreakpoints.compact ? 24.0 : 14.0;
+      final cols = box.maxWidth >= AppBreakpoints.wide ? 4 : box.maxWidth >= AppBreakpoints.medium ? 3 : box.maxWidth >= AppBreakpoints.compact ? 2 : 1;
+      final list = emp is EmployeeLoaded ? emp.employees : <Employee>[];
+      final presence = {for (final p in (emp is EmployeeLoaded ? emp.presence : <EmployeePresence>[])) p.employeeId: p};
+      final depts = {for (final e in list) e.department}.toList()..sort();
+      final q = _q.trim().toLowerCase();
+      final shown = list.where((e) => (_dept == null || e.department == _dept) && (q.isEmpty || e.fullName.toLowerCase().contains(q) || e.employeeId.toLowerCase().contains(q))).toList();
+      return ListView(padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
+        Reveal(
+          child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, runSpacing: 12, spacing: 12, children: [
+            SizedBox(
+              width: box.maxWidth - 2 * pad - 330 > 260 ? box.maxWidth - 2 * pad - 330 : box.maxWidth - 2 * pad,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Team', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                const SizedBox(height: 4),
+                Row(children: [
+                  CountUp(value: list.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                  Text(' enrolled at ${site.code}, ${presence.length} seen on camera', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                ]),
+              ]),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                    flex: 2, child: Text('EMPLOYEE ID', style: _headerStyle)),
-                Expanded(flex: 3, child: Text('NAME', style: _headerStyle)),
-                Expanded(
-                    flex: 2, child: Text('DEPARTMENT', style: _headerStyle)),
-                Expanded(
-                    flex: 3,
-                    child: Text('LAST SEEN (WHERE)', style: _headerStyle)),
-                Expanded(
-                    flex: 2, child: Text('MATCH CONF.', style: _headerStyle)),
-                Expanded(flex: 2, child: Text('SOURCE', style: _headerStyle)),
-              ],
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              OutlinedButton.icon(key: const Key('import-employees'), onPressed: () => _import(context, site.id), icon: const Icon(Icons.upload_file_outlined, size: 18), label: const Text('Import CSV')),
+              const SizedBox(width: 8),
+              FilledButton.icon(key: const Key('enroll-employee'), onPressed: () => _enroll(context, site.id), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('Enroll')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Reveal(
+          index: 1,
+          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SizedBox(
+              width: 240,
+              height: 40,
+              child: TextField(
+                key: const Key('team-search'),
+                onChanged: (v) => setState(() => _q = v),
+                decoration: InputDecoration(hintText: 'Search name or ID', prefixIcon: const Icon(Icons.search_rounded, size: 18), isDense: true, border: OutlineInputBorder(borderRadius: AppRadius.pillAll, borderSide: BorderSide(color: AppColors.borderline))),
+              ),
             ),
-          ),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: loaded.employees.length,
-            separatorBuilder: (_, __) =>
-                Divider(height: 1, color: AppColors.borderline),
-            itemBuilder: (context, index) {
-              final emp = loaded.employees[index];
-              final pres = presenceMap[emp.employeeId];
-              final whereText = pres != null
-                  ? '${pres.cameraId} · ${pres.zoneId ?? "General"}'
-                  : '—';
-              final confText = pres != null
-                  ? '${(pres.confidence * 100).toStringAsFixed(1)}%'
-                  : '—';
+            FilterPill(label: 'All', count: list.length, active: _dept == null, onTap: () => setState(() => _dept = null)),
+            for (final d in depts) FilterPill(label: d, count: list.where((e) => e.department == d).length, active: _dept == d, onTap: () => setState(() => _dept = d)),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        if (emp is EmployeeInitial || (emp is EmployeeLoading && list.isEmpty))
+          const ShimmerSkeletonCard()
+        else if (emp is EmployeeError)
+          ErrorStateView(errorMessage: emp.message, onRetry: () => context.read<EmployeeCubit>().load(site.id))
+        else if (list.isEmpty)
+          SoftCard(padding: const EdgeInsets.all(40), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.people_outline, size: 38, color: AppColors.textDisabled),
+            const SizedBox(height: 12),
+            Text('Nobody enrolled at ${site.code} yet', style: AppTypography.titleMedium),
+            const SizedBox(height: 14),
+            FilledButton(onPressed: () => _enroll(context, site.id), child: const Text('Enroll employee')),
+          ])))
+        else if (shown.isEmpty)
+          Padding(padding: const EdgeInsets.all(40), child: Center(child: Text('No one matches.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))))
+        else
+          Wrap(spacing: 16, runSpacing: 16, children: [
+            for (var i = 0; i < shown.length; i++)
+              SizedBox(
+                width: (box.maxWidth - 2 * pad - 16 * (cols - 1)) / cols,
+                child: Reveal(index: i + 2, child: _Person(emp: shown[i], presence: presence[shown[i].employeeId])),
+              ),
+          ]),
+      ]);
+    });
+  }
+}
 
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        emp.employeeId,
-                        style: AppTypography.tabularMonoSmall.copyWith(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(emp.fullName,
-                          style: AppTypography.bodySmall
-                              .copyWith(fontWeight: FontWeight.w500)),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(emp.department,
-                          style: AppTypography.bodySmall
-                              .copyWith(color: AppColors.muted)),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        children: [
-                          if (pres != null) ...[
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                  color: AppColors.emerald,
-                                  shape: BoxShape.circle),
-                            ),
-                            AppSpacing.hGap6,
-                          ],
-                          Expanded(
-                            child: Text(
-                              whereText,
-                              style: AppTypography.tabularMonoSmall.copyWith(
-                                color: pres != null
-                                    ? AppColors.ink
-                                    : AppColors.dim,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        confText,
-                        style: AppTypography.tabularMonoSmall.copyWith(
-                          color:
-                              pres != null ? AppColors.emerald : AppColors.dim,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.pillInactiveBg,
-                          borderRadius: AppSpacing.roundedFull,
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          emp.sourceType,
-                          style: AppTypography.tabularMonoSmall.copyWith(
-                            fontSize: 9.5,
-                            color: AppColors.pillInactiveFg,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+class _Person extends StatelessWidget {
+  final Employee emp;
+  final EmployeePresence? presence;
+  const _Person({required this.emp, required this.presence});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = presence;
+    return SoftCard(
+      key: Key('person-${emp.employeeId}'),
+      onTap: () => context.push('/employees/${emp.employeeId}', extra: emp),
+      padding: const EdgeInsets.all(18),
+      child: Row(children: [
+        InitialsAvatar(name: emp.fullName, size: 46),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(emp.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.titleMedium),
+            const SizedBox(height: 2),
+            Text('${emp.department} · ${emp.employeeId}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: p != null ? AppColors.emerald : AppColors.textDisabled)),
+              const SizedBox(width: 6),
+              Expanded(child: Text(p == null ? 'Not seen yet' : 'Seen ${DateFormat('d MMM, HH:mm').format(p.lastSeenAt.toLocal())}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.labelSmall.copyWith(color: AppColors.textSecondary))),
+            ]),
+          ]),
+        ),
+        Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+      ]),
     );
   }
-
-  static TextStyle get _headerStyle => TextStyle(
-    color: AppColors.muted,
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    fontFamily: 'JetBrains Mono',
-    letterSpacing: 0.8,
-  );
 }
