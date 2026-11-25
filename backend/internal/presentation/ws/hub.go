@@ -37,6 +37,10 @@ type Client struct {
 	joinedAt time.Time
 	check    func() bool
 	expires  time.Time
+	// Owned by the hub loop. A client whose buffer is full misses messages instead of being
+	// dropped at once; it is told to resync, and only evicted if it stays stalled.
+	dropped  int
+	lagSince time.Time
 }
 
 // Ticket holds single-use temporary authorization for WebSocket connection
@@ -157,13 +161,28 @@ func (h *Hub) Run() {
 		case msg := <-h.broadcastCh:
 			h.mu.Lock()
 			targets := h.siteClients[msg.SiteID]
+			now := time.Now()
 			for client := range targets {
+				if client.dropped > 0 {
+					// Tell the client it missed events so it reloads, once there is room again.
+					select {
+					case client.send <- resyncNotice:
+						client.dropped = 0
+						client.lagSince = time.Time{}
+					default:
+					}
+				}
 				select {
 				case client.send <- msg.Payload:
 				default:
-					close(client.send)
-					delete(h.clients, client)
-					delete(targets, client)
+					client.dropped++
+					if client.lagSince.IsZero() {
+						client.lagSince = now
+					} else if now.Sub(client.lagSince) > MaxClientLag {
+						close(client.send)
+						delete(h.clients, client)
+						delete(targets, client)
+					}
 				}
 			}
 			h.mu.Unlock()
@@ -184,6 +203,12 @@ func (h *Hub) Run() {
 
 // Connection caps. One operator rarely needs more than a few tabs; the total protects memory
 // (each socket holds buffers). Both are refused with 503 before the upgrade.
+// MaxClientLag is how long a client may keep a full send buffer before it is disconnected.
+const MaxClientLag = 10 * time.Second
+
+// resyncNotice tells a client that it missed events and should reload what it shows.
+var resyncNotice = []byte(`{"type":"resync"}`)
+
 const (
 	MaxConnectionsPerUser = 20
 	MaxConnectionsTotal   = 1000
@@ -336,21 +361,19 @@ func (c *Client) writePump() {
 				return
 			}
 
-			w, err := c.conn.NextWriter(websocket.TextMessage)
-			if err != nil {
+			// One JSON document per frame. Batching several documents into one frame, separated by
+			// newlines, made the client's JSON parse fail and lose every event in a burst.
+			if err := c.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
 				return
 			}
-			_, _ = w.Write(msg)
-
-			// Drain queued messages
-			n := len(c.send)
-			for i := 0; i < n; i++ {
-				_, _ = w.Write([]byte{'\n'})
-				_, _ = w.Write(<-c.send)
-			}
-
-			if err := w.Close(); err != nil {
-				return
+			for n := len(c.send); n > 0; n-- {
+				next, ok := <-c.send
+				if !ok {
+					return
+				}
+				if err := c.conn.WriteMessage(websocket.TextMessage, next); err != nil {
+					return
+				}
 			}
 
 		case <-ticker.C:
