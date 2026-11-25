@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"fmt"
 	"net/http"
 	"strings"
@@ -50,7 +49,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 		resp.Department = "Unassigned / General"
 	}
 
-	if s.db == nil {
+	if s.persons == nil {
 		s.writeJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -60,22 +59,17 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	if personID != "unidentified" {
 		// Query employee details strictly within authorized targetSites under RLS context
 		for _, sid := range targetSites {
-			_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-				var fullName, dept, photoPath sql.NullString
-				err := tx.QueryRowContext(ctx, "SELECT full_name, department, photo_rel_path FROM employees WHERE employee_id = $1 AND site_id = $2 LIMIT 1", personID, sid).Scan(&fullName, &dept, &photoPath)
-				if err == nil {
-					if fullName.Valid && fullName.String != "" {
-						resp.FullName = fullName.String
-					}
-					if dept.Valid && dept.String != "" {
-						resp.Department = dept.String
-					}
-					if photoPath.Valid && photoPath.String != "" {
-						resp.PhotoURL = photoPath.String
-					}
+			if p, ok := s.persons.FindPerson(ctx, sid, personID); ok {
+				if p.FullName != "" {
+					resp.FullName = p.FullName
 				}
-				return err
-			})
+				if p.Department != "" {
+					resp.Department = p.Department
+				}
+				if p.PhotoRelPath != "" {
+					resp.PhotoURL = p.PhotoRelPath
+				}
+			}
 			if resp.FullName != personID {
 				break
 			}
@@ -88,72 +82,35 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	sevenDaysAgo := time.Now().UTC().AddDate(0, 0, -repeatOffenderWindowDays)
 
 	for _, sid := range targetSites {
-		_ = s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			baseQuery := `SELECT 
-				v.id, v.created_at, v.site_id, COALESCE(s.name, v.site_id::text) as sname,
-				v.camera_id, COALESCE(c.name, v.camera_id) as cname,
-				v.type, v.status, v.snapshot_path,
-				COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by,
-				v.notes
-			FROM violations v
-			LEFT JOIN sites s ON v.site_id = s.id
-			LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
-			WHERE v.site_id = $1`
-
-			var rows *sql.Rows
-			var err error
-
-			if personID == "unidentified" {
-				q := baseQuery + ` AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')
-					ORDER BY v.created_at DESC LIMIT 200`
-				rows, err = tx.QueryContext(ctx, q, sid)
-			} else {
-				q := baseQuery + ` AND v.person_id = $2
-					ORDER BY v.created_at DESC LIMIT 200`
-				rows, err = tx.QueryContext(ctx, q, sid, personID)
+		for _, v := range s.persons.ListPersonViolations(ctx, sid, personID) {
+			resp.TotalViolations++
+			if v.CreatedAt.After(sevenDaysAgo) {
+				resp.Violations7Days++
 			}
+			sitesMap[v.SiteName] = true
+			camsMap[v.CameraName] = true
+			typeMap[v.Type]++
 
-			if err != nil {
-				return err
+			snapURL := v.SnapshotPath
+			if snapURL != "" && !strings.HasPrefix(snapURL, "http") && !strings.HasPrefix(snapURL, "/") {
+				snapURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", v.SiteID, v.SnapshotPath)
 			}
-			defer rows.Close()
-
-			for rows.Next() {
-				var vid, vsid, sname, cid, cname, vtype, st, snap, upBy, notes string
-				var cAt time.Time
-				if err := rows.Scan(&vid, &cAt, &vsid, &sname, &cid, &cname, &vtype, &st, &snap, &upBy, &notes); err == nil {
-					resp.TotalViolations++
-					if cAt.After(sevenDaysAgo) {
-						resp.Violations7Days++
-					}
-					sitesMap[sname] = true
-					camsMap[cname] = true
-					typeMap[vtype]++
-
-					snapURL := snap
-					if snap != "" && !strings.HasPrefix(snap, "http") && !strings.HasPrefix(snap, "/") {
-						snapURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", vsid, snap)
-					}
-
-					resp.IncidentHistory = append(resp.IncidentHistory, map[string]interface{}{
-						"event_id":     vid,
-						"id":           vid,
-						"occurred_at":  cAt.UTC().Format(time.RFC3339),
-						"created_at":   cAt.UTC().Format(time.RFC3339),
-						"site_id":      vsid,
-						"site_name":    sname,
-						"camera_id":    cid,
-						"camera_name":  cname,
-						"type":         vtype,
-						"status":       st,
-						"snapshot_url": snapURL,
-						"updated_by":   upBy,
-						"notes":        notes,
-					})
-				}
-			}
-			return nil
-		})
+			resp.IncidentHistory = append(resp.IncidentHistory, map[string]interface{}{
+				"event_id":     v.ID,
+				"id":           v.ID,
+				"occurred_at":  v.CreatedAt.UTC().Format(time.RFC3339),
+				"created_at":   v.CreatedAt.UTC().Format(time.RFC3339),
+				"site_id":      v.SiteID,
+				"site_name":    v.SiteName,
+				"camera_id":    v.CameraID,
+				"camera_name":  v.CameraName,
+				"type":         v.Type,
+				"status":       v.Status,
+				"snapshot_url": snapURL,
+				"updated_by":   v.UpdatedBy,
+				"notes":        v.Notes,
+			})
+		}
 	}
 
 	resp.IsRepeatOffender = resp.Violations7Days > repeatOffenderThreshold
