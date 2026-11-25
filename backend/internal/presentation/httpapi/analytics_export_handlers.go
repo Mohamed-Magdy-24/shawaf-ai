@@ -393,12 +393,15 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	var recentList []Violation
 
 	now := time.Now().UTC()
-	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	sevenDaysAgo := now.AddDate(0, 0, -repeatOffenderWindowDays)
 	thirtyDaysAgo := now.AddDate(0, 0, -30)
 
 	// Query each site with tenant transaction to enforce RLS
 	for _, sid := range targetSites {
+		// "Today" and the hourly profile follow the site's own timezone.
+		siteLoc := s.siteLocation(ctx, sid)
+		nowLocal := now.In(siteLoc)
+		siteTodayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, siteLoc)
 		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
 			// Query violations for this site
 			vQuery := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
@@ -446,9 +449,9 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 				v.UpdatedAt = uAt.Format(time.RFC3339)
 
 				totalViolationsAllTime++
-				if cAt.After(todayStart) || cAt.Equal(todayStart) {
+				if !cAt.Before(siteTodayStart) {
 					totalToday++
-					hourlyMap[cAt.Hour()]++
+					hourlyMap[cAt.In(siteLoc).Hour()]++
 				}
 				if cAt.After(sevenDaysAgo) {
 					totalWeek++
@@ -1736,3 +1739,17 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 func mustJSON(value interface{}) []byte { data, _ := json.Marshal(value); return data }
+
+// siteLocation returns the site's configured timezone, or UTC when the site
+// has none or the stored name is not a valid IANA zone.
+func (s *Server) siteLocation(ctx context.Context, siteID string) *time.Location {
+	var tz sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT timezone FROM sites WHERE id = $1`, siteID).Scan(&tz); err != nil || !tz.Valid || tz.String == "" {
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(tz.String)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
