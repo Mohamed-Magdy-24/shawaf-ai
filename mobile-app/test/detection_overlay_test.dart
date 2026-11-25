@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
@@ -86,5 +87,22 @@ void main() {
     expect(o.people.single.inZone, true);
     expect(o.polygon.length, 4);
     expect(LiveOverlay.parse({'overlay': null}), isNull);
+  });
+
+  test('boxes follow the rendered video aspect, not the analysed copy', () async {
+    // The worker analyses a 640x360 copy of a 704x576 source: coordinates are normalised to the source.
+    final o = LiveOverlay.parse(body([person(1)]))!;
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec);
+    const size = Size(1600, 900);
+    DetectionOverlayPainter(o, videoSize: const Size(704, 576)).paint(canvas, size);
+    final img = await rec.endRecording().toImage(1600, 900);
+    final data = (await img.toByteData())!;
+    final vr = containedVideoRect(size, 704, 576);
+    final p0 = o.people.single;
+    final x = (vr.left + p0.x1 * vr.width).round().clamp(1, 1598);
+    final y = (vr.top + (p0.y1 + p0.y2) / 2 * vr.height).round();
+    final a = data.getUint8((y * 1600 + x) * 4 + 3);
+    expect(a, greaterThan(0), reason: 'left edge of the box sits on the source image, not the 16:9 stretch');
   });
 }

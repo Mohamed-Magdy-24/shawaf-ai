@@ -103,13 +103,18 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
     });
   }
 
+  final ValueNotifier<Size?> _renderedSize = ValueNotifier<Size?>(null);
+
   Future<void> _ensureRendererInitialized() async {
     if (!_isRendererInitialized) {
       await _renderer.initialize();
       _isRendererInitialized = true;
       _renderer.onResize = () {
         final w = _renderer.videoWidth, h = _renderer.videoHeight;
-        if (w > 0 && h > 0) widget.videoSize?.value = Size(w.toDouble(), h.toDouble());
+        if (w > 0 && h > 0) {
+          widget.videoSize?.value = Size(w.toDouble(), h.toDouble());
+          _renderedSize.value = Size(w.toDouble(), h.toDouble());
+        }
       };
     }
   }
@@ -351,6 +356,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   @override
   void dispose() {
+    _renderedSize.dispose();
     _clockTimer?.cancel();
     _reconnectTimer?.cancel();
     _connectionSessionId++;
@@ -402,7 +408,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
               // 2b. Real worker detections (people, track ids, restricted zone). Only for the
               // sub stream: that is the stream the worker analyses, so coordinates line up.
               if (widget.showBoundingBoxes && widget.streamProfile == 'sub' && _viewState == StreamViewState.streaming)
-                DetectionOverlay(siteId: camera.siteId, cameraId: camera.id),
+                DetectionOverlay(siteId: camera.siteId, cameraId: camera.id, videoSize: _renderedSize),
 
               // 3. Top Telemetry HUD
               if (widget.showTelemetryHud)

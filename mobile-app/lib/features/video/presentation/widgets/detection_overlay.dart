@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -49,11 +50,15 @@ Rect containedVideoRect(Size box, int frameW, int frameH) {
 
 class DetectionOverlayPainter extends CustomPainter {
   final LiveOverlay overlay;
-  const DetectionOverlayPainter(this.overlay);
+  /// Size of the video as the player really renders it. Detections are normalised to the whole
+  /// source image (the worker may analyse a rescaled copy), so the aspect that matters is the player's.
+  final Size? videoSize;
+  const DetectionOverlayPainter(this.overlay, {this.videoSize});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = containedVideoRect(size, overlay.frameWidth, overlay.frameHeight);
+    final vw = videoSize?.width ?? overlay.frameWidth.toDouble(), vh = videoSize?.height ?? overlay.frameHeight.toDouble();
+    final r = containedVideoRect(size, vw.round(), vh.round());
     Offset map(double x, double y) => Offset(r.left + x * r.width, r.top + y * r.height);
     if (overlay.polygon.length >= 3) {
       final path = Path()..moveTo(map(overlay.polygon[0].dx, overlay.polygon[0].dy).dx, map(overlay.polygon[0].dx, overlay.polygon[0].dy).dy);
@@ -81,7 +86,7 @@ class DetectionOverlayPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant DetectionOverlayPainter old) => old.overlay != overlay;
+  bool shouldRepaint(covariant DetectionOverlayPainter old) => old.overlay != overlay || old.videoSize != videoSize;
 }
 
 /// Polls the real worker detections for one camera and draws them over the live video.
@@ -90,7 +95,9 @@ class DetectionOverlayPainter extends CustomPainter {
 class DetectionOverlay extends StatefulWidget {
   final String siteId, cameraId;
   final Duration interval;
-  const DetectionOverlay({super.key, required this.siteId, required this.cameraId, this.interval = const Duration(milliseconds: 700)});
+  /// Rendered video size reported by the player; null until the first frame decodes.
+  final ValueListenable<Size?>? videoSize;
+  const DetectionOverlay({super.key, required this.siteId, required this.cameraId, this.videoSize, this.interval = const Duration(milliseconds: 400)});
 
   @override
   State<DetectionOverlay> createState() => _DetectionOverlayState();
@@ -155,7 +162,13 @@ class _DetectionOverlayState extends State<DetectionOverlay> {
   @override
   Widget build(BuildContext context) {
     return Stack(fit: StackFit.expand, children: [
-      if (_overlay != null) IgnorePointer(child: CustomPaint(painter: DetectionOverlayPainter(_overlay!))),
+      if (_overlay != null)
+        IgnorePointer(
+          child: ValueListenableBuilder<Size?>(
+            valueListenable: widget.videoSize ?? ValueNotifier<Size?>(null),
+            builder: (_, size, __) => CustomPaint(painter: DetectionOverlayPainter(_overlay!, videoSize: size)),
+          ),
+        ),
       Positioned(
         left: 8,
         bottom: 8,
