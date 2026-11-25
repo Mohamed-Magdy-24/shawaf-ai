@@ -75,3 +75,66 @@ func (d *DB) UpdateCamera(ctx context.Context, siteID, cameraID string, name *st
 	})
 	return found, err
 }
+
+func (d *DB) CameraExists(ctx context.Context, siteID, cameraID string) (bool, error) {
+	var exists bool
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM cameras WHERE site_id=$1 AND camera_id=$2)`, siteID, cameraID).Scan(&exists)
+	})
+	return exists, err
+}
+
+func (d *DB) GetZone(ctx context.Context, siteID, cameraID, riskType string) ([]byte, string, bool, error) {
+	var raw []byte
+	var zoneID string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx,
+			`SELECT zone_id, polygon_geojson::text FROM zones WHERE site_id=$1 AND camera_id=$2 AND risk_type=$3 ORDER BY created_at DESC LIMIT 1`,
+			siteID, cameraID, riskType).Scan(&zoneID, &raw)
+	})
+	if err == sql.ErrNoRows {
+		return nil, "", false, nil
+	}
+	if err != nil {
+		return nil, "", false, err
+	}
+	return raw, zoneID, true, nil
+}
+
+func (d *DB) SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType string, geojson []byte) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		_, e := tx.ExecContext(ctx, `
+				INSERT INTO zones (site_id, zone_id, camera_id, name, polygon_geojson, risk_type)
+				VALUES ($1,$2,$3,'Restricted zone',$4::jsonb,$5)
+				ON CONFLICT (site_id, zone_id) DO UPDATE SET polygon_geojson=EXCLUDED.polygon_geojson`,
+			siteID, zoneID, cameraID, string(geojson), riskType)
+		return e
+	})
+}
+
+func (d *DB) DeleteZone(ctx context.Context, siteID, cameraID, riskType string) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		_, e := tx.ExecContext(ctx, `DELETE FROM zones WHERE site_id=$1 AND camera_id=$2 AND risk_type=$3`, siteID, cameraID, riskType)
+		return e
+	})
+}
+
+func (d *DB) DeleteNVR(ctx context.Context, siteID, nvrID string) (int, int64, error) {
+	var inUse int
+	var deleted int64
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		if err := tx.QueryRow(`SELECT count(*) FROM cameras WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID).Scan(&inUse); err != nil {
+			return err
+		}
+		if inUse > 0 {
+			return nil
+		}
+		res, err := tx.Exec(`DELETE FROM nvrs WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID)
+		if err != nil {
+			return err
+		}
+		deleted, _ = res.RowsAffected()
+		return nil
+	})
+	return inUse, deleted, err
+}

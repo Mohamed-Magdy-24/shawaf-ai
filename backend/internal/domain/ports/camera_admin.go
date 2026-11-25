@@ -28,4 +28,11 @@ type CameraAdminStore interface {
 	DeleteCamera(ctx context.Context, siteID, cameraID string) (int64, error)
 	// UpdateCamera changes only the non-nil fields and returns the number of rows matched.
 	UpdateCamera(ctx context.Context, siteID, cameraID string, name *string, fpsTarget *int, encryptedURL *string) (int64, error)
+	CameraExists(ctx context.Context, siteID, cameraID string) (bool, error)
+	// GetZone returns the newest zone of that risk type, or found=false when none is drawn.
+	GetZone(ctx context.Context, siteID, cameraID, riskType string) (geojson []byte, zoneID string, found bool, err error)
+	SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType string, geojson []byte) error
+	DeleteZone(ctx context.Context, siteID, cameraID, riskType string) error
+	// DeleteNVR refuses (inUse > 0, nothing deleted) while cameras still point at it.
+	DeleteNVR(ctx context.Context, siteID, nvrID string) (inUse int, deleted int64, err error)
 }

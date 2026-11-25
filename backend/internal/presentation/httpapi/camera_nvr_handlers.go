@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -130,22 +129,11 @@ func (s *Server) handleDeleteNVR(w http.ResponseWriter, r *http.Request, siteID,
 		s.writeError(w, 403, "FORBIDDEN", "NVR management permission required", nil)
 		return
 	}
-	var inUse int
-	var deleted int64
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		if err := tx.QueryRow(`SELECT count(*) FROM cameras WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID).Scan(&inUse); err != nil {
-			return err
-		}
-		if inUse > 0 {
-			return nil
-		}
-		res, err := tx.Exec(`DELETE FROM nvrs WHERE site_id=$1 AND nvr_id=$2`, siteID, nvrID)
-		if err != nil {
-			return err
-		}
-		deleted, _ = res.RowsAffected()
-		return nil
-	})
+	if s.cameraAdmin == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "NVR registry unavailable.", nil)
+		return
+	}
+	inUse, deleted, err := s.cameraAdmin.DeleteNVR(r.Context(), siteID, nvrID)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The NVR could not be deleted.", err)
 		return
