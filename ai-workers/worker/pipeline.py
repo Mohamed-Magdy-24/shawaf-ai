@@ -28,6 +28,9 @@ from worker.grpc_client import (
 
 logger = logging.getLogger(__name__)
 
+from worker.face_engine import FaceEngine
+from worker.identity import Gallery
+
 class CameraPipeline:
     """
     Individual camera inference pipeline.
@@ -315,6 +318,8 @@ class AIWorkerSupervisor:
         self.config = config
         self.detector = detector
         self.grpc_client = grpc_client
+        self.face_engine = FaceEngine()
+        self.gallery = Gallery()
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None

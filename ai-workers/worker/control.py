@@ -4,6 +4,8 @@ import json
 import os
 import socket
 import threading
+import cv2
+import numpy as np
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from worker.target_policy import validate_camera_target
@@ -85,9 +87,48 @@ def start_control_server(supervisor, bind=None, port=8091):
                                     'model_loaded': supervisor.detector.is_loaded(),
                                     'cameras': cameras})
 
+        def faces(self):
+            """Embed an enrolled photo, or replace the site gallery. Private network only."""
+            engine = getattr(supervisor, 'face_engine', None)
+            if engine is None or not engine.available:
+                return self.reply(503, {'error': 'face models are not loaded', 'detail': getattr(engine, 'error', '')})
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if size <= 0 or size > 8 * 1024 * 1024:
+                    return self.reply(400, {'error': 'invalid payload size'})
+                raw = self.rfile.read(size)
+                if self.path == '/faces/gallery':
+                    data = json.loads(raw)
+                    g = supervisor.gallery
+                    with lock:
+                        for eid, embs in (data.get('employees') or {}).items():
+                            g.set(str(eid), [np.asarray(e, np.float32) for e in embs])
+                        for eid in data.get('remove') or []:
+                            g.remove(str(eid))
+                    return self.reply(200, {'employees': len(g)})
+                img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+                if img is None:
+                    return self.reply(400, {'error': 'not a decodable image'})
+                faces = engine.analyse(img)
+                if len(faces) == 0:
+                    return self.reply(200, {'ok': False, 'reason': 'no face found'})
+                if len(faces) > 1:
+                    return self.reply(200, {'ok': False, 'reason': 'more than one face'})
+                f = faces[0]
+                if not f.ok:
+                    return self.reply(200, {'ok': False, 'reason': f.reason})
+                return self.reply(200, {'ok': True, 'embedding': [float(x) for x in f.embedding],
+                                        'det_score': f.score, 'sharpness': f.sharpness})
+            except (ValueError, TypeError):
+                return self.reply(400, {'error': 'invalid payload'})
+            except Exception:
+                return self.reply(500, {'error': 'face processing failed'})
+
         def do_POST(self):
             if not self.authorized():
                 return self.reply(401, {'error': 'worker authentication required'})
+            if self.path in ('/faces/embed', '/faces/gallery'):
+                return self.faces()
             if self.path not in ('/cameras/start', '/cameras/stop', '/cameras/zone'):
                 return self.reply(404, {'error': 'not found'})
             try:
