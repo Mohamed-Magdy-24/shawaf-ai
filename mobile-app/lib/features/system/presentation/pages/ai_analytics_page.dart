@@ -138,7 +138,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
+                Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
                 AppSpacing.hGap12,
                 Expanded(
                   child: Text(
@@ -169,7 +169,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppColors.canvas,
         body: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
@@ -224,7 +224,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                 spacing: 10,
                 runSpacing: 6,
                 children: [
-                  const Text('Analytics & Safety Intelligence', style: AppTypography.titleLarge),
+                  Text('Analytics & Safety Intelligence', style: AppTypography.titleLarge),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
@@ -238,7 +238,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             color: AppColors.emerald,
                             shape: BoxShape.circle,
                           ),
@@ -258,7 +258,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                 ],
               ),
               AppSpacing.vGap4,
-              const Text(
+              Text(
                 'Database-computed safety compliance metrics, normalized violation ratios, and repeat offender intelligence.',
                 style: AppTypography.bodySmall,
               ),
@@ -271,12 +271,12 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-              icon: const Icon(Icons.download, size: 14, color: AppColors.textPrimary),
-              label: const Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
+              icon: Icon(Icons.download, size: 14, color: AppColors.textPrimary),
+              label: Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.textPrimary,
                 backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),
@@ -284,7 +284,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             ),
             ElevatedButton.icon(
               icon: const Icon(Icons.table_view, size: 14, color: Colors.white),
-              label: const Text('EXPORT POWER BI', style: AppTypography.tabularMonoSmall),
+              label: Text('EXPORT POWER BI', style: AppTypography.tabularMonoSmall),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -326,7 +326,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               sparkline: MiniSparkline(
                 data: ((data['over_time_today'] as List?) ?? [])
                     .map((bucket) => (bucket['count'] as num).toDouble()).toList(),
-                lineColor: AppColors.mintOnDark,
+                lineColorOverride: AppColors.mintOnDark,
               ),
             ),
             // Card 2: Pale white card
@@ -398,7 +398,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text('Violations by Classification (Radial Breakdown)', style: AppTypography.titleMedium),
               ),
               Container(
@@ -463,14 +463,14 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             children: [
               Text(
                 '$totalCount',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrains Mono',
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const Text(
+              Text(
                 'INCIDENTS',
                 style: TextStyle(
                   fontFamily: 'JetBrains Mono',
@@ -580,7 +580,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text('Incident Velocity Over Time', style: AppTypography.titleMedium),
               ),
               // Range pills
@@ -659,7 +659,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                         AppSpacing.vGap6,
                         Text(
                           label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'JetBrains Mono',
                             fontSize: 9,
                             color: AppColors.textMuted,
@@ -705,7 +705,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               const SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.pillActiveBg,
                   borderRadius: AppSpacing.roundedFull,
                 ),
@@ -725,7 +725,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: offenders.length,
-            separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderline),
+            separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.borderline),
             itemBuilder: (context, index) {
               final o = offenders[index];
               final isRepeat = o['is_repeat_offender'] as bool;
@@ -800,7 +800,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                           if (isRepeat)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: AppColors.pillActiveBg,
                                 borderRadius: AppSpacing.roundedFull,
                               ),
@@ -816,7 +816,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                           else
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: AppColors.pillInactiveBg,
                                 borderRadius: AppSpacing.roundedFull,
                               ),
@@ -829,7 +829,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                               ),
                             ),
                           AppSpacing.hGap12,
-                          const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
+                          Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
                         ],
                       ),
                     ],
@@ -857,7 +857,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Incident Velocity by Camera Sensor', style: AppTypography.titleMedium),
+                Text('Incident Velocity by Camera Sensor', style: AppTypography.titleMedium),
                 AppSpacing.vGap12,
                 ...byCamera.map((c) {
                   final name = c['camera_name'] as String;
@@ -913,7 +913,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Site Compliance & Multi-Tenant Separation', style: AppTypography.titleMedium),
+                Text('Site Compliance & Multi-Tenant Separation', style: AppTypography.titleMedium),
                 AppSpacing.vGap12,
                 ...bySite.map((s) {
                   final sname = s['site_name'] as String;

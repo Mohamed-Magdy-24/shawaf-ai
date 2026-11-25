@@ -49,7 +49,7 @@ class _InboxPageState extends State<InboxPage> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
+                Icon(Icons.check_circle_outline, color: AppColors.emerald, size: 20),
                 AppSpacing.hGap12,
                 Expanded(
                   child: Text(
@@ -83,7 +83,7 @@ class _InboxPageState extends State<InboxPage> {
       builder: (context, siteState) {
         if (siteState is SiteInitial) {
           context.read<SiteCubit>().loadSites();
-          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+          return Center(child: CircularProgressIndicator(color: AppColors.primary));
         }
 
         if (siteState is SiteError) {
@@ -91,7 +91,7 @@ class _InboxPageState extends State<InboxPage> {
         }
 
         if (siteState is! SiteLoaded) {
-          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+          return Center(child: CircularProgressIndicator(color: AppColors.primary));
         }
 
         final currentSite = siteState.selectedSite;
@@ -174,11 +174,11 @@ class _InboxPageState extends State<InboxPage> {
             children: [
               Row(
                 children: [
-                  const Text('Alert & Violation Records', style: AppTypography.titleLarge),
+                  Text('Alert & Violation Records', style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
                     ),
@@ -193,7 +193,7 @@ class _InboxPageState extends State<InboxPage> {
                 ],
               ),
               AppSpacing.vGap4,
-              const Text(
+              Text(
                 'Transactional outbox events with mandatory FR-ALT-008 audit transitions & Power BI export.',
                 style: AppTypography.bodySmall,
               ),
@@ -204,12 +204,12 @@ class _InboxPageState extends State<InboxPage> {
         Row(
           children: [
             OutlinedButton.icon(
-              icon: const Icon(Icons.download, size: 14, color: AppColors.textPrimary),
-              label: const Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
+              icon: Icon(Icons.download, size: 14, color: AppColors.textPrimary),
+              label: Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.textPrimary,
                 backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: AppColors.border),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),
@@ -218,7 +218,7 @@ class _InboxPageState extends State<InboxPage> {
             AppSpacing.hGap8,
             ElevatedButton.icon(
               icon: const Icon(Icons.table_view, size: 14, color: Colors.white),
-              label: const Text('EXPORT EXCEL', style: AppTypography.tabularMonoSmall),
+              label: Text('EXPORT EXCEL', style: AppTypography.tabularMonoSmall),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -287,12 +287,12 @@ class _InboxPageState extends State<InboxPage> {
           // Table Header
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.elevated,
               borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
               border: Border(bottom: BorderSide(color: AppColors.borderline)),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Expanded(flex: 2, child: Text('SEVERITY', style: _headerStyle)),
                 Expanded(flex: 3, child: Text('EVENT / ZONE', style: _headerStyle)),
@@ -309,7 +309,7 @@ class _InboxPageState extends State<InboxPage> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: alerts.length,
-            separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderline),
+            separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.borderline),
             itemBuilder: (context, index) {
               final a = alerts[index];
               final timeStr =
@@ -367,7 +367,7 @@ class _InboxPageState extends State<InboxPage> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.person_outline, size: 12, color: AppColors.cobalt),
+                                    Icon(Icons.person_outline, size: 12, color: AppColors.cobalt),
                                     AppSpacing.hGap4,
                                     Text(
                                       a.employeeId ?? 'unidentified',
@@ -452,7 +452,7 @@ class _InboxPageState extends State<InboxPage> {
     );
   }
 
-  static const TextStyle _headerStyle = TextStyle(
+  static TextStyle get _headerStyle => TextStyle(
     color: AppColors.textMuted,
     fontSize: 9.5,
     fontWeight: FontWeight.bold,

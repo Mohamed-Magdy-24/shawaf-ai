@@ -496,7 +496,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     ),
                     if (widget.onToggleFullscreen != null)
                       IconButton(
-                        icon: const Icon(Icons.fullscreen,
+                        icon: Icon(Icons.fullscreen,
                             size: 16, color: AppColors.ink),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -525,7 +525,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
@@ -548,7 +548,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         );
 
       case StreamViewState.accessDenied:
-        return const Center(
+        return Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
           SizedBox(height: 8),
@@ -564,7 +564,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.videocam_off_outlined,
+                Icon(Icons.videocam_off_outlined,
                     color: AppColors.crimson, size: 28),
                 AppSpacing.vGap8,
                 Text(
@@ -594,7 +594,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                       style: TextStyle(fontSize: 10)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.cobalt,
-                    side: const BorderSide(color: AppColors.borderline),
+                    side: BorderSide(color: AppColors.borderline),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),

@@ -35,7 +35,7 @@ class ShimmerSkeletonCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: AppSpacing.p16,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppSpacing.roundedLg,
         border: Border.fromBorderSide(BorderSide(color: AppColors.border, width: 1.0)),

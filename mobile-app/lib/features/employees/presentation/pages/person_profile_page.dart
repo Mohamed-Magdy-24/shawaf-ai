@@ -142,7 +142,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
         elevation: 0,
       ),
       body: _isLoading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(color: AppColors.primary))
           : _errorMessage != null && _incidents.isEmpty
               ? ErrorStateView(
@@ -207,7 +207,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppColors.pillActiveBg,
                         borderRadius: AppSpacing.roundedFull,
                       ),
@@ -225,7 +225,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: AppColors.sev1Red,
                           borderRadius: AppSpacing.roundedFull,
                         ),
@@ -311,7 +311,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Surveillance Coverage & Presence Locations',
+          Text('Surveillance Coverage & Presence Locations',
               style: AppTypography.titleSmall),
           AppSpacing.vGap12,
           Row(
@@ -340,7 +340,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.location_on_outlined,
+                                    Icon(Icons.location_on_outlined,
                                         size: 12, color: AppColors.cobalt),
                                     AppSpacing.hGap4,
                                     Text(s,
@@ -378,7 +378,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.videocam_outlined,
+                                    Icon(Icons.videocam_outlined,
                                         size: 12, color: AppColors.emerald),
                                     AppSpacing.hGap4,
                                     Text(c,
@@ -412,7 +412,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Historical Safety Incident Records',
+                Text('Historical Safety Incident Records',
                     style: AppTypography.titleSmall),
                 Container(
                   padding:
@@ -431,7 +431,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.borderline),
+          Divider(height: 1, color: AppColors.borderline),
           if (list.isEmpty)
             Padding(
               padding: AppSpacing.p24,
@@ -449,7 +449,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: list.length,
               separatorBuilder: (_, __) =>
-                  const Divider(height: 1, color: AppColors.borderline),
+                  Divider(height: 1, color: AppColors.borderline),
               itemBuilder: (context, index) {
                 final inc = list[index];
                 final type = ((inc['type'] as String?) ?? 'SAFETY_VIOLATION')

@@ -29,7 +29,7 @@ class CamerasPage extends StatelessWidget {
       builder: (context, siteState) {
         if (siteState is SiteInitial) {
           context.read<SiteCubit>().loadSites();
-          return const Center(
+          return Center(
               child: CircularProgressIndicator(color: AppColors.cobalt));
         }
 
@@ -38,7 +38,7 @@ class CamerasPage extends StatelessWidget {
         }
 
         if (siteState is! SiteLoaded) {
-          return const Center(
+          return Center(
               child: CircularProgressIndicator(color: AppColors.cobalt));
         }
 
@@ -315,12 +315,12 @@ class CamerasPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Text('Cameras & NVRs', style: AppTypography.titleLarge),
+                  Text('Cameras & NVRs', style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
                     ),
@@ -336,7 +336,7 @@ class CamerasPage extends StatelessWidget {
                 ],
               ),
               AppSpacing.vGap4,
-              const Text(
+              Text(
                 'Camera inventory, explicit inference control and last stored worker health. Camera URLs are encrypted in the database; keep the local encryption key safe.',
                 style: AppTypography.bodySmall,
               ),

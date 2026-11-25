@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../models/models.dart';
+
+/// Camera rows over a 24 h axis. Each pill is a stored violation; [showNow] draws the now-line.
+class TimelineBoard extends StatelessWidget {
+  final List<Camera> cameras;
+  final List<SurveillanceEvent> events;
+  final DateTime dayStart;
+  final bool showNow;
+  final double rowHeight;
+  const TimelineBoard({super.key, required this.cameras, required this.events, required this.dayStart, required this.showNow, this.rowHeight = 64});
+
+  static const double _labelW = 188;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final byCamera = <String, List<SurveillanceEvent>>{};
+    for (final e in events) {
+      byCamera.putIfAbsent(e.cameraId, () => []).add(e);
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final trackW = (box.maxWidth - _labelW).clamp(240.0, 4000.0);
+      final nowX = (now.hour * 60 + now.minute) / 1440 * trackW;
+      return Column(children: [
+        Row(children: [
+          const SizedBox(width: _labelW),
+          SizedBox(
+            width: trackW,
+            child: Stack(children: [
+              const SizedBox(height: 22),
+              for (var h = 0; h < 24; h += 3) Positioned(left: h / 24 * trackW, child: Text('${h.toString().padLeft(2, '0')}:00', style: AppTypography.labelSmall.copyWith(fontSize: 10.5, color: AppColors.textMuted))),
+            ]),
+          ),
+        ]),
+        Stack(children: [
+          Column(children: [for (final c in cameras) _row(context, c, byCamera[c.id] ?? const [], trackW, dayStart)]),
+          if (showNow)
+            Positioned(
+              left: _labelW + nowX,
+              top: 0,
+              bottom: 0,
+              child: Column(children: [
+                Container(key: const Key('now-line-head'), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadius.pillAll), child: Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: TextStyle(color: AppColors.canvas, fontSize: 9.5, fontWeight: FontWeight.w700))),
+                Expanded(child: Container(key: const Key('now-line'), width: 1.5, color: AppColors.ink)),
+              ]),
+            ),
+        ]),
+      ]);
+    });
+  }
+
+  Widget _row(BuildContext context, Camera cam, List<SurveillanceEvent> evs, double trackW, DateTime dayStart) {
+    return SizedBox(
+      height: rowHeight,
+      child: Row(children: [
+        SizedBox(
+          width: _labelW,
+          child: Row(children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: cam.isActive ? AppColors.emerald : AppColors.textDisabled)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(cam.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.titleSmall)),
+          ]),
+        ),
+        SizedBox(
+          width: trackW,
+          child: Stack(alignment: Alignment.centerLeft, children: [
+            Container(height: 1, color: AppColors.borderline),
+            for (var h = 0; h < 24; h += 3) Positioned(left: h / 24 * trackW, top: 6, bottom: 6, child: Container(width: 1, color: AppColors.borderline.withValues(alpha: 0.55))),
+            for (final e in evs) _pill(context, e, trackW, dayStart),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _pill(BuildContext context, SurveillanceEvent e, double trackW, DateTime dayStart) {
+    final mins = e.occurredAt.toLocal().difference(dayStart).inMinutes.clamp(0, 1439);
+    final w = 76.0;
+    final left = (mins / 1440 * trackW).clamp(0.0, trackW - w);
+    final sev = e.severity.toUpperCase();
+    final bg = e.state.toUpperCase() == 'NEW' ? (sev.contains('1') || sev == 'CRITICAL' || sev == 'HIGH' ? AppColors.sev1Red : AppColors.ink) : AppColors.pillInactiveBg;
+    final fg = bg == AppColors.pillInactiveBg ? AppColors.textSecondary : Colors.white;
+    final label = e.eventType.replaceAll('_', ' ').toLowerCase();
+    return Positioned(
+      left: left,
+      child: Tooltip(
+        message: '$label · ${e.state.toLowerCase()} · ${e.occurredAt.toLocal().hour.toString().padLeft(2, '0')}:${e.occurredAt.toLocal().minute.toString().padLeft(2, '0')}',
+        child: GestureDetector(
+          onTap: () => context.push('/alerts/${e.id}', extra: e),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Container(
+              width: w,
+              height: 30,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

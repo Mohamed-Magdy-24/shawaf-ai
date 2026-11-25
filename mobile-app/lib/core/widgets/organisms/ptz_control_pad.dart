@@ -93,7 +93,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('PTZ CONTROLLER', style: AppTypography.heading2),
+              Text('PTZ CONTROLLER', style: AppTypography.heading2),
               TelemetryText('STATE: $_activeCommand', isSmall: true),
             ],
           ),
@@ -126,7 +126,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
                       borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
                       border: Border.all(color: AppColors.borderline),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Icon(Icons.videocam, size: 20.0, color: AppColors.textSecondary),
                     ),
                   ),

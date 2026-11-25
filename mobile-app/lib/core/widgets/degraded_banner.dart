@@ -18,7 +18,7 @@ class DegradedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isOffline ? AppColors.sev1Red : AppColors.sev2Amber;
-    const fg = AppColors.primaryTextOn;
+    final fg = AppColors.primaryTextOn;
 
     return Container(
       width: double.infinity,

@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/count_up.dart';
+import '../../../../core/ui/reveal.dart';
+import '../../../../core/ui/segmented.dart';
+import '../../../../core/ui/soft_card.dart';
+import '../../../../models/models.dart';
+import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
+import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../widgets/timeline_board.dart';
+
+enum TimelineDay { today, yesterday }
+
+/// Violations per camera across one day. Every bar is a real stored event; the line is "now".
+class TimelinePage extends StatefulWidget {
+  const TimelinePage({super.key});
+  @override
+  State<TimelinePage> createState() => _TimelinePageState();
+}
+
+class _TimelinePageState extends State<TimelinePage> {
+  TimelineDay _day = TimelineDay.today;
+
+  @override
+  Widget build(BuildContext context) {
+    final alertState = context.watch<AlertInboxCubit>().state;
+    final camState = context.watch<CameraStreamCubit>().state;
+    final cameras = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
+    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
+    final loading = alertState is AlertInboxLoading || camState is CameraStreamLoading;
+
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _day == TimelineDay.yesterday ? 1 : 0));
+    final end = start.add(const Duration(days: 1));
+    final dayEvents = alerts.where((e) {
+      final t = e.occurredAt.toLocal();
+      return !t.isBefore(start) && t.isBefore(end);
+    }).toList();
+    final byCamera = <String, List<SurveillanceEvent>>{};
+    for (final e in dayEvents) {
+      byCamera.putIfAbsent(e.cameraId, () => []).add(e);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
+      children: [
+        Reveal(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                const SizedBox(height: 4),
+                Row(children: [
+                  CountUp(value: dayEvents.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                  Text(' violations across ${byCamera.length} of ${cameras.length} cameras', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                ]),
+              ]),
+            ),
+            SizedBox(
+              width: 220,
+              child: Segmented<TimelineDay>(options: TimelineDay.values, selected: _day, label: (d) => d == TimelineDay.today ? 'Today' : 'Yesterday', onChanged: (d) => setState(() => _day = d)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        Reveal(
+          index: 1,
+          child: SoftCard(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: loading && cameras.isEmpty
+                ? const SizedBox(height: 200, child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+                : cameras.isEmpty
+                    ? _empty('No cameras yet', 'Add a camera and its violations will be plotted here by time of day.', actionLabel: 'Add camera', onAction: () => context.go('/cameras/add'))
+                    : TimelineBoard(cameras: cameras, events: dayEvents, dayStart: start, showNow: _day == TimelineDay.today),
+          ),
+        ),
+        if (cameras.isNotEmpty && dayEvents.isEmpty && !loading)
+          Padding(padding: const EdgeInsets.only(top: 14), child: Text('No violations recorded ${_day == TimelineDay.today ? 'today' : 'yesterday'}.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))),
+      ],
+    );
+  }
+
+  Widget _empty(String title, String body, {String? actionLabel, VoidCallback? onAction}) => SizedBox(
+        height: 220,
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.view_timeline_outlined, size: 34, color: AppColors.textDisabled),
+            const SizedBox(height: 12),
+            Text(title, style: AppTypography.titleMedium),
+            const SizedBox(height: 4),
+            Text(body, textAlign: TextAlign.center, style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted)),
+            if (actionLabel != null) Padding(padding: const EdgeInsets.only(top: 14), child: FilledButton(onPressed: onAction, child: Text(actionLabel))),
+          ]),
+        ),
+      );
+}

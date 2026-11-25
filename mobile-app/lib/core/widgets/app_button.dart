@@ -38,7 +38,7 @@ class AppButton extends StatelessWidget {
       case ButtonVariant.secondary:
         bg = AppColors.surfaceLight;
         fg = AppColors.textPrimary;
-        side = const BorderSide(color: AppColors.border);
+        side = BorderSide(color: AppColors.border);
         break;
       case ButtonVariant.destructive:
         bg = AppColors.sev1Red;
@@ -47,7 +47,7 @@ class AppButton extends StatelessWidget {
       case ButtonVariant.outlined:
         bg = AppColors.surface;
         fg = AppColors.textPrimary;
-        side = const BorderSide(color: AppColors.border);
+        side = BorderSide(color: AppColors.border);
         break;
     }
 

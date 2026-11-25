@@ -36,11 +36,11 @@ class CameraWallPage extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Text('Camera Wall Grid', style: AppTypography.titleLarge),
+                              Text('Camera Wall Grid', style: AppTypography.titleLarge),
                               AppSpacing.hGap8,
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: AppColors.pillActiveBg,
                                   borderRadius: AppSpacing.roundedFull,
                                 ),
@@ -56,7 +56,7 @@ class CameraWallPage extends StatelessWidget {
                             ],
                           ),
                           AppSpacing.vGap4,
-                          const Text(
+                          Text(
                             'Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.',
                             style: AppTypography.bodySmall,
                           ),
@@ -133,7 +133,7 @@ class CameraWallPage extends StatelessWidget {
                                           children: [
                                             Text(cam.name, style: AppTypography.titleSmall),
                                             AppSpacing.hGap6,
-                                            const Icon(Icons.open_in_new, size: 12, color: AppColors.muted),
+                                            Icon(Icons.open_in_new, size: 12, color: AppColors.muted),
                                           ],
                                         ),
                                         Text(

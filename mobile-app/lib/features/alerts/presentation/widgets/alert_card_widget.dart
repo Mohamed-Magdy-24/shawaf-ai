@@ -91,13 +91,13 @@ class AlertCardWidget extends StatelessWidget {
             AppSpacing.vGap4,
             Row(
               children: [
-                const Icon(Icons.videocam_outlined,
+                Icon(Icons.videocam_outlined,
                     size: 14, color: AppColors.textSecondary),
                 AppSpacing.hGap4,
                 Text(alert.cameraId, style: AppTypography.bodySmall),
                 AppSpacing.hGap16,
                 if (alert.zoneId.isNotEmpty) ...[
-                  const Icon(Icons.crop_square_outlined,
+                  Icon(Icons.crop_square_outlined,
                       size: 14, color: AppColors.textSecondary),
                   AppSpacing.hGap4,
                   Text(alert.zoneId, style: AppTypography.bodySmall),
@@ -109,7 +109,7 @@ class AlertCardWidget extends StatelessWidget {
               AppSpacing.vGap4,
               Row(
                 children: [
-                  const Icon(Icons.person_pin_circle_outlined,
+                  Icon(Icons.person_pin_circle_outlined,
                       size: 14, color: AppColors.primary),
                   AppSpacing.hGap4,
                   Text(

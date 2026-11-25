@@ -42,7 +42,7 @@ class LoginPage extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
+                      Text(
                         'SHAWAF AI',
                         style: AppTypography.headlineMedium,
                       ),

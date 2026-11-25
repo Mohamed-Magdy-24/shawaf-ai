@@ -1,676 +1,258 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/di/service_locator.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_card.dart';
-import '../../../../core/widgets/error_state_view.dart';
-import '../../../../core/widgets/severity_badge.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/count_up.dart';
+import '../../../../core/ui/progress_ring.dart';
+import '../../../../core/ui/reveal.dart';
+import '../../../../core/ui/soft_card.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
-import '../../../../services/api_service.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../employees/presentation/cubit/employee_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
-import '../widgets/camera_feed_card_widget.dart';
-import '../widgets/cameras_floor_timeline_widget.dart';
-import '../widgets/kpi_card_widget.dart';
+import '../../../timeline/presentation/widgets/timeline_board.dart';
 
-/// Dashboard Overview Page: Light, dense B2B SaaS planner design language.
-/// - 4-card KPI strip: First card inverted dark charcoal (#1C1D1F), 3 pale white cards.
-/// - "Cameras on the floor" grid: Camera/site rows plotted across a 24-hour horizontal time axis with violation pills (Gantt view).
-/// - One dark charcoal filled card: "Latest critical alert / Next action required" panel.
-/// - Dense bento body with live camera monitors and recent audit list.
-class OverviewPage extends StatefulWidget {
+/// Overview: hero violation count with an hourly sparkline, stat cards, today's timeline board
+/// and a dark "Next up" card. Everything shown is read from the backend through the cubits.
+class OverviewPage extends StatelessWidget {
   const OverviewPage({super.key});
 
   @override
-  State<OverviewPage> createState() => _OverviewPageState();
+  Widget build(BuildContext context) {
+    final siteState = context.watch<SiteCubit>().state;
+    if (siteState is SiteError) return SiteErrorView(state: siteState);
+    if (siteState is! SiteLoaded) {
+      if (siteState is SiteInitial) context.read<SiteCubit>().loadSites();
+      return ListView.builder(padding: const EdgeInsets.all(24), itemCount: 3, itemBuilder: (_, __) => const ShimmerSkeletonCard());
+    }
+    final site = siteState.selectedSite;
+    final alertState = context.watch<AlertInboxCubit>().state;
+    final camState = context.watch<CameraStreamCubit>().state;
+    final empState = context.watch<EmployeeCubit>().state;
+    final auth = context.watch<AuthCubit>().state;
+
+    final cams = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
+    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
+    final staff = empState is EmployeeLoaded ? empState.presence.length : 0;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    bool on(SurveillanceEvent e, DateTime d) {
+      final t = e.occurredAt.toLocal();
+      return !t.isBefore(d) && t.isBefore(d.add(const Duration(days: 1)));
+    }
+
+    final todayEv = alerts.where((e) => on(e, today)).toList();
+    final yEv = alerts.where((e) => on(e, yesterday)).length;
+    final hourly = List<double>.filled(now.hour + 1, 0);
+    for (final e in todayEv) {
+      hourly[e.occurredAt.toLocal().hour] += 1;
+    }
+    final open = alerts.where((e) => e.state.toUpperCase() == 'NEW').toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    final streaming = cams.where((c) => c.healthStatus.toUpperCase() == 'STREAMING').length;
+    final name = auth is AuthAuthenticated ? auth.username : '';
+    final greeting = now.hour < 12 ? 'Good morning' : now.hour < 18 ? 'Good afternoon' : 'Good evening';
+
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= AppBreakpoints.medium;
+      final hero = Reveal(index: 1, child: _Hero(total: todayEv.length, yesterday: yEv, hourly: hourly));
+      final stats = Reveal(
+        index: 2,
+        child: Column(children: [
+          _Stat(icon: Icons.videocam_outlined, label: 'Cameras streaming', child: Row(children: [CountUp(value: streaming, style: AppTypography.displayLarge.copyWith(fontSize: 30)), Text(' / ${cams.length}', style: AppTypography.titleLarge.copyWith(color: AppColors.textMuted))]), trailing: ProgressRing(value: cams.isEmpty ? null : streaming / cams.length, centerText: cams.isEmpty ? '–' : '${(streaming * 100 / cams.length).round()}%', size: 54), onTap: () => context.go('/cameras')),
+          const SizedBox(height: 14),
+          _Stat(icon: Icons.notifications_active_outlined, label: 'Awaiting review', child: CountUp(value: open.length, style: AppTypography.displayLarge.copyWith(fontSize: 30, color: open.isEmpty ? AppColors.ink : AppColors.sev1Red)), onTap: () => context.go('/inbox')),
+          const SizedBox(height: 14),
+          _Stat(icon: Icons.badge_outlined, label: 'Staff identified', child: CountUp(value: staff, style: AppTypography.displayLarge.copyWith(fontSize: 30)), onTap: () => context.go('/employees/presence')),
+        ]),
+      );
+      final next = Reveal(index: 3, child: _NextUp(event: open.isEmpty ? null : open.first, more: math.max(0, open.length - 1)));
+      final board = Reveal(
+        index: 4,
+        child: SoftCard(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('Today on the floor', style: AppTypography.titleLarge)),
+              TextButton(onPressed: () => context.go('/timeline'), child: const Text('Open timeline')),
+            ]),
+            const SizedBox(height: 6),
+            cams.isEmpty
+                ? SizedBox(height: 120, child: Center(child: Text('Add a camera to see its violations here.', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))))
+                : TimelineBoard(cameras: cams.take(5).toList(), events: todayEv, dayStart: today, showNow: true, rowHeight: 54),
+          ]),
+        ),
+      );
+
+      return ListView(
+        padding: EdgeInsets.fromLTRB(wide ? 24 : 14, 8, wide ? 24 : 14, 100),
+        children: [
+          Reveal(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('$greeting${name.isEmpty ? '' : ', $name'}', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                  const SizedBox(height: 4),
+                  Text('${site.code} · ${DateFormat('EEEE, d MMMM').format(now)}', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          if (wide) ...[
+            IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: 5, child: hero), const SizedBox(width: 16), Expanded(flex: 4, child: stats)])),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 5, child: board), const SizedBox(width: 16), Expanded(flex: 4, child: next)]),
+          ] else ...[
+            hero,
+            const SizedBox(height: 14),
+            stats,
+            const SizedBox(height: 14),
+            next,
+            const SizedBox(height: 14),
+            board,
+          ],
+        ],
+      );
+    });
+  }
 }
 
-class _OverviewPageState extends State<OverviewPage> {
-  double? _latencyMs;
-
-  @override
-  void initState() {
-    super.initState();
-    _measureLatency();
-  }
-
-  Future<void> _measureLatency() async {
-    try {
-      final apiService =
-          sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-      final lat = await apiService.measureApiLatency();
-      if (mounted) {
-        setState(() {
-          _latencyMs = lat;
-        });
-      }
-    } catch (_) {}
-  }
+class _Hero extends StatelessWidget {
+  final int total, yesterday;
+  final List<double> hourly;
+  const _Hero({required this.total, required this.yesterday, required this.hourly});
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<SiteCubit, SiteState>(
-      builder: (context, siteState) {
-        if (siteState is SiteInitial) {
-          context.read<SiteCubit>().loadSites();
-          return ListView.builder(
-            padding: AppSpacing.p20,
-            itemCount: 4,
-            itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-          );
-        }
-
-        if (siteState is SiteError) {
-          return SiteErrorView(state: siteState);
-        }
-
-        if (siteState is! SiteLoaded) {
-          return ListView.builder(
-            padding: AppSpacing.p20,
-            itemCount: 4,
-            itemBuilder: (_, __) => const ShimmerSkeletonCard(),
-          );
-        }
-
-        final currentSite = siteState.selectedSite;
-
-        return SingleChildScrollView(
-          padding: AppSpacing.p20,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context, currentSite),
-              AppSpacing.vGap20,
-              _buildKpiStrip(context, currentSite),
-              AppSpacing.vGap20,
-              _buildTimelineSection(context, currentSite),
-              AppSpacing.vGap20,
-              _buildBentoBody(context, currentSite),
-            ],
+    final diff = total - yesterday;
+    return SoftCard(
+      inverted: true,
+      padding: const EdgeInsets.all(26),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Violations today', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 64, color: Colors.white, height: 1)),
+          const SizedBox(width: 14),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: AppRadius.pillAll),
+              child: Text(diff == 0 ? 'same as yesterday' : '${diff > 0 ? '+' : ''}$diff vs yesterday', style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 11.5)),
+            ),
           ),
-        );
-      },
+        ]),
+        const SizedBox(height: 22),
+        SizedBox(height: 110, width: double.infinity, child: CustomPaint(painter: _SparkPainter(hourly))),
+        const SizedBox(height: 6),
+        Text('Per hour since midnight', style: AppTypography.labelSmall.copyWith(color: Colors.white54)),
+      ]),
     );
   }
+}
 
-  Widget _buildHeader(BuildContext context, Site site) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Text('Floor Operations & Incident Planner',
-                      style: AppTypography.titleLarge),
-                  AppSpacing.hGap8,
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: const BoxDecoration(
-                      color: AppColors.pillActiveBg,
-                      borderRadius: AppSpacing.roundedFull,
-                    ),
-                    child: Text(
-                      site.code,
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.pillActiveFg,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              AppSpacing.vGap4,
-              const Text(
-                'On-premise edge telemetry, active safety zones, and real-time incident queue.',
-                style: AppTypography.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            AppButton(
-              label: '+ ADD CAMERA / NVR IP',
-              variant: ButtonVariant.primary,
-              onPressed: () => context.push('/cameras/add'),
-            ),
-            AppSpacing.hGap8,
-            AppButton(
-              label: '+ ENROLL WORKER',
-              variant: ButtonVariant.outlined,
-              onPressed: () => context.go('/employees'),
-            ),
-          ],
-        ),
-      ],
-    );
+class _SparkPainter extends CustomPainter {
+  final List<double> v;
+  _SparkPainter(this.v);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = Paint()..color = const Color(0x22FFFFFF)..strokeWidth = 1;
+    canvas.drawLine(Offset(0, size.height - 1), Offset(size.width, size.height - 1), base);
+    if (v.length < 2) return;
+    final m = math.max(1.0, v.reduce(math.max));
+    Offset p(int i) => Offset(size.width * i / (v.length - 1), (size.height - 8) * (1 - v[i] / m) + 4);
+    final path = Path()..moveTo(p(0).dx, p(0).dy);
+    for (var i = 1; i < v.length; i++) {
+      final c = (p(i - 1).dx + p(i).dx) / 2;
+      path.cubicTo(c, p(i - 1).dy, c, p(i).dy, p(i).dx, p(i).dy);
+    }
+    final area = Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
+    canvas.drawPath(area, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)]).createShader(Offset.zero & size));
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round..color = Colors.white);
+    canvas.drawCircle(p(v.length - 1), 4.5, Paint()..color = Colors.white);
   }
 
-  Widget _buildKpiStrip(BuildContext context, Site site) {
-    return BlocBuilder<CameraStreamCubit, CameraStreamState>(
-      builder: (context, camState) {
-        return BlocBuilder<AlertInboxCubit, AlertInboxState>(
-          builder: (context, alertState) {
-            return BlocBuilder<EmployeeCubit, EmployeeState>(
-              builder: (context, empState) {
-                final totalCams = camState is CameraStreamLoaded
-                    ? camState.cameras.length
-                    : 0;
-                final onlineCams = camState is CameraStreamLoaded
-                    ? camState.cameras
-                        .where(
-                            (c) => c.healthStatus.toUpperCase() == 'STREAMING')
-                        .length
-                    : 0;
-                final lostCams = totalCams - onlineCams;
+  @override
+  bool shouldRepaint(_SparkPainter o) => o.v != v;
+}
 
-                final alerts = alertState is AlertInboxLoaded
-                    ? alertState.alerts
-                    : (alertState is AlertInboxDegradedOffline
-                        ? alertState.cachedAlerts
-                        : <SurveillanceEvent>[]);
-                final sev1Count = alerts
-                    .where((a) =>
-                        a.severity.toUpperCase() == 'SEV1' &&
-                        a.state.toUpperCase() != 'RESOLVED')
-                    .length;
+class _Stat extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget child;
+  final Widget? trailing;
+  final VoidCallback onTap;
+  const _Stat({required this.icon, required this.label, required this.child, required this.onTap, this.trailing});
 
-                final staffCount =
-                    empState is EmployeeLoaded ? empState.presence.length : 0;
-
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth > 800;
-                    return GridView.count(
-                      crossAxisCount: isWide ? 4 : 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: isWide ? 2.4 : 1.7,
-                      children: [
-                        // Card 1: Inverted dark charcoal (#1C1D1F)
-                        KpiCardWidget(
-                          title: 'Active Streams',
-                          value: '$onlineCams / $totalCams',
-                          subtitle: lostCams > 0
-                              ? '$lostCams LOST'
-                              : (totalCams > 0
-                                  ? 'NO REPORTED COVERAGE LOSS'
-                                  : 'NO CAMERAS'),
-                          subtitleColor: lostCams > 0
-                              ? AppColors.amber
-                              : AppColors.mintOnDark,
-                          isDark: true,
-                        ),
-                        // Card 2: Pale white card
-                        KpiCardWidget(
-                          title: 'Open SEV1 Alerts',
-                          value: '$sev1Count',
-                          valueColor: sev1Count > 0
-                              ? AppColors.crimson
-                              : AppColors.textPrimary,
-                          subtitle: sev1Count > 0
-                              ? 'CRITICAL ACTION'
-                              : 'ZERO UNRESOLVED',
-                          subtitleColor: sev1Count > 0
-                              ? AppColors.crimson
-                              : AppColors.textMuted,
-                        ),
-                        // Card 3: Pale white card
-                        KpiCardWidget(
-                          title: 'Identified Staff',
-                          value: '$staffCount',
-                          subtitle: 'PERSISTED PRESENCE RECORDS',
-                          subtitleColor: AppColors.emerald,
-                        ),
-                        // Card 4: Pale white card
-                        KpiCardWidget(
-                          title: 'Edge API Roundtrip',
-                          value: _latencyMs != null
-                              ? (_latencyMs! < 1
-                                  ? '< 1 ms'
-                                  : '${_latencyMs!.toStringAsFixed(1)} ms')
-                              : '-- ms',
-                          valueColor: (_latencyMs != null && _latencyMs! > 10.0)
-                              ? AppColors.amber
-                              : AppColors.emerald,
-                          subtitle: 'MEASURED API REQUEST',
-                          subtitleColor: AppColors.textMuted,
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+      child: Row(children: [
+        Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.pillInactiveBg, shape: BoxShape.circle), child: Icon(icon, size: 19, color: AppColors.ink)),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)), const SizedBox(height: 2), child])),
+        if (trailing != null) trailing!,
+      ]),
     );
   }
+}
 
-  Widget _buildTimelineSection(BuildContext context, Site site) {
-    return BlocBuilder<CameraStreamCubit, CameraStreamState>(
-      builder: (context, camState) {
-        return BlocBuilder<AlertInboxCubit, AlertInboxState>(
-          builder: (context, alertState) {
-            final cameras =
-                camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
-            final alerts = alertState is AlertInboxLoaded
-                ? alertState.alerts
-                : (alertState is AlertInboxDegradedOffline
-                    ? alertState.cachedAlerts
-                    : <SurveillanceEvent>[]);
+class _NextUp extends StatelessWidget {
+  final SurveillanceEvent? event;
+  final int more;
+  const _NextUp({required this.event, required this.more});
 
-            return CamerasFloorTimelineWidget(
-              cameras: cameras,
-              alerts: alerts,
-              site: site,
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildBentoBody(BuildContext context, Site site) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth > 1024;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: isWide ? 2 : 1,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildLatestCriticalAlertCard(context, site),
-                  AppSpacing.vGap20,
-                  _buildCameraFeedGrid(context, site),
-                ],
-              ),
-            ),
-            if (isWide) ...[
-              AppSpacing.hGap16,
-              SizedBox(
-                width: 380,
-                child: _buildRecentAlertsCard(context, site),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildLatestCriticalAlertCard(BuildContext context, Site site) {
-    return BlocBuilder<AlertInboxCubit, AlertInboxState>(
-      builder: (context, alertState) {
-        SurveillanceEvent? latestSev1;
-        if (alertState is AlertInboxLoaded && alertState.alerts.isNotEmpty) {
-          for (final a in alertState.alerts) {
-            if (a.severity.toUpperCase() == 'SEV1' &&
-                a.state.toUpperCase() != 'RESOLVED') {
-              latestSev1 = a;
-              break;
-            }
-          }
-        }
-
-        if (latestSev1 == null) {
-          return AppCard(
-            isDark: true,
-            padding: AppSpacing.p20,
-            child: Row(
-              children: [
-                Container(
-                  padding: AppSpacing.p12,
-                  decoration: BoxDecoration(
-                    color: AppColors.emerald.withOpacity(0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.shield_outlined,
-                      color: AppColors.emerald, size: 28),
-                ),
-                AppSpacing.hGap16,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'NO OPEN CRITICAL RECORDS',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.emerald,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      AppSpacing.vGap4,
-                      Text(
-                        'Zero unresolved critical safety incidents across ${site.code} facility floor.',
-                        style: AppTypography.bodySmall
-                            .copyWith(color: AppColors.textOnDarkMuted),
-                      ),
-                    ],
+  @override
+  Widget build(BuildContext context) {
+    final e = event;
+    return SoftCard(
+      inverted: true,
+      padding: const EdgeInsets.all(24),
+      child: e == null
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Next up', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+              const SizedBox(height: 22),
+              const Icon(Icons.check_circle_outline, color: Colors.white, size: 30),
+              const SizedBox(height: 12),
+              Text('All clear', style: AppTypography.headlineMedium.copyWith(color: Colors.white)),
+              const SizedBox(height: 4),
+              Text('No violations are waiting for review.', style: AppTypography.bodyMedium.copyWith(color: Colors.white60)),
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Next up', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+                const Spacer(),
+                if (more > 0) Text('+$more more', style: AppTypography.labelSmall.copyWith(color: Colors.white60)),
+              ]),
+              const SizedBox(height: 18),
+              Text(e.eventType.replaceAll('_', ' ').toLowerCase(), style: AppTypography.headlineMedium.copyWith(color: Colors.white, fontSize: 24)),
+              const SizedBox(height: 6),
+              Text('${e.cameraName ?? e.cameraId} · ${DateFormat('HH:mm, d MMM').format(e.occurredAt.toLocal())}', style: AppTypography.bodyMedium.copyWith(color: Colors.white60)),
+              const SizedBox(height: 22),
+              GestureDetector(
+                onTap: () => context.push('/alerts/${e.id}', extra: e),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Container(
+                    key: const Key('next-up-review'),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: AppRadius.pillAll),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: Colors.black)), const SizedBox(width: 6), const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.black)]),
                   ),
                 ),
-              ],
-            ),
-          );
-        }
-
-        final eventTitle =
-            '${latestSev1.eventType.replaceAll('_', ' ')}: Active Incident';
-        final cameraId = latestSev1.cameraId;
-        final alertId = latestSev1.id;
-
-        final diff = DateTime.now().toUtc().difference(latestSev1.occurredAt);
-        final ageText = diff.inMinutes < 60
-            ? '${diff.inMinutes}m ago'
-            : '${diff.inHours}h ago';
-
-        final personText = (latestSev1.employeeName != null &&
-                latestSev1.employeeName!.isNotEmpty)
-            ? 'Identified: ${latestSev1.employeeName} (${latestSev1.employeeId ?? "N/A"})'
-            : (latestSev1.employeeId != null &&
-                    latestSev1.employeeId!.isNotEmpty)
-                ? 'Subject ID: ${latestSev1.employeeId}'
-                : 'Subject: Unidentified Individual';
-        final confText = latestSev1.confidence > 0
-            ? 'Detection confidence: ${(latestSev1.confidence * 100).toStringAsFixed(1)}%.'
-            : 'Confidence not reported.';
-        final zoneInfo =
-            latestSev1.zoneId.isNotEmpty ? ' in Zone ${latestSev1.zoneId}' : '';
-        final incidentDetails =
-            '$personText\nIncident detected on camera $cameraId$zoneInfo. $confText';
-
-        return AppCard(
-          isDark: true,
-          padding: AppSpacing.p20,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: const BoxDecoration(
-                          color: AppColors.sev1Red,
-                          borderRadius: AppSpacing.roundedFull,
-                        ),
-                        child: Text(
-                          'NEXT UP: CRITICAL ALERT',
-                          style: AppTypography.tabularMonoSmall.copyWith(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                      AppSpacing.hGap8,
-                      Text(
-                        ageText,
-                        style: AppTypography.tabularMonoSmall.copyWith(
-                          color: AppColors.textOnDarkMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    cameraId,
-                    style: AppTypography.tabularMonoSmall.copyWith(
-                      color: AppColors.cobaltLight,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
               ),
-              AppSpacing.vGap12,
-              Text(
-                eventTitle,
-                style: AppTypography.titleLarge.copyWith(
-                  color: AppColors.textOnDark,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              AppSpacing.vGap6,
-              Text(
-                incidentDetails,
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textOnDarkSecondary,
-                  height: 1.4,
-                ),
-              ),
-              AppSpacing.vGap16,
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.security,
-                        size: 16, color: AppColors.surfaceDark),
-                    label: const Text('REVIEW INCIDENT'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.surfaceDark,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      textStyle: AppTypography.labelLarge.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11.5,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                          borderRadius: AppSpacing.roundedSm),
-                      elevation: 0,
-                    ),
-                    onPressed: () {
-                      context.push('/alerts/$alertId', extra: latestSev1);
-                    },
-                  ),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.darkBorder),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      textStyle: AppTypography.labelLarge.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11.5,
-                      ),
-                      shape: const RoundedRectangleBorder(
-                          borderRadius: AppSpacing.roundedSm),
-                    ),
-                    onPressed: () => context.go('/camera-wall'),
-                    child: const Text('OPEN LIVE WALL'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCameraFeedGrid(BuildContext context, Site site) {
-    return BlocBuilder<CameraStreamCubit, CameraStreamState>(
-      builder: (context, state) {
-        if (state is CameraStreamLoading || state is CameraStreamInitial) {
-          return const Center(
-              child: CircularProgressIndicator(color: AppColors.primary));
-        }
-        if (state is CameraStreamError) {
-          return ErrorStateView(
-            errorMessage: state.message,
-            onRetry: () =>
-                context.read<CameraStreamCubit>().loadCameras(site.id),
-          );
-        }
-
-        final cameras = (state as CameraStreamLoaded).cameras;
-        if (cameras.isEmpty) {
-          return AppCard(
-            padding: AppSpacing.p24,
-            child: Center(
-              child: Column(
-                children: [
-                  const Icon(Icons.videocam_off_outlined,
-                      size: 40, color: AppColors.dim),
-                  AppSpacing.vGap12,
-                  const Text('No Cameras Onboarded for this Site',
-                      style: AppTypography.titleSmall),
-                  AppSpacing.vGap8,
-                  AppButton(
-                    label: '+ ONBOARD FIRST CAMERA',
-                    variant: ButtonVariant.primary,
-                    onPressed: () => context.push('/cameras/add'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth > 640 ? 2 : 1;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.45,
-              ),
-              itemCount: cameras.length,
-              itemBuilder: (context, index) {
-                final cam = cameras[index];
-                return CameraFeedCardWidget(
-                  camera: cam,
-                  activeZone: 'Zone ${index + 1}',
-                  identifiedSubject: null,
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildRecentAlertsCard(BuildContext context, Site site) {
-    return BlocBuilder<AlertInboxCubit, AlertInboxState>(
-      builder: (context, state) {
-        List<SurveillanceEvent> alerts = [];
-        if (state is AlertInboxLoaded) {
-          alerts = state.alerts;
-        } else if (state is AlertInboxDegradedOffline) {
-          alerts = state.cachedAlerts;
-        }
-
-        final recentAlerts = alerts.take(5).toList();
-
-        return AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: AppSpacing.p16,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Recent Site Alerts',
-                        style: AppTypography.titleSmall),
-                    InkWell(
-                      onTap: () => context.go('/inbox'),
-                      child: Text(
-                        'View All',
-                        style: AppTypography.tabularMonoSmall.copyWith(
-                          color: AppColors.cobalt,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: AppColors.borderline),
-              if (recentAlerts.isEmpty)
-                const Padding(
-                  padding: AppSpacing.p32,
-                  child: Center(
-                    child: Text('No active incidents reported',
-                        style: AppTypography.bodySmall),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: recentAlerts.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: AppColors.borderline),
-                  itemBuilder: (context, index) {
-                    final a = recentAlerts[index];
-                    return InkWell(
-                      onTap: () => context.push('/alerts/${a.id}', extra: a),
-                      child: Padding(
-                        padding: AppSpacing.p12,
-                        child: Row(
-                          children: [
-                            SeverityBadge(severity: a.severity),
-                            AppSpacing.hGap12,
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    a.eventType,
-                                    style: AppTypography.titleSmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    '${a.cameraId} · ${a.state.toUpperCase()}',
-                                    style: AppTypography.tabularMonoSmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
-        );
-      },
+            ]),
     );
   }
 }

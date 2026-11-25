@@ -31,7 +31,7 @@ class AlertDetailPage extends StatelessWidget {
     final note = noteController.text.trim();
     if ((action == 'DISMISS' || action == 'DISMISSED') && note.length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('FR-ALT-008: Mandatory audit note required (min 10 characters).'),
           backgroundColor: AppColors.sev1Red,
         ),
@@ -142,7 +142,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.business, size: 14, color: AppColors.textMuted),
+                          Icon(Icons.business, size: 14, color: AppColors.textMuted),
                           AppSpacing.hGap4,
                           Text('Site: $siteDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -150,7 +150,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.videocam, size: 14, color: AppColors.cobalt),
+                          Icon(Icons.videocam, size: 14, color: AppColors.cobalt),
                           AppSpacing.hGap4,
                           Text('Camera: $cameraDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -158,7 +158,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.crop_free, size: 14, color: AppColors.textMuted),
+                          Icon(Icons.crop_free, size: 14, color: AppColors.textMuted),
                           AppSpacing.hGap4,
                           Text('Zone: ${event.zoneId}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -187,14 +187,14 @@ class AlertDetailPage extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.person_outline, size: 16, color: AppColors.cobalt),
+                          Icon(Icons.person_outline, size: 16, color: AppColors.cobalt),
                           AppSpacing.hGap8,
                           Text(
                             '$personDisplayName ($personDisplayId)',
                             style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                           ),
                           AppSpacing.hGap8,
-                          const Text('View Dossier >', style: TextStyle(fontSize: 11, color: AppColors.cobalt, fontWeight: FontWeight.w600)),
+                          Text('View Dossier >', style: TextStyle(fontSize: 11, color: AppColors.cobalt, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -213,7 +213,7 @@ class AlertDetailPage extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(Icons.camera_alt_outlined, color: AppColors.cobalt, size: 16),
                           AppSpacing.hGap8,
@@ -241,7 +241,7 @@ class AlertDetailPage extends StatelessWidget {
                   AppSpacing.vGap12,
                   ViolationSnapshot(event: event),
                   AppSpacing.vGap16,
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.videocam_outlined, color: AppColors.cobalt, size: 16),
                       AppSpacing.hGap8,
@@ -261,7 +261,7 @@ class AlertDetailPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.timeline, color: AppColors.emerald, size: 16),
                       AppSpacing.hGap8,
@@ -348,7 +348,7 @@ class AlertDetailPage extends StatelessWidget {
                         fontSize: 13,
                         color: Colors.white,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Enter reason or action details...',
                         hintStyle: TextStyle(color: AppColors.textOnDarkDim, fontSize: 13),
                         contentPadding: EdgeInsets.all(12),
@@ -367,7 +367,7 @@ class AlertDetailPage extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
                             backgroundColor: AppColors.darkSurfaceRaised,
-                            side: const BorderSide(color: AppColors.darkBorder),
+                            side: BorderSide(color: AppColors.darkBorder),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
                           ),

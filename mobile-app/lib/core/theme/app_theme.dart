@@ -6,45 +6,49 @@ import 'app_spacing.dart';
 export 'app_colors.dart';
 export 'app_typography.dart';
 export 'app_spacing.dart';
+export 'app_effects.dart';
 
 /// Central ThemeData composer for Shawaf AI (B2B SaaS Planner Design Language).
 class AppTheme {
   const AppTheme._();
 
   // Backward compatibility getters
-  static const Color background = AppColors.background;
-  static const Color surface = AppColors.surface;
-  static const Color surfaceLight = AppColors.surfaceLight;
-  static const Color border = AppColors.border;
-  static const Color primaryTeal = AppColors.primary;
-  static const Color primaryTealDark = AppColors.primaryDark;
-  static const Color textPrimary = AppColors.textPrimary;
-  static const Color textSecondary = AppColors.textSecondary;
-  static const Color textMuted = AppColors.textMuted;
-  static const Color sev1Red = AppColors.sev1Red;
-  static const Color sev2Amber = AppColors.sev2Amber;
-  static const Color sev3Blue = AppColors.sev3Blue;
-  static const Color successGreen = AppColors.successGreen;
+  static Color get background => AppColors.background;
+  static Color get surface => AppColors.surface;
+  static Color get surfaceLight => AppColors.surfaceLight;
+  static Color get border => AppColors.border;
+  static Color get primaryTeal => AppColors.primary;
+  static Color get primaryTealDark => AppColors.primaryDark;
+  static Color get textPrimary => AppColors.textPrimary;
+  static Color get textSecondary => AppColors.textSecondary;
+  static Color get textMuted => AppColors.textMuted;
+  static Color get sev1Red => AppColors.sev1Red;
+  static Color get sev2Amber => AppColors.sev2Amber;
+  static Color get sev3Blue => AppColors.sev3Blue;
+  static Color get successGreen => AppColors.successGreen;
 
-  static ThemeData get lightTheme {
+  static ThemeData get current {
+    final isDark = AppColors.dark;
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: isDark ? Brightness.dark : Brightness.light,
       fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: AppColors.canvas,
       primaryColor: AppColors.primary,
       cardColor: AppColors.surface,
       dividerColor: AppColors.border,
-      colorScheme: const ColorScheme.light(
+      colorScheme: ColorScheme(
+        brightness: isDark ? Brightness.dark : Brightness.light,
         primary: AppColors.primary,
         secondary: AppColors.cobalt,
+        onSecondary: AppColors.primaryTextOn,
         surface: AppColors.surface,
         error: AppColors.sev1Red,
         onPrimary: AppColors.primaryTextOn,
         onSurface: AppColors.textPrimary,
         onError: AppColors.primaryTextOn,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -53,14 +57,14 @@ class AppTheme {
         titleTextStyle: AppTypography.titleLarge,
         iconTheme: IconThemeData(color: AppColors.textPrimary),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.textMuted,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         displayLarge: AppTypography.displayLarge,
         headlineMedium: AppTypography.headlineMedium,
         titleLarge: AppTypography.titleLarge,
@@ -90,7 +94,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimary,
           backgroundColor: AppColors.surface,
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
           elevation: 0,
           textStyle: AppTypography.titleSmall,
           shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
@@ -106,24 +110,24 @@ class AppTheme {
         fillColor: AppColors.surface,
         hintStyle: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted),
         labelStyle: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary),
-        border: const OutlineInputBorder(
+        border: OutlineInputBorder(
           borderRadius: AppSpacing.roundedMd,
           borderSide: BorderSide(color: AppColors.border),
         ),
-        enabledBorder: const OutlineInputBorder(
+        enabledBorder: OutlineInputBorder(
           borderRadius: AppSpacing.roundedMd,
           borderSide: BorderSide(color: AppColors.border),
         ),
-        focusedBorder: const OutlineInputBorder(
+        focusedBorder: OutlineInputBorder(
           borderRadius: AppSpacing.roundedMd,
           borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
-        errorBorder: const OutlineInputBorder(
+        errorBorder: OutlineInputBorder(
           borderRadius: AppSpacing.roundedMd,
           borderSide: BorderSide(color: AppColors.sev1Red),
         ),
       ),
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         elevation: 4,
         shape: RoundedRectangleBorder(
@@ -134,7 +138,6 @@ class AppTheme {
     );
   }
 
-  // Alias darkTheme to lightTheme to seamlessly transition all existing screens
-  // and screenshot tests to the new B2B SaaS Planner design language.
-  static ThemeData get darkTheme => lightTheme;
+  static ThemeData get lightTheme => current;
+  static ThemeData get darkTheme => current;
 }

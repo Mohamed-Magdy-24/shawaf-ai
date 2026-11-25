@@ -96,14 +96,14 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                         children: [
                           _buildStepIndicator(
                               1, 'Upload / Paste', _currentStep >= 1),
-                          const Expanded(
+                          Expanded(
                               child: Divider(
                                   color: AppColors.borderline,
                                   indent: 8,
                                   endIndent: 8)),
                           _buildStepIndicator(
                               2, 'Input Preview', _currentStep >= 2),
-                          const Expanded(
+                          Expanded(
                               child: Divider(
                                   color: AppColors.borderline,
                                   indent: 8,
@@ -128,7 +128,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                         AppSpacing.vGap16,
                       ],
                       if (_currentStep == 1) ...[
-                        const Text('Step 1: Input CSV / Spreadsheet Data',
+                        Text('Step 1: Input CSV / Spreadsheet Data',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap8,
                         Text(
@@ -159,7 +159,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           ],
                         ),
                       ] else if (_currentStep == 2) ...[
-                        const Text('Step 2: Input row count, not validation',
+                        Text('Step 2: Input row count, not validation',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(
@@ -185,7 +185,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                               AppSpacing.vGap8,
                               Text(
                                   'No database validation has run yet. The server validates on import.',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: AppColors.emerald,
                                       fontSize: 11,
                                       fontFamily: 'JetBrains Mono')),
@@ -210,7 +210,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           ],
                         ),
                       ] else ...[
-                        const Text('Step 3: Import Complete',
+                        Text('Step 3: Import Complete',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(
@@ -225,7 +225,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.check_circle_outline,
+                                  Icon(Icons.check_circle_outline,
                                       color: AppColors.emerald, size: 20),
                                   AppSpacing.hGap8,
                                   Text(
@@ -235,7 +235,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                                 ],
                               ),
                               AppSpacing.vGap8,
-                              const Text(
+                              Text(
                                   'All records persisted to PostgreSQL 16 database under active site isolation.',
                                   style: AppTypography.bodySmall),
                             ],

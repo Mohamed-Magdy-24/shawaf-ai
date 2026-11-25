@@ -49,7 +49,7 @@ class CameraTile extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.videocam_outlined,
+                      Icon(Icons.videocam_outlined,
                           color: AppColors.primary, size: 20),
                       AppSpacing.hGap8,
                       Expanded(

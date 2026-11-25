@@ -9,7 +9,7 @@ class AppTypography {
   static const String fontFamilySans = 'Inter';
   static const String fontFamilyMono = 'JetBrains Mono';
 
-  static const TextStyle display = TextStyle(
+  static TextStyle get display => TextStyle(
     fontSize: 28.0,
     fontWeight: FontWeight.w700,
     height: 32.0 / 28.0,
@@ -17,7 +17,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle heading1 = TextStyle(
+  static TextStyle get heading1 => TextStyle(
     fontSize: 20.0,
     fontWeight: FontWeight.w600,
     height: 26.0 / 20.0,
@@ -25,35 +25,35 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle heading2 = TextStyle(
+  static TextStyle get heading2 => TextStyle(
     fontSize: 16.0,
     fontWeight: FontWeight.w600,
     height: 22.0 / 16.0,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle body = TextStyle(
+  static TextStyle get body => TextStyle(
     fontSize: 14.0,
     fontWeight: FontWeight.w400,
     height: 20.0 / 14.0,
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle bodySecondary = TextStyle(
+  static TextStyle get bodySecondary => TextStyle(
     fontSize: 14.0,
     fontWeight: FontWeight.w400,
     height: 20.0 / 14.0,
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle caption = TextStyle(
+  static TextStyle get caption => TextStyle(
     fontSize: 12.0,
     fontWeight: FontWeight.w500,
     height: 16.0 / 12.0,
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle badge = TextStyle(
+  static TextStyle get badge => TextStyle(
     fontSize: 11.0,
     fontWeight: FontWeight.w700,
     height: 14.0 / 11.0,
@@ -62,7 +62,7 @@ class AppTypography {
   );
 
   // Monospace Telemetry Styles
-  static const TextStyle telemetry = TextStyle(
+  static TextStyle get telemetry => TextStyle(
     fontFamily: fontFamilyMono,
     fontFamilyFallback: ['Courier New', 'monospace'],
     fontSize: 13.0,
@@ -71,7 +71,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle telemetrySmall = TextStyle(
+  static TextStyle get telemetrySmall => TextStyle(
     fontFamily: fontFamilyMono,
     fontFamilyFallback: ['Courier New', 'monospace'],
     fontSize: 11.0,

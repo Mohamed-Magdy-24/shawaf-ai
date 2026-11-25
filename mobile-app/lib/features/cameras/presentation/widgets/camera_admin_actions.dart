@@ -124,7 +124,7 @@ class _DeleteCameraDialogState extends State<_DeleteCameraDialog> {
         Text('"${widget.camera.name}" (${widget.camera.id}) will be removed from the camera list, together with its zones and health record. Past events, violations and the audit trail are kept.'),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: AppColors.crimson)),
+          Text(_error!, style: TextStyle(color: AppColors.crimson)),
         ],
       ]),
       actions: [
@@ -207,7 +207,7 @@ class _EditCameraDialogState extends State<_EditCameraDialog> {
                     helperMaxLines: 3)),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: AppColors.crimson)),
+              Text(_error!, style: TextStyle(color: AppColors.crimson)),
             ],
           ]),
         ),

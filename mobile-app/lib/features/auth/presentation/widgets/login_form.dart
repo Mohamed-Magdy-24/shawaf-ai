@@ -36,7 +36,7 @@ class LoginForm extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline,
+                Icon(Icons.error_outline,
                     color: AppColors.sev1Red, size: 18),
                 AppSpacing.hGap8,
                 Expanded(
@@ -54,7 +54,7 @@ class LoginForm extends StatelessWidget {
         TextField(
           controller: usernameController,
           enabled: !isLoading,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Username',
             prefixIcon:
                 Icon(Icons.person_outline, color: AppColors.textSecondary),
@@ -66,7 +66,7 @@ class LoginForm extends StatelessWidget {
           obscureText: true,
           enabled: !isLoading,
           onSubmitted: (_) => onSubmit(),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon:
                 Icon(Icons.lock_outline, color: AppColors.textSecondary),

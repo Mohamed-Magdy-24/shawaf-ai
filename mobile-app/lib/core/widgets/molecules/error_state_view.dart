@@ -34,7 +34,7 @@ class ErrorStateView extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.statusCritical.withValues(alpha: 0.4)),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.warning_amber_rounded,
                 size: 40.0,
                 color: AppColors.statusCritical,
@@ -46,7 +46,7 @@ class ErrorStateView extends StatelessWidget {
               style: AppTypography.caption.copyWith(color: AppColors.statusCritical),
             ),
             const SizedBox(height: AppDimensions.spacing8),
-            const Text(
+            Text(
               'Telemetry Connection Failure',
               style: AppTypography.heading2,
               textAlign: TextAlign.center,
@@ -67,7 +67,7 @@ class ErrorStateView extends StatelessWidget {
                   onPressed: onRetry,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.surfaceRaised,
-                    side: const BorderSide(color: AppColors.borderStrong),
+                    side: BorderSide(color: AppColors.borderStrong),
                   ),
                   icon: const Icon(Icons.refresh, size: 18.0),
                   label: const Text('Retry Connection'),

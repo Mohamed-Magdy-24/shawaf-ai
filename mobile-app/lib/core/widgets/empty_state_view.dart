@@ -30,7 +30,7 @@ class EmptyStateView extends StatelessWidget {
           children: [
             Container(
               padding: AppSpacing.p16,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.surfaceLight,
                 shape: BoxShape.circle,
               ),

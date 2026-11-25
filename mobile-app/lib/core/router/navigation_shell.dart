@@ -2,12 +2,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../platform/alert_sound.dart';
 import '../../models/models.dart';
-import '../widgets/refresh_icon_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
-import '../theme/app_typography.dart';
+import '../theme/app_theme.dart';
+import '../ui/app_toast.dart';
+import '../ui/avatar.dart';
+import '../ui/pill_nav.dart';
+import '../ui/theme_reveal.dart';
+import 'command_palette.dart';
+import 'shortcut_listener.dart';
+
 import '../widgets/degraded_banner.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
@@ -75,90 +79,42 @@ class _NavigationShellState extends State<NavigationShell> {
     final text = events.length == 1
         ? 'New violation: $what on $cam'
         : '${events.length} new violations (latest: $what on $cam)';
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(
-      key: const Key('new-violation-toast'),
-      content: Text(text),
-      backgroundColor: AppColors.crimson,
-      duration: const Duration(seconds: 8),
-      action: SnackBarAction(
-        label: 'VIEW',
-        textColor: Colors.white,
-        onPressed: () => context.push('/alerts/${first.id}', extra: first),
-      ),
-    ));
+    AppToast.show(context, text,
+        icon: Icons.warning_amber_rounded,
+        actionLabel: 'View',
+        duration: const Duration(seconds: 8),
+        onAction: () => context.push('/alerts/${first.id}', extra: first));
   }
 
-  int _calculateSelectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.toString();
-    if (location == '/overview') return 0;
-    if (location.startsWith('/live-control')) return 1;
-    if (location.startsWith('/camera-wall')) return 2;
-    if (location.startsWith('/inbox') || location.startsWith('/alerts'))
-      return 3;
-    if (location == '/employees') return 4;
-    if (location.startsWith('/employees/presence')) return 5;
-    if (location.startsWith('/cameras')) return 6;
-    if (location.startsWith('/nvrs')) return 7;
-    if (location.startsWith('/sites')) return 8;
-    if (location.startsWith('/zones')) return 9;
-    if (location.startsWith('/analytics')) return 10;
-    if (location.startsWith('/diagnostics')) return 11;
-    if (location.startsWith('/audit')) return 12;
-    if (location.startsWith('/settings')) return 13;
-    if (location.startsWith('/security')) return 14;
-    return 0;
-  }
+  static const _primary = <_Dest>[
+    _Dest('Overview', Icons.space_dashboard_outlined, '/overview'),
+    _Dest('Live', Icons.smart_display_outlined, '/live-control'),
+    _Dest('Violations', Icons.notifications_active_outlined, '/inbox'),
+    _Dest('Timeline', Icons.view_timeline_outlined, '/timeline'),
+    _Dest('Cameras', Icons.videocam_outlined, '/cameras'),
+    _Dest('Team', Icons.people_alt_outlined, '/employees'),
+    _Dest('Reports', Icons.insights_outlined, '/analytics'),
+  ];
+  static const _more = <_Dest>[
+    _Dest('Camera Wall', Icons.grid_view_outlined, '/camera-wall'),
+    _Dest('Presence', Icons.how_to_reg_outlined, '/employees/presence'),
+    _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
+    _Dest('Sites', Icons.apartment_outlined, '/sites'),
+    _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
+    _Dest('Diagnostics', Icons.monitor_heart_outlined, '/diagnostics'),
+    _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
+    _Dest('Security', Icons.shield_outlined, '/security'),
+    _Dest('Accounts', Icons.settings_outlined, '/settings'),
+  ];
 
-  void _onNavigate(int index, BuildContext context) {
-    switch (index) {
-      case 0:
-        context.go('/overview');
-        break;
-      case 1:
-        context.go('/live-control');
-        break;
-      case 2:
-        context.go('/camera-wall');
-        break;
-      case 3:
-        context.go('/inbox');
-        break;
-      case 4:
-        context.go('/employees');
-        break;
-      case 5:
-        context.go('/employees/presence');
-        break;
-      case 6:
-        context.go('/cameras');
-        break;
-      case 7:
-        context.go('/nvrs');
-        break;
-      case 8:
-        context.go('/sites');
-        break;
-      case 9:
-        context.go('/zones');
-        break;
-      case 10:
-        context.go('/analytics');
-        break;
-      case 11:
-        context.go('/diagnostics');
-        break;
-      case 12:
-        context.go('/audit');
-        break;
-      case 13:
-        context.go('/settings');
-        break;
-      case 14:
-        context.go('/security');
-        break;
+  /// Index into [_primary], or -1 when the current page lives in the More menu.
+  int _selected(String loc) {
+    if (loc.startsWith('/employees/presence')) return -1;
+    if (loc.startsWith('/alerts')) return 2;
+    for (var i = 0; i < _primary.length; i++) {
+      if (loc.startsWith(_primary[i].path)) return i;
     }
+    return -1;
   }
 
   void _switchSite(BuildContext context, String code, SiteState siteState) {
@@ -174,531 +130,452 @@ class _NavigationShellState extends State<NavigationShell> {
     }
   }
 
+  List<SurveillanceEvent> _alerts(BuildContext context) {
+    final s = context.read<AlertInboxCubit>().state;
+    if (s is AlertInboxLoaded) return s.alerts;
+    if (s is AlertInboxDegradedOffline) return s.cachedAlerts;
+    return const [];
+  }
+
+  List<Camera> _cameras(BuildContext context) {
+    final s = context.read<CameraStreamCubit>().state;
+    return s is CameraStreamLoaded ? s.cameras : const [];
+  }
+
+  void _openPalette() {
+    final router = GoRouter.of(context);
+    showCommandPalette(
+      context,
+      pages: [
+        for (final d in [..._primary, ..._more]) PaletteEntry(d.label, 'Page', d.icon, () => router.go(d.path)),
+        PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined, () => router.go('/cameras/add')),
+      ],
+      cameras: _cameras(context),
+      violations: _alerts(context),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = _calculateSelectedIndex(context);
+    final loc = GoRouterState.of(context).uri.toString();
+    final selected = _selected(loc);
 
     return BlocConsumer<SiteCubit, SiteState>(
       listener: (context, state) {
         if (state is SiteLoaded) _loadSite(state);
       },
       builder: (context, siteState) {
-        final activeSiteCode =
-            siteState is SiteLoaded ? siteState.selectedSite.code : '';
-
         return BlocBuilder<ConnectivityCubit, ConnectivityState>(
           builder: (context, connState) {
             final isOffline = connState is ConnectivityOffline;
-
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 768;
-
+            return ShortcutListener(
+              onSearch: _openPalette,
+              child: LayoutBuilder(builder: (context, c) {
+                final w = c.maxWidth;
+                final compact = w < AppBreakpoints.compact;
+                final medium = w < AppBreakpoints.wide;
+                final newCount = _alerts(context).where((a) => a.state.toUpperCase() == 'NEW').length;
                 return Scaffold(
                   backgroundColor: AppColors.canvas,
-                  body: Column(
-                    children: [
+                  body: Stack(children: [
+                    Column(children: [
                       if (isOffline)
                         DegradedBanner(
-                          message:
-                              'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
+                          message: 'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
                           isOffline: true,
-                          onRetry: () =>
-                              context.read<ConnectivityCubit>().setOnline(),
+                          onRetry: () => context.read<ConnectivityCubit>().setOnline(),
                         ),
-                      if (isWide)
-                        _buildCompactTopNav(context, selectedIndex,
-                            activeSiteCode, isOffline, siteState)
-                      else
-                        _buildMobileHeader(
-                            context, activeSiteCode, isOffline, siteState),
-                      Expanded(child: widget.child),
-                    ],
-                  ),
-                  bottomNavigationBar: isWide
-                      ? null
-                      : BottomNavigationBar(
-                          currentIndex: selectedIndex.clamp(0, 4),
-                          onTap: (idx) {
-                            if (idx == 0) context.go('/overview');
-                            if (idx == 1) context.go('/inbox');
-                            if (idx == 2) context.go('/cameras');
-                            if (idx == 3) context.go('/employees');
-                            if (idx == 4) context.go('/security');
-                          },
-                          type: BottomNavigationBarType.fixed,
-                          backgroundColor: AppColors.surface,
-                          selectedItemColor: AppColors.primary,
-                          unselectedItemColor: AppColors.textMuted,
-                          elevation: 0,
-                          selectedLabelStyle: AppTypography.labelSmall
-                              .copyWith(fontWeight: FontWeight.bold),
-                          unselectedLabelStyle: AppTypography.labelSmall,
-                          items: const [
-                            BottomNavigationBarItem(
-                                icon: Icon(Icons.dashboard_outlined),
-                                label: 'Overview'),
-                            BottomNavigationBarItem(
-                                icon: Icon(Icons.notifications_active_outlined),
-                                label: 'Alerts'),
-                            BottomNavigationBarItem(
-                                icon: Icon(Icons.videocam_outlined),
-                                label: 'Cameras'),
-                            BottomNavigationBarItem(
-                                icon: Icon(Icons.people_alt_outlined),
-                                label: 'Staff'),
-                            BottomNavigationBarItem(
-                                icon: Icon(Icons.shield_outlined),
-                                label: 'Security'),
-                          ],
+                      SizedBox(height: compact ? 72 : 92),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.base,
+                          switchInCurve: AppMotion.emphasized,
+                          transitionBuilder: (child, a) => FadeTransition(opacity: a, child: child),
+                          child: KeyedSubtree(key: ValueKey(loc.split('?').first), child: widget.child),
                         ),
+                      ),
+                    ]),
+                    Positioned(
+                      top: compact ? 10 : 18,
+                      left: compact ? 10 : 24,
+                      right: compact ? 10 : 24,
+                      child: _FloatingBar(
+                        compact: compact,
+                        medium: medium,
+                        selected: selected,
+                        primary: _primary,
+                        more: _more,
+                        location: loc,
+                        newCount: newCount,
+                        isOffline: isOffline,
+                        siteState: siteState,
+                        alerts: _alerts(context),
+                        onSearch: _openPalette,
+                        onSwitchSite: (code) => _switchSite(context, code, siteState),
+                      ),
+                    ),
+                    if (compact)
+                      Positioned(
+                        bottom: 12,
+                        left: 12,
+                        right: 12,
+                        child: Center(
+                          child: _PillShell(
+                            child: PillNav(
+                              iconsOnly: true,
+                              items: [
+                                for (final d in _primary.take(5)) PillNavItem(d.label, d.icon, badge: d.path == '/inbox' ? newCount : 0),
+                              ],
+                              selected: selected >= 0 && selected < 5 ? selected : -1,
+                              onSelect: (i) => context.go(_primary[i].path),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
                 );
-              },
+              }),
             );
           },
         );
       },
     );
   }
+}
 
-  Widget _buildCompactTopNav(
-    BuildContext context,
-    int selectedIndex,
-    String activeSiteCode,
-    bool isOffline,
-    SiteState siteState,
-  ) {
-    final alertState = context.watch<AlertInboxCubit>().state;
-    int alertCount = 0;
-    if (alertState is AlertInboxLoaded) {
-      alertCount =
-          alertState.alerts.where((a) => a.state.toUpperCase() == 'NEW').length;
-    } else if (alertState is AlertInboxDegradedOffline) {
-      alertCount = alertState.cachedAlerts
-          .where((a) => a.state.toUpperCase() == 'NEW')
-          .length;
-    }
+class _Dest {
+  final String label;
+  final IconData icon;
+  final String path;
+  const _Dest(this.label, this.icon, this.path);
+}
 
-    return Container(
-      height: AppSpacing.topBarHeight,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border:
-            Border(bottom: BorderSide(color: AppColors.borderline, width: 1.0)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 6,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Left: Brand + Site pills
-          Row(
-            children: [
-              const Text(
-                'SHAWAF AI',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              AppSpacing.hGap16,
-              Container(
-                width: 1,
-                height: 18,
-                color: AppColors.borderline,
-              ),
-              AppSpacing.hGap16,
-              // Active Site Switcher Pills
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: AppColors.canvas,
-                  borderRadius: AppSpacing.roundedFull,
-                  border: Border.all(color: AppColors.borderline),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Sites come from the database, never a hard-coded list.
-                    if (siteState is SiteLoaded)
-                      for (final site in siteState.sites)
-                        _buildSitePill(context, site.code,
-                            site.code == activeSiteCode, siteState),
-                    if (siteState is SiteLoaded &&
-                        context.watch<AuthCubit>().state is AuthAuthenticated &&
-                        (context.watch<AuthCubit>().state as AuthAuthenticated)
-                                .role ==
-                            'admin')
-                      Tooltip(
-                        message: 'Add a site (factory)',
-                        child: InkWell(
-                          key: const Key('add-site-pill'),
-                          borderRadius: AppSpacing.roundedFull,
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (dialogContext) => Dialog(
-                              child: CreateSiteForm(
-                                title: 'Add a site',
-                                onCreated: () => Navigator.of(dialogContext).pop(),
-                              ),
-                            ),
-                          ),
-                          child: const Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            child: Icon(Icons.add,
-                                size: 14, color: AppColors.textSecondary),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+class _PillShell extends StatelessWidget {
+  final Widget child;
+  const _PillShell({required this.child});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.floating),
+        child: child,
+      );
+}
 
-          // Center: Pill Navigation Tabs
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildNavPill(context, 0, 'Overview',
-                      Icons.dashboard_outlined, selectedIndex == 0),
-                  _buildNavPill(context, 1, 'Live Control',
-                      Icons.smart_display_outlined, selectedIndex == 1),
-                  _buildNavPill(context, 2, 'Camera Wall',
-                      Icons.grid_view_outlined, selectedIndex == 2),
-                  _buildNavPill(context, 3, 'Violations',
-                      Icons.notifications_active_outlined, selectedIndex == 3,
-                      badgeCount: alertCount),
-                  _buildNavPill(context, 6, 'Cameras', Icons.videocam_outlined,
-                      selectedIndex == 6),
-                  _buildNavPill(context, 4, 'Staff', Icons.people_alt_outlined,
-                      selectedIndex == 4),
-                  _buildNavPill(context, 10, 'Analytics',
-                      Icons.insights_outlined, selectedIndex == 10),
-                  _buildNavPill(context, 11, 'Diagnostics',
-                      Icons.monitor_heart_outlined, selectedIndex == 11),
-                  _buildNavPill(context, 12, 'Audit',
-                      Icons.history_edu_outlined, selectedIndex == 12),
-                  _buildNavPill(context, 13, 'Accounts',
-                      Icons.settings_outlined, selectedIndex == 13),
-                  _buildNavPill(context, 14, 'Security', Icons.shield_outlined,
-                      selectedIndex == 14),
-                ],
-              ),
+class _RoundButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final void Function(Offset center)? onTapWithOrigin;
+  final int badge;
+  const _RoundButton({super.key, required this.icon, required this.tooltip, this.onTapWithOrigin, this.badge = 0});
+  @override
+  State<_RoundButton> createState() => _RoundButtonState();
+}
+
+class _RoundButtonState extends State<_RoundButton> {
+  bool _hover = false;
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: () {
+            if (widget.onTapWithOrigin != null) {
+              final box = context.findRenderObject() as RenderBox;
+              widget.onTapWithOrigin!(box.localToGlobal(box.size.center(Offset.zero)));
+            }
+          },
+          child: Stack(clipBehavior: Clip.none, children: [
+            AnimatedContainer(
+              duration: AppMotion.fast,
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: _hover ? AppColors.pillInactiveBg : AppColors.panel, shape: BoxShape.circle, border: Border.all(color: AppColors.borderline)),
+              child: Icon(widget.icon, size: 18, color: AppColors.ink),
             ),
-          ),
-
-          // Right: Search Shortcut + System Status + Operator Profile
-          Row(
-            children: [
-              // Search shortcut pill
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.canvas,
-                  borderRadius: AppSpacing.roundedFull,
-                  border: Border.all(color: AppColors.borderline),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.search,
-                        size: 13, color: AppColors.textMuted),
-                    AppSpacing.hGap6,
-                    Text(
-                      'Search ⌘K',
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 10.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
+            if (widget.badge > 0)
+              Positioned(
+                right: -3,
+                top: -3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  constraints: const BoxConstraints(minWidth: 17),
+                  decoration: BoxDecoration(color: AppColors.sev1Red, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.canvas, width: 2)),
+                  child: Text(widget.badge > 99 ? '99+' : '${widget.badge}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
               ),
-              AppSpacing.hGap12,
-              // Live status pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color:
-                      isOffline ? AppColors.sev1RedGlow : AppColors.successGlow,
-                  borderRadius: AppSpacing.roundedFull,
-                  border: Border.all(
-                    color: isOffline
-                        ? AppColors.sev1RedSoft
-                        : AppColors.successSoft,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color:
-                            isOffline ? AppColors.sev1Red : AppColors.emerald,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    AppSpacing.hGap6,
-                    Text(
-                      isOffline ? 'OFFLINE' : 'ONLINE (3.6ms)',
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color:
-                            isOffline ? AppColors.sev1Red : AppColors.emerald,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              AppSpacing.hGap12,
-              // Operator Profile
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: AppSpacing.roundedFull,
-                  border: Border.all(color: AppColors.borderline),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        color: AppColors.borderline,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'U',
-                        style: TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary),
-                      ),
-                    ),
-                    AppSpacing.hGap6,
-                    const Text(
-                      'ACCOUNT',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary),
-                    ),
-                  ],
-                ),
-              ),
-              AppSpacing.hGap6,
-              RefreshIconButton(
-                size: 16,
-                color: AppColors.textMuted,
-                tooltip: 'Refresh Sites & Cache',
-                onRefresh: () async {
-                  final keep = siteState is SiteLoaded
-                      ? siteState.selectedSite.code
-                      : null;
-                  await context
-                      .read<SiteCubit>()
-                      .loadSites(preferredSiteCode: keep);
-                  if (!context.mounted) return;
-                  if (siteState is SiteLoaded) {
-                    final id = siteState.selectedSite.id;
-                    await Future.wait([
-                      context.read<AlertInboxCubit>().loadAlerts(id),
-                      context.read<CameraStreamCubit>().loadCameras(id),
-                      context.read<EmployeeCubit>().load(id),
-                    ]);
-                  }
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.logout,
-                    size: 16, color: AppColors.textMuted),
-                tooltip: 'Sign Out',
-                onPressed: () {
-                  context.read<AuthCubit>().logout();
-                  context.go('/login');
-                },
-              ),
-            ],
-          ),
-        ],
+          ]),
+        ),
       ),
     );
   }
+}
 
-  Widget _buildSitePill(
-      BuildContext context, String code, bool isActive, SiteState siteState) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _switchSite(context, code, siteState),
-        borderRadius: AppSpacing.roundedFull,
+class _FloatingBar extends StatelessWidget {
+  final bool compact, medium, isOffline;
+  final int selected, newCount;
+  final List<_Dest> primary, more;
+  final String location;
+  final SiteState siteState;
+  final List<SurveillanceEvent> alerts;
+  final VoidCallback onSearch;
+  final void Function(String code) onSwitchSite;
+  const _FloatingBar({
+    required this.compact,
+    required this.medium,
+    required this.selected,
+    required this.primary,
+    required this.more,
+    required this.location,
+    required this.newCount,
+    required this.isOffline,
+    required this.siteState,
+    required this.alerts,
+    required this.onSearch,
+    required this.onSwitchSite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthCubit>().state;
+    final username = auth is AuthAuthenticated ? auth.username : '';
+    final isAdmin = auth is AuthAuthenticated && auth.role == 'admin';
+    final moreActive = selected < 0 && more.any((d) => location.startsWith(d.path));
+
+    final logo = Container(
+      key: const Key('brand-logo'),
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: AppColors.surfaceDark, borderRadius: AppRadius.pillAll),
+      alignment: Alignment.center,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: isOffline ? AppColors.sev1Red : AppColors.mintOnDark, shape: BoxShape.circle)),
+        const SizedBox(width: 9),
+        Text('Shawaf', style: AppTypography.titleMedium.copyWith(color: Colors.white, fontSize: 15, letterSpacing: -0.2)),
+      ]),
+    );
+
+    final sites = siteState is SiteLoaded ? (siteState as SiteLoaded) : null;
+    final siteMenu = sites == null
+        ? const SizedBox.shrink()
+        : PopupMenuButton<String>(
+            key: const Key('site-switcher'),
+            tooltip: 'Switch site',
+            offset: const Offset(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+            color: AppColors.panel,
+            onSelected: (v) {
+              if (v == '__add') {
+                showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => Dialog(child: CreateSiteForm(title: 'Add a site', onCreated: () => Navigator.of(dialogContext).pop())),
+                );
+              } else {
+                onSwitchSite(v);
+              }
+            },
+            itemBuilder: (_) => [
+              for (final s in sites.sites)
+                PopupMenuItem(value: s.code, child: Row(children: [
+                  Icon(s.code == sites.selectedSite.code ? Icons.check_rounded : Icons.apartment_outlined, size: 16),
+                  const SizedBox(width: 10),
+                  Text('${s.code}  ${s.name}', style: AppTypography.bodyMedium),
+                ])),
+              if (isAdmin) PopupMenuItem(key: const Key('add-site-pill'), value: '__add', child: Row(children: [const Icon(Icons.add, size: 16), const SizedBox(width: 10), Text('Add a site', style: AppTypography.bodyMedium)])),
+            ],
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.borderline)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.apartment_outlined, size: 15, color: AppColors.textSecondary),
+                const SizedBox(width: 7),
+                Text(sites.selectedSite.code, style: AppTypography.labelLarge.copyWith(fontSize: 13, color: AppColors.ink)),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.textMuted),
+              ]),
+            ),
+          );
+
+    final moreMenu = PopupMenuButton<String>(
+      key: const Key('nav-more'),
+      tooltip: 'More pages',
+      offset: const Offset(0, 48),
+      color: AppColors.panel,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      onSelected: (p) => context.go(p),
+      itemBuilder: (_) => [
+        for (final d in more)
+          PopupMenuItem(value: d.path, child: Row(children: [Icon(d.icon, size: 17, color: AppColors.textSecondary), const SizedBox(width: 12), Text(d.label, style: AppTypography.bodyMedium)])),
+      ],
+      child: AnimatedContainer(
+        duration: AppMotion.base,
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(color: moreActive ? AppColors.pillActiveBg : Colors.transparent, borderRadius: AppRadius.pillAll),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.more_horiz_rounded, size: 16, color: moreActive ? AppColors.pillActiveFg : AppColors.textSecondary),
+          if (!medium) ...[
+            const SizedBox(width: 7),
+            Text('More', style: AppTypography.labelLarge.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: moreActive ? AppColors.pillActiveFg : AppColors.textSecondary)),
+          ],
+        ]),
+      ),
+    );
+
+    final bell = PopupMenuButton<SurveillanceEvent>(
+      key: const Key('bell'),
+      tooltip: 'New violations',
+      offset: const Offset(0, 48),
+      color: AppColors.panel,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      onSelected: (e) => context.push('/alerts/${e.id}', extra: e),
+      itemBuilder: (_) {
+        final fresh = alerts.where((a) => a.state.toUpperCase() == 'NEW').take(6).toList();
+        if (fresh.isEmpty) {
+          return [PopupMenuItem<SurveillanceEvent>(enabled: false, child: Text('No new violations', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted)))];
+        }
+        return [
+          for (final e in fresh)
+            PopupMenuItem(value: e, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.eventType.replaceAll('_', ' ').toLowerCase(), style: AppTypography.titleSmall),
+              Text(e.cameraName ?? e.cameraId, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            ])),
+        ];
+      },
+      child: IgnorePointer(child: _RoundButton(icon: Icons.notifications_none_rounded, tooltip: '', onTapWithOrigin: (_) {}, badge: newCount)),
+    );
+
+    final themeBtn = _RoundButton(
+      key: const Key('theme-toggle'),
+      icon: AppColors.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+      tooltip: AppColors.dark ? 'Light theme' : 'Dark theme',
+      onTapWithOrigin: ThemeReveal.toggleWithReveal,
+    );
+
+    final newMenu = PopupMenuButton<String>(
+      key: const Key('new-button'),
+      tooltip: 'Create',
+      offset: const Offset(0, 50),
+      color: AppColors.panel,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      onSelected: (p) => context.go(p),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: '/cameras/add', child: Row(children: [const Icon(Icons.add_a_photo_outlined, size: 17), const SizedBox(width: 12), Text('Add camera', style: AppTypography.bodyMedium)])),
+        PopupMenuItem(value: '/employees/import', child: Row(children: [const Icon(Icons.upload_file_outlined, size: 17), const SizedBox(width: 12), Text('Import employees', style: AppTypography.bodyMedium)])),
+      ],
+      child: Container(
+        height: 44,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
+        decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppRadius.pillAll, boxShadow: AppShadows.button),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.add_rounded, size: 18, color: AppColors.primaryTextOn),
+          if (!compact) ...[
+            const SizedBox(width: 6),
+            Text('New', style: AppTypography.labelLarge.copyWith(color: AppColors.primaryTextOn, fontSize: 14)),
+          ],
+        ]),
+      ),
+    );
+
+    final avatar = PopupMenuButton<String>(
+      key: const Key('account-menu'),
+      tooltip: 'Account',
+      offset: const Offset(0, 48),
+      color: AppColors.panel,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      onSelected: (v) {
+        if (v == 'out') {
+          context.read<AuthCubit>().logout();
+          context.go('/login');
+        } else if (v == 'refresh') {
+          final st = siteState;
+          context.read<SiteCubit>().loadSites(preferredSiteCode: st is SiteLoaded ? st.selectedSite.code : null);
+        } else {
+          context.go(v);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(enabled: false, child: Text(username.isEmpty ? 'Signed in' : username, style: AppTypography.titleSmall)),
+        PopupMenuItem(value: '/settings', child: Text('Accounts', style: AppTypography.bodyMedium)),
+        PopupMenuItem(value: 'refresh', child: Text('Refresh sites and data', style: AppTypography.bodyMedium)),
+        PopupMenuItem(value: 'out', child: Text('Sign out', style: AppTypography.bodyMedium)),
+      ],
+      child: InitialsAvatar(name: username, size: 40, dark: true),
+    );
+
+    final search = GestureDetector(
+      key: const Key('search-field'),
+      onTap: onSearch,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          decoration: BoxDecoration(
-            color: isActive ? AppColors.pillActiveBg : Colors.transparent,
-            borderRadius: AppSpacing.roundedFull,
-          ),
-          child: Text(
-            code,
-            style: AppTypography.tabularMonoSmall.copyWith(
-              color:
-                  isActive ? AppColors.pillActiveFg : AppColors.textSecondary,
-              fontWeight: FontWeight.bold,
-              fontSize: 10.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavPill(
-    BuildContext context,
-    int index,
-    String label,
-    IconData icon,
-    bool isSelected, {
-    int? badgeCount,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2.0),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _onNavigate(index, context),
-          borderRadius: AppSpacing.roundedFull,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.pillActiveBg : Colors.transparent,
-              borderRadius: AppSpacing.roundedFull,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: isSelected
-                      ? AppColors.pillActiveFg
-                      : AppColors.textSecondary,
-                ),
-                AppSpacing.hGap6,
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 11.5,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.normal,
-                    color: isSelected
-                        ? AppColors.pillActiveFg
-                        : AppColors.textSecondary,
-                  ),
-                ),
-                if (badgeCount != null && badgeCount > 0) ...[
-                  AppSpacing.hGap6,
+          height: 44,
+          width: medium ? 44 : 190,
+          padding: EdgeInsets.symmetric(horizontal: medium ? 0 : 14),
+          decoration: BoxDecoration(color: AppColors.panel, borderRadius: AppRadius.pillAll, border: Border.all(color: AppColors.borderline)),
+          child: medium
+              ? Icon(Icons.search_rounded, size: 18, color: AppColors.textSecondary)
+              : Row(children: [
+                  Icon(Icons.search_rounded, size: 16, color: AppColors.textMuted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Search', style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted, fontSize: 13))),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : AppColors.sev1Red,
-                      borderRadius: AppSpacing.roundedFull,
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.black : Colors.white,
-                      ),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.pillInactiveBg, borderRadius: BorderRadius.circular(7)),
+                    child: Text('⌘K', style: AppTypography.labelSmall.copyWith(fontSize: 10.5, color: AppColors.textSecondary)),
                   ),
-                ],
-              ],
-            ),
-          ),
+                ]),
         ),
       ),
     );
-  }
 
-  Widget _buildMobileHeader(
-    BuildContext context,
-    String activeSiteCode,
-    bool isOffline,
-    SiteState siteState,
-  ) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border:
-            Border(bottom: BorderSide(color: AppColors.borderline, width: 1.0)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'SHAWAF AI',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              AppSpacing.hGap8,
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: const BoxDecoration(
-                  color: AppColors.pillActiveBg,
-                  borderRadius: AppSpacing.roundedFull,
-                ),
-                child: Text(
-                  activeSiteCode,
-                  style: AppTypography.tabularMonoSmall.copyWith(
-                    color: AppColors.pillActiveFg,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-            ],
+    if (compact) {
+      return Row(children: [
+        logo,
+        const SizedBox(width: 8),
+        siteMenu,
+        const Spacer(),
+        search,
+        const SizedBox(width: 8),
+        bell,
+        const SizedBox(width: 8),
+        themeBtn,
+        const SizedBox(width: 8),
+        newMenu,
+        const SizedBox(width: 8),
+        moreMenu,
+      ]);
+    }
+    return Row(children: [
+      logo,
+      const SizedBox(width: 10),
+      siteMenu,
+      const Spacer(),
+      _PillShell(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          PillNav(
+            textOnly: medium,
+            items: [for (final d in primary) PillNavItem(d.label, d.icon, badge: d.path == '/inbox' ? newCount : 0)],
+            selected: selected,
+            onSelect: (i) => context.go(primary[i].path),
           ),
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: isOffline ? AppColors.sev1Red : AppColors.emerald,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
+          const SizedBox(width: 2),
+          moreMenu,
+        ]),
       ),
-    );
+      const Spacer(),
+      search,
+      const SizedBox(width: 10),
+      themeBtn,
+      const SizedBox(width: 10),
+      bell,
+      const SizedBox(width: 12),
+      avatar,
+      const SizedBox(width: 12),
+      newMenu,
+    ]);
   }
 }

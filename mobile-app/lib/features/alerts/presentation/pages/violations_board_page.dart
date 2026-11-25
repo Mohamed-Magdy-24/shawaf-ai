@@ -1,0 +1,276 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/app_toast.dart';
+import '../../../../core/ui/count_up.dart';
+import '../../../../core/ui/reveal.dart';
+import '../../../../core/ui/segmented.dart';
+import '../../../../core/ui/soft_card.dart';
+import '../../../../models/models.dart';
+import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../cubit/alert_inbox_cubit.dart';
+import 'inbox_page.dart';
+
+enum _View { board, list }
+
+/// Violations page: a kanban board (New, Acknowledged, Resolved, Dismissed) and the table view.
+/// Dropping a card asks for the mandatory audit note, then commits after a short Undo window.
+class ViolationsPage extends StatefulWidget {
+  const ViolationsPage({super.key});
+  @override
+  State<ViolationsPage> createState() => _ViolationsPageState();
+}
+
+class _ViolationsPageState extends State<ViolationsPage> {
+  _View _view = _View.board;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+        child: Row(children: [
+          Expanded(child: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
+          SizedBox(width: 200, child: Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v))),
+        ]),
+      ),
+      Expanded(child: AnimatedSwitcher(duration: AppMotion.base, child: _view == _View.board ? const _Board(key: ValueKey('board')) : const InboxPage(key: ValueKey('list')))),
+    ]);
+  }
+}
+
+class _Col {
+  final String state, title, action;
+  final IconData icon;
+  const _Col(this.state, this.title, this.action, this.icon);
+}
+
+const _cols = <_Col>[
+  _Col('NEW', 'New', '', Icons.fiber_new_outlined),
+  _Col('ACKNOWLEDGED', 'Acknowledged', 'ACKNOWLEDGE', Icons.visibility_outlined),
+  _Col('RESOLVED', 'Resolved', 'RESOLVE', Icons.check_circle_outline),
+  _Col('DISMISSED', 'Dismissed', 'DISMISS', Icons.block_outlined),
+];
+
+bool _canMove(String from, String to) {
+  from = _norm(from);
+  if (from == to) return false;
+  if (from == 'NEW') return to != 'NEW';
+  if (from == 'ACKNOWLEDGED') return to == 'RESOLVED' || to == 'DISMISSED';
+  return false;
+}
+
+String _norm(String s) {
+  final u = s.toUpperCase();
+  return u == 'FALSE_POSITIVE' ? 'DISMISSED' : u;
+}
+
+class _Pending {
+  final SurveillanceEvent event;
+  final String to, action, note, siteId;
+  _Pending(this.event, this.to, this.action, this.note, this.siteId);
+}
+
+class _Board extends StatefulWidget {
+  const _Board({super.key});
+  @override
+  State<_Board> createState() => _BoardState();
+}
+
+class _BoardState extends State<_Board> {
+  final Map<String, _Pending> _pending = {};
+  Timer? _timer;
+  String? _hoverCol;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _commitAll();
+    super.dispose();
+  }
+
+  Future<void> _commitAll() async {
+    final items = _pending.values.toList();
+    _pending.clear();
+    for (final p in items) {
+      try {
+        await context.read<AlertInboxCubit>().executeAction(p.siteId, p.event.id, p.action, p.note);
+      } catch (_) {}
+    }
+  }
+
+  String _stateOf(SurveillanceEvent e) => _pending[e.id]?.to ?? _norm(e.state);
+
+  Future<String?> _askNote(String title) {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final ok = c.text.trim().length >= 10;
+        return AlertDialog(
+          backgroundColor: AppColors.panel,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          title: Text(title, style: AppTypography.titleLarge),
+          content: SizedBox(
+            width: 380,
+            child: TextField(key: const Key('board-note'), controller: c, autofocus: true, maxLines: 3, onChanged: (_) => set(() {}), decoration: const InputDecoration(hintText: 'Audit note (at least 10 characters)')),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(key: const Key('board-note-ok'), onPressed: ok ? () => Navigator.pop(ctx, c.text.trim()) : null, child: const Text('Move')),
+          ],
+        );
+      }),
+    );
+  }
+
+  Future<void> _drop(SurveillanceEvent e, _Col to, String siteId) async {
+    if (!_canMove(_stateOf(e), to.state)) {
+      AppToast.show(context, 'A ${_stateOf(e).toLowerCase()} violation cannot move to ${to.title.toLowerCase()}', icon: Icons.info_outline);
+      return;
+    }
+    final note = await _askNote('Move to ${to.title}');
+    if (note == null || !mounted) return;
+    final p = _Pending(e, to.state, to.action, note, siteId);
+    setState(() => _pending[e.id] = p);
+    _timer?.cancel();
+    AppToast.show(context, 'Moved to ${to.title}', actionLabel: 'Undo', duration: const Duration(seconds: 5), onAction: () {
+      _timer?.cancel();
+      setState(() => _pending.remove(e.id));
+    });
+    _timer = Timer(const Duration(seconds: 5), () async {
+      if (!mounted) return;
+      final cubit = context.read<AlertInboxCubit>();
+      final items = _pending.values.toList();
+      for (final it in items) {
+        try {
+          await cubit.executeAction(it.siteId, it.event.id, it.action, it.note);
+          _pending.remove(it.event.id);
+        } catch (_) {
+          _pending.remove(it.event.id);
+          if (mounted) AppToast.show(context, 'Could not move that violation. Check permissions and retry.', icon: Icons.error_outline);
+        }
+      }
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AlertInboxCubit>().state;
+    final site = context.watch<SiteCubit>().state;
+    final siteId = site is SiteLoaded ? site.selectedSite.id : '';
+    final alerts = st is AlertInboxLoaded ? st.alerts : st is AlertInboxDegradedOffline ? st.cachedAlerts : <SurveillanceEvent>[];
+    if (st is AlertInboxLoading && alerts.isEmpty) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    if (st is AlertInboxError) return Center(child: Text(st.message, style: AppTypography.bodyMedium));
+
+    return LayoutBuilder(builder: (context, box) {
+      final narrow = box.maxWidth < AppBreakpoints.medium;
+      final columns = [
+        for (var i = 0; i < _cols.length; i++)
+          Reveal(index: i, child: _column(_cols[i], alerts.where((e) => _stateOf(e) == _cols[i].state).toList(), siteId)),
+      ];
+      if (narrow) {
+        return ListView.separated(padding: const EdgeInsets.fromLTRB(16, 0, 16, 90), itemCount: columns.length, separatorBuilder: (_, __) => const SizedBox(height: 14), itemBuilder: (_, i) => SizedBox(height: 420, child: columns[i]));
+      }
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var i = 0; i < columns.length; i++) ...[if (i > 0) const SizedBox(width: 16), Expanded(child: columns[i])]]),
+      );
+    });
+  }
+
+  Widget _column(_Col col, List<SurveillanceEvent> items, String siteId) {
+    items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return DragTarget<SurveillanceEvent>(
+      onWillAcceptWithDetails: (d) {
+        final ok = _canMove(_stateOf(d.data), col.state);
+        setState(() => _hoverCol = ok ? col.state : null);
+        return ok;
+      },
+      onLeave: (_) => setState(() => _hoverCol = null),
+      onAcceptWithDetails: (d) {
+        setState(() => _hoverCol = null);
+        _drop(d.data, col, siteId);
+      },
+      builder: (context, _, __) {
+        final hot = _hoverCol == col.state;
+        return AnimatedContainer(
+          key: Key('col-${col.state}'),
+          duration: AppMotion.base,
+          curve: AppMotion.emphasized,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: hot ? AppColors.pillInactiveBg : AppColors.panel.withValues(alpha: 0.6), borderRadius: AppRadius.cardAll, border: Border.all(color: hot ? AppColors.ink : AppColors.borderline, width: hot ? 1.5 : 1)),
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 12),
+              child: Row(children: [
+                Icon(col.icon, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(col.title, style: AppTypography.titleSmall)),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: AppColors.pillInactiveBg, borderRadius: AppRadius.pillAll), child: CountUp(value: items.length, style: AppTypography.labelLarge.copyWith(fontSize: 12))),
+              ]),
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? Center(child: Text(col.state == 'NEW' ? 'Nothing to review' : 'Drop a violation here', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)))
+                  : ListView.separated(itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(height: 10), itemBuilder: (_, i) => _card(items[i])),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _card(SurveillanceEvent e) {
+    final t = e.occurredAt.toLocal();
+    final movable = _canMove(_stateOf(e), 'RESOLVED');
+    final body = _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), onOpen: () => context.push('/alerts/${e.id}', extra: e));
+    if (!movable) return body;
+    return Draggable<SurveillanceEvent>(
+      data: e,
+      feedback: Material(color: Colors.transparent, child: Transform.rotate(angle: 0.025, child: SizedBox(width: 300, child: _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), lifted: true, onOpen: () {})))),
+      childWhenDragging: Opacity(opacity: 0.35, child: body),
+      child: MouseRegion(cursor: SystemMouseCursors.grab, child: body),
+    );
+  }
+}
+
+class _CardBody extends StatelessWidget {
+  final SurveillanceEvent event;
+  final String time;
+  final bool lifted;
+  final VoidCallback onOpen;
+  const _CardBody({required this.event, required this.time, required this.onOpen, this.lifted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = event.eventType.replaceAll('_', ' ').toLowerCase();
+    return SoftCard(
+      onTap: onOpen,
+      radius: AppRadius.inner,
+      padding: const EdgeInsets.all(14),
+      color: AppColors.elevated,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: event.severity.toUpperCase().contains('1') || event.severity.toUpperCase() == 'CRITICAL' ? AppColors.sev1Red : AppColors.amber)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.titleSmall)),
+        ]),
+        const SizedBox(height: 8),
+        Text(event.cameraName ?? event.cameraId, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Icon(Icons.schedule_rounded, size: 13, color: AppColors.textMuted),
+          const SizedBox(width: 5),
+          Text(time, style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
+          const Spacer(),
+          Text('${(event.confidence * 100).round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
+        ]),
+      ]),
+    );
+  }
+}

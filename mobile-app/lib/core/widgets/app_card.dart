@@ -41,7 +41,7 @@ class AppCard extends StatelessWidget {
     final effectiveShadow = isDark
         ? null
         : (boxShadow ??
-            const [
+            [
               BoxShadow(
                 color: AppColors.shadowFaint,
                 blurRadius: 8,

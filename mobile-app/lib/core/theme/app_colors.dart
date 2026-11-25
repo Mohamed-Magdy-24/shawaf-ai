@@ -9,104 +9,107 @@ import 'package:flutter/material.dart';
 class AppColors {
   const AppColors._();
 
+  /// Current palette. Flipped by ThemeController; every token below reads it.
+  static bool dark = false;
+
   // Canvas & Surfaces (Warm off-white B2B SaaS Planner)
-  static const Color canvas = Color(0xFFF5F4F0); // warm off-white with faint sage cast
-  static const Color panel = Color(0xFFFFFFFF); // clean white card surfaces
-  static const Color elevated = Color(0xFFF9F9F7); // pale gray card sub-surface
-  static const Color borderline = Color(0xFFE5E4DE); // subtle 1px divider
-  static const Color borderSubtle = Color(0xFFECEBE6);
+  static Color get canvas => dark ? const Color(0xFF0E0F11) : Color(0xFFE6E8E1); // warm off-white with faint sage cast
+  static Color get panel => dark ? const Color(0xFF18191C) : Color(0xFFF4F5F2); // clean white card surfaces
+  static Color get elevated => dark ? const Color(0xFF202124) : Color(0xFFFBFBFA); // pale gray card sub-surface
+  static Color get borderline => dark ? const Color(0xFF2A2B2F) : Color(0xFFDCDED7); // subtle 1px divider
+  static Color get borderSubtle => dark ? const Color(0xFF222327) : Color(0xFFE3E5DE);
 
   // Surface Aliases for backward compatibility
-  static const Color background = canvas;
-  static const Color surface = panel;
-  static const Color surfaceLight = elevated;
-  static const Color surfaceCard = panel;
-  static const Color surfaceDark = Color(0xFF1C1D1F); // inverted dark charcoal emphasis
-  static const Color border = borderline;
-  static const Color borderLight = borderSubtle;
+  static Color get background => canvas;
+  static Color get surface => panel;
+  static Color get surfaceLight => elevated;
+  static Color get surfaceCard => panel;
+  static Color get surfaceDark => dark ? const Color(0xFF050506) : Color(0xFF0A0A0A); // inverted dark charcoal emphasis
+  static Color get border => borderline;
+  static Color get borderLight => borderSubtle;
 
   // Typography Tokens
-  static const Color ink = Color(0xFF1A1A1A); // primary charcoal
-  static const Color textPrimary = ink;
-  static const Color textSecondary = Color(0xFF57564F); // medium charcoal / readable secondary
-  static const Color textMuted = Color(0xFF6E6D68); // muted metadata
-  static const Color muted = Color(0xFF6E6D68); // alias for backward compatibility
-  static const Color dim = Color(0xFF8C8B85); // tiny muted metadata
-  static const Color textDisabled = Color(0xFFBDBCAF);
-  static const Color textOnDark = Color(0xFFFFFFFF);
-  static const Color textOnDarkMuted = Color(0xFFA1A1AA);
+  static Color get ink => dark ? const Color(0xFFF4F4F1) : Color(0xFF0A0A0A); // primary charcoal
+  static Color get textPrimary => ink;
+  static Color get textSecondary => dark ? const Color(0xFFC2C1BA) : Color(0xFF4A4B47); // medium charcoal / readable secondary
+  static Color get textMuted => dark ? const Color(0xFF9A9992) : Color(0xFF6F706B); // muted metadata
+  static Color get muted => Color(0xFF6E6D68); // alias for backward compatibility
+  static Color get dim => dark ? const Color(0xFF7C7B75) : Color(0xFF8E8F89); // tiny muted metadata
+  static Color get textDisabled => dark ? const Color(0xFF55544F) : Color(0xFFBDBCAF);
+  static Color get textOnDark => Color(0xFFFFFFFF);
+  static Color get textOnDarkMuted => Color(0xFFA1A1AA);
 
   // Operational Action & Status Tokens
-  static const Color cobalt = Color(0xFF2563EB); // B2B SaaS cobalt
-  static const Color emerald = Color(0xFF16A34A); // B2B SaaS emerald
-  static const Color amber = Color(0xFFD97706); // B2B SaaS amber
-  static const Color crimson = Color(0xFFDC2626); // B2B SaaS crimson
+  static Color get cobalt => Color(0xFF2563EB); // B2B SaaS cobalt
+  static Color get emerald => Color(0xFF16A34A); // B2B SaaS emerald
+  static Color get amber => Color(0xFFD97706); // B2B SaaS amber
+  static Color get crimson => Color(0xFFDC2626); // B2B SaaS crimson
 
   // Brand & Action Aliases
-  static const Color primary = Color(0xFF1A1A1A); // black for primary CTA
-  static const Color primaryDark = Color(0xFF000000);
-  static const Color primaryHover = Color(0xFF2E2E2E);
-  static const Color primaryTextOn = Color(0xFFFFFFFF);
+  static Color get primary => dark ? const Color(0xFFF4F4F1) : Color(0xFF0A0A0A); // black for primary CTA
+  static Color get primaryDark => dark ? const Color(0xFFFFFFFF) : Color(0xFF000000);
+  static Color get primaryHover => dark ? const Color(0xFFDDDDD8) : Color(0xFF2E2E2E);
+  static Color get primaryTextOn => dark ? const Color(0xFF111111) : Color(0xFFFFFFFF);
 
   // Pill States
-  static const Color pillActiveBg = Color(0xFF1A1A1A); // black pill for active
-  static const Color pillActiveFg = Color(0xFFFFFFFF);
-  static const Color pillInactiveBg = Color(0xFFEAE9E4); // muted gray pill for inactive
-  static const Color pillInactiveFg = Color(0xFF57564F);
+  static Color get pillActiveBg => dark ? const Color(0xFFF4F4F1) : Color(0xFF1A1A1A); // black pill for active
+  static Color get pillActiveFg => dark ? const Color(0xFF111111) : Color(0xFFFFFFFF);
+  static Color get pillInactiveBg => dark ? const Color(0xFF26272A) : Color(0xFFDFE1DA); // muted gray pill for inactive
+  static Color get pillInactiveFg => dark ? const Color(0xFFC2C1BA) : Color(0xFF57564F);
 
   // Severity Badges (Light Mode)
-  static const Color sev1Red = crimson;
-  static const Color sev1RedDark = Color(0xFF991B1B);
-  static const Color sev1RedGlow = Color(0xFFFEE2E2); // light red background tint
+  static Color get sev1Red => crimson;
+  static Color get sev1RedDark => dark ? const Color(0xFFFCA5A5) : Color(0xFF991B1B);
+  static Color get sev1RedGlow => dark ? const Color(0x33DC2626) : Color(0xFFFEE2E2); // light red background tint
 
-  static const Color sev2Amber = amber;
-  static const Color sev2AmberDark = Color(0xFF92400E);
-  static const Color sev2AmberGlow = Color(0xFFFEF3C7); // light amber background tint
-  static const Color amberDark = Color(0xFF78350F);
+  static Color get sev2Amber => amber;
+  static Color get sev2AmberDark => dark ? const Color(0xFFFCD34D) : Color(0xFF92400E);
+  static Color get sev2AmberGlow => dark ? const Color(0x33D97706) : Color(0xFFFEF3C7); // light amber background tint
+  static Color get amberDark => dark ? const Color(0xFFFCD34D) : Color(0xFF78350F);
 
-  static const Color sev3Blue = cobalt;
-  static const Color sev3BlueDark = Color(0xFF1E40AF);
-  static const Color sev3BlueGlow = Color(0xFFDBEAFE); // light blue background tint
+  static Color get sev3Blue => cobalt;
+  static Color get sev3BlueDark => dark ? const Color(0xFF93C5FD) : Color(0xFF1E40AF);
+  static Color get sev3BlueGlow => dark ? const Color(0x332563EB) : Color(0xFFDBEAFE); // light blue background tint
 
-  static const Color successGreen = emerald;
-  static const Color successDark = Color(0xFF14532D);
-  static const Color successGlow = Color(0xFFDCFCE7); // light green background tint
+  static Color get successGreen => emerald;
+  static Color get successDark => dark ? const Color(0xFF86EFAC) : Color(0xFF14532D);
+  static Color get successGlow => dark ? const Color(0x3316A34A) : Color(0xFFDCFCE7); // light green background tint
 
   // Overlays
-  static const Color overlayDark = Color(0x66000000);
-  static const Color transparent = Colors.transparent;
+  static Color get overlayDark => Color(0x66000000);
+  static Color get transparent => Colors.transparent;
 
   // Palette entries used by feature screens (previously inline literals).
-  static const Color mintOnDark = Color(0xFF34D399);
-  static const Color darkBorder = Color(0xFF3F3F46);
-  static const Color sev1RedSoft = Color(0xFFFECACA);
-  static const Color successSoft = Color(0xFFBBF7D0);
-  static const Color darkSurfaceRaised = Color(0xFF27272A);
-  static const Color sev2AmberSoft = Color(0xFFFDE68A);
-  static const Color textOnDarkSecondary = Color(0xFFD4D4D8);
-  static const Color borderStrong = Color(0xFFD4D3CB);
-  static const Color cobaltLight = Color(0xFF60A5FA);
-  static const Color crimsonLight = Color(0xFFF87171);
-  static const Color surfaceSunken = Color(0xFFEDECE6);
-  static const Color sev3BlueSoft = Color(0xFFBFDBFE);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color textOnDarkDim = Color(0xFF71717A);
-  static const Color darkSurfaceHover = Color(0xFF2C2D30);
-  static const Color darkSurfaceDeep = Color(0xFF141517);
-  static const Color emeraldBright = Color(0xFF10B981);
-  static const Color skyBlue = Color(0xFF0284C7);
-  static const Color shadowFaint = Color(0x06000000);
-  static const Color shadowSoft = Color(0x10000000);
+  static Color get mintOnDark => Color(0xFF34D399);
+  static Color get darkBorder => Color(0xFF3F3F46);
+  static Color get sev1RedSoft => dark ? const Color(0x55DC2626) : Color(0xFFFECACA);
+  static Color get successSoft => dark ? const Color(0x5516A34A) : Color(0xFFBBF7D0);
+  static Color get darkSurfaceRaised => Color(0xFF27272A);
+  static Color get sev2AmberSoft => dark ? const Color(0x55D97706) : Color(0xFFFDE68A);
+  static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
+  static Color get borderStrong => dark ? const Color(0xFF3A3B40) : Color(0xFFD4D3CB);
+  static Color get cobaltLight => Color(0xFF60A5FA);
+  static Color get crimsonLight => Color(0xFFF87171);
+  static Color get surfaceSunken => dark ? const Color(0xFF151618) : Color(0xFFE0E2DB);
+  static Color get sev3BlueSoft => dark ? const Color(0x552563EB) : Color(0xFFBFDBFE);
+  static Color get violet => Color(0xFF8B5CF6);
+  static Color get textOnDarkDim => Color(0xFF71717A);
+  static Color get darkSurfaceHover => Color(0xFF2C2D30);
+  static Color get darkSurfaceDeep => Color(0xFF141517);
+  static Color get emeraldBright => Color(0xFF10B981);
+  static Color get skyBlue => Color(0xFF0284C7);
+  static Color get shadowFaint => dark ? const Color(0x20000000) : Color(0x06000000);
+  static Color get shadowSoft => dark ? const Color(0x40000000) : Color(0x10000000);
 
   // Status and surface aliases formerly in core/constants/app_colors.dart (merged here).
-  static const Color surfaceCanvas = canvas;
-  static const Color surfacePanel = panel;
-  static const Color surfaceRaised = elevated;
-  static const Color statusCritical = crimson;
-  static const Color statusWarning = amber;
-  static const Color statusNormal = emerald;
-  static const Color statusInfo = cobalt;
-  static const Color statusStale = textMuted;
-  static const Color statusPurple = violet;
-  static const Color accentCyan = skyBlue;
+  static Color get surfaceCanvas => canvas;
+  static Color get surfacePanel => panel;
+  static Color get surfaceRaised => elevated;
+  static Color get statusCritical => crimson;
+  static Color get statusWarning => amber;
+  static Color get statusNormal => emerald;
+  static Color get statusInfo => cobalt;
+  static Color get statusStale => textMuted;
+  static Color get statusPurple => violet;
+  static Color get accentCyan => skyBlue;
 }

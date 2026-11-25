@@ -259,7 +259,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
       appBar: AppBar(
         backgroundColor: AppColors.panel,
         title:
-            const Text('Add NVR / IP Camera', style: AppTypography.titleMedium),
+            Text('Add NVR / IP Camera', style: AppTypography.titleMedium),
       ),
       body: SingleChildScrollView(
         controller: _scrollController,
@@ -281,11 +281,11 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           borderRadius: AppSpacing.roundedXs,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: const Icon(Icons.videocam_outlined,
+                        child: Icon(Icons.videocam_outlined,
                             color: AppColors.cobalt, size: 20),
                       ),
                       AppSpacing.hGap12,
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -527,7 +527,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Multi-Stage Diagnostic Probe',
+                    Text('Multi-Stage Diagnostic Probe',
                         style: AppTypography.titleSmall),
                     Text(
                         'Verifies DNS, TCP 554, RTSP handshake, SDP and frame decoding.',

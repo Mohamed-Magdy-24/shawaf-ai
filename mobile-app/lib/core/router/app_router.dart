@@ -1,9 +1,10 @@
+import '../../features/alerts/presentation/pages/violations_board_page.dart';
+import '../../features/timeline/presentation/pages/timeline_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../di/service_locator.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
-import '../../features/alerts/presentation/pages/inbox_page.dart';
 import '../../features/alerts/presentation/pages/alert_detail_page.dart';
 import '../../features/cameras/presentation/pages/cameras_page.dart';
 import '../../features/cameras/presentation/pages/add_camera_page.dart';
@@ -67,6 +68,10 @@ final GoRouter appRouter = GoRouter(
           pageBuilder: (context, state) => const NoTransitionPage(child: OverviewPage()),
         ),
         GoRoute(
+          path: '/timeline',
+          pageBuilder: (context, state) => const NoTransitionPage(child: TimelinePage()),
+        ),
+        GoRoute(
           path: '/live-control',
           pageBuilder: (context, state) => const NoTransitionPage(child: LiveControlRoomPage()),
         ),
@@ -76,7 +81,7 @@ final GoRouter appRouter = GoRouter(
         ),
         GoRoute(
           path: '/inbox',
-          pageBuilder: (context, state) => const NoTransitionPage(child: InboxPage()),
+          pageBuilder: (context, state) => const NoTransitionPage(child: ViolationsPage()),
         ),
         GoRoute(
           path: '/employees',

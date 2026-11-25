@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'app_colors.dart';
+
+/// Radii, shadows and motion for the soft-card design language. One place, no literals in pages.
+class AppRadius {
+  const AppRadius._();
+  static const double card = 24;
+  static const double inner = 16;
+  static const double chip = 12;
+  static const double pill = 999;
+  static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
+  static const BorderRadius innerAll = BorderRadius.all(Radius.circular(inner));
+  static const BorderRadius chipAll = BorderRadius.all(Radius.circular(chip));
+  static const BorderRadius pillAll = BorderRadius.all(Radius.circular(pill));
+}
+
+class AppShadows {
+  const AppShadows._();
+
+  static List<BoxShadow> get card => [
+        BoxShadow(color: AppColors.dark ? const Color(0x59000000) : const Color(0x0F1A1C14), blurRadius: 28, offset: const Offset(0, 10)),
+        BoxShadow(color: AppColors.dark ? const Color(0x33000000) : const Color(0x0A1A1C14), blurRadius: 3, offset: const Offset(0, 1)),
+      ];
+
+  static List<BoxShadow> get floating => [
+        BoxShadow(color: AppColors.dark ? const Color(0x73000000) : const Color(0x1A1A1C14), blurRadius: 36, offset: const Offset(0, 14)),
+        BoxShadow(color: AppColors.dark ? const Color(0x40000000) : const Color(0x0F1A1C14), blurRadius: 4, offset: const Offset(0, 1)),
+      ];
+
+  static List<BoxShadow> get button => [
+        BoxShadow(color: const Color(0x33000000), blurRadius: 16, offset: const Offset(0, 6)),
+      ];
+}
+
+class AppMotion {
+  const AppMotion._();
+  static const Duration fast = Duration(milliseconds: 160);
+  static const Duration base = Duration(milliseconds: 300);
+  static const Duration slow = Duration(milliseconds: 560);
+  static const Duration countUp = Duration(milliseconds: 900);
+  static const Duration themeReveal = Duration(milliseconds: 720);
+  static const Duration toast = Duration(milliseconds: 4200);
+  static const Curve standard = Curves.easeOutCubic;
+  static const Curve emphasized = Cubic(0.2, 0.0, 0.0, 1.0);
+  static const Curve spring = Curves.easeOutBack;
+}
+
+/// Breakpoints used by every responsive layout.
+class AppBreakpoints {
+  const AppBreakpoints._();
+  static const double compact = 768;
+  static const double medium = 1100;
+  static const double wide = 1440;
+}

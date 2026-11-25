@@ -50,7 +50,7 @@ class EmployeeDetailPage extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: const Icon(Icons.person,
+                        child: Icon(Icons.person,
                             size: 36, color: AppColors.cobalt),
                       ),
                       AppSpacing.hGap16,
@@ -71,7 +71,7 @@ class EmployeeDetailPage extends StatelessWidget {
                     ],
                   ),
                   AppSpacing.vGap24,
-                  const Divider(color: AppColors.borderline),
+                  Divider(color: AppColors.borderline),
                   AppSpacing.vGap16,
                   _buildDetailRow('Site ID', emp?.siteId ?? '—'),
                   _buildDetailRow(

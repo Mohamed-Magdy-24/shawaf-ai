@@ -25,7 +25,7 @@ class EmployeesPage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.panel,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: AppSpacing.roundedMd,
           side: BorderSide(color: AppColors.borderline),
         ),
@@ -38,11 +38,11 @@ class EmployeesPage extends StatelessWidget {
                 borderRadius: AppSpacing.roundedXs,
                 border: Border.all(color: AppColors.borderline),
               ),
-              child: const Icon(Icons.person_add_alt_1,
+              child: Icon(Icons.person_add_alt_1,
                   color: AppColors.cobalt, size: 18),
             ),
             AppSpacing.hGap12,
-            const Text('Enroll Employee', style: AppTypography.titleMedium),
+            Text('Enroll Employee', style: AppTypography.titleMedium),
           ],
         ),
         content: SizedBox(
@@ -130,11 +130,11 @@ class EmployeesPage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.panel,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: AppSpacing.roundedMd,
           side: BorderSide(color: AppColors.borderline),
         ),
-        title: const Text('Bulk Import Employees (CSV)',
+        title: Text('Bulk Import Employees (CSV)',
             style: AppTypography.titleMedium),
         content: SizedBox(
           width: 500,
@@ -196,7 +196,7 @@ class EmployeesPage extends StatelessWidget {
       builder: (context, siteState) {
         if (siteState is SiteInitial) {
           context.read<SiteCubit>().loadSites();
-          return const Center(
+          return Center(
               child: CircularProgressIndicator(color: AppColors.cobalt));
         }
 
@@ -205,7 +205,7 @@ class EmployeesPage extends StatelessWidget {
         }
 
         if (siteState is! SiteLoaded) {
-          return const Center(
+          return Center(
               child: CircularProgressIndicator(color: AppColors.cobalt));
         }
 
@@ -283,13 +283,13 @@ class EmployeesPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Text('Employees & Live Presence',
+                  Text('Employees & Live Presence',
                       style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
                     ),
@@ -305,7 +305,7 @@ class EmployeesPage extends StatelessWidget {
                 ],
               ),
               AppSpacing.vGap4,
-              const Text(
+              Text(
                 'Stored employee records. Real face recognition is not implemented.',
                 style: AppTypography.bodySmall,
               ),
@@ -344,12 +344,12 @@ class EmployeesPage extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.canvas,
               borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
               border: Border(bottom: BorderSide(color: AppColors.borderline)),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Expanded(
                     flex: 2, child: Text('EMPLOYEE ID', style: _headerStyle)),
@@ -370,7 +370,7 @@ class EmployeesPage extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: loaded.employees.length,
             separatorBuilder: (_, __) =>
-                const Divider(height: 1, color: AppColors.borderline),
+                Divider(height: 1, color: AppColors.borderline),
             itemBuilder: (context, index) {
               final emp = loaded.employees[index];
               final pres = presenceMap[emp.employeeId];
@@ -416,7 +416,7 @@ class EmployeesPage extends StatelessWidget {
                             Container(
                               width: 6,
                               height: 6,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                   color: AppColors.emerald,
                                   shape: BoxShape.circle),
                             ),
@@ -478,7 +478,7 @@ class EmployeesPage extends StatelessWidget {
     );
   }
 
-  static const TextStyle _headerStyle = TextStyle(
+  static TextStyle get _headerStyle => TextStyle(
     color: AppColors.muted,
     fontSize: 10,
     fontWeight: FontWeight.w600,

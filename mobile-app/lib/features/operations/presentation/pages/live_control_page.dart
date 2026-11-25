@@ -99,7 +99,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                                   width: 8,
                                                   height: 8,
                                                   decoration:
-                                                      const BoxDecoration(
+                                                      BoxDecoration(
                                                     color: AppColors.emerald,
                                                     shape: BoxShape.circle,
                                                   ),
@@ -180,13 +180,13 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             children: [
               Row(
                 children: [
-                  const Text('Live Control Room',
+                  Text('Live Control Room',
                       style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.pillActiveBg,
                       borderRadius: AppSpacing.roundedFull,
                     ),
@@ -202,7 +202,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 ],
               ),
               AppSpacing.vGap4,
-              const Text(
+              Text(
                 'Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.',
                 style: AppTypography.bodySmall,
               ),
@@ -246,7 +246,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.cobalt,
                   borderRadius: AppSpacing.roundedFull,
                 ),
@@ -292,7 +292,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             runSpacing: 8,
             children: [
               ElevatedButton.icon(
-                icon: const Icon(Icons.fullscreen,
+                icon: Icon(Icons.fullscreen,
                     size: 16, color: AppColors.surfaceDark),
                 label: const Text('CAMERA DETAILS'),
                 style: ElevatedButton.styleFrom(
@@ -317,7 +317,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 label: const Text('WORKER ZONES'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
-                  side: const BorderSide(color: AppColors.darkBorder),
+                  side: BorderSide(color: AppColors.darkBorder),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(
@@ -345,7 +345,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Available Cameras', style: AppTypography.titleSmall),
+              Text('Available Cameras', style: AppTypography.titleSmall),
               Text(
                 '${cameras.length} FEEDS',
                 style: AppTypography.tabularMonoSmall.copyWith(

@@ -37,7 +37,7 @@ class EmployeePresencePage extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            const Text('Employee Presence & Radar',
+                            Text('Employee Presence & Radar',
                                 style: AppTypography.titleLarge),
                             AppSpacing.hGap8,
                             Container(
@@ -59,7 +59,7 @@ class EmployeePresencePage extends StatelessWidget {
                           ],
                         ),
                         AppSpacing.vGap4,
-                        const Text(
+                        Text(
                           'Stored presence records only. Real face recognition is not implemented; this is not verified live employee tracking.',
                           style: AppTypography.bodySmall,
                         ),
@@ -80,7 +80,7 @@ class EmployeePresencePage extends StatelessWidget {
                 BlocBuilder<EmployeeCubit, EmployeeState>(
                   builder: (context, empState) {
                     if (empState is EmployeeLoading) {
-                      return const Center(
+                      return Center(
                           child: CircularProgressIndicator(
                               color: AppColors.cobalt));
                     }
@@ -100,10 +100,10 @@ class EmployeePresencePage extends StatelessWidget {
                         padding: AppSpacing.p24,
                         child: Column(
                           children: [
-                            const Icon(Icons.radar_outlined,
+                            Icon(Icons.radar_outlined,
                                 size: 48, color: AppColors.dim),
                             AppSpacing.vGap12,
-                            const Text('No Active Worker Presence Detected',
+                            Text('No Active Worker Presence Detected',
                                 style: AppTypography.titleMedium),
                             AppSpacing.vGap8,
                             Text(
@@ -130,7 +130,7 @@ class EmployeePresencePage extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 16, vertical: 12),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: AppColors.canvas,
                                   borderRadius: BorderRadius.vertical(
                                       top: Radius.circular(8)),
@@ -138,7 +138,7 @@ class EmployeePresencePage extends StatelessWidget {
                                       bottom: BorderSide(
                                           color: AppColors.borderline)),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   children: [
                                     Expanded(
                                         flex: 2,
@@ -163,7 +163,7 @@ class EmployeePresencePage extends StatelessWidget {
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 itemCount: presence.length,
-                                separatorBuilder: (_, __) => const Divider(
+                                separatorBuilder: (_, __) => Divider(
                                     height: 1, color: AppColors.borderline),
                                 itemBuilder: (context, index) {
                                   final p = presence[index];
@@ -225,7 +225,7 @@ class EmployeePresencePage extends StatelessWidget {
     );
   }
 
-  static const TextStyle _headerStyle = TextStyle(
+  static TextStyle get _headerStyle => TextStyle(
     color: AppColors.muted,
     fontSize: 10,
     fontWeight: FontWeight.w600,

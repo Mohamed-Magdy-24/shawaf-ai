@@ -22,10 +22,10 @@ class SitesFacilitiesPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Sites & Facilities Management',
+                Text('Sites & Facilities Management',
                     style: AppTypography.titleLarge),
                 AppSpacing.vGap4,
-                const Text(
+                Text(
                   'Site records returned by the authenticated backend. This page does not edit site configuration.',
                   style: AppTypography.bodySmall,
                 ),
@@ -50,7 +50,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                                         border: Border.all(
                                             color: AppColors.borderline),
                                       ),
-                                      child: const Icon(Icons.factory_outlined,
+                                      child: Icon(Icons.factory_outlined,
                                           color: AppColors.cobalt, size: 20),
                                     ),
                                     AppSpacing.hGap12,
@@ -91,7 +91,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                               ],
                             ),
                             AppSpacing.vGap16,
-                            const Divider(color: AppColors.borderline),
+                            Divider(color: AppColors.borderline),
                             AppSpacing.vGap12,
                             Text('UUID: ${s.id}',
                                 style: AppTypography.tabularMonoSmall.copyWith(

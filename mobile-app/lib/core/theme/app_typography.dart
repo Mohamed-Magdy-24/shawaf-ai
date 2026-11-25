@@ -5,10 +5,10 @@ import 'app_colors.dart';
 class AppTypography {
   const AppTypography._();
 
-  static const String fontFamily = 'Inter';
+  static const String fontFamily = 'Outfit';
 
   // Page Headings
-  static const TextStyle displayLarge = TextStyle(
+  static TextStyle get displayLarge => TextStyle(
     fontFamily: fontFamily,
     fontSize: 26,
     fontWeight: FontWeight.bold,
@@ -16,7 +16,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headlineMedium = TextStyle(
+  static TextStyle get headlineMedium => TextStyle(
     fontFamily: fontFamily,
     fontSize: 20,
     fontWeight: FontWeight.bold,
@@ -25,7 +25,7 @@ class AppTypography {
   );
 
   // Section & Card Titles
-  static const TextStyle titleLarge = TextStyle(
+  static TextStyle get titleLarge => TextStyle(
     fontFamily: fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
@@ -33,7 +33,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle titleMedium = TextStyle(
+  static TextStyle get titleMedium => TextStyle(
     fontFamily: fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w600,
@@ -41,7 +41,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle titleSmall = TextStyle(
+  static TextStyle get titleSmall => TextStyle(
     fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w600,
@@ -50,7 +50,7 @@ class AppTypography {
   );
 
   // Body Styles
-  static const TextStyle bodyLarge = TextStyle(
+  static TextStyle get bodyLarge => TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.normal,
@@ -58,7 +58,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle bodyMedium = TextStyle(
+  static TextStyle get bodyMedium => TextStyle(
     fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.normal,
@@ -66,7 +66,7 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle bodySmall = TextStyle(
+  static TextStyle get bodySmall => TextStyle(
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.normal,
@@ -75,7 +75,7 @@ class AppTypography {
   );
 
   // Labels & Chips
-  static const TextStyle labelLarge = TextStyle(
+  static TextStyle get labelLarge => TextStyle(
     fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w600,
@@ -83,7 +83,7 @@ class AppTypography {
     color: AppColors.primaryTextOn,
   );
 
-  static const TextStyle labelSmall = TextStyle(
+  static TextStyle get labelSmall => TextStyle(
     fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w600,
@@ -92,7 +92,7 @@ class AppTypography {
   );
 
   // Tiny Muted Metadata
-  static const TextStyle metadata = TextStyle(
+  static TextStyle get metadata => TextStyle(
     fontFamily: fontFamily,
     fontSize: 10,
     fontWeight: FontWeight.w500,
@@ -101,7 +101,7 @@ class AppTypography {
   );
 
   // Monospace & Tabular Figures
-  static const TextStyle monospace = TextStyle(
+  static TextStyle get monospace => TextStyle(
     fontSize: 12,
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],
@@ -110,7 +110,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle tabularMono = TextStyle(
+  static TextStyle get tabularMono => TextStyle(
     fontSize: 13,
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],
@@ -119,7 +119,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle tabularMonoSmall = TextStyle(
+  static TextStyle get tabularMonoSmall => TextStyle(
     fontSize: 11,
     fontFamily: 'JetBrains Mono',
     fontFeatures: [FontFeature.tabularFigures()],

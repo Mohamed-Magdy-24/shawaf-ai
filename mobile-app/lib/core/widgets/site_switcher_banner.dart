@@ -40,7 +40,7 @@ class SiteSwitcherBanner extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border, width: 1.0)),
       ),
@@ -49,7 +49,7 @@ class SiteSwitcherBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.factory_outlined, color: AppColors.primary, size: 20),
+              Icon(Icons.factory_outlined, color: AppColors.primary, size: 20),
               AppSpacing.hGap8,
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),

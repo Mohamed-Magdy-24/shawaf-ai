@@ -16,7 +16,7 @@ class PresenceRadarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (presenceList.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: AppSpacing.p24,
           child: Column(
@@ -57,7 +57,7 @@ class PresenceRadarWidget extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.primary, width: 1.5),
                   ),
-                  child: const Center(
+                  child: Center(
                     child:
                         Icon(Icons.person, color: AppColors.primary, size: 22),
                   ),
