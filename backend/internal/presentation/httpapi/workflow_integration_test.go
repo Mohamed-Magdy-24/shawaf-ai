@@ -179,6 +179,32 @@ func TestWorkerViolationWorkflowIntegration(t *testing.T) {
 		t.Fatalf("clip without claims: %d", w.Code)
 	}
 
+	// Explicit downloads are sent as attachments and audited; plain viewing is not.
+	var before int
+	s.db.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&before)
+	rd := r.Clone(r.Context())
+	rd.URL.RawQuery = "download=1"
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, rd, violationID)
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), "attachment") || !strings.HasSuffix(strings.TrimSuffix(w.Header().Get("Content-Disposition"), `"`), "-clip.mp4") {
+		t.Fatalf("clip download headers: %d %q", w.Code, w.Header().Get("Content-Disposition"))
+	}
+	w = httptest.NewRecorder()
+	s.handleViolationSnapshot(w, rd, violationID)
+	if w.Code != 200 || !strings.HasSuffix(strings.TrimSuffix(w.Header().Get("Content-Disposition"), `"`), "-snapshot.jpg") {
+		t.Fatalf("snapshot download headers: %d %q", w.Code, w.Header().Get("Content-Disposition"))
+	}
+	w = httptest.NewRecorder()
+	s.handleViolationClip(w, r, violationID)
+	if w.Header().Get("Content-Disposition") != "" {
+		t.Fatal("plain view must not be an attachment")
+	}
+	var after int
+	s.db.QueryRow(`SELECT count(*) FROM audit_logs WHERE action='VIOLATION_EVIDENCE_DOWNLOAD'`).Scan(&after)
+	if after-before != 2 {
+		t.Fatalf("expected 2 audit rows for 2 downloads, got %d", after-before)
+	}
+
 	// A stale transition fails and must not undo the resolved state.
 	w = httptest.NewRecorder()
 	s.transitionViolation(w, request("/", `{}`), violationID, "ACKNOWLEDGED")

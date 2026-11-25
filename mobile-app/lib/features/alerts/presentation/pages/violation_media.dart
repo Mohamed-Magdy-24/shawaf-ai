@@ -6,24 +6,180 @@ class ViolationSnapshot extends StatefulWidget {
   @override
   State<ViolationSnapshot> createState() => _ViolationSnapshotState();
 }
+
 class _ViolationSnapshotState extends State<ViolationSnapshot> {
   Future<List<int>>? _image;
   @override
   void initState() {
     super.initState();
-    if ((widget.event.snapshotUrl ?? '').isNotEmpty && sl.isRegistered<ApiService>()) {
+    if ((widget.event.snapshotUrl ?? '').isNotEmpty &&
+        sl.isRegistered<ApiService>()) {
       _image = sl<ApiService>().getViolationSnapshot(widget.event.id);
     }
   }
+
+  List<int>? _bytes;
+
+  Future<void> _download() async {
+    final api = sl<ApiService>();
+    final data =
+        await api.getViolationSnapshot(widget.event.id, download: true);
+    final name = 'violation-${widget.event.id}-snapshot.jpg';
+    final where = await api.saveExportFile(name, data);
+    if (mounted)
+      AppToast.show(context, 'Snapshot downloaded: $where',
+          icon: Icons.check_circle_outline);
+  }
+
+  void _enlarge() {
+    final data = _bytes;
+    if (data == null) return;
+    showAppDialog<void>(
+      context: context,
+      builder: (ctx) => SnapshotLightbox(
+          bytes: Uint8List.fromList(data), onDownload: _download),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox(height: 220, width: double.infinity,
-    child: _image == null ? const Center(child: Text('No snapshot available for this violation'))
-      : FutureBuilder<List<int>>(future: _image, builder: (context, state) {
-        if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (state.hasError || state.data == null) return const Center(child: Text('Snapshot unavailable. Check the evidence file and connection.'));
-        return Image.memory(Uint8List.fromList(state.data!), fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Center(child: Text('Snapshot could not be decoded')));
-      }));
+  Widget build(BuildContext context) => SizedBox(
+      height: 220,
+      width: double.infinity,
+      child: _image == null
+          ? const Center(
+              child: Text('No snapshot available for this violation'))
+          : FutureBuilder<List<int>>(
+              future: _image,
+              builder: (context, state) {
+                if (state.connectionState != ConnectionState.done)
+                  return const Center(child: CircularProgressIndicator());
+                if (state.hasError || state.data == null)
+                  return const Center(
+                      child: Text(
+                          'Snapshot unavailable. Check the evidence file and connection.'));
+                _bytes = state.data;
+                return Stack(children: [
+                  Positioned.fill(
+                      child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _enlarge,
+                    child: Image.memory(Uint8List.fromList(state.data!),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Center(
+                            child: Text('Snapshot could not be decoded'))),
+                  )),
+                  Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Row(children: [
+                        _EvidenceButton(
+                            key: const Key('snapshot-enlarge'),
+                            icon: Icons.open_in_full,
+                            label: 'ENLARGE',
+                            onPressed: () async => _enlarge()),
+                        const SizedBox(width: 6),
+                        _EvidenceButton(
+                            key: const Key('snapshot-download'),
+                            icon: Icons.download,
+                            label: 'DOWNLOAD',
+                            onPressed: _download),
+                      ])),
+                ]);
+              }));
+}
+
+/// Small outlined action with a busy state. Black and white only.
+class _EvidenceButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final Future<void> Function() onPressed;
+  const _EvidenceButton(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onPressed});
+  @override
+  State<_EvidenceButton> createState() => _EvidenceButtonState();
+}
+
+class _EvidenceButtonState extends State<_EvidenceButton> {
+  bool _busy = false;
+  Future<void> _run() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onPressed();
+    } catch (_) {
+      if (mounted)
+        AppToast.show(context,
+            '${widget.label[0]}${widget.label.substring(1).toLowerCase()} failed. Check the connection and try again.',
+            icon: Icons.error_outline);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        onPressed: _busy ? null : _run,
+        style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            backgroundColor: Theme.of(context).colorScheme.surface),
+        icon: _busy
+            ? const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(widget.icon, size: 14),
+        label: Text(widget.label),
+      );
+}
+
+/// Full-window view of the snapshot: pinch or scroll to zoom, Esc or the close button to leave.
+class SnapshotLightbox extends StatelessWidget {
+  final Uint8List bytes;
+  final Future<void> Function() onDownload;
+  const SnapshotLightbox({required this.bytes, required this.onDownload});
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).pop()
+        },
+        child: Focus(
+          autofocus: true,
+          child: Material(
+            color: Colors.black,
+            child: Stack(children: [
+              Positioned.fill(
+                  child: InteractiveViewer(
+                      maxScale: 6,
+                      child: Center(
+                          child: Image.memory(bytes, fit: BoxFit.contain)))),
+              Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Row(children: [
+                    _EvidenceButton(
+                        key: const Key('lightbox-download'),
+                        icon: Icons.download,
+                        label: 'DOWNLOAD',
+                        onPressed: onDownload),
+                    const SizedBox(width: 6),
+                    OutlinedButton.icon(
+                      key: const Key('lightbox-close'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.black,
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white)),
+                      icon: const Icon(Icons.close, size: 14),
+                      label: const Text('CLOSE (ESC)'),
+                    ),
+                  ])),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Loads the recorded clip for a violation through the authenticated API and plays it.
@@ -44,14 +200,16 @@ class _ViolationClipState extends State<ViolationClip> {
   }
 
   void _load() {
-    _clip = sl.isRegistered<ApiService>() ? sl<ApiService>().getViolationClip(widget.eventId) : null;
+    _clip = sl.isRegistered<ApiService>()
+        ? sl<ApiService>().getViolationClip(widget.eventId)
+        : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final clip = _clip;
     return SizedBox(
-      height: 320,
+      height: 366,
       width: double.infinity,
       child: clip == null
           ? const Center(child: Text('Clip service not available'))
@@ -72,13 +230,52 @@ class _ViolationClipState extends State<ViolationClip> {
                         ),
                       ]),
                     );
-                if (state.hasError) return retry('Clip could not be loaded. Check the connection.');
+                if (state.hasError)
+                  return retry(
+                      'Clip could not be loaded. Check the connection.');
                 final data = state.data;
                 if (data == null) {
-                  return retry('No clip yet. It is saved when the person leaves the zone (up to 90 s), '
+                  return retry(
+                      'No clip yet. It is saved when the person leaves the zone (up to 90 s), '
                       'and older alerts have none.');
                 }
-                return buildClipPlayer(Uint8List.fromList(data), widget.eventId);
+                return Column(children: [
+                  Expanded(
+                      child: buildClipPlayer(
+                          Uint8List.fromList(data), widget.eventId)),
+                  const SizedBox(height: 8),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    _EvidenceButton(
+                      key: const Key('clip-fullscreen'),
+                      icon: Icons.fullscreen,
+                      label: 'FULL SCREEN',
+                      onPressed: () async {
+                        if (!enterClipFullscreen(widget.eventId) && mounted) {
+                          AppToast.show(
+                              context, 'Full screen needs the web app.',
+                              icon: Icons.info_outline);
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    _EvidenceButton(
+                      key: const Key('clip-download'),
+                      icon: Icons.download,
+                      label: 'DOWNLOAD',
+                      onPressed: () async {
+                        final api = sl<ApiService>();
+                        final bytes = await api.getViolationClip(widget.eventId,
+                            download: true);
+                        if (bytes == null) throw Exception('clip missing');
+                        final where = await api.saveExportFile(
+                            'violation-${widget.eventId}-clip.mp4', bytes);
+                        if (mounted)
+                          AppToast.show(context, 'Clip downloaded: $where',
+                              icon: Icons.check_circle_outline);
+                      },
+                    ),
+                  ]),
+                ]);
               }),
     );
   }

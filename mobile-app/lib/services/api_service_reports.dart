@@ -94,9 +94,10 @@ mixin _ApiReports on _ApiCore {
     }
   }
 
-  Future<List<int>> getViolationSnapshot(String violationId) async {
+  Future<List<int>> getViolationSnapshot(String violationId,
+      {bool download = false}) async {
     final uri = Uri.parse(
-        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/snapshot');
+        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/snapshot${download ? '?download=1' : ''}');
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
@@ -108,9 +109,10 @@ mixin _ApiReports on _ApiCore {
 
   /// Video clip for a violation. Returns null while no clip exists (HTTP 404), for example
   /// when it is still being recorded or none was recorded.
-  Future<List<int>?> getViolationClip(String violationId) async {
+  Future<List<int>?> getViolationClip(String violationId,
+      {bool download = false}) async {
     final uri = Uri.parse(
-        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/clip');
+        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/clip${download ? '?download=1' : ''}');
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 60));

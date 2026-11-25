@@ -76,6 +76,17 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
+		if r.Method == http.MethodGet && r.URL.Query().Get("download") == "1" {
+			// An explicit download is audited and sent as an attachment. Plain viewing is not.
+			kind := "snapshot"
+			if clip {
+				kind = "clip"
+			}
+			w.Header().Set("Content-Disposition", `attachment; filename="violation-`+safeFileToken(id)+"-"+kind+filepath.Ext(full)+`"`)
+			s.LogAuditAction(r.Context(), site, claims.UserID, "VIOLATION_EVIDENCE_DOWNLOAD", "violations", map[string]interface{}{
+				"violation_id": id, "kind": kind, "operator": claims.FullName,
+			})
+		}
 		if clip {
 			w.Header().Set("Content-Type", "video/mp4")
 		}
@@ -83,4 +94,18 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	http.NotFound(w, r)
+}
+
+// safeFileToken keeps only characters that are safe inside a filename header.
+func safeFileToken(v string) string {
+	out := make([]rune, 0, len(v))
+	for _, c := range v {
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
+			out = append(out, c)
+		}
+	}
+	if len(out) > 64 {
+		out = out[:64]
+	}
+	return string(out)
 }

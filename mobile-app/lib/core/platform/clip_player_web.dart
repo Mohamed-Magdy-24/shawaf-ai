@@ -5,6 +5,15 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 final Set<String> _registered = {};
+final Map<String, web.HTMLVideoElement> _videos = {};
+
+/// Puts the clip's video element into the browser's real fullscreen. Esc leaves it.
+bool enterClipFullscreen(String id) {
+  final v = _videos[id];
+  if (v == null) return false;
+  v.requestFullscreen();
+  return true;
+}
 
 /// Plays the clip bytes (already fetched with the operator's auth header) in a native
 /// browser video element through a blob URL, so seeking and fullscreen work.
@@ -20,6 +29,7 @@ Widget buildClipPlayer(Uint8List bytes, String id) {
         ..autoplay = true
         ..muted = true
         ..loop = true;
+      _videos[id] = v;
       v.setAttribute('playsinline', 'true');
       v.style.width = '100%';
       v.style.height = '100%';
