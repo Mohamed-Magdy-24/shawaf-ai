@@ -24,6 +24,7 @@ import (
 // Server coordinates HTTP REST endpoints, security middleware, and WebSocket upgrade
 type Server struct {
 	db                *sql.DB
+	identityStore     ports.IdentitySettingsStore
 	repo              domain.EventRepository
 	cameraPort        ports.CameraRegistryPort
 	nvrPort           ports.NVRRegistryPort
@@ -140,6 +141,9 @@ func NewServer(
 	}
 	if ep, ok := repo.(ports.EmployeeRegistryPort); ok {
 		s.employeePort = ep
+	}
+	if is, ok := repo.(ports.IdentitySettingsStore); ok {
+		s.identityStore = is
 	}
 	s.identityReader = governance.NewBlockedIdentityAdapter()
 	s.photoFetcher = governance.NewBlockedIdentityAdapter()

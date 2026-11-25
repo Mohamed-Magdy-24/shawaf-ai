@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -25,16 +26,11 @@ type identitySettings struct {
 }
 
 func (s *Server) loadIdentitySettings(ctx context.Context, siteID string) (identitySettings, error) {
-	var st identitySettings
-	err := s.withSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		e := tx.QueryRow(`SELECT face_matching, cross_camera_linking, updated_by, updated_at FROM site_identity_settings WHERE site_id=$1`,
-			siteID).Scan(&st.FaceMatching, &st.CrossCameraLinking, &st.UpdatedBy, &st.UpdatedAt)
-		if e == sql.ErrNoRows {
-			return nil
-		}
-		return e
-	})
-	return st, err
+	if s.identityStore == nil {
+		return identitySettings{}, errors.New("identity settings store is not configured")
+	}
+	v, err := s.identityStore.GetIdentitySettings(ctx, siteID)
+	return identitySettings{FaceMatching: v.FaceMatching, CrossCameraLinking: v.CrossCameraLinking, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt}, err
 }
 
 func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, siteID string) {
@@ -45,8 +41,8 @@ func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, 
 			s.writeError(w, http.StatusInternalServerError, "INTERNAL", "Could not read settings.", nil)
 			return
 		}
-		if st.UpdatedBy != "" && s.db != nil {
-			_ = s.db.QueryRowContext(r.Context(), `SELECT COALESCE(NULLIF(display_name,''), username) FROM operators WHERE id::text=$1`, st.UpdatedBy).Scan(&st.UpdatedByName)
+		if st.UpdatedBy != "" && s.identityStore != nil {
+			st.UpdatedByName = s.identityStore.OperatorDisplayName(r.Context(), st.UpdatedBy)
 		}
 		st.WorkerReady, st.WorkerDetail = s.workerFacesReady(r.Context())
 		s.writeJSON(w, http.StatusOK, st)
@@ -63,13 +59,12 @@ func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, 
 			s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "face_matching and cross_camera_linking are required booleans.", nil)
 			return
 		}
-		err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-			_, e := tx.Exec(`INSERT INTO site_identity_settings (site_id, face_matching, cross_camera_linking, updated_by, updated_at)
-				VALUES ($1,$2,$3,$4,NOW())
-				ON CONFLICT (site_id) DO UPDATE SET face_matching=$2, cross_camera_linking=$3, updated_by=$4, updated_at=NOW()`,
-				siteID, *in.FaceMatching, *in.CrossCameraLinking, c.UserID)
-			return e
-		})
+		var err error
+		if s.identityStore == nil {
+			err = errors.New("identity settings store is not configured")
+		} else {
+			err = s.identityStore.SaveIdentitySettings(r.Context(), siteID, *in.FaceMatching, *in.CrossCameraLinking, c.UserID)
+		}
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "INTERNAL", "Could not save settings.", nil)
 			return
