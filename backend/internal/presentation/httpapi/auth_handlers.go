@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -168,19 +169,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Refresh Token (7 days)
-	refreshClaims := &UserClaims{
-		UserID:            userID,
-		TokenType:         "refresh",
-		CredentialVersion: version,
-		RegisteredClaims: jwt.RegisteredClaims{
-			ID:        uuid.New().String(),
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Subject:   userID,
-		},
-	}
-	refreshToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims).SignedString(signingKey)
+	// Refresh token (7 days). Single use: each refresh swaps it for a new one in the same family.
+	refreshToken, err := s.issueRefreshToken(r.Context(), userID, version, uuid.New().String(), signingKey)
 	if err != nil {
 		http.Error(w, `{"error":"failed to generate refresh token"}`, http.StatusInternalServerError)
 		return
@@ -303,6 +293,28 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Single-use rotation. Exactly one caller can flip used_at for a token id.
+	var familyID string
+	rotErr := s.db.QueryRowContext(r.Context(), `UPDATE refresh_tokens SET used_at=NOW() WHERE token_id=$1 AND operator_id=$2 AND used_at IS NULL AND expires_at>NOW() RETURNING family_id`, claims.ID, claims.UserID).Scan(&familyID)
+	if rotErr != nil {
+		var usedFamily string
+		var usedAt sql.NullTime
+		q := s.db.QueryRowContext(r.Context(), `SELECT family_id, used_at FROM refresh_tokens WHERE token_id=$1 AND operator_id=$2`, claims.ID, claims.UserID).Scan(&usedFamily, &usedAt)
+		if q == nil && usedAt.Valid {
+			// An already-used token came back: it was copied. End the family and sign the account out everywhere.
+			_, _ = s.db.ExecContext(r.Context(), `DELETE FROM refresh_tokens WHERE family_id=$1`, usedFamily)
+			_, _ = s.db.ExecContext(r.Context(), `UPDATE operators SET credential_version=credential_version+1 WHERE id=$1`, claims.UserID)
+			s.LogAuditAction(r.Context(), "", claims.UserID, "REFRESH_TOKEN_REUSE", "operators", map[string]interface{}{"family_id": usedFamily})
+		}
+		s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
+		return
+	}
+	newRefresh, err := s.issueRefreshToken(r.Context(), claims.UserID, version, familyID, signingKey)
+	if err != nil {
+		http.Error(w, `{"error":"failed to generate refresh token"}`, http.StatusInternalServerError)
+		return
+	}
+
 	if allowedSites == nil {
 		allowedSites = []string{}
 	}
@@ -329,9 +341,38 @@ func (s *Server) handleRefreshToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"token":      newAccessToken,
-		"expires_in": 43200,
+		"token":         newAccessToken,
+		"refresh_token": newRefresh,
+		"expires_in":    43200,
 	})
+}
+
+// issueRefreshToken signs a refresh token and records it so it can be used exactly once.
+func (s *Server) issueRefreshToken(ctx context.Context, userID string, version int64, familyID string, key []byte) (string, error) {
+	id := uuid.New().String()
+	exp := time.Now().Add(7 * 24 * time.Hour)
+	claims := &UserClaims{
+		UserID:            userID,
+		TokenType:         "refresh",
+		CredentialVersion: version,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        id,
+			ExpiresAt: jwt.NewNumericDate(exp),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			Subject:   userID,
+		},
+	}
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(key)
+	if err != nil {
+		return "", err
+	}
+	if s.db != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO refresh_tokens(token_id,family_id,operator_id,expires_at) VALUES($1,$2,$3,$4)`, id, familyID, userID, exp); err != nil {
+			return "", err
+		}
+		_, _ = s.db.ExecContext(ctx, `DELETE FROM refresh_tokens WHERE expires_at < NOW() - INTERVAL '1 day'`)
+	}
+	return signed, nil
 }
 
 func (s *Server) handleWSTicket(w http.ResponseWriter, r *http.Request) {

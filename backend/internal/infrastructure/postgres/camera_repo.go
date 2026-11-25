@@ -213,6 +213,31 @@ func (d *DB) GetNVR(ctx context.Context, siteID, nvrID string) (*ports.NVR, erro
 // Employees & Presence
 // -----------------------------------------------------------------------------
 
+// CreateEmployee inserts a new employee and refuses an id that already exists at the site.
+// The check and the insert are one statement, so parallel creates cannot both succeed.
+func (d *DB) CreateEmployee(ctx context.Context, emp *ports.Employee) error {
+	return d.WithSiteTx(ctx, emp.SiteID, func(tx *sql.Tx) error {
+		sourceType := emp.SourceType
+		if sourceType == "" {
+			sourceType = "MANUAL_UPLOAD"
+		}
+		dept := emp.Department
+		if dept == "" {
+			dept = "OPERATIONS"
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO employees (site_id, employee_id, full_name, department, source_type, is_active)
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (site_id, employee_id) DO NOTHING`,
+			emp.SiteID, emp.EmployeeID, emp.FullName, dept, sourceType, emp.IsActive)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ports.ErrEmployeeExists
+		}
+		return nil
+	})
+}
+
 func (d *DB) RegisterEmployee(ctx context.Context, emp *ports.Employee, embeddingBytes []byte, photoSHA256 string) error {
 	return d.WithSiteTx(ctx, emp.SiteID, func(tx *sql.Tx) error {
 		// 1. Upsert employee

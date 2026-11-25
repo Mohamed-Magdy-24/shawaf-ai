@@ -79,8 +79,18 @@ class ApiClient implements IApiClient {
                     ? decoded['data']['token'] as String?
                     : null))
             : null;
+        // Refresh tokens are single use: keep the new one the server sent.
+        final newRefresh = decoded is Map<String, dynamic>
+            ? (decoded['refresh_token'] as String? ??
+                (decoded['data'] != null
+                    ? decoded['data']['refresh_token'] as String?
+                    : null))
+            : null;
         if (newToken != null && newToken.isNotEmpty) {
           _authToken = newToken;
+          if (newRefresh != null && newRefresh.isNotEmpty) {
+            _refreshToken = newRefresh;
+          }
           if (_tokenStorage != null) {
             await _tokenStorage?.saveTokens(
                 accessToken: newToken, refreshToken: _refreshToken);

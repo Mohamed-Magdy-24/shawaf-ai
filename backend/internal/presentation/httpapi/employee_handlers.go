@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -155,7 +157,11 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			IsActive:   true,
 		}
 
-		if err := s.employeePort.RegisterEmployee(r.Context(), emp, nil, ""); err != nil {
+		if err := s.createEmployee(r.Context(), emp); err != nil {
+			if errors.Is(err, ports.ErrEmployeeExists) {
+				s.writeError(w, http.StatusConflict, "EMPLOYEE_EXISTS", "An employee with this ID already exists at this site. Edit the existing employee instead.", nil)
+				return
+			}
 			s.fail(w, http.StatusInternalServerError, "Employee could not be saved.", err)
 			return
 		}
@@ -458,4 +464,16 @@ func (s *Server) handleSitePresence(w http.ResponseWriter, r *http.Request, site
 func (s *Server) handleSiteEmbeddings(w http.ResponseWriter, r *http.Request, siteID string) {
 	s.writeError(w, http.StatusNotImplemented, "NOT_IMPLEMENTED",
 		"Face matching is not built yet, so there are no embeddings to export.", nil)
+}
+
+// createEmployee inserts a new employee and refuses an existing id. Stores without an atomic create
+// fall back to a read-then-write check.
+func (s *Server) createEmployee(ctx context.Context, emp *ports.Employee) error {
+	if c, ok := s.employeePort.(ports.EmployeeCreator); ok {
+		return c.CreateEmployee(ctx, emp)
+	}
+	if existing, err := s.employeePort.GetEmployee(ctx, emp.SiteID, emp.EmployeeID); err == nil && existing != nil {
+		return ports.ErrEmployeeExists
+	}
+	return s.employeePort.RegisterEmployee(ctx, emp, nil, "")
 }

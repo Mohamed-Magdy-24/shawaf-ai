@@ -31,6 +31,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00012_employee_photos_and_audit.sql:/docker-entrypoint-initdb.d/04j-employee-photos.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00013_incidents_and_face_embeddings.sql:/docker-entrypoint-initdb.d/04k-incidents.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00014_employee_audit_update_action.sql:/docker-entrypoint-initdb.d/04l-employee-audit-update.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00015_refresh_token_rotation.sql:/docker-entrypoint-initdb.d/04m-refresh-rotation.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

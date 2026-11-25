@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/employee_repository.dart';
 
@@ -56,11 +57,16 @@ class EmployeeCubit extends Cubit<EmployeeState> {
     }
   }
 
-  Future<Employee> enrollEmployee(String siteId, Map<String, dynamic> payload) async {
+  Future<Employee> enrollEmployee(
+      String siteId, Map<String, dynamic> payload) async {
     try {
       final emp = await _repository.registerEmployee(siteId, payload);
       await load(siteId);
       return emp;
+    } on ServerException catch (e) {
+      // A duplicate id is a form problem, not a page failure: keep the list.
+      if (e.statusCode != 409) emit(EmployeeError(e.toString()));
+      rethrow;
     } catch (e) {
       emit(EmployeeError(e.toString()));
       rethrow;

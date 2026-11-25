@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/ui/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -67,6 +68,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                           final auth = context.read<AuthCubit>().state;
                           final admin = auth is AuthAuthenticated && auth.role == 'admin';
                           showEmployeeDrawer(context, employee: created, isAdmin: admin, onChanged: () => context.read<EmployeeCubit>().load(siteId));
+                        }
+                      } on ServerException catch (e) {
+                        if (ctx.mounted) {
+                          AppToast.show(ctx, e.statusCode == 409 ? 'That employee ID is already in use at this site. Edit the existing employee instead.' : 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);
                         }
                       } catch (_) {
                         if (ctx.mounted) AppToast.show(ctx, 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);

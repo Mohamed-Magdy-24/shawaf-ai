@@ -85,3 +85,11 @@ type AttendanceEmployeeReader interface {
 type BiometricPhotoFetcher interface {
 	FetchVerifiedFacePhoto(ctx context.Context, siteID, employeeID string) (*BiometricFacePhoto, error)
 }
+
+// ErrEmployeeExists is returned by CreateEmployee when the employee id is already registered at the site.
+var ErrEmployeeExists = errors.New("employee already exists")
+
+// EmployeeCreator is implemented by stores that can insert a new employee atomically and refuse a duplicate.
+type EmployeeCreator interface {
+	CreateEmployee(ctx context.Context, emp *Employee) error
+}
