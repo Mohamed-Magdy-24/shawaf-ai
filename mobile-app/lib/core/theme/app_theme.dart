@@ -34,6 +34,10 @@ class AppTheme {
       useMaterial3: true,
       brightness: isDark ? Brightness.dark : Brightness.light,
       fontFamily: AppTypography.fontFamily,
+      // Rows and tiles: a flat grey wash on hover, no Material ripple (reference behaviour).
+      hoverColor: AppColors.pillInactiveBg.withValues(alpha: 0.6),
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
       scaffoldBackgroundColor: AppColors.canvas,
       primaryColor: AppColors.primary,
       cardColor: AppColors.surface,
