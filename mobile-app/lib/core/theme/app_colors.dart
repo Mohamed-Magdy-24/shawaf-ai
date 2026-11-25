@@ -22,49 +22,49 @@ class AppColors {
   static bool dark = false;
 
   // Canvas & Surfaces (Warm off-white B2B SaaS Planner)
-  static Color get canvas => dark ? const Color(0xFF0E0F11) : Color(0xFFE6E8E1); // warm off-white with faint sage cast
-  static Color get panel => dark ? const Color(0xFF18191C) : Color(0xFFF4F5F2); // clean white card surfaces
-  static Color get elevated => dark ? const Color(0xFF202124) : Color(0xFFFBFBFA); // pale gray card sub-surface
-  static Color get borderline => dark ? const Color(0xFF2A2B2F) : Color(0xFFDCDED7); // subtle 1px divider
-  static Color get borderSubtle => dark ? const Color(0xFF222327) : Color(0xFFE3E5DE);
+  static Color get canvas => dark ? const Color(0xFF0A0C0C) : Color(0xFFE6E8E1); // warm off-white with faint sage cast
+  static Color get panel => dark ? const Color(0xFF121414) : Color(0xFFF4F5F2); // clean white card surfaces
+  static Color get elevated => dark ? const Color(0xFF171919) : Color(0xFFFBFBFA); // pale gray card sub-surface
+  static Color get borderline => dark ? const Color(0xFF222424) : Color(0xFFDCDED7); // subtle 1px divider
+  static Color get borderSubtle => dark ? const Color(0xFF1B1D1D) : Color(0xFFE3E5DE);
 
   // Surface Aliases for backward compatibility
   static Color get background => canvas;
   static Color get surface => panel;
   static Color get surfaceLight => elevated;
   static Color get surfaceCard => panel;
-  static Color get surfaceDark => dark ? const Color(0xFF050506) : Color(0xFF0A0A0A); // inverted dark charcoal emphasis
+  static Color get surfaceDark => dark ? const Color(0xFF030505) : Color(0xFF0A0A0A); // inverted dark charcoal emphasis
   static Color get border => borderline;
   static Color get borderLight => borderSubtle;
 
   // Typography Tokens
-  static Color get ink => dark ? const Color(0xFFF4F4F1) : Color(0xFF0A0A0A); // primary charcoal
+  static Color get ink => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // primary charcoal
   static Color get textPrimary => ink;
-  static Color get textSecondary => dark ? const Color(0xFFC2C1BA) : Color(0xFF4A4B47); // medium charcoal / readable secondary
-  static Color get textMuted => dark ? const Color(0xFF9A9992) : Color(0xFF6F706B); // muted metadata
+  static Color get textSecondary => dark ? const Color(0xFFB4B6B2) : Color(0xFF4A4B47); // medium charcoal / readable secondary
+  static Color get textMuted => dark ? const Color(0xFF8A8C88) : Color(0xFF6F706B); // muted metadata
   static Color get muted => Color(0xFF6E6D68); // alias for backward compatibility
-  static Color get dim => dark ? const Color(0xFF7C7B75) : Color(0xFF8E8F89); // tiny muted metadata
-  static Color get textDisabled => dark ? const Color(0xFF55544F) : Color(0xFFBDBCAF);
+  static Color get dim => dark ? const Color(0xFF6A6C68) : Color(0xFF8E8F89); // tiny muted metadata
+  static Color get textDisabled => dark ? const Color(0xFF474946) : Color(0xFFBDBCAF);
   static Color get textOnDark => Color(0xFFFFFFFF);
   static Color get textOnDarkMuted => Color(0xFFA1A1AA);
 
   // Operational Action & Status Tokens
-  static Color get cobalt => dark ? const Color(0xFFD6D5CE) : Color(0xFF3B3C39); // neutral charcoal accent (no blue in the theme)
+  static Color get cobalt => dark ? const Color(0xFFD3D5D0) : Color(0xFF3B3C39); // neutral charcoal accent (no blue in the theme)
   static Color get emerald => Color(0xFF16A34A); // B2B SaaS emerald
   static Color get amber => Color(0xFFD97706); // B2B SaaS amber
   static Color get crimson => Color(0xFFDC2626); // B2B SaaS crimson
 
   // Brand & Action Aliases
-  static Color get primary => dark ? const Color(0xFFF4F4F1) : Color(0xFF0A0A0A); // black for primary CTA
+  static Color get primary => dark ? const Color(0xFFEAECE7) : Color(0xFF0A0A0A); // black for primary CTA
   static Color get primaryDark => dark ? const Color(0xFFFFFFFF) : Color(0xFF000000);
   static Color get primaryHover => dark ? const Color(0xFFDDDDD8) : Color(0xFF2E2E2E);
   static Color get primaryTextOn => dark ? const Color(0xFF111111) : Color(0xFFFFFFFF);
 
   // Pill States
-  static Color get pillActiveBg => dark ? const Color(0xFFF4F4F1) : Color(0xFF1A1A1A); // black pill for active
+  static Color get pillActiveBg => dark ? const Color(0xFFEAECE7) : Color(0xFF1A1A1A); // black pill for active
   static Color get pillActiveFg => dark ? const Color(0xFF111111) : Color(0xFFFFFFFF);
-  static Color get pillInactiveBg => dark ? const Color(0xFF26272A) : Color(0xFFDFE1DA); // muted gray pill for inactive
-  static Color get pillInactiveFg => dark ? const Color(0xFFC2C1BA) : Color(0xFF57564F);
+  static Color get pillInactiveBg => dark ? const Color(0xFF1D1F1F) : Color(0xFFDFE1DA); // muted gray pill for inactive
+  static Color get pillInactiveFg => dark ? const Color(0xFFB4B6B2) : Color(0xFF57564F);
 
   // Severity Badges (Light Mode)
   static Color get sev1Red => crimson;
@@ -96,10 +96,10 @@ class AppColors {
   static Color get darkSurfaceRaised => Color(0xFF27272A);
   static Color get sev2AmberSoft => dark ? const Color(0x55D97706) : Color(0xFFFDE68A);
   static Color get textOnDarkSecondary => Color(0xFFD4D4D8);
-  static Color get borderStrong => dark ? const Color(0xFF3A3B40) : Color(0xFFD4D3CB);
+  static Color get borderStrong => dark ? const Color(0xFF2E3030) : Color(0xFFD4D3CB);
   static Color get cobaltLight => Color(0xFFB9B8B0);
   static Color get crimsonLight => Color(0xFFF87171);
-  static Color get surfaceSunken => dark ? const Color(0xFF151618) : Color(0xFFE0E2DB);
+  static Color get surfaceSunken => dark ? const Color(0xFF0E1010) : Color(0xFFE0E2DB);
   static Color get sev3BlueSoft => dark ? const Color(0x55D6D5CE) : Color(0xFFD0D2CB);
   static Color get textOnDarkDim => Color(0xFF71717A);
   static Color get darkSurfaceDeep => Color(0xFF141517);
