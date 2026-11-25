@@ -128,17 +128,24 @@ class CameraWallPage extends StatelessWidget {
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(cam.name, style: AppTypography.titleSmall),
-                                            AppSpacing.hGap6,
-                                            Icon(Icons.open_in_new, size: 12, color: AppColors.muted),
-                                          ],
+                                        Flexible(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Flexible(child: Text(cam.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.titleSmall)),
+                                              AppSpacing.hGap6,
+                                              Icon(Icons.open_in_new, size: 12, color: AppColors.muted),
+                                            ],
+                                          ),
                                         ),
-                                        Text(
-                                          'CH ${index + 1} · ${cam.fpsTargetLabel} FPS target',
-                                          style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),
+                                        AppSpacing.hGap8,
+                                        Flexible(
+                                          child: Text(
+                                            'CH ${index + 1} · ${cam.fpsTargetLabel} FPS target',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),
+                                          ),
                                         ),
                                       ],
                                     ),

@@ -32,7 +32,8 @@ class EmployeePresencePage extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
+                    Expanded(
+                        child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
@@ -64,7 +65,7 @@ class EmployeePresencePage extends StatelessWidget {
                           style: AppTypography.bodySmall,
                         ),
                       ],
-                    ),
+                    )),
                     RefreshIconButton(
                       size: 20,
                       color: AppColors.muted,
@@ -226,10 +227,10 @@ class EmployeePresencePage extends StatelessWidget {
   }
 
   static TextStyle get _headerStyle => TextStyle(
-    color: AppColors.muted,
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    fontFamily: 'JetBrains Mono',
-    letterSpacing: 0.8,
-  );
+        color: AppColors.muted,
+        fontSize: 10,
+        fontWeight: FontWeight.w600,
+        fontFamily: 'JetBrains Mono',
+        letterSpacing: 0.8,
+      );
 }
