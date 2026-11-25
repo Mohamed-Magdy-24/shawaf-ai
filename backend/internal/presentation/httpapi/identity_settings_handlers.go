@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -148,21 +147,12 @@ func (s *Server) buildGallery(ctx context.Context, siteID string) map[string][][
 		return out
 	}
 	var rows []photoRow
-	_ = s.withSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		rs, e := tx.Query(`SELECT p.id::text, p.employee_id, p.sealed, p.embedding_sealed FROM employee_photos p
-			JOIN employees e ON e.site_id=p.site_id AND e.employee_id=p.employee_id WHERE p.site_id=$1 AND e.is_active`, siteID)
-		if e != nil {
-			return e
+	if s.employees != nil {
+		list, _ := s.employees.ListGalleryPhotos(ctx, siteID)
+		for _, p := range list {
+			rows = append(rows, photoRow{id: p.ID, emp: p.EmployeeID, sealed: p.Sealed, emb: p.Embedding})
 		}
-		defer rs.Close()
-		for rs.Next() {
-			var p photoRow
-			if rs.Scan(&p.id, &p.emp, &p.sealed, &p.emb) == nil {
-				rows = append(rows, p)
-			}
-		}
-		return rs.Err()
-	})
+	}
 	for _, p := range rows {
 		aad := append(photoAAD(siteID, p.emp), []byte("|embedding")...)
 		var emb []float64
@@ -190,10 +180,9 @@ func (s *Server) buildGallery(ctx context.Context, siteID string) map[string][][
 		}
 		plain, _ := json.Marshal(emb)
 		if sealed, e := v.Seal(plain, aad); e == nil {
-			_ = s.withSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-				_, e := tx.Exec(`UPDATE employee_photos SET embedding_sealed=$1 WHERE site_id=$2 AND id=$3::uuid`, sealed, siteID, p.id)
-				return e
-			})
+			if s.employees != nil {
+				_ = s.employees.SaveEmbedding(ctx, siteID, p.id, sealed)
+			}
 		}
 		out[p.emp] = append(out[p.emp], emb)
 	}

@@ -69,9 +69,17 @@ type EmployeeProfileStore interface {
 	ActiveEmployeeName(ctx context.Context, siteID, empID string) string
 	// EmployeeName returns the stored name (active or not), or "" when unknown.
 	EmployeeName(ctx context.Context, siteID, empID string) string
+	// ListGalleryPhotos returns the sealed photos (and sealed embeddings) of active employees.
+	ListGalleryPhotos(ctx context.Context, siteID string) ([]GalleryPhoto, error)
+	SaveEmbedding(ctx context.Context, siteID, photoID string, sealedEmbedding []byte) error
 }
 
 type EmployeePhotoCount struct {
 	Count   int
 	FirstID string
+}
+
+type GalleryPhoto struct {
+	ID, EmployeeID    string
+	Sealed, Embedding []byte
 }

@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"database/sql"
 	"encoding/csv"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"math"
 	"net/http"
 	"sort"
@@ -60,96 +60,24 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 
 	var rowsData []ExportRow
 
-	if s.db != nil {
+	if s.violations != nil {
 		ctx := r.Context()
-
+		f := ports.ViolationExportFilter{StartDate: startDate, EndDate: endDate, CameraID: cameraID, Type: vType, Status: status, PersonID: personID}
 		for _, sid := range targetSites {
-			exportErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-				query := `SELECT 
-					v.id, 
-					COALESCE(v.person_id, 'unidentified') as pid,
-					v.created_at,
-					v.camera_id,
-					COALESCE(c.name, v.camera_id) as cam_name,
-					v.site_id,
-					COALESCE(s.name, v.site_id::text) as site_name,
-					v.type,
-					v.snapshot_path,
-					v.status,
-					COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by,
-					v.notes
-				FROM violations v
-				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
-				LEFT JOIN sites s ON v.site_id = s.id
-				WHERE v.site_id = $1`
-
-				var args []interface{}
-				args = append(args, sid)
-				argIdx := 2
-
-				if startDate != "" {
-					query += fmt.Sprintf(" AND v.created_at >= $%d", argIdx)
-					args = append(args, startDate)
-					argIdx++
-				}
-				if endDate != "" {
-					query += fmt.Sprintf(" AND v.created_at <= $%d", argIdx)
-					args = append(args, endDate)
-					argIdx++
-				}
-				if cameraID != "" {
-					query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
-					args = append(args, cameraID)
-					argIdx++
-				}
-				if vType != "" && vType != "ALL" {
-					query += fmt.Sprintf(" AND v.type = $%d", argIdx)
-					args = append(args, vType)
-					argIdx++
-				}
-				if status != "" && status != "ALL" {
-					query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
-					args = append(args, status)
-					argIdx++
-				}
-				if personID != "" {
-					if personID == "unidentified" {
-						query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
-					} else {
-						query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
-						args = append(args, personID)
-						argIdx++
-					}
-				}
-
-				query += " ORDER BY v.created_at DESC LIMIT 5000"
-
-				dbRows, err := tx.QueryContext(ctx, query, args...)
-				if err != nil {
-					return err
-				}
-				defer dbRows.Close()
-
-				for dbRows.Next() {
-					var rRow ExportRow
-					var t time.Time
-					var snap string
-					if err := dbRows.Scan(&rRow.EventID, &rRow.PersonID, &t, &rRow.CameraID, &rRow.CameraName,
-						&rRow.SiteID, &rRow.SiteName, &rRow.EventType, &snap, &rRow.Status, &rRow.UpdatedBy, &rRow.Notes); err == nil {
-						rRow.Timestamp = t.UTC().Format(time.RFC3339)
-						rRow.SnapshotURL = snap
-						if snap != "" && !strings.HasPrefix(snap, "http") && !strings.HasPrefix(snap, "/") {
-							rRow.SnapshotURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", rRow.SiteID, snap)
-						}
-						rowsData = append(rowsData, rRow)
-					}
-				}
-				return dbRows.Err()
-			})
+			recs, exportErr := s.violations.ExportViolations(ctx, sid, f)
 			if exportErr != nil {
 				// A partial export that looks complete is worse than an error.
 				s.fail(w, http.StatusInternalServerError, "The export could not be generated.", exportErr)
 				return
+			}
+			for _, v := range recs {
+				row := ExportRow{EventID: v.ID, PersonID: v.PersonID, Timestamp: v.CreatedAt.UTC().Format(time.RFC3339), CameraID: v.CameraID,
+					CameraName: v.CameraName, SiteID: v.SiteID, SiteName: v.SiteName, EventType: v.Type, SnapshotURL: v.SnapshotPath,
+					Status: v.Status, UpdatedBy: v.UpdatedBy, Notes: v.Notes}
+				if v.SnapshotPath != "" && !strings.HasPrefix(v.SnapshotPath, "http") && !strings.HasPrefix(v.SnapshotPath, "/") {
+					row.SnapshotURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", v.SiteID, v.SnapshotPath)
+				}
+				rowsData = append(rowsData, row)
 			}
 		}
 	}

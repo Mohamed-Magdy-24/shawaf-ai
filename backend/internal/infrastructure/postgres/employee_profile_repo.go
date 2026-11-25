@@ -245,3 +245,30 @@ func (d *DB) EmployeeName(ctx context.Context, siteID, empID string) string {
 	})
 	return name
 }
+
+func (d *DB) ListGalleryPhotos(ctx context.Context, siteID string) ([]ports.GalleryPhoto, error) {
+	var out []ports.GalleryPhoto
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rs, e := tx.Query(`SELECT p.id::text, p.employee_id, p.sealed, p.embedding_sealed FROM employee_photos p
+			JOIN employees e ON e.site_id=p.site_id AND e.employee_id=p.employee_id WHERE p.site_id=$1 AND e.is_active`, siteID)
+		if e != nil {
+			return e
+		}
+		defer rs.Close()
+		for rs.Next() {
+			var p ports.GalleryPhoto
+			if rs.Scan(&p.ID, &p.EmployeeID, &p.Sealed, &p.Embedding) == nil {
+				out = append(out, p)
+			}
+		}
+		return rs.Err()
+	})
+	return out, err
+}
+
+func (d *DB) SaveEmbedding(ctx context.Context, siteID, photoID string, sealedEmbedding []byte) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		_, e := tx.Exec(`UPDATE employee_photos SET embedding_sealed=$1 WHERE site_id=$2 AND id=$3::uuid`, sealedEmbedding, siteID, photoID)
+		return e
+	})
+}

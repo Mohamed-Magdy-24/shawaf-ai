@@ -47,4 +47,17 @@ type ViolationStore interface {
 	ViolationSnapshotPath(ctx context.Context, siteID, violationID string) (string, error)
 	// ScanViolations streams every violation of the site, newest first, to fn.
 	ScanViolations(ctx context.Context, siteID string, fn func(ViolationRecord)) error
+	// ExportViolations returns up to 5000 newest violations matching the filter, with names resolved.
+	ExportViolations(ctx context.Context, siteID string, f ViolationExportFilter) ([]ViolationExportRow, error)
+}
+
+// ViolationExportFilter bounds an export. StartDate and EndDate are validated date strings.
+type ViolationExportFilter struct {
+	StartDate, EndDate, CameraID, Type, Status, PersonID string
+}
+
+type ViolationExportRow struct {
+	ID, PersonID, CameraID, CameraName, SiteID, SiteName string
+	Type, SnapshotPath, Status, UpdatedBy, Notes         string
+	CreatedAt                                            time.Time
 }

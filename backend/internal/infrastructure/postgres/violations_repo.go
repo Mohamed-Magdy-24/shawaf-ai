@@ -254,3 +254,66 @@ func (d *DB) ScanViolations(ctx context.Context, siteID string, fn func(ports.Vi
 		return nil
 	})
 }
+
+func (d *DB) ExportViolations(ctx context.Context, siteID string, f ports.ViolationExportFilter) ([]ports.ViolationExportRow, error) {
+	var out []ports.ViolationExportRow
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		query := `SELECT v.id, COALESCE(v.person_id, 'unidentified') as pid, v.created_at, v.camera_id,
+					COALESCE(c.name, v.camera_id) as cam_name, v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
+					v.type, v.snapshot_path, v.status, COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by, v.notes
+				FROM violations v
+				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
+				LEFT JOIN sites s ON v.site_id = s.id
+				WHERE v.site_id = $1`
+		args := []interface{}{siteID}
+		argIdx := 2
+		if f.StartDate != "" {
+			query += fmt.Sprintf(" AND v.created_at >= $%d", argIdx)
+			args = append(args, f.StartDate)
+			argIdx++
+		}
+		if f.EndDate != "" {
+			query += fmt.Sprintf(" AND v.created_at <= $%d", argIdx)
+			args = append(args, f.EndDate)
+			argIdx++
+		}
+		if f.CameraID != "" {
+			query += fmt.Sprintf(" AND v.camera_id = $%d", argIdx)
+			args = append(args, f.CameraID)
+			argIdx++
+		}
+		if f.Type != "" && f.Type != "ALL" {
+			query += fmt.Sprintf(" AND v.type = $%d", argIdx)
+			args = append(args, f.Type)
+			argIdx++
+		}
+		if f.Status != "" && f.Status != "ALL" {
+			query += fmt.Sprintf(" AND UPPER(v.status) = UPPER($%d)", argIdx)
+			args = append(args, f.Status)
+			argIdx++
+		}
+		if f.PersonID != "" {
+			if f.PersonID == "unidentified" {
+				query += " AND (v.person_id IS NULL OR v.person_id = '' OR v.person_id = 'unidentified')"
+			} else {
+				query += fmt.Sprintf(" AND v.person_id = $%d", argIdx)
+				args = append(args, f.PersonID)
+			}
+		}
+		query += " ORDER BY v.created_at DESC LIMIT 5000"
+		rows, err := tx.QueryContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x ports.ViolationExportRow
+			if err := rows.Scan(&x.ID, &x.PersonID, &x.CreatedAt, &x.CameraID, &x.CameraName, &x.SiteID, &x.SiteName,
+				&x.Type, &x.SnapshotPath, &x.Status, &x.UpdatedBy, &x.Notes); err == nil {
+				out = append(out, x)
+			}
+		}
+		return rows.Err()
+	})
+	return out, err
+}
