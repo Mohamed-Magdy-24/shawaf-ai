@@ -206,24 +206,24 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           index: 2,
           child: Wrap(spacing: 16, runSpacing: 16, children: [
             SizedBox(width: cardW, child: SoftCard(inverted: true, padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Total · ${_metric.noun.toLowerCase()}', style: AppTypography.bodyMedium.copyWith(color: Colors.white70)),
+              Text('Total · ${_metric.noun.toLowerCase()}', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
               const SizedBox(height: 8),
-              CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 40, color: Colors.white)),
+              CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 40, color: AppColors.onInk)),
               const SizedBox(height: 10),
               if (focused)
-                Text('$daysInView days', style: AppTypography.bodySmall.copyWith(color: Colors.white70))
+                Text('$daysInView days', style: AppTypography.bodySmall.copyWith(color: AppColors.onInk70))
               else if (change != null)
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
                   Container(
                     key: const Key('reports-change'),
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: AppRadius.pillAll),
-                    child: Text('${change >= 0 ? '↑' : '↓'} ${change.abs().round()}%', style: AppTypography.labelSmall.copyWith(color: Colors.white)),
+                    decoration: BoxDecoration(color: AppColors.onInk.withValues(alpha: 0.12), borderRadius: AppRadius.pillAll),
+                    child: Text('${change >= 0 ? '↑' : '↓'} ${change.abs().round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.onInk)),
                   ),
-                  Text('vs the ${_list('days').length} days before', style: AppTypography.bodySmall.copyWith(color: Colors.white70)),
+                  Text('vs the ${_list('days').length} days before', style: AppTypography.bodySmall.copyWith(color: AppColors.onInk70)),
                 ])
               else
-                Text(prev != null && (prev['total'] as num) == 0 ? 'Nothing in the ${_list('days').length} days before' : '', style: AppTypography.bodySmall.copyWith(color: Colors.white70)),
+                Text(prev != null && (prev['total'] as num) == 0 ? 'Nothing in the ${_list('days').length} days before' : '', style: AppTypography.bodySmall.copyWith(color: AppColors.onInk70)),
             ]))),
             _stat(cardW, 'Peak $unit', peakB == null ? '–' : '${peakB.count}', peakB?.full ?? 'No violations yet'),
             _stat(cardW, 'Latest $unit', latest == null ? '–' : '${latest.count}', latest?.full ?? 'No data'),

@@ -48,7 +48,7 @@ class AppColors {
   static Color get textPrimary => ink;
   static Color get textSecondary => dark ? const Color(0xFFB4B6B2) : Color(0xFF4A4B47); // medium charcoal / readable secondary
   static Color get textMuted => dark ? const Color(0xFF8A8C88) : Color(0xFF6F706B); // muted metadata
-  static Color get muted => Color(0xFF6E6D68); // alias for backward compatibility
+  static Color get muted => textMuted; // alias for backward compatibility
   static Color get dim => dark ? const Color(0xFF6A6C68) : Color(0xFF8E8F89); // tiny muted metadata
   static Color get textDisabled => dark ? const Color(0xFF474946) : Color(0xFFBDBCAF);
   static Color get textOnDark => onInk;

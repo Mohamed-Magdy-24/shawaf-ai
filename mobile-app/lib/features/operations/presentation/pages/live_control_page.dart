@@ -290,11 +290,11 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             children: [
               ElevatedButton.icon(
                 icon: Icon(Icons.fullscreen,
-                    size: 16, color: AppColors.surfaceDark),
+                    size: 16, color: AppColors.fixedInk),
                 label: const Text('CAMERA DETAILS'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.surfaceDark,
+                  backgroundColor: AppColors.onInk,
+                  foregroundColor: AppColors.fixedInk,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   textStyle: AppTypography.labelLarge.copyWith(
@@ -309,11 +309,11 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     context.push('/cameras/${camera.id}', extra: camera),
               ),
               OutlinedButton.icon(
-                icon: const Icon(Icons.emergency_recording,
-                    size: 16, color: Colors.white),
+                icon: Icon(Icons.emergency_recording,
+                    size: 16, color: AppColors.onInk),
                 label: const Text('WORKER ZONES'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.onInk,
                   side: BorderSide(color: AppColors.darkBorder),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

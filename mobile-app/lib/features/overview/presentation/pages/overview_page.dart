@@ -248,7 +248,7 @@ class _NextUp extends StatelessWidget {
                     key: const Key('next-up-review'),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(color: AppColors.onInk, borderRadius: AppRadius.pillAll),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: Colors.black)), const SizedBox(width: 6), const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.black)]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: AppColors.fixedInk)), const SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.fixedInk)]),
                   ),
                 ),
               ),
