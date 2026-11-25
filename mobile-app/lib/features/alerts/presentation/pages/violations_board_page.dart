@@ -1,4 +1,5 @@
 import '../../../../core/ui/adaptive_header.dart';
+import '../../../../core/ui/app_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -167,7 +168,7 @@ class _BoardState extends State<_Board> {
 
   Future<String?> _askNote(String title) {
     final c = TextEditingController();
-    return showDialog<String>(
+    return showAppDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final ok = c.text.trim().length >= 10;

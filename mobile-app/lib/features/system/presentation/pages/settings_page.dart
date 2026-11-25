@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/di/service_locator.dart';
@@ -63,7 +64,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final confirm = TextEditingController();
     String? message;
     bool sending = false;
-    await showDialog(
+    await showAppDialog(
         context: context,
         builder: (ctx) => StatefulBuilder(
             builder: (ctx, update) => AlertDialog(
@@ -185,7 +186,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 final disabling = a['disabled'] != true;
                                 if (disabling) {
                                   // Disabling signs the operator out everywhere, so it needs a deliberate second step.
-                                  final ok = await showDialog<bool>(
+                                  final ok = await showAppDialog<bool>(
                                       context: context,
                                       builder: (ctx) => AlertDialog(
                                             icon: const Icon(Icons.block),

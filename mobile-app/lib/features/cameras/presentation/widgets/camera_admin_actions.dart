@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/errors/exceptions.dart';
@@ -42,7 +43,7 @@ class CameraAdminActions extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10)),
-              onPressed: () => showDialog<void>(
+              onPressed: () => showAppDialog<void>(
                   context: context,
                   builder: (_) => _EditCameraDialog(camera: camera)),
               child: const Text('EDIT')),
@@ -52,7 +53,7 @@ class CameraAdminActions extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10)),
-              onPressed: () => showDialog<void>(
+              onPressed: () => showAppDialog<void>(
                   context: context,
                   builder: (_) => _DeleteCameraDialog(
                       camera: camera, onDeleted: onDeleted)),
@@ -64,7 +65,7 @@ class CameraAdminActions extends StatelessWidget {
             child: AppButton(
                 label: 'EDIT',
                 variant: ButtonVariant.outlined,
-                onPressed: () => showDialog<void>(
+                onPressed: () => showAppDialog<void>(
                     context: context,
                     builder: (_) => _EditCameraDialog(camera: camera)))),
         const SizedBox(width: 8),
@@ -72,7 +73,7 @@ class CameraAdminActions extends StatelessWidget {
             child: AppButton(
                 label: 'DELETE',
                 variant: ButtonVariant.outlined,
-                onPressed: () => showDialog<void>(
+                onPressed: () => showAppDialog<void>(
                     context: context,
                     builder: (_) => _DeleteCameraDialog(
                         camera: camera, onDeleted: onDeleted)))),

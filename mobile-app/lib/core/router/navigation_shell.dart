@@ -1,3 +1,4 @@
+import '../ui/app_dialog.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'dart:async';

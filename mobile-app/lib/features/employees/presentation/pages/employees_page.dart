@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -32,7 +33,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
   void _enroll(BuildContext context, String siteId) {
     final id = TextEditingController(), name = TextEditingController(), dept = TextEditingController();
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final ok = id.text.trim().isNotEmpty && name.text.trim().isNotEmpty && dept.text.trim().isNotEmpty;
@@ -81,7 +82,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
   void _import(BuildContext context, String siteId) {
     final csv = TextEditingController();
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
         backgroundColor: AppColors.panel,

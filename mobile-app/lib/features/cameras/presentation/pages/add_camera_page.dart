@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -228,7 +229,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
         // The Camera Wall and Cameras list read a separate cubit; refresh it so
         // the new camera shows up without a manual reload.
         context.read<CameraStreamCubit>().loadCameras(siteId);
-        await showDialog<void>(
+        await showAppDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
                   title: const Text('Camera saved to database'),

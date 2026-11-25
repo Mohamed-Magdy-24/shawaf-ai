@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../../../core/ui/app_dialog.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -88,7 +89,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
     }
   }
 
-  Future<bool?> _confirm(String title, String body) => showDialog<bool>(
+  Future<bool?> _confirm(String title, String body) => showAppDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppColors.panel,

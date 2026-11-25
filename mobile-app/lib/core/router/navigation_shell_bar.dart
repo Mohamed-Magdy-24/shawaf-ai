@@ -181,7 +181,7 @@ class _FloatingBar extends StatelessWidget {
             color: AppColors.panel,
             onSelected: (v) {
               if (v == '__add') {
-                showDialog<void>(
+                showAppDialog<void>(
                   context: context,
                   builder: (dialogContext) => Dialog(
                       child: CreateSiteForm(
