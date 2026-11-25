@@ -60,6 +60,9 @@ type EmployeeProfileStore interface {
 	AddFirstEmployeePhoto(ctx context.Context, siteID, empID, actor string, it PhotoItem) error
 	UpdateEmployee(ctx context.Context, siteID, empID, fullName, department, actor string) error
 	DeleteEmployee(ctx context.Context, siteID, empID, actor string) error
+	// OpenEmployeePhoto reads one sealed photo, decrypts it with open and records a PHOTO_VIEWED audit row in the same transaction.
+	OpenEmployeePhoto(ctx context.Context, siteID, empID, photoID, actor string, open func(sealed []byte) ([]byte, error)) (plain []byte, mime string, err error)
+	DeleteEmployeePhoto(ctx context.Context, siteID, empID, photoID, actor string) error
 	// PhotoCounts returns the photo count and first photo id per employee of the site.
 	PhotoCounts(ctx context.Context, siteID string) (map[string]EmployeePhotoCount, error)
 }

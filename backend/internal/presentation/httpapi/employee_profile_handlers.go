@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -118,12 +117,6 @@ func (s *Server) handleEmployeeProfile(w http.ResponseWriter, r *http.Request, s
 	default:
 		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "Not found.", nil)
 	}
-}
-
-func audit(tx *sql.Tx, siteID, empID, action, actor, detail string) error {
-	_, err := tx.Exec(`INSERT INTO employee_audit (site_id, employee_id, action, actor, detail) VALUES ($1,$2,$3,$4,$5)`,
-		siteID, empID, action, actor, detail)
-	return err
 }
 
 func (s *Server) getEmployeeProfile(w http.ResponseWriter, r *http.Request, siteID, empID string) {

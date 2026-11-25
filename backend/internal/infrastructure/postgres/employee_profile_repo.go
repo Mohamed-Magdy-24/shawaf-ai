@@ -196,3 +196,36 @@ func (d *DB) PhotoCounts(ctx context.Context, siteID string) (map[string]ports.E
 	})
 	return found, err
 }
+
+func (d *DB) OpenEmployeePhoto(ctx context.Context, siteID, empID, photoID, actor string, open func(sealed []byte) ([]byte, error)) ([]byte, string, error) {
+	var plain []byte
+	var mime string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var sealed []byte
+		if err := tx.QueryRow(`SELECT sealed, mime_type FROM employee_photos WHERE id=$1 AND site_id=$2 AND employee_id=$3`,
+			photoID, siteID, empID).Scan(&sealed, &mime); err != nil {
+			return err
+		}
+		p, err := open(sealed)
+		if err != nil {
+			return err
+		}
+		plain = p
+		return auditTx(tx, siteID, empID, "PHOTO_VIEWED", actor, photoID)
+	})
+	return plain, mime, notFound(err)
+}
+
+func (d *DB) DeleteEmployeePhoto(ctx context.Context, siteID, empID, photoID, actor string) error {
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		res, err := tx.Exec(`DELETE FROM employee_photos WHERE id=$1 AND site_id=$2 AND employee_id=$3`, photoID, siteID, empID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return sql.ErrNoRows
+		}
+		return auditTx(tx, siteID, empID, "PHOTO_DELETED", actor, photoID)
+	})
+	return notFound(err)
+}

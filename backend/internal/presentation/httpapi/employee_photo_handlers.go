@@ -2,9 +2,9 @@ package httpapi
 
 import (
 	"bytes"
-	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"image"
 	"image/jpeg"
 	"image/png"
@@ -87,22 +87,14 @@ func (s *Server) getEmployeePhoto(w http.ResponseWriter, r *http.Request, siteID
 		s.fail(w, http.StatusServiceUnavailable, "Photo storage is not configured.", err)
 		return
 	}
-	var plain []byte
-	var mime string
-	err = s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		var sealed []byte
-		if err := tx.QueryRow(`SELECT sealed, mime_type FROM employee_photos WHERE id=$1 AND site_id=$2 AND employee_id=$3`,
-			photoID, siteID, empID).Scan(&sealed, &mime); err != nil {
-			return err
-		}
-		p, err := v.Open(sealed, photoAAD(siteID, empID))
-		if err != nil {
-			return err
-		}
-		plain = p
-		return audit(tx, siteID, empID, "PHOTO_VIEWED", c.UserID, photoID)
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Photo storage is temporarily unavailable.", nil)
+		return
+	}
+	plain, mime, err := s.employees.OpenEmployeePhoto(r.Context(), siteID, empID, photoID, c.UserID, func(sealed []byte) ([]byte, error) {
+		return v.Open(sealed, photoAAD(siteID, empID))
 	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "PHOTO_NOT_FOUND", "No such photo.", nil)
 		return
 	}
@@ -126,17 +118,12 @@ func (s *Server) deleteEmployeePhoto(w http.ResponseWriter, r *http.Request, sit
 		s.writeError(w, http.StatusBadRequest, "INVALID_PHOTO_ID", "Photo ID is not valid.", nil)
 		return
 	}
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		res, err := tx.Exec(`DELETE FROM employee_photos WHERE id=$1 AND site_id=$2 AND employee_id=$3`, photoID, siteID, empID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return sql.ErrNoRows
-		}
-		return audit(tx, siteID, empID, "PHOTO_DELETED", c.UserID, photoID)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
+	if s.employees == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "Photo storage is temporarily unavailable.", nil)
+		return
+	}
+	err := s.employees.DeleteEmployeePhoto(r.Context(), siteID, empID, photoID, c.UserID)
+	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "PHOTO_NOT_FOUND", "No such photo.", nil)
 		return
 	}
