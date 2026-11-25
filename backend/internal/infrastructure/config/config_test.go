@@ -118,3 +118,34 @@ func TestLoadFailsFastWithoutHostOrGo2RTC(t *testing.T) {
 		t.Fatal("expected failure without GO2RTC_INTERNAL_URL: no implicit localhost")
 	}
 }
+
+func TestConfig_PoolAndTimeoutAreValidated(t *testing.T) {
+	setup := func() {
+		os.Clearenv()
+		os.Setenv("EDGED_JWT_SECRET", "prod_vault_jwt_secret_99999999")
+		os.Setenv("TOKEN_SIGNING_KEY", "prod_vault_operator_token_key_8888")
+		os.Setenv("WORKER_TOKEN", "prod_vault_worker_token_77777777")
+		os.Setenv("EDGED_ENCRYPTION_KEY", "prod_vault_aes256_key_6666666666666666")
+		os.Setenv("POSTGRES_PASSWORD", "prod_vault_db_pw_555555555")
+		os.Setenv("POSTGRES_HOST", "db.internal")
+		os.Setenv("GO2RTC_INTERNAL_URL", "http://go2rtc.internal:1984")
+	}
+	defer os.Clearenv()
+	setup()
+	cfg, err := Load()
+	if err != nil || cfg.DBMaxOpenConns != 25 {
+		t.Fatalf("default pool size must be 25, got %v err=%v", cfg, err)
+	}
+	for _, bad := range []string{"0", "1", "abc", "500"} {
+		setup()
+		os.Setenv("EDGED_DB_MAX_OPEN_CONNS", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("EDGED_DB_MAX_OPEN_CONNS=%q must be rejected", bad)
+		}
+	}
+	setup()
+	os.Setenv("EDGED_COVERAGE_LOST_TIMEOUT_SEC", "soon")
+	if _, err := Load(); err == nil {
+		t.Error("a non-numeric coverage timeout must be rejected, not silently defaulted")
+	}
+}

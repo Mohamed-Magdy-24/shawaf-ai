@@ -20,6 +20,7 @@ const (
 // Config encapsulates typed configuration for the edged daemon loaded from environment variables or Docker secrets files
 type Config struct {
 	DatabaseURL            string
+	DBMaxOpenConns         int
 	HTTPAddr               string
 	GRPCAddr               string
 	Go2RTCInternalURL      string
@@ -142,12 +143,17 @@ func Load() (*Config, error) {
 	evidenceDir := getEnvFirst([]string{"EDGED_EVIDENCE_DIR", "EVIDENCE_DIR"}, "/var/lib/surveillance/evidence")
 	timeoutSecStr := getEnvFirst([]string{"EDGED_COVERAGE_LOST_TIMEOUT_SEC", "COVERAGE_LOST_TIMEOUT_SECONDS"}, "15.0")
 	timeoutSec, err := strconv.ParseFloat(timeoutSecStr, 64)
-	if err != nil {
-		timeoutSec = 15.0
+	if err != nil || timeoutSec <= 0 {
+		return nil, fmt.Errorf("EDGED_COVERAGE_LOST_TIMEOUT_SEC must be a positive number of seconds, got %q", timeoutSecStr)
+	}
+	maxConns, err := strconv.Atoi(getEnvFirst([]string{"EDGED_DB_MAX_OPEN_CONNS"}, "25"))
+	if err != nil || maxConns < 2 || maxConns > 200 {
+		return nil, fmt.Errorf("EDGED_DB_MAX_OPEN_CONNS must be a whole number from 2 to 200")
 	}
 
 	return &Config{
 		DatabaseURL:            dbURL,
+		DBMaxOpenConns:         maxConns,
 		HTTPAddr:               httpAddr,
 		GRPCAddr:               grpcAddr,
 		Go2RTCInternalURL:      go2rtcURL,

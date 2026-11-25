@@ -68,8 +68,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("[Init] Failed to open PostgreSQL connection: %v", err)
 	}
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(10)
+	db.SetMaxOpenConns(cfg.DBMaxOpenConns)
+	db.SetMaxIdleConns(cfg.DBMaxOpenConns / 2)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
 	if err := db.Ping(); err != nil {
