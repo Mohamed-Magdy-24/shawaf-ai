@@ -1,10 +1,14 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/repositories/site_repository.dart';
 import 'site_state.dart';
 
 export 'site_state.dart';
 
 class SiteCubit extends Cubit<SiteState> {
+  /// Where the last selected site code is kept so a browser reload stays on the same site.
+  static const selectedSiteKey = 'selected_site_code';
+
   final ISiteRepository _repository;
 
   SiteCubit({required ISiteRepository repository})
@@ -21,9 +25,10 @@ class SiteCubit extends Cubit<SiteState> {
       }
 
       var selected = sites.first;
-      if (preferredSiteCode != null) {
+      final wanted = preferredSiteCode ?? await _savedSiteCode();
+      if (wanted != null) {
         selected = sites.firstWhere(
-          (s) => s.code.toUpperCase() == preferredSiteCode.toUpperCase(),
+          (s) => s.code.toUpperCase() == wanted.toUpperCase(),
           orElse: () => sites.first,
         );
       }
@@ -66,8 +71,23 @@ class SiteCubit extends Cubit<SiteState> {
       );
       if (target != current.selectedSite) {
         emit(SiteLoaded(sites: current.sites, selectedSite: target));
+        _saveSiteCode(target.code);
       }
     }
+  }
+
+  Future<String?> _savedSiteCode() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(selectedSiteKey);
+    } catch (_) {
+      return null; // storage unavailable: fall back to the first site
+    }
+  }
+
+  Future<void> _saveSiteCode(String code) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(selectedSiteKey, code);
+    } catch (_) {}
   }
 
   void switchSiteByCode(String code) {
