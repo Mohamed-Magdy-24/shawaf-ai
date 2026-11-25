@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/services/api_service.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
