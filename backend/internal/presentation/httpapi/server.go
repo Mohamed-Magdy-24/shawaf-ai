@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/go2rtc"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/governance"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/photovault"
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 )
 
@@ -39,6 +41,9 @@ type Server struct {
 	evidenceDir       string
 	startTime         time.Time
 	auditFailureCount uint64
+	vaultOnce         sync.Once
+	vault             *photovault.Vault
+	vaultErr          error
 }
 
 // SetPorts binds hexagonal ports for cameras, video gateway, and governance identity adapters

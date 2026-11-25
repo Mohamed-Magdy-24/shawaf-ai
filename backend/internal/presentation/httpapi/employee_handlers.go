@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -147,31 +145,13 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			}
 		}
 
-		var photoRelPath string
-
-		// Face matching is not built. Nothing is derived from the photo: no placeholder
-		// "embedding" is generated or stored. Only the photo itself is kept for the person profile.
-		if len(photoBytes) > 0 {
-			photoRelPath = fmt.Sprintf("evidence/%s/employees/%s.jpg", siteID, empID)
-			fullPath := filepath.Join(s.evidenceDir, siteID, "employees", fmt.Sprintf("%s.jpg", empID))
-			if err := os.MkdirAll(filepath.Dir(fullPath), 0755); err != nil {
-				s.fail(w, http.StatusInternalServerError, "The photo could not be stored.", err)
-				return
-			}
-			if err := os.WriteFile(fullPath, photoBytes, 0644); err != nil {
-				s.fail(w, http.StatusInternalServerError, "The photo could not be stored.", err)
-				return
-			}
-		}
-
 		emp := &ports.Employee{
-			SiteID:       siteID,
-			EmployeeID:   empID,
-			FullName:     fullName,
-			Department:   department,
-			PhotoRelPath: photoRelPath,
-			SourceType:   sourceType,
-			IsActive:     true,
+			SiteID:     siteID,
+			EmployeeID: empID,
+			FullName:   fullName,
+			Department: department,
+			SourceType: sourceType,
+			IsActive:   true,
 		}
 
 		if err := s.employeePort.RegisterEmployee(r.Context(), emp, nil, ""); err != nil {
@@ -179,6 +159,14 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			return
 		}
 
+		if len(photoBytes) > 0 {
+			if cl := requestClaims(r); cl != nil {
+				if err := s.sealFirstPhoto(r, siteID, empID, photoBytes, cl.UserID); err != nil {
+					s.fail(w, http.StatusInternalServerError, "Employee saved, but the photo could not be stored securely.", err)
+					return
+				}
+			}
+		}
 		s.writeJSON(w, http.StatusCreated, map[string]interface{}{
 			"ok":       true,
 			"employee": emp,

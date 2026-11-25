@@ -229,6 +229,12 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				})(w, r)
 				return
 			}
+			if len(parts) >= 6 && subSubResource != "" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleEmployeeProfile(w, r, siteID, parts)
+				})(w, r)
+				return
+			}
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteEmployees(w, r, siteID)
 			})(w, r)
