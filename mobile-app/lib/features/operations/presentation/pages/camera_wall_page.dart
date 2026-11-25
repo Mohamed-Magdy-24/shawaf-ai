@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import '../../../cameras/presentation/widgets/camera_admin_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +27,7 @@ class CameraWallPage extends StatelessWidget {
             padding: AppSpacing.p20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: Reveal.stagger([
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -173,7 +174,7 @@ class CameraWallPage extends StatelessWidget {
                     );
                   },
                 ),
-              ],
+              ]),
             ),
           ),
         );

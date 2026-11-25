@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -34,7 +35,7 @@ class EmployeeDetailPage extends StatelessWidget {
               padding: AppSpacing.p24,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: Reveal.stagger([
                   Row(
                     children: [
                       Container(
@@ -86,7 +87,7 @@ class EmployeeDetailPage extends StatelessWidget {
                       ),
                     ],
                   ),
-                ],
+                ]),
               ),
             ),
           ),

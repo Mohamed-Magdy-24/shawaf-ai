@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/service_locator.dart';
@@ -141,7 +142,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                       onPressed: () => setState(() => _load(site)),
                       icon: const Icon(Icons.refresh))
                 ]),
-            body: ListView(padding: const EdgeInsets.all(24), children: [
+            body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
               const Text(
                   'Manual channel inventory, not automatic ONVIF discovery. Enter only channels you want to register. Saving never starts inference. Camera RTSP URLs are encrypted in the database. Back up the local encryption key separately. Each selected channel is independently saved/probed; failures are listed and may leave partial inventory.'),
               FutureBuilder<dynamic>(
@@ -224,6 +225,6 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                 Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Text(result)),
-            ]));
+            ])));
       });
 }

@@ -21,6 +21,7 @@ void main() {
           create: (_) => AuthCubit(repository: _FakeRepo()),
           child: const AddCameraPage()),
     ));
+    await tester.pumpAndSettle(); // let the page build-in finish: blocks are untappable while fading in
     expect(find.text('Camera number'), findsNothing); // hidden until brand chosen
     await tester.tap(find.text('Select brand'));
     await tester.pumpAndSettle();

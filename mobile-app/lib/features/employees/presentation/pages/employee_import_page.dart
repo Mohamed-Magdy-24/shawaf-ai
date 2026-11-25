@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -88,7 +89,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                   padding: AppSpacing.p24,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+                    children: Reveal.stagger([
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -251,7 +252,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           ],
                         ),
                       ],
-                    ],
+                    ]),
                   ),
                 ),
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -136,7 +137,7 @@ class _InboxPageState extends State<InboxPage> {
                 padding: AppSpacing.p20,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: Reveal.stagger([
                     if (degradedError != null) ...[
                       DegradedBanner(
                         message: degradedError,
@@ -157,7 +158,7 @@ class _InboxPageState extends State<InboxPage> {
                             onAction: () => context.read<AlertInboxCubit>().loadAlerts(currentSite.id),
                           )
                         : _buildTable(context, filteredAlerts),
-                  ],
+                  ]),
                 ),
               );
             },

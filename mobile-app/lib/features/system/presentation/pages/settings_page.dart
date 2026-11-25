@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -144,7 +145,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-          body: ListView(padding: const EdgeInsets.all(24), children: [
+          body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
         Text('Accounts',
             style: AppTypography.displayLarge.copyWith(fontSize: 34)),
         const SizedBox(height: 12),
@@ -218,5 +219,5 @@ class _SettingsPageState extends State<SettingsPage> {
                             Text(a['disabled'] == true ? 'Enable' : 'Disable'))
                 ])),
         ]
-      ]));
+      ])));
 }

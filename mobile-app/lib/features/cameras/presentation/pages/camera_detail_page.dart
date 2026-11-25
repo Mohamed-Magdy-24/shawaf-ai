@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -50,7 +51,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => context.go('/cameras'))),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
+        body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
           if (cam == null)
             const Text(
                 'No camera selected. Open a real camera record from Cameras.')
@@ -107,6 +108,6 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                 'No automatic inference on save. Capacity is not benchmarked: start one camera, then check decoded frames and a real event. START requests a pipeline; it does not prove successful inference.'),
             if (_message != null) Text(_message!),
           ],
-        ]));
+        ])));
   }
 }

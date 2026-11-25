@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -49,7 +50,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                             'Worker runtime is unavailable. Active zones are unknown, not verified. Check the worker control service and selected site.'));
                   final result = snapshot.data as Map<String, dynamic>? ?? {};
                   final cameras = result['cameras'] as List? ?? [];
-                  return ListView(padding: const EdgeInsets.all(24), children: [
+                  return ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
                     const Text(
                         'Read directly from the worker at refresh time. This is not an editor. Polygon coordinates use decoded-frame pixels (currently 640 x 360). Whole-frame polygons cover all detected people and are not a drawn factory boundary.'),
                     const Text(
@@ -82,7 +83,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                                           'A started pipeline is not proof of event delivery. Confirm a real event and snapshot in the inbox.'),
                                     ])));
                       }),
-                  ]);
+                  ]));
                 }));
       });
 }

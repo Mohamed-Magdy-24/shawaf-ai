@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../../core/config/app_config.dart';
@@ -34,7 +35,7 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
             onPressed: () => setState(() => _health = _fetch()),
             icon: const Icon(Icons.refresh))
       ]),
-      body: ListView(padding: const EdgeInsets.all(24), children: [
+      body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
         FutureBuilder<Map<String, dynamic>>(
             future: _health,
             builder: (context, s) {
@@ -61,5 +62,5 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SafetyZonesPage())),
             child: const Text('Open actual worker runtime')),
-      ]));
+      ])));
 }

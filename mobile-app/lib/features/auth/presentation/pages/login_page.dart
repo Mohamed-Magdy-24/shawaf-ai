@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -41,7 +42,7 @@ class LoginPage extends StatelessWidget {
                   padding: AppSpacing.p32,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
+                    children: Reveal.stagger([
                       Text(
                         'SHAWAF AI',
                         style: AppTypography.headlineMedium,
@@ -64,7 +65,7 @@ class LoginPage extends StatelessWidget {
                               );
                         },
                       ),
-                    ],
+                    ]),
                   ),
                 );
               },

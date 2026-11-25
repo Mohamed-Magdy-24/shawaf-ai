@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../../../core/ui/reveal.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../../core/platform/clip_player.dart';
@@ -98,7 +99,7 @@ class AlertDetailPage extends StatelessWidget {
         padding: AppSpacing.p20,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+          children: Reveal.stagger([
             // Section 1: Overview & Personnel
             AppCard(
               padding: AppSpacing.p20,
@@ -411,7 +412,7 @@ class AlertDetailPage extends StatelessWidget {
                 ],
               ),
             ),
-          ],
+          ]),
         ),
       ),
     );

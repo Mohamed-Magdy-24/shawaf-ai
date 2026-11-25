@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -21,7 +22,7 @@ class SitesFacilitiesPage extends StatelessWidget {
             padding: AppSpacing.p20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: Reveal.stagger([
                 Text('Sites & Facilities',
                     style: AppTypography.displayLarge.copyWith(fontSize: 34)),
                 AppSpacing.vGap4,
@@ -104,7 +105,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                         ),
                       ),
                     )),
-              ],
+              ]),
             ),
           ),
         );

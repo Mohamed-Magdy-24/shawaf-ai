@@ -1,4 +1,5 @@
 import '../../../../core/ui/adaptive_header.dart';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -39,7 +40,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             padding: AppSpacing.p20,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: Reveal.stagger([
                 _buildHeader(context, siteCode),
                 AppSpacing.vGap20,
                 BlocBuilder<CameraStreamCubit, CameraStreamState>(
@@ -162,7 +163,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     );
                   },
                 ),
-              ],
+              ]),
             ),
           ),
         );

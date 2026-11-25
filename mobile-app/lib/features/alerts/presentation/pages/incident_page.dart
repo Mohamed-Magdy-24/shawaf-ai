@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../../../core/ui/reveal.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -67,7 +68,7 @@ class _IncidentPageState extends State<IncidentPage> {
     final identified = name != null && name.isNotEmpty;
     return ListView(
       padding: const EdgeInsets.all(20),
-      children: [
+      children: Reveal.stagger([
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: AppColors.elevated, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: AppColors.borderline)),
@@ -140,7 +141,7 @@ class _IncidentPageState extends State<IncidentPage> {
               subtitle: Text('${v['camera_id']} · ${_fmt(_t(v['created_at']))}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
               onTap: () => context.push('/alerts/${v['id']}'),
             ),
-      ],
+      ]),
     );
   }
 }

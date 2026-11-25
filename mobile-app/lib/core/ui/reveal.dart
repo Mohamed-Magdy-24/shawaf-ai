@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -8,6 +9,11 @@ class Reveal extends StatefulWidget {
   final Widget child;
   final int index;
   const Reveal({super.key, required this.child, this.index = 0});
+
+  /// Wraps each block of a page so the blocks build in one after another.
+  static List<Widget> stagger(List<Widget> blocks) => [
+        for (var i = 0; i < blocks.length; i++) Reveal(index: i, child: blocks[i])
+      ];
 
   @override
   State<Reveal> createState() => _RevealState();
@@ -27,15 +33,17 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       _c.value = 1;
       return;
     }
-    Future.delayed(Duration(milliseconds: 70 * widget.index.clamp(0, 12)), () {
+    _delay = Timer(Duration(milliseconds: 70 * widget.index.clamp(0, 12)), () {
       if (mounted) _c.forward();
     });
   }
 
   bool _started = false;
+  Timer? _delay;
 
   @override
   void dispose() {
+    _delay?.cancel();
     _c.dispose();
     super.dispose();
   }
