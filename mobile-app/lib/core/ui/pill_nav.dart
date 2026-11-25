@@ -113,6 +113,7 @@ class _NavButton extends StatefulWidget {
 
 class _NavButtonState extends State<_NavButton> {
   bool _hover = false;
+  bool _focused = false;
   @override
   Widget build(BuildContext context) {
     final fg = widget.active
@@ -122,10 +123,16 @@ class _NavButtonState extends State<_NavButton> {
       button: true,
       selected: widget.active,
       label: widget.item.label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+            widget.onTap();
+            return null;
+          }),
+        },
         child: PressScale(
             scale: 0.94,
             child: GestureDetector(
@@ -136,7 +143,10 @@ class _NavButtonState extends State<_NavButton> {
                     color: (!widget.active && _hover)
                         ? AppColors.pillInactiveBg.withValues(alpha: 0.7)
                         : Colors.transparent,
-                    borderRadius: AppRadius.pillAll),
+                    borderRadius: AppRadius.pillAll,
+                    border: _focused
+                        ? Border.all(color: AppColors.ink, width: 2)
+                        : null),
                 alignment: Alignment.center,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!widget.textOnly)
