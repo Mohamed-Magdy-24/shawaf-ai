@@ -339,6 +339,9 @@ class CameraPipeline:
                     model_version=active_model_version
                 )
 
+                lead = self._lead_for([v.person])
+                if lead:
+                    req.subject_status = "IDENTIFIED_LEAD|" + lead
                 if self.grpc_client:
                     try:
                         self.grpc_client.submit_event_reliable(req)

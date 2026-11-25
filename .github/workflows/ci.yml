@@ -137,6 +137,9 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: No biometric material in git (photos, embeddings, face weights)
+        run: python scripts/check_no_biometrics.py
+
       - name: Install Python Dependencies
         run: |
           python -m pip install --upgrade pip

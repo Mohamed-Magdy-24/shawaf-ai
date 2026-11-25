@@ -29,3 +29,11 @@ soak_test_report.json
 
 # Generated verification output; regenerate with scripts/, never commit old reports
 VERIFICATION_EVIDENCE/
+
+# Biometric material never goes in git. Photos live only as sealed bytes in the database.
+enrollment/
+enrolment/
+employee-photos/
+*.npy
+*.npz
+FACE_MODEL_DIR/
