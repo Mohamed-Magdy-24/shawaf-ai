@@ -237,3 +237,11 @@ func (d *DB) ActiveEmployeeName(ctx context.Context, siteID, empID string) strin
 	})
 	return name
 }
+
+func (d *DB) EmployeeName(ctx context.Context, siteID, empID string) string {
+	var name string
+	_ = d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, "SELECT full_name FROM employees WHERE site_id = $1 AND employee_id = $2", siteID, empID).Scan(&name)
+	})
+	return name
+}

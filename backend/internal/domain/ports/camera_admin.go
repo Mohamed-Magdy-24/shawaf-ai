@@ -37,4 +37,11 @@ type CameraAdminStore interface {
 	DeleteNVR(ctx context.Context, siteID, nvrID string) (inUse int, deleted int64, err error)
 	// CameraStreamURL returns the stored (encrypted) stream URL, or ErrNotFound.
 	CameraStreamURL(ctx context.Context, siteID, cameraID string) (string, error)
+	// CameraUptime lists the site's cameras with Online nil when no heartbeat arrived in the last 60 seconds.
+	CameraUptime(ctx context.Context, siteID string) ([]CameraUptimeRow, error)
+}
+
+type CameraUptimeRow struct {
+	CameraID, Name string
+	Online         *bool
 }

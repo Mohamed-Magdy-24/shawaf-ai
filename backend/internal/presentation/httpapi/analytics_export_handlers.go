@@ -1,8 +1,8 @@
 package httpapi
 
 import (
-	"database/sql"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"math"
 	"net/http"
 	"sort"
@@ -64,7 +64,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	}
 	// Daily labels follow the site's own calendar day (first site when several).
 	labelLoc := time.UTC
-	if s.db != nil && len(targetSites) > 0 {
+	if s.siteStore != nil && len(targetSites) > 0 {
 		labelLoc = s.siteLocation(r.Context(), targetSites[0])
 	}
 	resp.OverTime.Daily7d = make([]TimeBucket, 7)
@@ -83,7 +83,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	}
 
 	// If database is nil, return gracefully with standard empty state
-	if s.db == nil {
+	if s.violations == nil || s.cameraAdmin == nil || s.siteStore == nil || s.employees == nil {
 		s.writeJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -174,97 +174,52 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 		siteLoc := s.siteLocation(ctx, sid)
 		nowLocal := now.In(siteLoc)
 		siteTodayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, siteLoc)
-		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			// Query violations for this site
-			vQuery := `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
-				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
-				FROM violations WHERE site_id = $1 ORDER BY created_at DESC`
-			vRows, err := tx.QueryContext(ctx, vQuery, sid)
-			if err != nil {
-				return err
+		queryErr := s.violations.ScanViolations(ctx, sid, func(rec ports.ViolationRecord) {
+			v := violationFromRecord(rec)
+			cAt := rec.CreatedAt.UTC()
+			totalViolationsAllTime++
+			if !cAt.Before(siteTodayStart) {
+				totalToday++
+				hourlyMap[cAt.In(siteLoc).Hour()]++
 			}
-			defer vRows.Close()
-
-			for vRows.Next() {
-				var v Violation
-				var pID, ackBy, resBy sql.NullString
-				var ackAt, resAt sql.NullTime
-				var cAt, uAt time.Time
-
-				if err := vRows.Scan(
-					&v.ID, &pID, &v.CameraID, &v.SiteID, &v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
-					&cAt, &uAt, &ackBy, &ackAt, &resBy, &resAt,
-				); err != nil {
-					continue
-				}
-
-				if pID.Valid {
-					v.PersonID = &pID.String
-				}
-				if ackBy.Valid {
-					v.AcknowledgedBy = &ackBy.String
-				}
-				if ackAt.Valid {
-					tStr := ackAt.Time.UTC().Format(time.RFC3339)
-					v.AcknowledgedAt = &tStr
-				}
-				if resBy.Valid {
-					v.ResolvedBy = &resBy.String
-				}
-				if resAt.Valid {
-					tStr := resAt.Time.UTC().Format(time.RFC3339)
-					v.ResolvedAt = &tStr
-				}
-				cAt = cAt.UTC()
-				uAt = uAt.UTC()
-				v.CreatedAt = cAt.Format(time.RFC3339)
-				v.UpdatedAt = uAt.Format(time.RFC3339)
-
-				totalViolationsAllTime++
-				if !cAt.Before(siteTodayStart) {
-					totalToday++
-					hourlyMap[cAt.In(siteLoc).Hour()]++
-				}
-				if cAt.After(sevenDaysAgo) {
-					totalWeek++
-				}
-				if cAt.After(thirtyDaysAgo) {
-					totalMonth++
-					dtStr := cAt.In(siteLoc).Format("2006-01-02")
-					dailyMap[dtStr]++
-				}
-
-				if hasCustomRange && !cAt.Before(customStart) && !cAt.After(customEnd) {
-					var lbl string
-					if customEnd.Sub(customStart) <= 48*time.Hour {
-						lbl = cAt.Format("2006-01-02 15:00")
-					} else {
-						lbl = cAt.Format("2006-01-02")
-					}
-					customMap[lbl]++
-				}
-
-				statusCounts[v.Status]++
-				typeCounts[v.Type]++
-				camCountMap[v.CameraID]++
-				siteCountMap[v.SiteID]++
-
-				// Track repeat offenders
-				pidKey := "unidentified"
-				if v.PersonID != nil && *v.PersonID != "" {
-					pidKey = *v.PersonID
-				}
-				if _, ok := offenderMap[pidKey]; !ok {
-					offenderMap[pidKey] = &offenderAgg{name: pidKey}
-				}
-				offenderMap[pidKey].total++
-				if cAt.After(sevenDaysAgo) {
-					offenderMap[pidKey].seven7d++
-				}
-
-				recentList = append(recentList, v)
+			if cAt.After(sevenDaysAgo) {
+				totalWeek++
 			}
-			return nil
+			if cAt.After(thirtyDaysAgo) {
+				totalMonth++
+				dtStr := cAt.In(siteLoc).Format("2006-01-02")
+				dailyMap[dtStr]++
+			}
+
+			if hasCustomRange && !cAt.Before(customStart) && !cAt.After(customEnd) {
+				var lbl string
+				if customEnd.Sub(customStart) <= 48*time.Hour {
+					lbl = cAt.Format("2006-01-02 15:00")
+				} else {
+					lbl = cAt.Format("2006-01-02")
+				}
+				customMap[lbl]++
+			}
+
+			statusCounts[v.Status]++
+			typeCounts[v.Type]++
+			camCountMap[v.CameraID]++
+			siteCountMap[v.SiteID]++
+
+			// Track repeat offenders
+			pidKey := "unidentified"
+			if v.PersonID != nil && *v.PersonID != "" {
+				pidKey = *v.PersonID
+			}
+			if _, ok := offenderMap[pidKey]; !ok {
+				offenderMap[pidKey] = &offenderAgg{name: pidKey}
+			}
+			offenderMap[pidKey].total++
+			if cAt.After(sevenDaysAgo) {
+				offenderMap[pidKey].seven7d++
+			}
+
+			recentList = append(recentList, v)
 		})
 		if queryErr != nil {
 			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
@@ -337,50 +292,28 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	onlineSystemCams := 0
 
 	for _, sid := range targetSites {
-		queryErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-			cQuery := `SELECT c.camera_id, c.name,
-				(SELECT ch.online FROM camera_health ch WHERE ch.site_id = c.site_id AND ch.camera_id = c.camera_id AND ch.last_heartbeat_at > NOW() - INTERVAL '60 seconds' LIMIT 1) as is_online
-				FROM cameras c WHERE c.site_id = $1 ORDER BY c.camera_id`
-			cRows, err := tx.QueryContext(ctx, cQuery, sid)
-			if err != nil {
-				return err
-			}
-			defer cRows.Close()
-
-			for cRows.Next() {
-				var cid, cname string
-				var isOnline sql.NullBool
-				if err := cRows.Scan(&cid, &cname, &isOnline); err == nil {
-					var uptime *float64
-					if isOnline.Valid {
-						totalSystemCams++
-						value := 0.0
-						if isOnline.Bool {
-							onlineSystemCams++
-							value = 100.0
-						}
-						uptime = &value
-					}
-
-					cnt := camCountMap[cid]
-					hitRate := 0.0
-					if totalViolationsAllTime > 0 {
-						hitRate = math.Round((float64(cnt)/float64(totalViolationsAllTime))*1000.0) / 10.0
-					}
-
-					cStat := CameraViolationStat{
-						CameraID:         cid,
-						CameraName:       cname,
-						Count:            cnt,
-						HitRate:          hitRate,
-						UptimePercentage: uptime,
-					}
-					resp.ByCamera = append(resp.ByCamera, cStat)
-					resp.MostActiveCameras = append(resp.MostActiveCameras, cStat)
+		camRows, queryErr := s.cameraAdmin.CameraUptime(ctx, sid)
+		for _, cr := range camRows {
+			cid, cname := cr.CameraID, cr.Name
+			var uptime *float64
+			if cr.Online != nil {
+				totalSystemCams++
+				value := 0.0
+				if *cr.Online {
+					onlineSystemCams++
+					value = 100.0
 				}
+				uptime = &value
 			}
-			return nil
-		})
+			cnt := camCountMap[cid]
+			hitRate := 0.0
+			if totalViolationsAllTime > 0 {
+				hitRate = math.Round((float64(cnt)/float64(totalViolationsAllTime))*1000.0) / 10.0
+			}
+			cStat := CameraViolationStat{CameraID: cid, CameraName: cname, Count: cnt, HitRate: hitRate, UptimePercentage: uptime}
+			resp.ByCamera = append(resp.ByCamera, cStat)
+			resp.MostActiveCameras = append(resp.MostActiveCameras, cStat)
+		}
 		if queryErr != nil {
 			s.writeError(w, 500, "QUERY_FAILED", "failed to read persisted analytics data", nil)
 			return
@@ -397,8 +330,7 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 	// Site Breakdown
 	for _, sid := range targetSites {
 		sName := sid
-		var nameVal string
-		if err := s.db.QueryRowContext(ctx, "SELECT name FROM sites WHERE id = $1", sid).Scan(&nameVal); err == nil {
+		if nameVal := s.siteStore.SiteName(ctx, sid); nameVal != "" {
 			sName = nameVal
 		}
 		sCnt := siteCountMap[sid]
@@ -416,11 +348,8 @@ func (s *Server) handleAnalyticsDashboard(w http.ResponseWriter, r *http.Request
 			// employees is protected by row level security: it can only be read inside a
 			// site-scoped transaction, so look the person up site by site.
 			for _, sid := range targetSites {
-				var fullName string
-				lookupErr := s.withSiteTx(ctx, sid, func(tx *sql.Tx) error {
-					return tx.QueryRowContext(ctx, "SELECT full_name FROM employees WHERE site_id = $1 AND employee_id = $2", sid, pid).Scan(&fullName)
-				})
-				if lookupErr == nil && fullName != "" {
+				fullName := s.employees.EmployeeName(ctx, sid, pid)
+				if fullName != "" {
 					data.name = fullName
 					break
 				}

@@ -146,3 +146,29 @@ func (d *DB) CameraStreamURL(ctx context.Context, siteID, cameraID string) (stri
 	})
 	return raw, notFound(err)
 }
+
+func (d *DB) CameraUptime(ctx context.Context, siteID string) ([]ports.CameraUptimeRow, error) {
+	var out []ports.CameraUptimeRow
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT c.camera_id, c.name,
+				(SELECT ch.online FROM camera_health ch WHERE ch.site_id = c.site_id AND ch.camera_id = c.camera_id AND ch.last_heartbeat_at > NOW() - INTERVAL '60 seconds' LIMIT 1) as is_online
+				FROM cameras c WHERE c.site_id = $1 ORDER BY c.camera_id`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r ports.CameraUptimeRow
+			var on sql.NullBool
+			if err := rows.Scan(&r.CameraID, &r.Name, &on); err == nil {
+				if on.Valid {
+					v := on.Bool
+					r.Online = &v
+				}
+				out = append(out, r)
+			}
+		}
+		return nil
+	})
+	return out, err
+}

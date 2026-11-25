@@ -161,3 +161,11 @@ func (d *DB) ExportEmployeeRows(ctx context.Context, siteID string) ([][]string,
 	})
 	return out, err
 }
+
+func (d *DB) SiteName(ctx context.Context, siteID string) string {
+	var name string
+	if err := d.pool.QueryRowContext(ctx, "SELECT name FROM sites WHERE id = $1", siteID).Scan(&name); err != nil {
+		return ""
+	}
+	return name
+}

@@ -27,6 +27,8 @@ type SiteStore interface {
 	// ExportEventRows returns up to 1000 newest events as CSV-ready rows (no header).
 	ExportEventRows(ctx context.Context, siteID string) ([][]string, error)
 	ExportEmployeeRows(ctx context.Context, siteID string) ([][]string, error)
+	// SiteName returns the site's name, or "" when unknown.
+	SiteName(ctx context.Context, siteID string) string
 }
 
 type ZoneRow struct {

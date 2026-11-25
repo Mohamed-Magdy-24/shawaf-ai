@@ -229,3 +229,28 @@ func (d *DB) ViolationSnapshotPath(ctx context.Context, siteID, violationID stri
 	})
 	return path, notFound(err)
 }
+
+func (d *DB) ScanViolations(ctx context.Context, siteID string, fn func(ports.ViolationRecord)) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,
+				created_at, updated_at, acknowledged_by, acknowledged_at, resolved_by, resolved_at
+				FROM violations WHERE site_id = $1 ORDER BY created_at DESC`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var v ports.ViolationRecord
+			var pID, ackBy, resBy sql.NullString
+			var ackAt, resAt sql.NullTime
+			if err := rows.Scan(&v.ID, &pID, &v.CameraID, &v.SiteID, &v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
+				&v.CreatedAt, &v.UpdatedAt, &ackBy, &ackAt, &resBy, &resAt); err != nil {
+				continue
+			}
+			v.PersonID, v.AcknowledgedBy, v.ResolvedBy = nullStr(pID), nullStr(ackBy), nullStr(resBy)
+			v.AcknowledgedAt, v.ResolvedAt = nullTime(ackAt), nullTime(resAt)
+			fn(v)
+		}
+		return nil
+	})
+}

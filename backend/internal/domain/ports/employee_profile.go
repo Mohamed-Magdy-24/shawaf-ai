@@ -67,6 +67,8 @@ type EmployeeProfileStore interface {
 	PhotoCounts(ctx context.Context, siteID string) (map[string]EmployeePhotoCount, error)
 	// ActiveEmployeeName returns the name of an active employee, or "" when unknown.
 	ActiveEmployeeName(ctx context.Context, siteID, empID string) string
+	// EmployeeName returns the stored name (active or not), or "" when unknown.
+	EmployeeName(ctx context.Context, siteID, empID string) string
 }
 
 type EmployeePhotoCount struct {

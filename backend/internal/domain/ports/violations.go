@@ -45,4 +45,6 @@ type ViolationStore interface {
 	TransitionViolation(ctx context.Context, siteID, violationID, newStatus, notes, actor string, now time.Time) (ViolationRecord, error)
 	// ViolationSnapshotPath returns the stored evidence path, or ErrNotFound when the violation is not in the site.
 	ViolationSnapshotPath(ctx context.Context, siteID, violationID string) (string, error)
+	// ScanViolations streams every violation of the site, newest first, to fn.
+	ScanViolations(ctx context.Context, siteID string, fn func(ViolationRecord)) error
 }
