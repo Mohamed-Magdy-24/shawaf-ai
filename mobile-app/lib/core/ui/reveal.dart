@@ -55,7 +55,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       child: widget.child,
       builder: (context, child) {
         final v = _t.value;
-        final blur = (1 - v) * 8;
+        final blur = (1 - v) * 3;
         Widget out = Opacity(
           opacity: v.clamp(0.0, 1.0),
           child: Transform.translate(offset: Offset(0, (1 - v) * 18), child: child),
