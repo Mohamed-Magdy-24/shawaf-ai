@@ -86,6 +86,10 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       ),
+      focusColor: AppColors.ink.withOpacity(0.10),
+      filledButtonTheme: FilledButtonThemeData(style: _focusRing(FilledButton.styleFrom(), onFill: true)),
+      textButtonTheme: TextButtonThemeData(style: _focusRing(TextButton.styleFrom())),
+      iconButtonTheme: IconButtonThemeData(style: _focusRing(IconButton.styleFrom())),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -98,7 +102,7 @@ class AppTheme {
             vertical: AppSpacing.md,
           ),
           minimumSize: const Size(AppSpacing.minTouchTarget, AppSpacing.minTouchTarget),
-        ),
+        ).copyWith(side: _ringSide(null, onFill: true)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -113,7 +117,7 @@ class AppTheme {
             vertical: AppSpacing.md,
           ),
           minimumSize: const Size(AppSpacing.minTouchTarget, AppSpacing.minTouchTarget),
-        ),
+        ).copyWith(side: _ringSide(BorderSide(color: AppColors.border))),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -147,6 +151,15 @@ class AppTheme {
       ),
     );
   }
+
+  /// Two-pixel ink outline that shows only while a control has keyboard focus, so Tab order is visible
+  /// without changing how mouse users see the control.
+  static WidgetStateProperty<BorderSide?> _ringSide(BorderSide? rest, {bool onFill = false}) => WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) return BorderSide(color: onFill ? AppColors.onInk : AppColors.ink, width: 2);
+        return rest;
+      });
+
+  static ButtonStyle _focusRing(ButtonStyle base, {bool onFill = false}) => base.copyWith(side: _ringSide(null, onFill: onFill));
 
   static ThemeData get lightTheme => current;
   static ThemeData get darkTheme => current;
