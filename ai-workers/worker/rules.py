@@ -7,6 +7,9 @@ import numpy as np
 
 from worker.inference import Detection
 
+EVIDENCE_INK_BGR = (255, 255, 255)
+EVIDENCE_HALO_BGR = (0, 0, 0)
+
 def point_in_polygon(point: Tuple[float, float], polygon: List[Tuple[float, float]]) -> bool:
     """Ray casting algorithm to determine if a 2D point is strictly inside a polygon."""
     x, y = point
@@ -61,23 +64,30 @@ def save_evidence_snapshot(
 
     annotated = image_bgr.copy()
 
-    # Draw restricted zone polygon in Red
+    # Evidence marks are white with a thin black halo: black and white only, readable on any scene.
+    ink, halo = EVIDENCE_INK_BGR, EVIDENCE_HALO_BGR
+
+    # Draw restricted zone polygon
     if polygon and len(polygon) >= 3:
         pts = np.array(polygon, np.int32).reshape((-1, 1, 2))
-        cv2.polylines(annotated, [pts], isClosed=True, color=(0, 0, 255), thickness=2)
+        cv2.polylines(annotated, [pts], isClosed=True, color=halo, thickness=4)
+        cv2.polylines(annotated, [pts], isClosed=True, color=ink, thickness=2)
 
     # Draw bounding boxes
     if detections:
         for d in detections:
             x1, y1, x2, y2 = int(d.x1), int(d.y1), int(d.x2), int(d.y2)
-            color = (0, 0, 255) if "person" in d.label.lower() else (0, 255, 0)
-            cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), halo, 4)
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), ink, 2)
             label_text = f"{d.label} {d.confidence:.2f}"
-            cv2.putText(annotated, label_text, (x1, max(15, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
+            org = (x1, max(15, y1 - 5))
+            cv2.putText(annotated, label_text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.5, halo, 3)
+            cv2.putText(annotated, label_text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.5, ink, 1)
 
             # Draw footpoint
             fx, fy = int((d.x1 + d.x2) / 2.0), int(d.y2)
-            cv2.circle(annotated, (fx, fy), 4, (0, 0, 255), -1)
+            cv2.circle(annotated, (fx, fy), 5, halo, -1)
+            cv2.circle(annotated, (fx, fy), 3, ink, -1)
 
     # Encode and save JPEG
     cv2.imwrite(full_path, annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
