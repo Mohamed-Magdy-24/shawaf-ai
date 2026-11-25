@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"database/sql"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"net/http"
 	"sort"
 	"strconv"
@@ -46,21 +46,6 @@ type TypeRow struct {
 	LastAt   *string `json:"last_at"`
 }
 
-// metricClause maps a report metric to a SQL condition on violations. Only fixed strings are returned.
-func metricClause(metric string) (string, bool) {
-	switch metric {
-	case "", "all":
-		return "TRUE", true
-	case "open":
-		return "UPPER(status) IN ('NEW','ACKNOWLEDGED')", true
-	case "resolved":
-		return "UPPER(status) = 'RESOLVED'", true
-	case "identified":
-		return "(person_id IS NOT NULL AND person_id <> '' AND person_id <> 'unidentified')", true
-	}
-	return "", false
-}
-
 const maxDailySpan = 366
 
 // handleAnalyticsDaily serves GET /api/v1/sites/{id}/analytics/daily?days=N&end=YYYY-MM-DD.
@@ -81,15 +66,14 @@ func (s *Server) handleAnalyticsDaily(w http.ResponseWriter, r *http.Request) {
 		days = n
 	}
 	metric := r.URL.Query().Get("metric")
-	cond, ok := metricClause(metric)
-	if !ok {
+	if !ports.ValidViolationMetric(metric) {
 		s.writeError(w, http.StatusBadRequest, "INVALID_METRIC", "metric must be all, open, resolved or identified.", nil)
 		return
 	}
 	if metric == "" {
 		metric = "all"
 	}
-	if s.db == nil {
+	if s.analytics == nil {
 		s.writeError(w, http.StatusServiceUnavailable, "NO_DATABASE", "The database is not available.", nil)
 		return
 	}
@@ -108,48 +92,12 @@ func (s *Server) handleAnalyticsDaily(w http.ResponseWriter, r *http.Request) {
 	prevStart := start.AddDate(0, 0, -days)
 	until := endDay.AddDate(0, 0, 1)
 
-	counts := map[string]int{}
+	counts, typeRows, err := s.analytics.DailyViolationStats(r.Context(), siteID, loc.String(), metric, prevStart, start, until)
 	var byType []TypeRow
-	err := s.withSiteTx(r.Context(), siteID, func(tx *sql.Tx) error {
-		rows, e := tx.QueryContext(r.Context(),
-			`SELECT to_char(created_at AT TIME ZONE $2, 'YYYY-MM-DD'), count(*)
-			   FROM violations WHERE site_id = $1 AND created_at >= $3 AND created_at < $4 AND `+cond+`
-			  GROUP BY 1`, siteID, loc.String(), prevStart, until)
-		if e != nil {
-			return e
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var d string
-			var c int
-			if e := rows.Scan(&d, &c); e != nil {
-				return e
-			}
-			counts[d] = c
-		}
-		if e := rows.Err(); e != nil {
-			return e
-		}
-		tr, e := tx.QueryContext(r.Context(),
-			`SELECT type, count(*), count(*) FILTER (WHERE UPPER(status)='RESOLVED'), max(created_at)
-			   FROM violations WHERE site_id = $1 AND created_at >= $2 AND created_at < $3 AND `+cond+`
-			  GROUP BY type ORDER BY count(*) DESC, type`, siteID, start, until)
-		if e != nil {
-			return e
-		}
-		defer tr.Close()
-		for tr.Next() {
-			var row TypeRow
-			var last time.Time
-			if e := tr.Scan(&row.Type, &row.Count, &row.Resolved, &last); e != nil {
-				return e
-			}
-			l := last.In(loc).Format(time.RFC3339)
-			row.LastAt = &l
-			byType = append(byType, row)
-		}
-		return tr.Err()
-	})
+	for _, tr := range typeRows {
+		l := tr.LastAt.In(loc).Format(time.RFC3339)
+		byType = append(byType, TypeRow{Type: tr.Type, Count: tr.Count, Resolved: tr.Resolved, LastAt: &l})
+	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "The daily report could not be computed.", err)
 		return

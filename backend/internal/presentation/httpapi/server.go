@@ -30,6 +30,7 @@ type Server struct {
 	sessions          ports.OperatorSessionStore
 	credentials       ports.CredentialStore
 	siteStore         ports.SiteStore
+	analytics         ports.AnalyticsStore
 	cameraAdmin       ports.CameraAdminStore
 	persons           ports.PersonProfileStore
 	employees         ports.EmployeeProfileStore
@@ -172,6 +173,9 @@ func NewServer(
 	}
 	if ca, ok := repo.(ports.CameraAdminStore); ok {
 		s.cameraAdmin = ca
+	}
+	if an, ok := repo.(ports.AnalyticsStore); ok {
+		s.analytics = an
 	}
 	if st, ok := repo.(ports.SiteStore); ok {
 		s.siteStore = st

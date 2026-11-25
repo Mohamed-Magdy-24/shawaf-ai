@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"testing"
 	"time"
 )
@@ -43,12 +44,12 @@ func TestBuildDailyResponseEmptyIsHonest(t *testing.T) {
 
 func TestMetricClauseIsAllowListed(t *testing.T) {
 	for _, m := range []string{"", "all", "open", "resolved", "identified"} {
-		if _, ok := metricClause(m); !ok {
+		if !ports.ValidViolationMetric(m) {
 			t.Fatalf("%q should be accepted", m)
 		}
 	}
 	for _, m := range []string{"x", "all; DROP TABLE violations", "OPEN", "1=1"} {
-		if _, ok := metricClause(m); ok {
+		if ports.ValidViolationMetric(m) {
 			t.Fatalf("%q must be refused", m)
 		}
 	}
