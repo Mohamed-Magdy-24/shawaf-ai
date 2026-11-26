@@ -13,8 +13,10 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 
 // Some plugins (file_picker) pin an older compileSdk than the AndroidX libraries now need.
 subprojects {
-    pluginManager.withPlugin("com.android.library") {
-        extensions.configure<com.android.build.gradle.LibraryExtension> { compileSdk = 36 }
+    afterEvaluate {
+        if (project.name != "app") {
+            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.compileSdk = 36
+        }
     }
 }
 subprojects {
