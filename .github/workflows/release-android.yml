@@ -1,0 +1,68 @@
+name: Release Android APK
+
+# Push a tag like v0.1.0 to build a signed release APK per CPU type and attach them to a GitHub Release.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build and publish APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Check tests before releasing
+        working-directory: mobile-app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Restore the release signing key
+        working-directory: mobile-app/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$KS_B64" || { echo "Release signing key secrets are missing"; exit 1; }
+          echo "$KS_B64" | base64 -d > release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > key.properties
+      - name: Build release APKs (one per CPU type, minified, obfuscated)
+        working-directory: mobile-app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter build apk --release --split-per-abi --tree-shake-icons \
+            --obfuscate --split-debug-info=build/symbols \
+            --build-name "${VERSION%%-*}" --build-number "${GITHUB_RUN_NUMBER}"
+      - name: Name the files and write checksums
+        working-directory: mobile-app/build/app/outputs/flutter-apk
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mv "app-$abi-release.apk" "shawaf-ai-${GITHUB_REF_NAME}-$abi.apk"
+          done
+          sha256sum shawaf-ai-*.apk > SHA256SUMS.txt
+          ls -l
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            Shawaf AI Android app ${{ github.ref_name }}.
+            Install `arm64-v8a` on almost every current phone and tablet. Use `armeabi-v7a` for old 32-bit devices and `x86_64` for emulators.
+            Open the app, tap "Set server address" on the sign-in screen and enter your Shawaf server (for example 192.168.1.20:8080).
+          files: |
+            mobile-app/build/app/outputs/flutter-apk/shawaf-ai-*.apk
+            mobile-app/build/app/outputs/flutter-apk/SHA256SUMS.txt

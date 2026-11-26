@@ -16,10 +16,11 @@ class UploadFile {
 class MediaApi {
   final IApiClient _api;
   final http.Client _http;
-  final String baseUrl;
+  final String? _baseUrlOverride;
+  String get baseUrl => _baseUrlOverride ?? AppConfig.apiBaseUrl;
   MediaApi(this._api, {http.Client? httpClient, String? baseUrl})
       : _http = httpClient ?? http.Client(),
-        baseUrl = baseUrl ?? AppConfig.apiBaseUrl;
+        _baseUrlOverride = baseUrl;
 
   Uri _uri(String endpoint) => Uri.parse('$baseUrl${endpoint.startsWith('/') ? endpoint : '/$endpoint'}');
   Map<String, String> get _auth => {if ((_api.authToken ?? '').isNotEmpty) 'Authorization': 'Bearer ${_api.authToken}'};

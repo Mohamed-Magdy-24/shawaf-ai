@@ -18,7 +18,8 @@ abstract class IApiClient {
 }
 
 class ApiClient implements IApiClient {
-  final String baseUrl;
+  final String? _baseUrlOverride;
+  String get baseUrl => _baseUrlOverride ?? AppConfig.apiBaseUrl;
   final http.Client _httpClient;
   final ITokenStorage? _tokenStorage;
   String? _authToken;
@@ -29,7 +30,7 @@ class ApiClient implements IApiClient {
     String? baseUrl,
     http.Client? httpClient,
     ITokenStorage? tokenStorage,
-  })  : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
+  })  : _baseUrlOverride = baseUrl,
         _httpClient = httpClient ?? http.Client(),
         _tokenStorage = tokenStorage;
 

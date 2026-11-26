@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:get_it/get_it.dart';
 import '../network/media_api.dart';
 import '../network/api_client.dart';
@@ -29,7 +30,7 @@ void setupServiceLocator() {
   if (sl.isRegistered<IApiClient>()) return;
 
   // 1. Core Network, Storage & Clients
-  final tokenStorage = TokenStorage();
+  final ITokenStorage tokenStorage = kIsWeb ? TokenStorage() : SecureTokenStorage();
   sl.registerSingleton<ITokenStorage>(tokenStorage);
 
   final apiClient = ApiClient(tokenStorage: tokenStorage);

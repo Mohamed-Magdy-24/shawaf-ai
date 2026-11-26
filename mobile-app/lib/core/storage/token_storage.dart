@@ -1,4 +1,5 @@
-// Session tokens stay in process memory, never browser local/session storage.
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+// Web: session tokens stay in process memory, never browser local/session storage. Mobile: device keystore.
 abstract class ITokenStorage {
  Future<void> saveTokens({required String accessToken,String? refreshToken});
  Future<String?> getAccessToken(); Future<String?> getRefreshToken(); Future<void> clearTokens();
@@ -10,4 +11,34 @@ class TokenStorage implements ITokenStorage {
  Future<String?> getAccessToken() async=>_access;
  Future<String?> getRefreshToken() async=>_refresh;
  Future<void> clearTokens() async{_access=null;_refresh=null;}
+}
+
+/// Phone and tablet builds keep the session in the device keystore (Android Keystore / iOS Keychain),
+/// so the operator stays signed in across app restarts. The web build never uses this.
+class SecureTokenStorage implements ITokenStorage {
+  static const _accessKey = 'shawaf_access_token';
+  static const _refreshKey = 'shawaf_refresh_token';
+  final FlutterSecureStorage _store;
+  SecureTokenStorage([FlutterSecureStorage? store])
+      : _store = store ?? const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+  @override
+  Future<void> saveTokens({required String accessToken, String? refreshToken}) async {
+    await _store.write(key: _accessKey, value: accessToken);
+    if (refreshToken == null) {
+      await _store.delete(key: _refreshKey);
+    } else {
+      await _store.write(key: _refreshKey, value: refreshToken);
+    }
+  }
+
+  @override
+  Future<String?> getAccessToken() => _store.read(key: _accessKey);
+  @override
+  Future<String?> getRefreshToken() => _store.read(key: _refreshKey);
+  @override
+  Future<void> clearTokens() async {
+    await _store.delete(key: _accessKey);
+    await _store.delete(key: _refreshKey);
+  }
 }

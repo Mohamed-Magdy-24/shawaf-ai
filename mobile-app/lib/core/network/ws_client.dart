@@ -12,7 +12,8 @@ abstract class IWsClient {
 }
 
 class WsClient implements IWsClient {
-  final String baseWsUrl;
+  final String? _baseWsOverride;
+  String get baseWsUrl => _baseWsOverride ?? AppConfig.wsBaseUrl;
   WebSocketChannel? _channel;
   final StreamController<dynamic> _controller =
       StreamController<dynamic>.broadcast();
@@ -22,7 +23,7 @@ class WsClient implements IWsClient {
   String? _currentEndpoint;
   String? _currentToken;
 
-  WsClient({String? baseWsUrl}) : baseWsUrl = baseWsUrl ?? AppConfig.wsBaseUrl;
+  WsClient({String? baseWsUrl}) : _baseWsOverride = baseWsUrl;
 
   @override
   Stream<dynamic> get messages => _controller.stream;

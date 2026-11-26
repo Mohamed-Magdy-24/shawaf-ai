@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app.dart';
+import 'core/config/server_settings.dart';
 import 'core/di/service_locator.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/sites/presentation/cubit/site_cubit.dart';
@@ -16,8 +17,9 @@ import 'cubits/connectivity_cubit.dart';
 import 'repositories/surveillance_repository.dart';
 import 'services/api_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ServerSettings.load();
   setupServiceLocator();
   runApp(const ShawafAiApp());
 }
@@ -83,9 +85,14 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
         providers: [
           BlocProvider<AuthCubit>(create: (_) => AuthCubit(repository: _repo)),
           BlocProvider<SiteCubit>(
-              create: (_) => SiteCubit(repository: _repo, memory: PrefsSiteMemory())..loadSites()),
+              create: (_) =>
+                  SiteCubit(repository: _repo, memory: PrefsSiteMemory())
+                    ..loadSites()),
           BlocProvider<AlertInboxCubit>(
-              create: (_) => AlertInboxCubit(repository: sl.isRegistered<IAlertRepository>() ? sl<IAlertRepository>() : _repo)),
+              create: (_) => AlertInboxCubit(
+                  repository: sl.isRegistered<IAlertRepository>()
+                      ? sl<IAlertRepository>()
+                      : _repo)),
           BlocProvider<CameraStreamCubit>(
               create: (_) => sl.isRegistered<ICameraRepository>()
                   ? CameraStreamCubit(repository: sl<ICameraRepository>())
@@ -93,7 +100,10 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
           BlocProvider<CameraManagementCubit>(
               create: (_) => CameraManagementCubit(repository: _repo)),
           BlocProvider<EmployeeCubit>(
-              create: (_) => EmployeeCubit(repository: sl.isRegistered<IEmployeeRepository>() ? sl<IEmployeeRepository>() : _repo)),
+              create: (_) => EmployeeCubit(
+                  repository: sl.isRegistered<IEmployeeRepository>()
+                      ? sl<IEmployeeRepository>()
+                      : _repo)),
           BlocProvider<ConnectivityCubit>(create: (_) => ConnectivityCubit()),
         ],
         child: widget.homeOverride != null

@@ -8,16 +8,19 @@ import '../../domain/repositories/employee_repository.dart';
 class EmployeePhotoCache {
   EmployeePhotoCache._();
   static final Map<String, Future<Uint8List>> _byKey = {};
-  static Future<Uint8List> load(String siteId, String employeeId, String photoId) =>
+  static Future<Uint8List> load(
+          String siteId, String employeeId, String photoId) =>
       _byKey.putIfAbsent('$siteId/$employeeId/$photoId', () {
-        final f = sl<IEmployeeProfileRepository>().getPhoto(siteId, employeeId, photoId);
+        final f = sl<IEmployeeProfileRepository>()
+            .getPhoto(siteId, employeeId, photoId);
         f.catchError((Object _) {
           _byKey.remove('$siteId/$employeeId/$photoId');
           return Uint8List(0);
         });
         return f;
       });
-  static void forget(String siteId, String employeeId, String photoId) => _byKey.remove('$siteId/$employeeId/$photoId');
+  static void forget(String siteId, String employeeId, String photoId) =>
+      _byKey.remove('$siteId/$employeeId/$photoId');
 }
 
 /// Round employee photo, falling back to initials when none is on file or it cannot be shown.
@@ -25,7 +28,13 @@ class EmployeePhoto extends StatelessWidget {
   final String siteId, employeeId, name;
   final String? photoId;
   final double size;
-  const EmployeePhoto({super.key, required this.siteId, required this.employeeId, required this.name, required this.photoId, this.size = 46});
+  const EmployeePhoto(
+      {super.key,
+      required this.siteId,
+      required this.employeeId,
+      required this.name,
+      required this.photoId,
+      this.size = 46});
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +48,13 @@ class EmployeePhoto extends StatelessWidget {
         builder: (context, snap) {
           final bytes = snap.data;
           if (bytes != null && bytes.isNotEmpty) {
-            return ClipOval(child: Image.memory(bytes, fit: BoxFit.cover, width: size, height: size, gaplessPlayback: true));
+            return ClipOval(
+                child: Image.memory(bytes,
+                    fit: BoxFit.cover,
+                    width: size,
+                    height: size,
+                    cacheWidth: (size * 2).round(),
+                    gaplessPlayback: true));
           }
           return InitialsAvatar(name: name, size: size);
         },

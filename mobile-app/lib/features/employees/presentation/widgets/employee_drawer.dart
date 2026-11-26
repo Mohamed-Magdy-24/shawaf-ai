@@ -289,7 +289,7 @@ class _Photos extends StatelessWidget {
               height: 96,
               child: FutureBuilder(
                 future: EmployeePhotoCache.load(employee.siteId, employee.employeeId, p.id),
-                builder: (_, s) => s.hasData && s.data!.isNotEmpty ? Image.memory(s.data!, fit: BoxFit.cover) : ColoredBox(color: AppColors.pillInactiveBg),
+                builder: (_, s) => s.hasData && s.data!.isNotEmpty ? Image.memory(s.data!, fit: BoxFit.cover, cacheWidth: 192) : ColoredBox(color: AppColors.pillInactiveBg),
               ),
             ),
           ),

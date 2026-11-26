@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/config/server_settings.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
+
+/// Shows the server this app talks to and lets the user change it. Used on phones and tablets,
+/// where there is no default server on the device itself.
+class ServerAddressButton extends StatefulWidget {
+  const ServerAddressButton({super.key});
+
+  @override
+  State<ServerAddressButton> createState() => _ServerAddressButtonState();
+}
+
+class _ServerAddressButtonState extends State<ServerAddressButton> {
+  Future<void> _edit() async {
+    final controller = TextEditingController(
+        text: AppConfig.hasRuntimeServer ? AppConfig.apiBaseUrl : '');
+    String? error;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Server address'),
+          content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                    'The address of the Shawaf server on your network, for example 192.168.1.20:8080.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration:
+                      InputDecoration(labelText: 'Server', errorText: error),
+                ),
+              ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            TextButton(
+              onPressed: () async {
+                final ok = await ServerSettings.save(controller.text);
+                if (!ctx.mounted) return;
+                if (ok) {
+                  Navigator.pop(ctx, true);
+                } else {
+                  setLocal(() =>
+                      error = 'Enter a server address like 192.168.1.20:8080');
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = AppConfig.hasRuntimeServer;
+    return Center(
+      child: TextButton.icon(
+        onPressed: _edit,
+        icon: const Icon(Icons.dns_outlined, size: 18),
+        label: Text(
+          has ? 'Server: ${AppConfig.apiBaseUrl}' : 'Set server address',
+          style:
+              AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+}

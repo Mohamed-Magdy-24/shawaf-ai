@@ -3,15 +3,30 @@
 class AppConfig {
   const AppConfig._();
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _defaultApi = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://127.0.0.1:8080',
   );
-
-  static const String wsBaseUrl = String.fromEnvironment(
+  static const String _defaultWs = String.fromEnvironment(
     'WS_BASE_URL',
     defaultValue: 'ws://127.0.0.1:8080/api/v1/ws',
   );
+
+  static String? _runtimeServer;
+
+  /// Set by the user's saved server address (see ServerSettings). Null means use the build default.
+  static void setServer(String? httpBase) => _runtimeServer = httpBase;
+
+  /// True when the user has chosen a server address themselves.
+  static bool get hasRuntimeServer => _runtimeServer != null;
+
+  static String get apiBaseUrl => _runtimeServer ?? _defaultApi;
+
+  static String get wsBaseUrl {
+    final s = _runtimeServer;
+    if (s == null) return _defaultWs;
+    return '${s.replaceFirst(RegExp('^http'), 'ws')}/api/v1/ws';
+  }
 
   /// True only in a build made for screen recordings (--dart-define=RECORDING_BUILD=true).
   /// The product build never sets it, so the recording aids below do nothing there.

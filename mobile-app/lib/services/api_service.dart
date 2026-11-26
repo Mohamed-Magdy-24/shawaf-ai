@@ -16,8 +16,10 @@ part 'api_service_socket.dart';
 
 /// Shared state and request headers; the endpoint groups are mixins in the part files.
 abstract class _ApiCore {
-  final String baseUrl;
-  final String wsUrl;
+  final String? _baseUrlOverride;
+  final String? _wsUrlOverride;
+  String get baseUrl => _baseUrlOverride ?? AppConfig.apiBaseUrl;
+  String get wsUrl => _wsUrlOverride ?? AppConfig.wsBaseUrl;
   final http.Client _client;
 
   String? _authToken;
@@ -29,8 +31,8 @@ abstract class _ApiCore {
     String? baseUrl,
     String? wsUrl,
     http.Client? client,
-  })  : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
-        wsUrl = wsUrl ?? AppConfig.wsBaseUrl,
+  })  : _baseUrlOverride = baseUrl,
+        _wsUrlOverride = wsUrl,
         _client = client ?? http.Client();
 
   void setAuthToken(String? token) {

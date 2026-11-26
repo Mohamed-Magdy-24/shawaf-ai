@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/server_address_button.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -36,7 +38,8 @@ class LoginPage extends StatelessWidget {
               },
               builder: (context, state) {
                 final isLoading = state is AuthLoading;
-                final errorMessage = state is AuthUnauthenticated ? state.errorMessage : null;
+                final errorMessage =
+                    state is AuthUnauthenticated ? state.errorMessage : null;
 
                 return AppCard(
                   padding: AppSpacing.p32,
@@ -50,7 +53,8 @@ class LoginPage extends StatelessWidget {
                       AppSpacing.vGap4,
                       Text(
                         'Industrial Safety Operator Console',
-                        style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.textSecondary),
                       ),
                       AppSpacing.vGap32,
                       LoginForm(
@@ -65,6 +69,10 @@ class LoginPage extends StatelessWidget {
                               );
                         },
                       ),
+                      if (!kIsWeb) ...[
+                        AppSpacing.vGap16,
+                        const ServerAddressButton()
+                      ],
                     ]),
                   ),
                 );

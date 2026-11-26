@@ -430,6 +430,56 @@ void main() {
       fakeRepo = FakeSurveillanceRepository();
     });
 
+    testWidgets('Every page lays out without overflow on phones, tablet and landscape at normal and large text', (WidgetTester tester) async {
+      final routes = <String, Widget>{
+        'login': LoginPage(),
+        'overview': const OverviewPage(),
+        'live': const LiveControlRoomPage(),
+        'wall': const CameraWallPage(),
+        'violations': const InboxPage(),
+        'alert': AlertDetailPage(event: testAlerts[0]),
+        'cameras': const CamerasPage(),
+        'add_camera': const AddCameraPage(),
+        'employees': const EmployeesPage(),
+        'settings': const SettingsPage(),
+      };
+      const sizes = <String, Size>{
+        'small 360x640': Size(360, 640),
+        'normal 390x844': Size(390, 844),
+        'large 430x932': Size(430, 932),
+        'tablet 768x1024': Size(768, 1024),
+        'landscape 844x390': Size(844, 390),
+      };
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final problems = <String>[];
+      for (final res in sizes.entries) {
+        for (final scale in [1.0, 1.5]) {
+          await tester.binding.setSurfaceSize(res.value);
+          tester.view.physicalSize = res.value;
+          tester.view.devicePixelRatio = 1.0;
+          for (final entry in routes.entries) {
+            await tester.pumpWidget(buildHarness(
+              child: Builder(
+                  builder: (ctx) => MediaQuery(
+                      data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(scale)),
+                      child: entry.value)),
+              repo: fakeRepo,
+              repaintKey: GlobalKey(),
+              targetSize: res.value,
+            ));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+            final ex = tester.takeException();
+            if (ex != null) problems.add('${res.key} x$scale ${entry.key}: ${ex.toString().split('\n').first}');
+          }
+        }
+      }
+      expect(problems, isEmpty, reason: problems.join('\n'));
+    });
+
     testWidgets('Generate high-fidelity UI screenshots for all routes across 1920x1080 and 1366x768', (WidgetTester tester) async {
       final routes = <String, Widget>{
         '01_login': LoginPage(),
