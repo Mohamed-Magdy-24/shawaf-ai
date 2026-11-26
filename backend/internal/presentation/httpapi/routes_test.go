@@ -1042,3 +1042,16 @@ func TestDashboardMetrics_And_Exports(t *testing.T) {
 		t.Fatalf("expected CSV header columns, got %s", recExportEmp.Body.String())
 	}
 }
+
+func TestHealthzRejectsNonReadMethods(t *testing.T) {
+	server := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	mux := http.NewServeMux()
+	server.RegisterRoutes(mux)
+	for _, m := range []string{http.MethodTrace, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(m, "/healthz", nil))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s /healthz: expected 405, got %d", m, rec.Code)
+		}
+	}
+}

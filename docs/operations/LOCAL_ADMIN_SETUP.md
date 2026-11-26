@@ -57,7 +57,7 @@ cd mobile-app
 Build it and wait for the build to finish successfully:
 
 ```powershell
-flutter build web --release
+flutter build web --release --no-web-resources-cdn
 ```
 
 Return to the project folder:

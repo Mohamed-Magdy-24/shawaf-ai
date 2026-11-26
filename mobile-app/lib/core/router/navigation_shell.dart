@@ -259,25 +259,28 @@ class _NavigationShellState extends State<NavigationShell> {
                         ),
                       SizedBox(height: compact ? 72 : 92),
                       Expanded(
-                        child: AnimatedSwitcher(
-                          // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : AppMotion.slow,
-                          switchInCurve: AppMotion.emphasized,
-                          switchOutCurve: Curves.easeIn,
-                          transitionBuilder: (child, a) => FadeTransition(
-                              opacity: a,
-                              child: SlideTransition(
-                                  position: Tween<Offset>(
-                                          begin: const Offset(0, 0.025),
-                                          end: Offset.zero)
-                                      .animate(a),
-                                  child: child)),
-                          child: KeyedSubtree(
-                              key: ValueKey(loc.split('?').first),
-                              child: widget.child),
-                        ),
+                        // On a phone the floating bottom bar sits over the page: keep the last card reachable above it.
+                        child: Padding(
+                            padding: EdgeInsets.only(bottom: compact ? 84 : 0),
+                            child: AnimatedSwitcher(
+                              // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : AppMotion.slow,
+                              switchInCurve: AppMotion.emphasized,
+                              switchOutCurve: Curves.easeIn,
+                              transitionBuilder: (child, a) => FadeTransition(
+                                  opacity: a,
+                                  child: SlideTransition(
+                                      position: Tween<Offset>(
+                                              begin: const Offset(0, 0.025),
+                                              end: Offset.zero)
+                                          .animate(a),
+                                      child: child)),
+                              child: KeyedSubtree(
+                                  key: ValueKey(loc.split('?').first),
+                                  child: widget.child),
+                            )),
                       ),
                     ]),
                     Positioned(

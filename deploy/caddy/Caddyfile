@@ -21,6 +21,10 @@
         Referrer-Policy "strict-origin-when-cross-origin"
     }
 
+    # Never expose hidden files, source maps or backups, even if a file is ever mounted here
+    @hidden path */.* *.map *~ *.bak *.env
+    respond @hidden 404
+
     # Proxy REST API & WebSocket to edged daemon
     reverse_proxy edged:8080 {
         header_up Host {host}
