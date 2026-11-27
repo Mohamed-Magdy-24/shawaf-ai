@@ -43,7 +43,7 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/shifts"}, {"PUT", p + "/shifts"}, {"GET", p + "/cameras/cam1/heatmap"},
 		{"GET", p + "/cameras/cam1/gate-line"}, {"PUT", p + "/cameras/cam1/gate-line"}, {"DELETE", p + "/cameras/cam1/gate-line"},
 		{"GET", p + "/cameras/cam1/keep-clear"}, {"PUT", p + "/cameras/cam1/keep-clear"}, {"DELETE", p + "/cameras/cam1/keep-clear"},
-		{"GET", p + "/gate-counts"}, {"GET", p + "/response-stats"}, {"GET", p + "/camera-uptime"}, {"GET", p + "/trends"},
+		{"GET", p + "/gate-counts"}, {"GET", p + "/response-stats"}, {"GET", p + "/camera-uptime"}, {"GET", p + "/trends"}, {"GET", p + "/response-daily"}, {"GET", p + "/zone-throughput"},
 		{"GET", p + "/safety/rules"}, {"PUT", p + "/safety/rules/fall"}, {"GET", p + "/safety/signals"},
 		{"POST", p + "/safety/signals/" + id + "/review"},
 	}

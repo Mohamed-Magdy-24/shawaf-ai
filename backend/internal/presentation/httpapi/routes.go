@@ -138,6 +138,12 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "trends":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleTrends(w, r, siteID) })(w, r)
 			return
+		case "response-daily":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleResponseDaily(w, r, siteID) })(w, r)
+			return
+		case "zone-throughput":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneThroughput(w, r, siteID) })(w, r)
+			return
 		case "camera-uptime":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraUptime(w, r, siteID) })(w, r)
 			return

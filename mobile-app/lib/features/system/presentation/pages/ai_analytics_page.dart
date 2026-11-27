@@ -20,6 +20,8 @@ import '../widgets/safety_card.dart';
 import '../widgets/response_card.dart';
 import '../widgets/uptime_card.dart';
 import '../widgets/trends_card.dart';
+import '../widgets/response_days_card.dart';
+import '../widgets/zone_throughput_card.dart';
 import '../widgets/keep_clear_card.dart';
 import '../widgets/zone_hours_card.dart';
 import '../widgets/zone_occupancy_card.dart';
@@ -51,11 +53,13 @@ class AiAnalyticsPage extends StatefulWidget {
   final ResponseLoader? responseLoader;
   final UptimeLoader? uptimeLoader;
   final TrendsLoader? trendsLoader;
+  final ResponseDaysLoader? responseDaysLoader;
+  final ZoneThroughputLoader? zoneThroughputLoader;
   final KeepClearLoader? keepClearLoader;
   final KeepClearSaver? keepClearSaver;
   final SafetyLoader? safetyRulesLoader;
   final SafetyLoader? safetySignalsLoader;
-  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.keepClearLoader, this.keepClearSaver, this.safetyRulesLoader, this.safetySignalsLoader});
+  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.responseDaysLoader, this.zoneThroughputLoader, this.keepClearLoader, this.keepClearSaver, this.safetyRulesLoader, this.safetySignalsLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -331,6 +335,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         const SizedBox(height: 16),
         Reveal(index: 5, child: ResponseCard(siteId: _siteId, loader: widget.responseLoader)),
         const SizedBox(height: 16),
+        Reveal(index: 5, child: ResponseDaysCard(siteId: _siteId, loader: widget.responseDaysLoader)),
+        Reveal(index: 5, child: ZoneThroughputCard(siteId: _siteId, loader: widget.zoneThroughputLoader)),
         Reveal(index: 5, child: TrendsCard(siteId: _siteId, loader: widget.trendsLoader)),
         const SizedBox(height: 16),
         Reveal(index: 5, child: UptimeCard(siteId: _siteId, loader: widget.uptimeLoader)),
