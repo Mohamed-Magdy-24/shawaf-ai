@@ -46,3 +46,25 @@ func TestShiftNotYetStartedHasNoAvailableTime(t *testing.T) {
 		t.Fatalf("%+v", res[0])
 	}
 }
+
+func TestCountByShiftAssignsBucketsToTheShiftThatContainsThem(t *testing.T) {
+	loc, _ := time.LoadLocation("Africa/Cairo")
+	at := func(d, h, m int) time.Time { return time.Date(2026, 11, d, h, m, 0, 0, loc) }
+	shifts := []Shift{{ID: "d", Name: "Day", StartMin: 8 * 60, EndMin: 16 * 60}, {ID: "n", Name: "Night", StartMin: 22 * 60, EndMin: 6 * 60}}
+	cs := []Crossing{
+		{at(10, 7, 55), 5, 0},  // before any shift
+		{at(10, 8, 0), 10, 1},  // day, first bucket
+		{at(10, 15, 55), 2, 3}, // day, last bucket
+		{at(10, 16, 0), 4, 4},  // after day
+		{at(10, 23, 30), 7, 0}, // night
+		{at(11, 5, 55), 0, 6},  // night, next morning
+		{at(20, 9, 0), 99, 99}, // outside the window
+	}
+	res := CountByShift(shifts, cs, loc, at(10, 0, 0), at(11, 12, 0))
+	if res[0].In != 12 || res[0].Out != 4 {
+		t.Fatalf("day: %+v", res[0])
+	}
+	if res[1].In != 7 || res[1].Out != 6 {
+		t.Fatalf("night: %+v", res[1])
+	}
+}

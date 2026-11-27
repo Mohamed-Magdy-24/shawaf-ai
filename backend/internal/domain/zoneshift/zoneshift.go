@@ -106,3 +106,38 @@ func boolf(b bool) float64 {
 	}
 	return 0
 }
+
+// Crossing is a count of people through a gate in one time bucket.
+type Crossing struct {
+	Start   time.Time
+	In, Out int
+}
+
+// CrossingResult is the in/out total of one shift. Net is In minus Out: the change in people inside, not a headcount.
+type CrossingResult struct {
+	ShiftID, ShiftName string
+	In, Out            int
+}
+
+// CountByShift adds up crossings per shift. A bucket belongs to the shift occurrence that contains its start.
+func CountByShift(shifts []Shift, cs []Crossing, loc *time.Location, from, to time.Time) []CrossingResult {
+	out := make([]CrossingResult, 0, len(shifts))
+	for _, sh := range shifts {
+		r := CrossingResult{ShiftID: sh.ID, ShiftName: sh.Name}
+		ws := windowsOf(sh, loc, from, to)
+		for _, c := range cs {
+			if c.Start.Before(from) || !c.Start.Before(to) {
+				continue
+			}
+			for _, w := range ws {
+				if !c.Start.Before(w.s) && c.Start.Before(w.e) {
+					r.In += c.In
+					r.Out += c.Out
+					break
+				}
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}

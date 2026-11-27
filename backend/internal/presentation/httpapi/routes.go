@@ -45,6 +45,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// Edge Worker Ingestion (HTTP Gateway fallback, authenticated via worker shared secret)
 	mux.HandleFunc("/api/v1/edge/events", s.workerAuthMiddleware(s.handleEdgeSubmitEvent))
 	mux.HandleFunc("/api/v1/edge/zone-activity", s.workerAuthMiddleware(s.handleEdgeZoneActivity))
+	mux.HandleFunc("/api/v1/edge/gate-line", s.workerAuthMiddleware(s.handleEdgeGateLine))
+	mux.HandleFunc("/api/v1/edge/gate-crossings", s.workerAuthMiddleware(s.handleEdgeGateCrossings))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
@@ -130,6 +132,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "shifts":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleShifts(w, r, siteID) })(w, r)
 			return
+		case "gate-counts":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleGateCounts(w, r, siteID) })(w, r)
+			return
 		case "zone-activity":
 			if subSubResource == "shifts" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneShifts(w, r, siteID) })(w, r)
@@ -183,6 +188,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "cameras":
 			if len(parts) == 7 && parts[6] == "zone" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraZone(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
+			if len(parts) == 7 && parts[6] == "gate-line" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraGateLine(w, r, siteID, subSubResource) })(w, r)
 				return
 			}
 			if len(parts) == 7 && parts[6] == "heatmap" {

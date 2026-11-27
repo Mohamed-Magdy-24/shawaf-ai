@@ -116,6 +116,8 @@ func TestSecurity_Test2_BurnedTokens_Rejected401Or403_OnEveryRoute(t *testing.T)
 		// Ingestion routes
 		{"EdgeHeartbeat", http.MethodPost, "/api/v1/edge/heartbeat", `{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_01","fps":15.0}`},
 		{"EdgeZoneActivity", http.MethodPost, "/api/v1/edge/zone-activity", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
+		{"EdgeGateCrossings", http.MethodPost, "/api/v1/edge/gate-crossings", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
+		{"EdgeGateLine", http.MethodGet, "/api/v1/edge/gate-line?site_id=11111111-1111-1111-1111-111111111111&camera_id=c", ""},
 		{"EdgeHeatmap", http.MethodPost, "/api/v1/edge/heatmap", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
 		{"EdgeEvents", http.MethodPost, "/api/v1/edge/events", `{"event_id":"evt_1","site_id":"11111111-1111-1111-1111-111111111111"}`},
 		// Operator / admin routes

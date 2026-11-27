@@ -170,3 +170,67 @@ func TestHeatmapRepoAddsHitsAndIsolatesSites(t *testing.T) {
 		t.Fatal("database must refuse a cell outside the grid")
 	}
 }
+
+func TestGateRepoLineCountsAndSiteIsolation(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Gate test','x',$2,'UTC',true) ON CONFLICT DO NOTHING`, s, "G"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'gc','Cam','enc:x')`, siteA)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	if _, err := repo.GateLine(ctx, siteA, "gc"); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("no line yet must be ErrNotFound, got %v", err)
+	}
+	if err := repo.SetGateLine(ctx, siteA, "gc", ports.GateLine{X1: .1, Y1: .5, X2: .9, Y2: .5}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetGateLine(ctx, siteA, "gc", ports.GateLine{X1: .2, Y1: .5, X2: .8, Y2: .6}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := repo.GateLine(ctx, siteA, "gc"); err != nil || l.X1 != .2 || l.Y2 != .6 {
+		t.Fatalf("line not replaced: %+v %v", l, err)
+	}
+	if err := repo.SetGateLine(ctx, siteA, "other", ports.GateLine{X2: 1, Y2: 1}); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("unknown camera must be ErrNotFound, got %v", err)
+	}
+	if err := repo.SetGateLine(ctx, siteB, "gc", ports.GateLine{X2: 1, Y2: 1}); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("another site's camera must be ErrNotFound, got %v", err)
+	}
+	if _, err := repo.GateLine(ctx, siteB, "gc"); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("site B must not see site A's line, got %v", err)
+	}
+	b := time.Now().UTC().Truncate(5 * time.Minute)
+	for i := 0; i < 2; i++ {
+		if err := repo.RecordGate(ctx, siteA, "gc", b, 3, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, tz, err := repo.GateBuckets(ctx, siteA, b.Add(-time.Hour), b.Add(time.Hour))
+	if err != nil || tz != "UTC" || len(got) != 1 || got[0].In != 6 || got[0].Out != 2 {
+		t.Fatalf("counts wrong: %+v %s %v", got, tz, err)
+	}
+	if other, _, _ := repo.GateBuckets(ctx, siteB, b.Add(-time.Hour), b.Add(time.Hour)); len(other) != 0 {
+		t.Fatalf("site B sees site A counts: %+v", other)
+	}
+	if err := repo.DeleteGateLine(ctx, siteA, "gc"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.GateLine(ctx, siteA, "gc"); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatal("line not deleted")
+	}
+}
