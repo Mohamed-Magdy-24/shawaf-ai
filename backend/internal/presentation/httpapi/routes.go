@@ -134,6 +134,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "shifts":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleShifts(w, r, siteID) })(w, r)
 			return
+		case "response-stats":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleResponseStats(w, r, siteID) })(w, r)
+			return
 		case "safety":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleSafety(w, r, siteID, parts[5:]) })(w, r)
 			return

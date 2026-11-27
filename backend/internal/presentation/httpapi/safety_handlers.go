@@ -138,7 +138,10 @@ func (s *Server) handleSafety(w http.ResponseWriter, r *http.Request, siteID str
 			s.writeError(w, http.StatusConflict, "NOT_AVAILABLE", "This rule cannot be switched on yet: "+rule.Note, nil)
 			return
 		}
-		if err := s.safety.SetRule(r.Context(), siteID, rule.Key, *in.Enabled); err != nil {
+		if err := s.safety.SetRule(r.Context(), siteID, rule.Key, *in.Enabled); errors.Is(err, ports.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "NOT_FOUND", "Site not found.", nil)
+			return
+		} else if err != nil {
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}

@@ -32,6 +32,12 @@ func (d *DB) EnabledRules(ctx context.Context, siteID string) (map[string]bool, 
 
 func (d *DB) SetRule(ctx context.Context, siteID, rule string, enabled bool) error {
 	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var one int
+		if err := tx.QueryRow(`SELECT 1 FROM sites WHERE id=$1`, siteID).Scan(&one); err == sql.ErrNoRows {
+			return ports.ErrNotFound
+		} else if err != nil {
+			return err
+		}
 		_, err := tx.Exec(`INSERT INTO safety_rules (site_id, rule, enabled, updated_at) VALUES ($1,$2,$3,now())
 			ON CONFLICT (site_id, rule) DO UPDATE SET enabled=EXCLUDED.enabled, updated_at=now()`, siteID, rule, enabled)
 		return err

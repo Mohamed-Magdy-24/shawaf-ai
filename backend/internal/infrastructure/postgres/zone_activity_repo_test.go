@@ -300,3 +300,51 @@ func TestSafetyRepoRulesSignalsReviewAndIsolation(t *testing.T) {
 		t.Fatal("reviewed signal still needs review")
 	}
 }
+
+func TestResponseStatsMedianOverdueAndIsolation(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Resp test','x',$2,'Africa/Cairo',true) ON CONFLICT DO NOTHING`, s, "R"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	// answered after 60 s, 120 s and 600 s; one unanswered for 3 h (overdue); one unanswered for 5 min (not overdue)
+	for _, q := range []string{
+		`INSERT INTO violations (site_id,camera_id,type,status,created_at,acknowledged_at) VALUES ($1,'c1','PPE','ACKNOWLEDGED',now()-interval '2 hour',now()-interval '2 hour'+interval '60 second')`,
+		`INSERT INTO violations (site_id,camera_id,type,status,created_at,acknowledged_at) VALUES ($1,'c1','PPE','ACKNOWLEDGED',now()-interval '2 hour',now()-interval '2 hour'+interval '120 second')`,
+		`INSERT INTO violations (site_id,camera_id,type,status,created_at,resolved_at) VALUES ($1,'c2','PPE','RESOLVED',now()-interval '2 hour',now()-interval '2 hour'+interval '600 second')`,
+		`INSERT INTO violations (site_id,camera_id,type,status,created_at) VALUES ($1,'c2','PPE','NEW',now()-interval '3 hour')`,
+		`INSERT INTO violations (site_id,camera_id,type,status,created_at) VALUES ($1,'c2','PPE','NEW',now()-interval '5 minute')`,
+	} {
+		if _, err := tx.Exec(q, siteA); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	st, err := repo.ResponseStats(context.Background(), siteA, time.Now().Add(-24*time.Hour), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Total != 5 || st.Answered != 3 || st.Unanswered != 2 || st.Overdue != 1 || st.MedianSec != 120 || st.SlowestSec != 600 || st.Timezone != "Africa/Cairo" {
+		t.Fatalf("stats wrong: %+v", st)
+	}
+	if len(st.Cameras) != 2 || st.Cameras[0].Count != 3 {
+		t.Fatalf("cameras wrong: %+v", st.Cameras)
+	}
+	other, _ := repo.ResponseStats(context.Background(), siteB, time.Now().Add(-24*time.Hour), time.Now().Add(time.Minute))
+	if other.Total != 0 {
+		t.Fatalf("site B sees site A violations: %+v", other)
+	}
+}

@@ -38,6 +38,13 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/employees/emp1"}, {"PUT", p + "/employees/emp1"}, {"DELETE", p + "/employees/emp1"},
 		{"POST", p + "/employees/emp1/photos"}, {"GET", p + "/employees/emp1/photos/" + id}, {"DELETE", p + "/employees/emp1/photos/" + id},
 		{"GET", p + "/alerts"}, {"GET", p + "/embeddings"},
+		// zone timers, shifts, heatmap, gate counts, safety signals, response numbers
+		{"GET", p + "/zone-activity"}, {"GET", p + "/zone-activity/hourly"}, {"GET", p + "/zone-activity/shifts"},
+		{"GET", p + "/shifts"}, {"PUT", p + "/shifts"}, {"GET", p + "/cameras/cam1/heatmap"},
+		{"GET", p + "/cameras/cam1/gate-line"}, {"PUT", p + "/cameras/cam1/gate-line"}, {"DELETE", p + "/cameras/cam1/gate-line"},
+		{"GET", p + "/gate-counts"}, {"GET", p + "/response-stats"},
+		{"GET", p + "/safety/rules"}, {"PUT", p + "/safety/rules/fall"}, {"GET", p + "/safety/signals"},
+		{"POST", p + "/safety/signals/" + id + "/review"},
 	}
 }
 
@@ -136,6 +143,10 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"GET", "/api/v1/sites/" + site + "/employees/emp1/photos/" + uuid.NewString()},
 		{"DELETE", "/api/v1/sites/" + site + "/employees/emp1/photos/" + uuid.NewString()},
 		{"PUT", "/api/v1/sites/" + site + "/identity-settings"},
+		{"PUT", "/api/v1/sites/" + site + "/shifts"},
+		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
+		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
+		{"PUT", "/api/v1/sites/" + site + "/safety/rules/fall"},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {
 			t.Errorf("site operator on admin-only route: %s %s returned %d, want 403", c.method, c.path, code)
