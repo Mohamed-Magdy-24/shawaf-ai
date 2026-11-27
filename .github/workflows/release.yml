@@ -12,8 +12,22 @@ permissions:
   contents: read
 
 jobs:
+  check-version:
+    name: Tag matches VERSION
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must equal v plus the VERSION file
+        run: |
+          V="$(cat VERSION)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME%%-*}" != "v${V}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match VERSION v${V}. Run scripts/set_version.py, commit, then tag."; exit 1
+          fi
+          echo "Version v${V}"
+
   backend:
     name: Backend binaries (edged)
+    needs: check-version
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,14 +42,16 @@ jobs:
           CGO_ENABLED: '0'
         run: |
           mkdir -p ../out
-          VERSION="${GITHUB_REF_NAME:-dev}"
-          GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../out/edged-linux-amd64 ./cmd/edged
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../out/edged-windows-amd64.exe ./cmd/edged
+          VERSION="$(cat ../VERSION)"
+          LD="-s -w -X github.com/industrial-ai/surveillance/backend/internal/presentation/httpapi.Version=${VERSION}"
+          GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "$LD" -o ../out/edged-linux-amd64 ./cmd/edged
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LD" -o ../out/edged-windows-amd64.exe ./cmd/edged
       - uses: actions/upload-artifact@v4
         with: { name: backend, path: out/ }
 
   web:
     name: Web console build
+    needs: check-version
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -58,6 +74,7 @@ jobs:
 
   images:
     name: Container images (backend and worker)
+    needs: check-version
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -65,7 +82,7 @@ jobs:
       - name: Build and save the images
         run: |
           mkdir -p out
-          docker build -t shawaf-edged:release backend
+          docker build --build-arg VERSION="$(cat VERSION)" -t shawaf-edged:release backend
           docker build -t shawaf-worker:release ai-workers
           docker save shawaf-edged:release | gzip -9 > out/shawaf-edged-image.tar.gz
           docker save shawaf-worker:release | gzip -9 > out/shawaf-worker-image.tar.gz

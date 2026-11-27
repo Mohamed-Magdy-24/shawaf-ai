@@ -178,6 +178,12 @@ class _FloatingBar extends StatelessWidget {
                 const SizedBox(width: 12),
                 Text(d.label, style: AppTypography.bodyMedium)
               ])),
+        PopupMenuItem<String>(
+            enabled: false,
+            key: const Key('app-version-desktop'),
+            height: 32,
+            child: Text('Shawaf AI  v$appVersion',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12))),
       ],
       child: AnimatedContainer(
         duration: AppMotion.base,

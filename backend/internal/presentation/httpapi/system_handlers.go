@@ -14,6 +14,9 @@ var (
 	lastDbStatus   = "UP"
 )
 
+// Version is set at build time: -ldflags "-X github.com/industrial-ai/surveillance/backend/internal/presentation/httpapi.Version=0.2.0".
+var Version = "dev"
+
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -40,7 +43,7 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := map[string]interface{}{
-		"status": "SERVING", "system": "Shawaf AI edged", "uptime_sec": time.Since(s.startTime).Seconds(),
+		"status": "SERVING", "system": "Shawaf AI edged", "version": Version, "uptime_sec": time.Since(s.startTime).Seconds(),
 		"components": map[string]string{"postgres": dbStatus},
 	}
 	s.writeJSON(w, http.StatusOK, resp)

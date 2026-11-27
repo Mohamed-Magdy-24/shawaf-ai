@@ -1,3 +1,4 @@
+import '../app_version.dart';
 import '../ui/app_dialog.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
@@ -220,6 +221,12 @@ class _NavigationShellState extends State<NavigationShell> {
                   context.go(d.path);
                 },
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Text('Shawaf AI  v$appVersion',
+                  key: const Key('app-version'),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            ),
           ]),
         ),
       ),
