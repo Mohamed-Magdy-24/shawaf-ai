@@ -99,3 +99,20 @@ def test_flicker_ids_are_not_counted_as_visits():
     run(t, [(0, [1]), (0.5, [1]), (1.0, [2]), (1.5, [3]), (2.0, [4]), (2.5, [4]), (6, [5]), (9, [5])])
     out = t.drain(1009.0, force=True)
     assert out[0]["visits"] == 1  # only track 5 stayed 2 s; the short-lived ids were flicker or id switches
+
+
+def test_payload_batch_id_is_stable_across_retries():
+    from worker.zone_timers import ZoneActivityReporter
+    sent, fail = [], [True]
+
+    def post(url, token, item):
+        if fail[0]:
+            raise OSError("down")
+        sent.append(item)
+
+    r = ZoneActivityReporter("http://x", "t", "site", post=post, path="/p")
+    r.submit_payload({"camera_id": "c", "in": 1})
+    fail[0] = False
+    r.flush()
+    r.submit_payload({"camera_id": "c", "in": 1})
+    assert len(sent) == 2 and sent[0]["batch_id"] and sent[0]["batch_id"] != sent[1]["batch_id"]

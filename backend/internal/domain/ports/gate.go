@@ -30,3 +30,19 @@ type GateStore interface {
 	// GateBuckets lists the buckets in [from, to) and the site's timezone name.
 	GateBuckets(ctx context.Context, siteID string, from, to time.Time) ([]GateBucket, string, error)
 }
+
+type batchKey struct{}
+
+// WithBatchID tags a context with the upload's batch id so the store can skip a repeat.
+func WithBatchID(ctx context.Context, id string) context.Context {
+	if id == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, batchKey{}, id)
+}
+
+// BatchIDFrom returns the batch id set by WithBatchID, or "".
+func BatchIDFrom(ctx context.Context) string {
+	v, _ := ctx.Value(batchKey{}).(string)
+	return v
+}

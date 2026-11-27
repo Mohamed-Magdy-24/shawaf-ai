@@ -224,6 +224,16 @@ func TestGateRepoLineCountsAndSiteIsolation(t *testing.T) {
 	if err != nil || tz != "UTC" || len(got) != 1 || got[0].In != 6 || got[0].Out != 2 {
 		t.Fatalf("counts wrong: %+v %s %v", got, tz, err)
 	}
+	// A retried upload with the same batch id must not count twice; a new id adds again.
+	retry := ports.WithBatchID(ctx, "batch-retry-1")
+	for i := 0; i < 3; i++ {
+		if err := repo.RecordGate(retry, siteA, "gc", b, 5, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _, err := repo.GateBuckets(ctx, siteA, b.Add(-time.Hour), b.Add(time.Hour)); err != nil || got[0].In != 11 {
+		t.Fatalf("retry double counted: %+v %v", got, err)
+	}
 	if other, _, _ := repo.GateBuckets(ctx, siteB, b.Add(-time.Hour), b.Add(time.Hour)); len(other) != 0 {
 		t.Fatalf("site B sees site A counts: %+v", other)
 	}

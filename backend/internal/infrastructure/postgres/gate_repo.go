@@ -55,6 +55,9 @@ func (d *DB) RecordGate(ctx context.Context, siteID, cameraID string, bucket tim
 		if err := cameraInSite(tx, siteID, cameraID); err != nil {
 			return err
 		}
+		if dup, err := batchSeen(tx, siteID, ports.BatchIDFrom(ctx)); err != nil || dup {
+			return err
+		}
 		_, err := tx.Exec(`INSERT INTO gate_counts (site_id,camera_id,bucket,in_count,out_count) VALUES ($1,$2,$3,$4,$5)
 			ON CONFLICT (site_id,camera_id,bucket) DO UPDATE SET in_count=gate_counts.in_count+EXCLUDED.in_count, out_count=gate_counts.out_count+EXCLUDED.out_count`,
 			siteID, cameraID, bucket, in, out)
@@ -85,4 +88,17 @@ func (d *DB) GateBuckets(ctx context.Context, siteID string, from, to time.Time)
 		return rows.Err()
 	})
 	return out, tz, err
+}
+
+// batchSeen records a batch id inside the caller's transaction and reports whether it was stored before.
+func batchSeen(tx *sql.Tx, siteID, batchID string) (bool, error) {
+	if batchID == "" {
+		return false, nil
+	}
+	res, err := tx.Exec(`INSERT INTO ingest_batches (site_id,batch_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, siteID, batchID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 0, nil
 }

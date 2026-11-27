@@ -24,6 +24,7 @@ func (s *Server) handleEdgeHeatmap(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SiteID   string `json:"site_id"`
 		CameraID string `json:"camera_id"`
+		BatchID  string `json:"batch_id"`
 		GridW    int    `json:"grid_w"`
 		GridH    int    `json:"grid_h"`
 		Cells    []struct {
@@ -49,7 +50,7 @@ func (s *Server) handleEdgeHeatmap(w http.ResponseWriter, r *http.Request) {
 		}
 		cells = append(cells, ports.HeatCell{X: c.X, Y: c.Y, Hits: c.Hits})
 	}
-	err := s.heatmaps.RecordHeat(r.Context(), req.SiteID, req.CameraID, time.Now().UTC().Truncate(time.Hour), cells)
+	err := s.heatmaps.RecordHeat(ports.WithBatchID(r.Context(), req.BatchID), req.SiteID, req.CameraID, time.Now().UTC().Truncate(time.Hour), cells)
 	if errors.Is(err, ports.ErrNotFound) {
 		http.Error(w, `{"error":"unknown camera"}`, http.StatusNotFound)
 		return

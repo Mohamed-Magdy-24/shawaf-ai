@@ -143,7 +143,8 @@ class ZoneActivityReporter:
         if not self.enabled:
             return
         with self._lock:
-            self._queue.append({"site_id": self.site_id, **payload})
+            # One id per upload, kept while it waits in the queue, so edged can ignore a repeat of a stored one.
+            self._queue.append({"site_id": self.site_id, "batch_id": uuid.uuid4().hex, **payload})
             del self._queue[: max(len(self._queue) - self._max, 0)]
         self.flush()
 

@@ -89,8 +89,23 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var found bool
 	found = err == nil && (role == "admin" || role == "operator")
 	if op.LockedUntil != nil && op.LockedUntil.After(time.Now()) {
-		s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
-		return
+		// A lock stops guessing, but must not let a stranger lock the real
+		// owner out. The correct password from an address that already signed
+		// in to this account successfully still gets through; every other
+		// attempt is refused without checking the password further.
+		allowed := false
+		if found {
+			ok, vErr := crypto.VerifyPassword(req.Password, passwordHash)
+			if errors.Is(vErr, crypto.ErrBusy) {
+				s.writeLoginBusy(w)
+				return
+			}
+			allowed = vErr == nil && ok && s.credentials.HasSignedInFromIP(r.Context(), userID, clientIP)
+		}
+		if !allowed {
+			s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
+			return
+		}
 	}
 
 	if allowedSites == nil {

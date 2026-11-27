@@ -78,3 +78,9 @@ func (d *DB) StoreRefreshToken(ctx context.Context, tokenID, familyID, operatorI
 	_, _ = d.pool.ExecContext(ctx, `DELETE FROM refresh_tokens WHERE expires_at < NOW() - INTERVAL '1 day'`)
 	return nil
 }
+
+func (d *DB) HasSignedInFromIP(ctx context.Context, operatorID, ip string) bool {
+	var ok bool
+	err := d.pool.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM audit_logs WHERE user_id=$1 AND action='LOGIN_SUCCESS' AND details_json->>'ip'=$2)`, operatorID, ip).Scan(&ok)
+	return err == nil && ok
+}

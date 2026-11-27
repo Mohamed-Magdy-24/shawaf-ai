@@ -60,7 +60,9 @@ func (s *Server) handleShifts(w http.ResponseWriter, r *http.Request, siteID str
 		var in struct {
 			Shifts []shiftJSON `json:"shifts"`
 		}
-		if json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in) != nil || len(in.Shifts) > maxShifts {
+		dec := json.NewDecoder(io.LimitReader(r.Body, 16<<10))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&in) != nil || len(in.Shifts) > maxShifts {
 			s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "Send up to 8 shifts.", nil)
 			return
 		}
@@ -70,7 +72,7 @@ func (s *Server) handleShifts(w http.ResponseWriter, r *http.Request, siteID str
 			name := strings.TrimSpace(sh.Name)
 			st, ok1 := parseClock(sh.Start)
 			en, ok2 := parseClock(sh.End)
-			if name == "" || utf8.RuneCountInString(name) > 60 || !ok1 || !ok2 || st == en {
+			if name == "" || utf8.RuneCountInString(name) > 60 || !plainLabel(name) || !ok1 || !ok2 || st == en {
 				s.writeError(w, http.StatusBadRequest, "INVALID_SHIFT", "Each shift needs a name (60 characters at most) and different start and end times as HH:MM.", nil)
 				return
 			}
@@ -169,4 +171,14 @@ func (s *Server) handleZoneShifts(w http.ResponseWriter, r *http.Request, siteID
 			"shift_minutes_in_window": math.Round(avail/6) / 10, "zones": zs})
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"available": true, "timezone": set.Timezone, "days": days, "shifts": out})
+}
+
+// plainLabel keeps names to plain text: no control characters and no markup brackets.
+func plainLabel(s string) bool {
+	for _, r := range s {
+		if r < 32 || r == 127 || r == '<' || r == '>' || r == '&' {
+			return false
+		}
+	}
+	return true
 }

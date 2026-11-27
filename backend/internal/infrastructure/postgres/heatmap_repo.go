@@ -18,6 +18,9 @@ func (d *DB) RecordHeat(ctx context.Context, siteID, cameraID string, bucket tim
 		} else if err != nil {
 			return err
 		}
+		if dup, err := batchSeen(tx, siteID, ports.BatchIDFrom(ctx)); err != nil || dup {
+			return err
+		}
 		for _, c := range cells {
 			if _, err := tx.Exec(`INSERT INTO camera_heat (site_id, camera_id, bucket, gx, gy, hits) VALUES ($1,$2,$3,$4,$5,$6)
 				ON CONFLICT (site_id, camera_id, bucket, gx, gy) DO UPDATE SET hits = camera_heat.hits + EXCLUDED.hits`,

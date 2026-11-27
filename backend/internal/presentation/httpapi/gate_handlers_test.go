@@ -116,3 +116,12 @@ func TestGateCountsSumsPerCameraAndShift(t *testing.T) {
 		t.Fatalf("days=0 must be 400, got %d", rec.Code)
 	}
 }
+
+func TestUnknownFieldsAndOddLabelsAreRejected(t *testing.T) {
+	if validBatchID(strings.Repeat("a", 65)) || validBatchID("a b") || !validBatchID("") || !validBatchID("abc123") {
+		t.Fatal("batch id validation wrong")
+	}
+	if plainLabel("<script>") || plainLabel("a\nb") || plainLabel("a&b") || !plainLabel("Day shift 1") {
+		t.Fatal("label validation wrong")
+	}
+}

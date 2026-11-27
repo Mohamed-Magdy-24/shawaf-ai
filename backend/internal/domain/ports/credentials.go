@@ -32,6 +32,8 @@ type CredentialStore interface {
 	// RecordFailedLogin counts a failure and locks the account for 15 minutes after the fifth.
 	RecordFailedLogin(ctx context.Context, operatorID string)
 	ClearFailedLogins(ctx context.Context, operatorID string)
+	// HasSignedInFromIP reports whether this account has a recorded successful sign-in from that address.
+	HasSignedInFromIP(ctx context.Context, operatorID, ip string) bool
 	// SignOutEverywhere raises the credential version and revokes the presented token in one transaction.
 	SignOutEverywhere(ctx context.Context, operatorID, tokenID string, revokedUntil time.Time) error
 	GetOperatorRefreshState(ctx context.Context, operatorID string) (OperatorRefreshState, error)

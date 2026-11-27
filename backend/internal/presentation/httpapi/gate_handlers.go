@@ -67,17 +67,18 @@ func (s *Server) handleEdgeGateCrossings(w http.ResponseWriter, r *http.Request)
 		CameraID string `json:"camera_id"`
 		In       int    `json:"in"`
 		Out      int    `json:"out"`
+		BatchID  string `json:"batch_id"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
 	if _, err := uuid.Parse(req.SiteID); err != nil || req.CameraID == "" || len(req.CameraID) > 100 ||
-		req.In < 0 || req.Out < 0 || req.In > 10000 || req.Out > 10000 || req.In+req.Out == 0 {
+		req.In < 0 || req.Out < 0 || req.In > 10000 || req.Out > 10000 || req.In+req.Out == 0 || !validBatchID(req.BatchID) {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
-	err := s.gates.RecordGate(r.Context(), req.SiteID, req.CameraID, time.Now().UTC().Truncate(gateBucket), req.In, req.Out)
+	err := s.gates.RecordGate(ports.WithBatchID(r.Context(), req.BatchID), req.SiteID, req.CameraID, time.Now().UTC().Truncate(gateBucket), req.In, req.Out)
 	if errors.Is(err, ports.ErrNotFound) {
 		http.Error(w, `{"error":"unknown camera"}`, http.StatusNotFound)
 		return
@@ -114,7 +115,9 @@ func (s *Server) handleCameraGateLine(w http.ResponseWriter, r *http.Request, si
 		var in struct {
 			Line []float64 `json:"line"`
 		}
-		if json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&in) != nil || len(in.Line) != 4 {
+		dec := json.NewDecoder(io.LimitReader(r.Body, 1<<10))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&in) != nil || len(in.Line) != 4 {
 			s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "Send line as [x1, y1, x2, y2].", nil)
 			return
 		}
@@ -212,4 +215,17 @@ func (s *Server) handleGateCounts(w http.ResponseWriter, r *http.Request, siteID
 		}
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"available": true, "timezone": tz, "days": days, "cameras": cams, "shifts": shifts})
+}
+
+// validBatchID accepts an empty id (older workers) or a short printable token.
+func validBatchID(id string) bool {
+	if len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if r < 33 || r > 126 {
+			return false
+		}
+	}
+	return true
 }

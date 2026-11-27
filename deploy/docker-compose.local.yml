@@ -38,6 +38,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00019_camera_heatmap.sql:/docker-entrypoint-initdb.d/04q-camera-heatmap.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00020_gate_counts.sql:/docker-entrypoint-initdb.d/04r-gate-counts.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00021_safety_signals.sql:/docker-entrypoint-initdb.d/04s-safety-signals.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00022_ingest_batches.sql:/docker-entrypoint-initdb.d/04t-ingest-batches.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

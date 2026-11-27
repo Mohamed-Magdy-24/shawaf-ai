@@ -75,8 +75,21 @@ func TestAccountsRealDatabaseSessionInvalidation(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		login(old)
 	}
-	if login(next).Code != 429 {
+	// A stranger cannot get in while the account is locked, even with the right password.
+	stranger := func(password string) int {
+		b, _ := json.Marshal(map[string]string{"username": user, "password": password})
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(string(b)))
+		r.RemoteAddr = "203.0.113.50:4444"
+		w := httptest.NewRecorder()
+		s.handleLogin(w, r)
+		return w.Code
+	}
+	if stranger(next) != 429 {
 		t.Fatal("account lockout failed")
+	}
+	// The owner, from an address that already signed in, is not locked out by someone else's guessing.
+	if login(next).Code != 200 {
+		t.Fatal("owner locked out from a known address")
 	}
 }
 
