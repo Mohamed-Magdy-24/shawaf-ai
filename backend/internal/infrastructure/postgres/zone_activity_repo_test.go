@@ -126,3 +126,47 @@ func TestZoneActivityRepoUpsertsClipsToWindowAndIsolatesSites(t *testing.T) {
 		t.Fatalf("site B sees site A zones: %v", rows)
 	}
 }
+
+func TestHeatmapRepoAddsHitsAndIsolatesSites(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a, b := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{a, b} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Heat test','x',$2,'UTC',true)`, s, "H"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, a)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'hc','Cam','enc:x')`, a)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	hour := time.Now().UTC().Truncate(time.Hour)
+	if err := repo.RecordHeat(ctx, a, "hc", hour, []ports.HeatCell{{X: 1, Y: 2, Hits: 3}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.RecordHeat(ctx, a, "hc", hour, []ports.HeatCell{{X: 1, Y: 2, Hits: 4}, {X: 5, Y: 5, Hits: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	cells, err := repo.Heatmap(ctx, a, "hc", hour.Add(-time.Hour), hour.Add(time.Hour))
+	if err != nil || len(cells) != 2 || cells[0].Hits+cells[1].Hits != 8 {
+		t.Fatalf("cells %v %v", cells, err)
+	}
+	if err := repo.RecordHeat(ctx, b, "hc", hour, []ports.HeatCell{{X: 1, Y: 1, Hits: 1}}); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("cross-site camera must be refused: %v", err)
+	}
+	if other, _ := repo.Heatmap(ctx, b, "hc", hour.Add(-time.Hour), hour.Add(time.Hour)); len(other) != 0 {
+		t.Fatal("site B sees site A heat")
+	}
+	if err := repo.RecordHeat(ctx, a, "hc", hour, []ports.HeatCell{{X: 99, Y: 0, Hits: 1}}); err == nil {
+		t.Fatal("database must refuse a cell outside the grid")
+	}
+}

@@ -106,11 +106,11 @@ class ZoneTimer:
 class ZoneActivityReporter:
     """Sends occupancy intervals to the server (edged) in the background. A failed send is retried later."""
 
-    def __init__(self, base_url: str, token: str, site_id: str, post=None, max_queue: int = 500):
+    def __init__(self, base_url: str, token: str, site_id: str, post=None, max_queue: int = 500, path: str = "/api/v1/edge/zone-activity"):
         base = (base_url or "").strip().rstrip("/")
         if base and "://" not in base:
             base = "http://" + base
-        self.url = base + "/api/v1/edge/zone-activity" if base else ""
+        self.url = base + path if base else ""
         self.token = token
         self._site = site_id  # a string, or a function: the site is only known once edged starts the first camera
         self._post = post or self._http_post
@@ -132,6 +132,15 @@ class ZoneActivityReporter:
         with self._lock:
             self._queue.append({"site_id": self.site_id, "camera_id": camera_id, "zone_id": zone_id, "intervals": intervals})
             del self._queue[: max(len(self._queue) - self._max, 0)]  # drop the oldest, never grow without bound
+        self.flush()
+
+    def submit_payload(self, payload: dict) -> None:
+        """Queue a ready-made payload (the site id is added here, once it is known)."""
+        if not self.enabled:
+            return
+        with self._lock:
+            self._queue.append({"site_id": self.site_id, **payload})
+            del self._queue[: max(len(self._queue) - self._max, 0)]
         self.flush()
 
     def flush(self) -> None:

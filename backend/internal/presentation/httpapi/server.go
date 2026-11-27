@@ -40,6 +40,7 @@ type Server struct {
 	incidents         ports.IncidentStore
 	zoneActivity      ports.ZoneActivityStore
 	shifts            ports.ShiftStore
+	heatmaps          ports.HeatmapStore
 	violations        ports.ViolationStore
 	repo              domain.EventRepository
 	cameraPort        ports.CameraRegistryPort
@@ -169,6 +170,9 @@ func NewServer(
 	}
 	if is, ok := repo.(ports.IncidentStore); ok {
 		s.incidents = is
+	}
+	if hm, ok := repo.(ports.HeatmapStore); ok {
+		s.heatmaps = hm
 	}
 	if ss, ok := repo.(ports.ShiftStore); ok {
 		s.shifts = ss

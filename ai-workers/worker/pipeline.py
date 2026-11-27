@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 from worker.face_engine import FaceEngine
 from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
+from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 
 class CameraPipeline:
@@ -52,7 +53,8 @@ class CameraPipeline:
         ppe_detector: Optional[PPEComplianceDetector] = None,
         identity: Optional[IdentityCoordinator] = None,
         incident_clips: Optional[IncidentClips] = None,
-        zone_reporter: Optional[ZoneActivityReporter] = None
+        zone_reporter: Optional[ZoneActivityReporter] = None,
+        heat_reporter: Optional[ZoneActivityReporter] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -111,6 +113,8 @@ class CameraPipeline:
         self._overlay: Optional[dict] = None
         self.zone_timer = ZoneTimer()
         self.zone_reporter = zone_reporter
+        self.heat_reporter = heat_reporter
+        self.heatmap = HeatmapAccumulator()
         self._first_seen: dict = {}  # track id -> monotonic time first seen, to know how long we have looked at someone
         self._overlay_lock = threading.Lock()
 
@@ -185,6 +189,11 @@ class CameraPipeline:
                 intervals = self.zone_timer.drain(now)
                 if intervals:
                     self.zone_reporter.submit(self.camera_id, self.zone_id, intervals)
+        if self.heat_reporter is not None:
+            self.heatmap.add(now, [((d.x1 + d.x2) / 2 / w, d.y2 / h) for d in people])
+            batch = self.heatmap.take(now)
+            if batch:
+                self.heat_reporter.submit_payload({"camera_id": self.camera_id, **batch})
         items = []
         for d in people:
             tid = int(d.track_id)
@@ -423,6 +432,10 @@ class CameraPipeline:
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
         self._finish_zone_timer()
+        if self.heat_reporter is not None:
+            batch = self.heatmap.take(time.monotonic(), force=True)
+            if batch:
+                self.heat_reporter.submit_payload({"camera_id": self.camera_id, **batch})
         self.clips.finish()
         self.clips.wait(15)
         logger.info("Camera pipeline stopped for [%s]", self.camera_id)
@@ -444,6 +457,7 @@ class AIWorkerSupervisor:
         self.incident_clips = IncidentClips(config.snapshot_base_dir, config.ffmpeg_bin)
         self.coordinator.on_close.append(self._close_incident_clips)
         self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
+        self.heat_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/heatmap")
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -465,7 +479,8 @@ class AIWorkerSupervisor:
             grpc_client=self.grpc_client,
             identity=self.coordinator,
             incident_clips=self.incident_clips,
-            zone_reporter=self.zone_reporter
+            zone_reporter=self.zone_reporter,
+            heat_reporter=self.heat_reporter
         )
         self.pipelines[camera_id] = pipe
         return pipe

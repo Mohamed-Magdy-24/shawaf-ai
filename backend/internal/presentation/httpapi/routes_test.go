@@ -552,6 +552,7 @@ func TestAuthMiddleware_ServiceTokenDeniedWith403OnOperatorAndAdminRoutes(t *tes
 		{"SiteShifts", http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/shifts", ""},
 		{"SiteZoneActivityHourly", http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/zone-activity/hourly", ""},
 		{"SiteZoneActivityShifts", http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/zone-activity/shifts", ""},
+		{"SiteCameraHeatmap", http.MethodGet, "/api/v1/sites/11111111-1111-1111-1111-111111111111/cameras/cam_1/heatmap", ""},
 		{"SiteIncidentAcknowledge", http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/acknowledge", `{}`},
 		{"SiteIncidentDismiss", http.MethodPost, "/api/v1/sites/11111111-1111-1111-1111-111111111111/incidents/evt_99/dismiss", `{"reason":"test"}`},
 	}

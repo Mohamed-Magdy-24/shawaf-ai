@@ -45,6 +45,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// Edge Worker Ingestion (HTTP Gateway fallback, authenticated via worker shared secret)
 	mux.HandleFunc("/api/v1/edge/events", s.workerAuthMiddleware(s.handleEdgeSubmitEvent))
 	mux.HandleFunc("/api/v1/edge/zone-activity", s.workerAuthMiddleware(s.handleEdgeZoneActivity))
+	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
 
@@ -182,6 +183,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "cameras":
 			if len(parts) == 7 && parts[6] == "zone" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraZone(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
+			if len(parts) == 7 && parts[6] == "heatmap" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraHeatmap(w, r, siteID, subSubResource) })(w, r)
 				return
 			}
 			if len(parts) == 7 && parts[6] == "detections" {
