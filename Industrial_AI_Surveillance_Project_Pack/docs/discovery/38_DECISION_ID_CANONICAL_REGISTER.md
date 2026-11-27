@@ -20,7 +20,7 @@ An audit of the Phase 0 remediation documents revealed cross-reference contradic
 - In textual discussions, ADR references were occasionally conflated (e.g., citing ADR-007 instead of ADR-010 for the client architecture).
 - Video-viewing restrictions were redundantly proposed as a new decision (DEC-09) despite already being an approved stakeholder requirement (`D-011`).
 
-To eliminate all ambiguity, this document establishes **one canonical, immutable ID register**. Every identifier refers to exactly one item. All documents across `docs/discovery/` and `antigravity/` are reconciled to this register.
+To eliminate all ambiguity, this document establishes **one canonical, immutable ID register**. Every identifier refers to exactly one item. All documents across `docs/discovery/` and `agent_prompts/` are reconciled to this register.
 
 ---
 

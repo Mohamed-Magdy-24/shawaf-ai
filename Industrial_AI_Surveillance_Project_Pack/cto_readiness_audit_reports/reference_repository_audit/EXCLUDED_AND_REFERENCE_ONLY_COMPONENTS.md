@@ -2,7 +2,7 @@
 
 # INDUSTRIAL AI SURVEILLANCE PLATFORM — BNF / RNF
 ## PART 8.5: EXCLUDED AND REFERENCE-ONLY COMPONENTS REGISTRY
-### Antigravity Flash 3.8 — CTO Engineering Audit
+### the coding assistant Flash 3.8 — CTO Engineering Audit
 **Operating Mode:** STRICT READ-ONLY AUDIT — ZERO IMPLEMENTATION  
 **Deliverable ID:** AUDIT-REF-05  
 **Target Path:** `D:\Project-CRM\cto_readiness_audit_reports\reference_repository_audit\EXCLUDED_AND_REFERENCE_ONLY_COMPONENTS.md`  

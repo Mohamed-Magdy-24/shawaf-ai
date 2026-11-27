@@ -31,9 +31,9 @@ Every file in the repository has been inventoried with its byte size, modificati
 | PACK_VERSION.txt                                                      |       265 | 2026-11-11 08:06:56 | 613EA3476B89D05DA7AD75A9A43B0C0389DB28056CCEE9495AFBDFBA85648878 |
 | README_AR.md                                                          |     5,044 | 2026-11-11 08:06:56 | 98857E473F6D6A50F922EA1E12DF8F5BB74E0D25358EB8B06EEFDC4550E2289D |
 | ai/04_VIDEO_AI_SPEC.md                                                |     8,374 | 2026-11-11 08:06:56 | D9E5A391B4978FB3AC05ED148BF0992D5003D8C5D4951A455C6A5F6925B98766 |
-| antigravity/09_MASTER_OPERATING_PROMPT.md                             |    10,665 | 2026-11-11 20:34:48 | AD58528448A035B4297821CD8A06DE2BFB4E3BDDB85B4937E797D3D9F004D97C |
-| antigravity/10_PHASE_0_DISCOVERY_PROMPT.md                            |     3,953 | 2026-11-11 08:06:56 | 6B28F198D70C3A9CDDA32F5DC2C8B89D86B657ED1020945822FAD27CC7A1823F |
-| antigravity/11_PHASE_PROMPTS.md                                       |     7,246 | 2026-11-11 20:34:48 | DAFC2306CE0C9859AEC9C08A58B906DCE380A0A3F081F2E5706C5006118D9B61 |
+| agent_prompts/09_MASTER_OPERATING_PROMPT.md                             |    10,665 | 2026-11-11 20:34:48 | AD58528448A035B4297821CD8A06DE2BFB4E3BDDB85B4937E797D3D9F004D97C |
+| agent_prompts/10_PHASE_0_DISCOVERY_PROMPT.md                            |     3,953 | 2026-11-11 08:06:56 | 6B28F198D70C3A9CDDA32F5DC2C8B89D86B657ED1020945822FAD27CC7A1823F |
+| agent_prompts/11_PHASE_PROMPTS.md                                       |     7,246 | 2026-11-11 20:34:48 | DAFC2306CE0C9859AEC9C08A58B906DCE380A0A3F081F2E5706C5006118D9B61 |
 | architecture/02_TARGET_ARCHITECTURE.md                                |    16,091 | 2026-11-11 20:39:30 | F9816815D466E5CA32FABE632DFD77464B3A8A6743772C1A7E9DCF33E6B1ACFB |
 | docs/discovery/01_PROJECT_UNDERSTANDING.md                            |     6,740 | 2026-11-11 20:34:48 | 5D284108343720F2201335F26452F96D506ABA8174A8C101F6FE610EF2438466 |
 | docs/discovery/02_REQUIREMENTS_GAP_ANALYSIS.md                        |    16,123 | 2026-11-11 18:12:35 | 5E74FE85D66580ABD8CF6B79616CDA2D6E1EF49A725C0BD865AEF1D80587CC27 |
@@ -245,6 +245,6 @@ All decisions and blockers are strictly synchronized with:
 
 ## 11. Audit Conclusion
 
-The Phase 0 documentation across `docs/discovery/` (documents `01` through `41`), `antigravity/`, and root directories is **100% reconciled, mathematically rigorous, legally precise, and cryptographically inventoried**.
+The Phase 0 documentation across `docs/discovery/` (documents `01` through `41`), `agent_prompts/`, and root directories is **100% reconciled, mathematically rigorous, legally precise, and cryptographically inventoried**.
 
 No further documentation remediation is required. The system is in a clean stop condition awaiting explicit Project Owner review and sign-off on [35_PHASE_0_FINAL_REVIEW_AND_OWNER_DECISIONS.md](./35_PHASE_0_FINAL_REVIEW_AND_OWNER_DECISIONS.md) and [41_OWNER_APPROVAL_GAPS.md](./41_OWNER_APPROVAL_GAPS.md).

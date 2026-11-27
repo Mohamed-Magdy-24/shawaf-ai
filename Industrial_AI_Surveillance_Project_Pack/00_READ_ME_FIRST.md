@@ -17,8 +17,8 @@ Only the following files define the binding project baseline:
 - `docs/discovery/28_GPU_VIDEO_PIPELINE_BENCHMARK_PROTOCOL.md`
 - `docs/discovery/30_ALERT_DELIVERY_AND_DEGRADED_MODE_SPEC.md`
 - `docs/discovery/39_NOTIFICATION_AND_FIRE_DELIVERY_FAILURE_MATRIX.md`
-- `antigravity/09_MASTER_OPERATING_PROMPT.md`
-- `antigravity/11_PHASE_PROMPTS.md`
+- `agent_prompts/09_MASTER_OPERATING_PROMPT.md`
+- `agent_prompts/11_PHASE_PROMPTS.md`
 - `00_READ_ME_FIRST.md`
 - `docs/governance/*` (`OWNER_AUTHORIZATION_LOCAL_DEV.md`, `CTO_AMENDMENTS.md`, `WORKSTATION_PROFILE.md`, `CANONICAL_NUMBERS.md`, `TOOLCHAIN_PINS.md`, etc.)
 

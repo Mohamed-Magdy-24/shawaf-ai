@@ -98,9 +98,9 @@ Total examined files: **65 distinct documents** across the project pack.
 | 59 | `docs/reference_research/SECURITY_AND_LICENSE_AUDIT.md`| Research | 1.0.0 | 2026-11-12 | Tier 4 | Reference | Complete | GPL-3.0 risk & Law 151. | `VERIFIED_IN_SOURCE` |
 | 60 | `docs/reference_research/INDUSTRIAL_ARCHITECTURE_ADAPTATION.md`| Research | 1.0.0 | 2026-11-12 | Tier 4 | Reference | Complete | Concrete edge & cloud design. | `VERIFIED_IN_SOURCE` |
 | 61 | `docs/reference_research/CTO_FINAL_RECOMMENDATIONS.md`| Research | 1.0.0 | 2026-11-12 | Tier 4 | Reference | Complete | Strategic rulings. | `VERIFIED_IN_SOURCE` |
-| 62 | `antigravity/09_MASTER_OPERATING_PROMPT.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Prompt framework. | `DOCUMENTED_ONLY` |
-| 63 | `antigravity/10_PHASE_0_DISCOVERY_PROMPT.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Discovery directive. | `DOCUMENTED_ONLY` |
-| 64 | `antigravity/11_PHASE_PROMPTS.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Phase execution prompts. | `DOCUMENTED_ONLY` |
+| 62 | `agent_prompts/09_MASTER_OPERATING_PROMPT.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Prompt framework. | `DOCUMENTED_ONLY` |
+| 63 | `agent_prompts/10_PHASE_0_DISCOVERY_PROMPT.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Discovery directive. | `DOCUMENTED_ONLY` |
+| 64 | `agent_prompts/11_PHASE_PROMPTS.md` | Operating | 1.0.0 | 2026-11-11 | Tier 5 | Tooling | Complete | Phase execution prompts. | `DOCUMENTED_ONLY` |
 | 65 | `Industrial_AI_Phase0_Audit_and_Remediation.md`| Remediation | 1.0.0 | 2026-11-11 | Tier 5 | Historical | Complete | Remediation directive. | `DOCUMENTED_ONLY` |
 
 ---

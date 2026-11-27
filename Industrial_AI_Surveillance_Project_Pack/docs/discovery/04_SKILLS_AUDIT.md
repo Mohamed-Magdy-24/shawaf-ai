@@ -47,14 +47,14 @@ In strict accordance with Finding P1-06 of the CTO Review:
 | 13 | `automation` | `<builtinDir>/skills/automation/SKILL.md` | **YES** | Designing scheduled background cron tasks and monitoring jobs. | T-REP-002 | **OPTIONAL** |
 | 14 | `notebook-guidance` | `<configDir>/skills/notebook-guidance/SKILL.md` | **YES** | Jupyter notebook execution guidelines, data exploration, and visualization standards. | T-AI-001, T-AI-012 | **OPTIONAL** |
 | 15 | `building-data-apps` | `<configDir>/skills/building-data-apps/SKILL.md` | **YES** | Rapid data dashboard construction using Vite/React or Streamlit. | T-WEB-001, T-WEB-002 | **OPTIONAL** |
-| 16 | `agy-customizations` | `<builtinDir>/skills/agy-customizations/SKILL.md` | **YES** | Guide for authoring Antigravity rules, hooks, skills, and subagents. | T-DEV-003 | **OPTIONAL** |
-| 17 | `antigravity-guide` | `<builtinDir>/skills/antigravity_guide/SKILL.md` | **YES** | Quick reference and operational guidelines for Antigravity environment operations. | General | **OPTIONAL** |
+| 16 | `agy-customizations` | `<builtinDir>/skills/agy-customizations/SKILL.md` | **YES** | Guide for authoring the coding assistant rules, hooks, skills, and subagents. | T-DEV-003 | **OPTIONAL** |
+| 17 | `coding-assistant guide` | `<builtinDir>/skills/assistant_guide/SKILL.md` | **YES** | Quick reference and operational guidelines for the coding assistant environment operations. | General | **OPTIONAL** |
 | 18 | `swarm` | `<builtinDir>/skills/native_swarm/SKILL.md` | **YES** | Multi-agent swarm orchestration over shared message boards. | Phase 1 Spikes | **OPTIONAL** |
 | 19 | `swarm_monitor` | `<builtinDir>/skills/swarm_monitor/SKILL.md` | **YES** | Monitoring daemon for multi-agent swarms. | Phase 1 Spikes | **OPTIONAL** |
 | 20 | `ui-plugin-navigation` | `<builtinDir>/skills/ui-plugin-navigation/SKILL.md` | **YES** | Discovers and toggles UI plugin panels in IDE. | General | **OPTIONAL** |
-| 21 | `plugin` | `<builtinDir>/skills/plugin/SKILL.md` | **YES** | Managing and creating Antigravity plugins. | General | **OPTIONAL** |
+| 21 | `plugin` | `<builtinDir>/skills/plugin/SKILL.md` | **YES** | Managing and creating the coding assistant plugins. | General | **OPTIONAL** |
 | 22 | `skill-repair` | `<configDir>/skills/skill-repair/SKILL.md` | **YES** | Fixes and reinstalls failed skill manifests. | General | **OPTIONAL** |
-| 23 | `migrate-agent-settings` | `<builtinDir>/skills/migrate-agent-settings/SKILL.md` | **YES** | Migrates settings from Claude Code / Cursor / Gemini CLI. | None | **OPTIONAL** |
+| 23 | `migrate-agent-settings` | `<builtinDir>/skills/migrate-agent-settings/SKILL.md` | **YES** | Migrates settings from other coding tools. | None | **OPTIONAL** |
 | 24 | `migrate-workflows` | `<builtinDir>/skills/migrate-workflows/SKILL.md` | **YES** | Migrates legacy workflows to modern skills. | None | **OPTIONAL** |
 
 ### 2.3 Excluded Cloud-Specific Skills (Strictly Inapplicable to On-Premise Core)

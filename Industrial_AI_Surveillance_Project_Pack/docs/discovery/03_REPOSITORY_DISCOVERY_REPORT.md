@@ -66,9 +66,9 @@ PS D:\Project-CRM> cmd /c dir /s /b "d:\Project-CRM\Industrial_AI_Surveillance_P
 PACK_VERSION.txt
 README_AR.md
 ai\04_VIDEO_AI_SPEC.md
-antigravity\09_MASTER_OPERATING_PROMPT.md
-antigravity\10_PHASE_0_DISCOVERY_PROMPT.md
-antigravity\11_PHASE_PROMPTS.md
+agent_prompts\09_MASTER_OPERATING_PROMPT.md
+agent_prompts\10_PHASE_0_DISCOVERY_PROMPT.md
+agent_prompts\11_PHASE_PROMPTS.md
 architecture\02_TARGET_ARCHITECTURE.md
 integrations\03_INTEGRATION_AND_DATA_SPEC.md
 planning\06_ROADMAP_AND_GATES.md

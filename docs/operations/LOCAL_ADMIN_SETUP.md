@@ -6,7 +6,7 @@ Paste one command at a time, wait for it to finish, then go to the next step. Th
 
 ## 1. Before you start
 
-1. Close Antigravity so it cannot edit files during the update.
+1. Close the coding assistant so it cannot edit files during the update.
 2. Keep Docker Desktop running. Leave existing Docker volumes and the repository's `.env` file alone. Never use `docker compose down -v`.
 3. Ask your IT person to keep a secure backup of the existing database and `.env` before applying the update. The script makes a local `.env` backup, but that is not a separate disaster-recovery backup.
 4. Open the Shawaf project folder in File Explorer. Click the address bar, type `powershell`, then press Enter. The window must open in the project folder.

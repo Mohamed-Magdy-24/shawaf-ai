@@ -1,4 +1,4 @@
-# Antigravity Phase Prompts — Run One at a Time
+# the coding assistant Phase Prompts — Run One at a Time
 
 > ### LOCAL-DEV MODE
 > Phases 1–7 may be executed against simulated sources (MediaMTX RTSP loops, mock ZKBioTime server clearly named `*_simulator`, synthetic SQL Server schema in PostgreSQL labeled `SIMULATED`) **provided** every capability matrix, report and UI label says `SIMULATED`, and no gate marked in OWNER_AUTHORIZATION "NOT AUTHORIZED" is bypassed. Production gates in each phase text are not removed.

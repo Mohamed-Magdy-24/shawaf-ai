@@ -1,5 +1,5 @@
 # Owner Authorization Record — LOCAL DEVELOPMENT ONLY
-Date: 2026-11-16 · Issued by: the Project Owner, by issuing ANTIGRAVITY_FIX_PROMPT.md
+Date: 2026-11-16 · Issued by: the Project Owner, by issuing FIX_PROMPT.md
 
 ## AUTHORIZED
 - DEC-01: Phase 0 baseline ACCEPTED, as amended by docs/governance/CTO_AMENDMENTS.md.

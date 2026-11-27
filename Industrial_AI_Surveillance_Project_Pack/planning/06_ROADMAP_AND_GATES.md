@@ -150,7 +150,7 @@ Tasks:
 
 ## Mandatory phase report format
 
-Every Antigravity phase response must end with:
+Every the coding assistant phase response must end with:
 
 1. Scope completed.
 2. Files changed (exact paths).

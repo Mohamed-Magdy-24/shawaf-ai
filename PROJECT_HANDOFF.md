@@ -4,7 +4,7 @@
 ## Industrial AI Surveillance Platform — BNF / RNF
 **Document Classification:** Canonical Project Status & Handoff Authority  
 **Current Operating Mode:** LOCAL-DEVELOPMENT ENGINEERING & VERIFICATION / WP-4 RESTRICTED-AREA VERTICAL SLICE (SYNTHETIC SIMULATION ONLY)  
-**Governing Standard:** Antigravity Persistent Project Status Standard  
+**Governing Standard:** Persistent Project Status Standard  
 
 ---
 
@@ -99,7 +99,7 @@ Never convert a temporary authorization restriction into a permanent product lim
 | **SPK-03: NVR Protocol & go2rtc Playback** | `AWAITING AUTHORIZATION` | Protocol and test harness specification designed in Document 38 and Document 32. | Specification defined for 1 test NVR and 2 test cameras on isolated test switch. | Requires owner authorization to access test NVR. Resolves `BLK-003`. |
 | **SPK-04: SQL Server Schema Read-Only Export** | `AWAITING AUTHORIZATION` | Schema inspection query plan and read-only service account boundary defined in Document 38. | Query plan documented; staging database backup identified. | Requires owner authorization to query restored staging backup of BNF attendance database. Resolves `OQ-005`. |
 | **WP-4: Restricted-Area Detection Vertical Slice & Foundation Remediations** | `COMPLETED & VERIFIED (BRANCH: main)` | Separated DB migrations from runtime role (`app_migrator` / `app_runtime`); fail-closed schema check; parameterized RLS context (`SELECT set_config('app.site_id', $1, true)`); negative penetration tests; environment-driven Flutter config (`AppConfig`); removed mock data fallbacks (deleted `mock_incident_data.dart`); fixed RTSP decoder scaling, stderr drain & reconnects; Material Icons standardization and responsive viewport layout; complete synthetic vertical slice verified end-to-end. | Master CI: 8/8 gates pass (exit 0); Flutter: 25/25 pass (exit 0); Go backend: 100% pass; Live RLS: 17 live penetration vectors pass. | Complete on branch `main`. Ready for Owner PR review. Production access remains strictly prohibited. |
-| **Phase 1: Technical Spikes Execution** | `LOCAL-DEV SIMULATION AUTHORIZED (via WP-1..WP-6); PRODUCTION BLOCKED` | Prerequisite protocols and governance gates established in `antigravity/11_PHASE_PROMPTS.md`. | Gate 0 verification complete; phase prompts include strict stop conditions. | Requires `DEC-01` sign-off and individual authorizations for `SPK-01` through `SPK-04`. |
+| **Phase 1: Technical Spikes Execution** | `LOCAL-DEV SIMULATION AUTHORIZED (via WP-1..WP-6); PRODUCTION BLOCKED` | Prerequisite protocols and governance gates established in `agent_prompts/11_PHASE_PROMPTS.md`. | Gate 0 verification complete; phase prompts include strict stop conditions. | Requires `DEC-01` sign-off and individual authorizations for `SPK-01` through `SPK-04`. |
 | **Phase 2: Engineering Foundation (WP-2)** | `COMPLETED, COMMITTED & PUSHED` | Canonical repo skeleton constructed, versioned gRPC contract written (zero raw frames), Docker Compose stack configured with least-privilege DB roles (NOBYPASSRLS) and internal go2rtc, architecture boundary verification passed (exit 0), Flutter client verified (0 issues), Python AI workers verified (26/26 tests). Committed to Git (`d097c92`) and pushed to GitHub `feature/wp2-production-rebuild`. | GitHub branch `feature/wp2-production-rebuild` (commit `d097c92`), `scripts/run_ci.py` (8/8 gates pass, exit 0). | Complete. Next: Advance to authorized product engineering packages. |
 | **Phase 3: Site Identity & Integrations** | `LOCAL-DEV SIMULATION AUTHORIZED (via WP-1..WP-6); PRODUCTION BLOCKED` | Domain contracts and adapter specifications designed. | Documented in `integrations/03_INTEGRATION_AND_DATA_SPEC.md`. | `BLOCKED` pending Gate 2 approval and Phase 1 spike outcomes (`SPK-01`, `SPK-04`). |
 | **Phase 4A: Video Pipeline Foundation** | `LOCAL-DEV SIMULATION AUTHORIZED (via WP-1..WP-6); PRODUCTION BLOCKED` | go2rtc candidate sidecar architecture and storage abstractions designed. | Documented in Target Architecture and Document 32. | `BLOCKED` pending Gate 3 approval, `ADR-011 = APPROVED`, and `SPK-03` completion. |
@@ -163,8 +163,8 @@ Never convert a temporary authorization restriction into a permanent product lim
   - `docs/discovery/28_GPU_VIDEO_PIPELINE_BENCHMARK_PROTOCOL.md`: Remediated to version `1.2.0-remediated` (`PROPOSED — NOT APPROVED FOR EXECUTION`). Eliminated TensorRT and YOLOv8; reclassified fall duration as hypothesis; marked sampling and buffer tables as candidate/theoretical; removed unvalidated pass/fail criteria.
   - `docs/discovery/23_UPDATED_TECHNOLOGY_COMPATIBILITY_MATRIX.md` & `docs/discovery/40_VERSION_SUPPORT_AND_LOCKFILE_CANDIDATES.md`: Formally superseded with top-level warning banners.
   - `docs/discovery/26_SOURCE_OF_TRUTH_AND_DOCUMENT_PRECEDENCE.md`: Updated Section 2 precedence hierarchy: Tier 1 covers Docs 21–44, root manifest, and `PROJECT_HANDOFF.md`; established ADR-011 and Target Architecture as active authorities, relegating Docs 23 and 40 to historical research.
-  - `antigravity/11_PHASE_PROMPTS.md`: Added hard gates blocking DEC-03 fallback, gating Phase 4B/5 on `DEC-06` legal review, requiring `ADR-011 = APPROVED`, while preserving immediate fire alert dispatch without triage. Added Mandatory Interpretation Rule header.
-  - `antigravity/09_MASTER_OPERATING_PROMPT.md`: Added Section 3.2 Mandatory Interpretation Rule distinguishing temporary restrictions from required final product capabilities.
+  - `agent_prompts/11_PHASE_PROMPTS.md`: Added hard gates blocking DEC-03 fallback, gating Phase 4B/5 on `DEC-06` legal review, requiring `ADR-011 = APPROVED`, while preserving immediate fire alert dispatch without triage. Added Mandatory Interpretation Rule header.
+  - `agent_prompts/09_MASTER_OPERATING_PROMPT.md`: Added Section 3.2 Mandatory Interpretation Rule distinguishing temporary restrictions from required final product capabilities.
 - **Validation Performed:** Verified consistency between Document 38, Document 41, Document 26, and Document 35.
 
 ### Milestone 3: Cryptographic Archive & Integrity Utility
@@ -296,7 +296,7 @@ Files Changed:
 - docs/discovery/23_UPDATED_TECHNOLOGY_COMPATIBILITY_MATRIX.md
 - docs/discovery/40_VERSION_SUPPORT_AND_LOCKFILE_CANDIDATES.md
 - docs/discovery/26_SOURCE_OF_TRUTH_AND_DOCUMENT_PRECEDENCE.md
-- antigravity/11_PHASE_PROMPTS.md
+- agent_prompts/11_PHASE_PROMPTS.md
 - verify_archive_manifest.py
 - PACK_VERSION.txt
 - docs/discovery/44_CURRENT_PACKAGE_INVENTORY_AND_SHA256_MANIFEST.md
@@ -343,9 +343,9 @@ Work Actually Completed:
 2. P-02: Created 00_READ_ME_FIRST.md defining the Active Set and document precedence rules.
 3. P-03: Prepended the canonical SUPERSEDED / REFERENCE-ONLY warning banner to 30 stale documents (including all 10 mandatory CTO readiness audit reports and 20 discovery/reference research files referencing banned tech).
 4. P-04: Created docs/governance/WORKSTATION_PROFILE.md with OWNER_REPORTED_ENVIRONMENT_FACT tags from AUDIT-07 §1 and empty resource footprints section for measured values.
-5. P-05: Created docs/governance/CANONICAL_NUMBERS.md fixing requirements count to 96 and video retention to 30 days on existing NVRs; updated antigravity/09_MASTER_OPERATING_PROMPT.md §3 video retention bullet.
-6. P-06: Amended antigravity/09_MASTER_OPERATING_PROMPT.md: §1 points to Active Set, §3.1 points to OWNER_AUTHORIZATION_LOCAL_DEV.md, §4 points to ADR-012..ADR-017, and appended §11 Token economy (R4, R7, R9).
-7. P-07: Amended antigravity/11_PHASE_PROMPTS.md with LOCAL-DEV MODE simulation directive directly under the title.
+5. P-05: Created docs/governance/CANONICAL_NUMBERS.md fixing requirements count to 96 and video retention to 30 days on existing NVRs; updated agent_prompts/09_MASTER_OPERATING_PROMPT.md §3 video retention bullet.
+6. P-06: Amended agent_prompts/09_MASTER_OPERATING_PROMPT.md: §1 points to Active Set, §3.1 points to OWNER_AUTHORIZATION_LOCAL_DEV.md, §4 points to ADR-012..ADR-017, and appended §11 Token economy (R4, R7, R9).
+7. P-07: Amended agent_prompts/11_PHASE_PROMPTS.md with LOCAL-DEV MODE simulation directive directly under the title.
 8. P-08: Appended local-dev default state machine to requirements/01_SRS.md FR-ALT-008 and updated planning/09_REQUIREMENTS_TRACEABILITY.csv status to AMENDED_LOCAL_DEV_PENDING_PILOT (96 rows verified).
 9. P-09: Created docs/ai/MODEL_REGISTER.md cataloging verified candidate models (YOLOX, RT-DETR, ByteTrack, RTMPose, YuNet, SFace), marking InsightFace as NOT APPROVED (non-commercial research only), removing RT-DETR as a fall model, and marking unassigned capabilities as NO MODEL IDENTIFIED.
 10. P-10: Created docs/governance/TOOLCHAIN_PINS.md pinning verified versions for Go (1.24/1.23 latest stable), Python 3.11, PostgreSQL 16.6, ONNX Runtime 1.20.1, go2rtc, MediaMTX, FFmpeg, Flutter 3.44.7, goose, and buf.
@@ -358,8 +358,8 @@ Files Changed:
 - docs/governance/CANONICAL_NUMBERS.md
 - docs/governance/TOOLCHAIN_PINS.md
 - docs/ai/MODEL_REGISTER.md
-- antigravity/09_MASTER_OPERATING_PROMPT.md
-- antigravity/11_PHASE_PROMPTS.md
+- agent_prompts/09_MASTER_OPERATING_PROMPT.md
+- agent_prompts/11_PHASE_PROMPTS.md
 - requirements/01_SRS.md
 - planning/09_REQUIREMENTS_TRACEABILITY.csv
 - docs/discovery/26_SOURCE_OF_TRUTH_AND_DOCUMENT_PRECEDENCE.md
@@ -380,7 +380,7 @@ New Status: Phase 0.5 HOTFIX COMPLETE. Local-dev sprints AUTHORIZED per OWNER_AU
 Work Actually Completed: 
 1. Step 0.5.1: Reconciled factory location metadata in 00_READ_ME_FIRST.md §1 to BNF and RNF manufacturing facilities, treated as operationally independent sites per D-001.
 2. Step 0.5.2: Repaired corrupted markdown history fence in PROJECT_HANDOFF.md, removed duplicate early WP-0 block, synchronized operating mode, and updated governance statuses.
-3. Step 0.5.3: Replaced Section 1 of antigravity/09_MASTER_OPERATING_PROMPT.md with 4-Tier Precedence Hierarchy and updated Section 9 execution protocol.
+3. Step 0.5.3: Replaced Section 1 of agent_prompts/09_MASTER_OPERATING_PROMPT.md with 4-Tier Precedence Hierarchy and updated Section 9 execution protocol.
 4. Step 0.5.4: Prepended governance amendment notices to docs/discovery/26 and docs/discovery/38.
 5. Step 0.5.5: Added canonical SUPERSEDED / REFERENCE-ONLY banner to all remaining unbannered non-Active-Set markdown files.
 6. Step 0.5.6: Added Host Version Verification Rule to docs/governance/TOOLCHAIN_PINS.md.
@@ -388,7 +388,7 @@ Work Actually Completed:
 Files Changed: 
 - 00_READ_ME_FIRST.md
 - PROJECT_HANDOFF.md
-- antigravity/09_MASTER_OPERATING_PROMPT.md
+- agent_prompts/09_MASTER_OPERATING_PROMPT.md
 - docs/discovery/26_SOURCE_OF_TRUTH_AND_DOCUMENT_PRECEDENCE.md
 - docs/discovery/38_DECISION_ID_CANONICAL_REGISTER.md
 - docs/governance/TOOLCHAIN_PINS.md
@@ -713,7 +713,7 @@ Work Actually Completed:
    - Preserved all foundation fixes, PostgreSQL RLS 16 least-privilege security definer procedures, HMAC-SHA256 API auth, real ONNX detector inference, RTSP pipe safety, atomic outbox persistence, Flutter multi-site switching, and real pipeline soak harness.
 3. Branch Clean-Up & GitHub Push:
    - Pushed unified `main` branch to GitHub remote `https://github.com/Mohamed-Magdy-24/shawaf-ai`.
-   - Pruned and deleted obsolete remote feature branch `wp4-restricted-area-vertical-slice` to maintain a single canonical branch on GitHub and in Antigravity IDE.
+   - Pruned and deleted obsolete remote feature branch `wp4-restricted-area-vertical-slice` to maintain a single canonical branch on GitHub and in the coding assistant.
 4. Export Package Readiness:
    - Consolidated single clean state on `main` ready for export, audit, or transfer to LLM assistants (e.g. ChatGPT) without branch ambiguity.
 Files Changed:

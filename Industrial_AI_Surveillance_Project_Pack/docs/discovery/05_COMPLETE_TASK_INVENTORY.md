@@ -36,7 +36,7 @@ Every task contains:
   - *Description:* Formalize and freeze the baseline scope with factory leadership, establishing BNF and RNF operational isolation, user roles, and reporting targets.
   - *Req Ref:* FR-SITE-001, FR-SITE-002, SRS-001 Section 1.
   - *Dependencies:* None.
-  - *Required Skills:* Architecture discipline, `antigravity-guide`.
+  - *Required Skills:* Architecture discipline, `coding-assistant guide`.
   - *Candidate Tech:* Markdown documentation, Traceability Matrix.
   - *Security Implications:* Establishes legal boundaries and tenant isolation rules.
   - *Testing Requirements:* Review against Project Charter and stakeholder sign-off.

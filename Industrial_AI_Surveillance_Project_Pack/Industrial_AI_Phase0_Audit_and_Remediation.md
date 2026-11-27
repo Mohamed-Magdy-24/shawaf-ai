@@ -5,7 +5,7 @@
 
 **Review date:** 2026-11-11  
 **Reviewed archive:** `Industrial_AI_Surveillance_Project_Pack.rar`  
-**Review scope:** 40 files, including the 25 `docs/discovery` documents and the original requirements, architecture, integration, security, AI, roadmap, testing, and Antigravity prompt files.
+**Review scope:** 40 files, including the 25 `docs/discovery` documents and the original requirements, architecture, integration, security, AI, roadmap, testing, and the coding assistant prompt files.
 
 ## 1. Executive decision
 
@@ -199,7 +199,7 @@ At minimum, revise these documents and their dependent references:
 - `13_INFRASTRUCTURE_ASSESSMENT.md` and `24_VIDEO_CAPACITY_AND_STORAGE_MODEL.md`: replace unsupported hardware assertions; recalculate storage/RAID; fix LACP language; separate workload per AI use case.
 - `14_TESTING_AND_QUALITY_STRATEGY.md`, `17_ARCHITECTURE_DECISION_REGISTER.md`, and `19_PHASED_IMPLEMENTATION_ROADMAP.md`: use Africa/Cairo business reporting boundaries; make SLOs proposed pending approval.
 - `20_OWNER_APPROVAL_CHECKLIST.md`: remove mandatory authorization language for proposals; split business decisions from technical proof; remove cloud GPU default unless privacy/legal approval explicitly allows it.
-- `antigravity/09_MASTER_OPERATING_PROMPT.md` and `antigravity/11_PHASE_PROMPTS.md`: point to one canonical source of truth and enforce this audit's gates.
+- `agent_prompts/09_MASTER_OPERATING_PROMPT.md` and `agent_prompts/11_PHASE_PROMPTS.md`: point to one canonical source of truth and enforce this audit's gates.
 
 ## 4. Mandatory new deliverables
 
