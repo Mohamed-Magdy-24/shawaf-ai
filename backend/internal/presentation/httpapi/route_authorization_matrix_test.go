@@ -42,6 +42,7 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/zone-activity"}, {"GET", p + "/zone-activity/hourly"}, {"GET", p + "/zone-activity/shifts"},
 		{"GET", p + "/shifts"}, {"PUT", p + "/shifts"}, {"GET", p + "/cameras/cam1/heatmap"},
 		{"GET", p + "/cameras/cam1/gate-line"}, {"PUT", p + "/cameras/cam1/gate-line"}, {"DELETE", p + "/cameras/cam1/gate-line"},
+		{"GET", p + "/cameras/cam1/keep-clear"}, {"PUT", p + "/cameras/cam1/keep-clear"}, {"DELETE", p + "/cameras/cam1/keep-clear"},
 		{"GET", p + "/gate-counts"}, {"GET", p + "/response-stats"}, {"GET", p + "/camera-uptime"},
 		{"GET", p + "/safety/rules"}, {"PUT", p + "/safety/rules/fall"}, {"GET", p + "/safety/signals"},
 		{"POST", p + "/safety/signals/" + id + "/review"},
@@ -146,6 +147,8 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"PUT", "/api/v1/sites/" + site + "/shifts"},
 		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
 		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
+		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
+		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"PUT", "/api/v1/sites/" + site + "/safety/rules/fall"},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {

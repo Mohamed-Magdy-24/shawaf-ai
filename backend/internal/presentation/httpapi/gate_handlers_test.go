@@ -125,3 +125,14 @@ func TestUnknownFieldsAndOddLabelsAreRejected(t *testing.T) {
 		t.Fatal("label validation wrong")
 	}
 }
+
+func TestValidKeepClearArea(t *testing.T) {
+	ok := []ports.Point{{X: .1, Y: .1}, {X: .6, Y: .1}, {X: .6, Y: .5}}
+	if !validArea(ok) {
+		t.Fatal("a real triangle must be valid")
+	}
+	if validArea(ok[:2]) || validArea([]ports.Point{{X: 0, Y: 0}, {X: .5, Y: .5}, {X: 1, Y: 1}}) ||
+		validArea([]ports.Point{{X: 0, Y: 0}, {X: 2, Y: 0}, {X: 1, Y: 1}}) || validArea(make([]ports.Point, 13)) {
+		t.Fatal("too few corners, a flat line, out-of-picture and too many corners must be refused")
+	}
+}

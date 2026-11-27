@@ -13,7 +13,7 @@ type Rule struct {
 // Rules is the catalogue. Keep it in step with ai-workers/worker/safety_rules.py (a test compares the keys).
 var Rules = []Rule{
 	{"fall", "Fall", "heuristic", "Watches for a person who goes from standing to lying and stays down. A geometry rule, tested on made-up tracks only, not on real falls.", true},
-	{"blocked_exit", "Blocked walkway or exit", "needs_setup", "Logic is ready and tested. It needs a keep-clear area drawn per camera, which is not in the app yet.", false},
+	{"blocked_exit", "Blocked walkway or exit", "needs_setup", "Raises a signal when a person stands in a drawn keep-clear area for too long. It only watches cameras that have an area drawn in Reports. Tested on made-up tracks only.", true},
 	{"fire_smoke", "Fire and smoke", "needs_model", "The vote that turns noisy frames into one alarm is ready. No fire or smoke model is installed, so nothing can trigger it.", false},
 	{"near_miss", "Vehicle near a person", "needs_model", "The distance rule is ready. No forklift or vehicle detector is installed, so nothing can trigger it.", false},
 	{"ppe_zone", "Protective gear by zone", "needs_model", "Zone rules are stored. A trained helmet and vest model on real factory images is still needed.", false},

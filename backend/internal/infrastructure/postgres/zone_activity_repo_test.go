@@ -398,3 +398,49 @@ func TestHeartbeatUptimeCountsStepsAndIsolatesSites(t *testing.T) {
 		t.Fatalf("site B sees site A: %+v", other)
 	}
 }
+
+func TestAreaRepoSetGetDeleteAndIsolation(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Area test','x',$2,'UTC',true) ON CONFLICT DO NOTHING`, s, "A"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'ac','Cam','enc:x')`, siteA)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	if _, err := repo.Area(ctx, siteA, "ac", ports.AreaKeepClear); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("no area yet must be ErrNotFound, got %v", err)
+	}
+	pts := []ports.Point{{X: .1, Y: .1}, {X: .6, Y: .1}, {X: .6, Y: .5}}
+	if err := repo.SetArea(ctx, siteA, "ac", ports.AreaKeepClear, pts); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := repo.Area(ctx, siteA, "ac", ports.AreaKeepClear); err != nil || len(got) != 3 || got[2].Y != .5 {
+		t.Fatalf("area not stored: %+v %v", got, err)
+	}
+	if err := repo.SetArea(ctx, siteB, "ac", ports.AreaKeepClear, pts); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("another site's camera must be ErrNotFound, got %v", err)
+	}
+	if _, err := repo.Area(ctx, siteB, "ac", ports.AreaKeepClear); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatal("site B must not see site A's area")
+	}
+	if err := repo.DeleteArea(ctx, siteA, "ac", ports.AreaKeepClear); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Area(ctx, siteA, "ac", ports.AreaKeepClear); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatal("area not deleted")
+	}
+}

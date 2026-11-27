@@ -100,3 +100,20 @@ def test_rules_source_is_off_until_the_server_answers_and_keeps_state_on_errors(
     s.poll(1)
     time.sleep(0.1)
     assert s.is_on("fall")   # an outage never switches a rule off by accident
+
+
+def test_keep_clear_source_reads_area_and_keeps_old_on_error():
+    from worker.safety_runtime import KeepClearSource
+    answers = [{"area": [[0.1, 0.1], [0.6, 0.1], [0.6, 0.5]]}, None]
+
+    def get(url, token):
+        a = answers.pop(0)
+        if a is None:
+            raise OSError("down")
+        return a
+
+    s = KeepClearSource("http://x", "t", "site", "cam", get=get)
+    s._fetch()
+    assert s.area == [(0.1, 0.1), (0.6, 0.1), (0.6, 0.5)]
+    s._fetch()
+    assert s.area is not None

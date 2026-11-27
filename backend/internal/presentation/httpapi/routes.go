@@ -48,6 +48,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/safety-rules", s.workerAuthMiddleware(s.handleEdgeSafetyRules))
 	mux.HandleFunc("/api/v1/edge/safety-signals", s.workerAuthMiddleware(s.handleEdgeSafetySignal))
 	mux.HandleFunc("/api/v1/edge/gate-line", s.workerAuthMiddleware(s.handleEdgeGateLine))
+	mux.HandleFunc("/api/v1/edge/keep-clear", s.workerAuthMiddleware(s.handleEdgeKeepClear))
 	mux.HandleFunc("/api/v1/edge/gate-crossings", s.workerAuthMiddleware(s.handleEdgeGateCrossings))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
@@ -202,6 +203,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			}
 			if len(parts) == 7 && parts[6] == "gate-line" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraGateLine(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
+			if len(parts) == 7 && parts[6] == "keep-clear" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraKeepClear(w, r, siteID, subSubResource) })(w, r)
 				return
 			}
 			if len(parts) == 7 && parts[6] == "heatmap" {

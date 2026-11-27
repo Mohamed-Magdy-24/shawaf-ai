@@ -33,8 +33,8 @@ from worker.face_engine import FaceEngine
 from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 from worker.gate_counter import GateCounter, GateLineSource
-from worker.safety_rules import FallDetector
-from worker.safety_runtime import SafetyRulesSource
+from worker.safety_rules import FallDetector, KeepClearMonitor
+from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 
@@ -62,7 +62,8 @@ class CameraPipeline:
         gate_reporter: Optional[ZoneActivityReporter] = None,
         gate_source: Optional[GateLineSource] = None,
         safety_reporter: Optional[ZoneActivityReporter] = None,
-        safety_source: Optional[SafetyRulesSource] = None
+        safety_source: Optional[SafetyRulesSource] = None,
+        keep_clear_source: Optional[KeepClearSource] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -129,6 +130,9 @@ class CameraPipeline:
         self.safety_reporter = safety_reporter
         self.safety_source = safety_source
         self.fall = FallDetector()
+        self.keep_clear_source = keep_clear_source
+        self._keep_clear_area = None
+        self._keep_clear = None
         self._first_seen: dict = {}  # track id -> monotonic time first seen, to know how long we have looked at someone
         self._overlay_lock = threading.Lock()
 
@@ -222,6 +226,17 @@ class CameraPipeline:
                 for _ in self.fall.update(now, boxes):
                     self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "fall",
                                                          "occurred_at_ms": int(time.time() * 1000)})
+            if self.keep_clear_source is not None:
+                self.keep_clear_source.poll(now)
+                area = self.keep_clear_source.area
+                if area != self._keep_clear_area:
+                    self._keep_clear_area = area
+                    self._keep_clear = KeepClearMonitor(area) if area else None
+                if self._keep_clear is not None and self.safety_source.is_on("blocked_exit"):
+                    feet = {int(d.track_id): ((d.x1 + d.x2) / 2 / w, d.y2 / h) for d in people}
+                    for _ in self._keep_clear.update(now, feet):
+                        self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "blocked_exit",
+                                                             "occurred_at_ms": int(time.time() * 1000)})
         items = []
         for d in people:
             tid = int(d.track_id)
@@ -519,6 +534,7 @@ class AIWorkerSupervisor:
             gate_reporter=self.gate_reporter,
             safety_reporter=self.safety_reporter,
             safety_source=self.safety_source,
+            keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
         self.pipelines[camera_id] = pipe
