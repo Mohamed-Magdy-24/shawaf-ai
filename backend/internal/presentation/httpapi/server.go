@@ -44,6 +44,7 @@ type Server struct {
 	gates             ports.GateStore
 	safety            ports.SafetyStore
 	responseStats     ports.ResponseStatsStore
+	uptime            ports.HeartbeatUptimeStore
 	violations        ports.ViolationStore
 	repo              domain.EventRepository
 	cameraPort        ports.CameraRegistryPort
@@ -176,6 +177,9 @@ func NewServer(
 	}
 	if hm, ok := repo.(ports.HeatmapStore); ok {
 		s.heatmaps = hm
+	}
+	if up, ok := repo.(ports.HeartbeatUptimeStore); ok {
+		s.uptime = up
 	}
 	if rs, ok := repo.(ports.ResponseStatsStore); ok {
 		s.responseStats = rs

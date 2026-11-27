@@ -266,7 +266,12 @@ func (d *DB) UpdateCameraHealth(ctx context.Context, siteID, cameraID string, on
 				fps_decoded = EXCLUDED.fps_decoded,
 				dropped_frames = EXCLUDED.dropped_frames,
 				last_heartbeat_at = NOW()`
-		_, err := tx.ExecContext(ctx, query, siteID, cameraID, online, fps, drops)
-		return err
+		if _, err := tx.ExecContext(ctx, query, siteID, cameraID, online, fps, drops); err != nil {
+			return err
+		}
+		if online {
+			return recordHeartbeatBucket(ctx, tx, siteID, cameraID)
+		}
+		return nil
 	})
 }

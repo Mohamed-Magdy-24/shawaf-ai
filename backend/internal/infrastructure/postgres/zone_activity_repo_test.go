@@ -358,3 +358,43 @@ func TestResponseStatsMedianOverdueAndIsolation(t *testing.T) {
 		t.Fatalf("site B sees site A violations: %+v", other)
 	}
 }
+
+func TestHeartbeatUptimeCountsStepsAndIsolatesSites(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Uptime test','x',$2,'UTC',true) ON CONFLICT DO NOTHING`, s, "U"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'uc','Cam','enc:x')`, siteA)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	for i := 0; i < 3; i++ { // three heartbeats in one step count as one step
+		if err := repo.UpdateCameraHealth(ctx, siteA, "uc", true, 10, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repo.UpdateCameraHealth(ctx, siteA, "uc", false, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	got, err := repo.CameraHeartbeatUptime(ctx, siteA, now.Add(-time.Hour), now.Add(time.Minute))
+	if err != nil || len(got) != 1 || got[0].Present != 1 || got[0].Expected < 1 {
+		t.Fatalf("uptime wrong: %+v %v", got, err)
+	}
+	if other, _ := repo.CameraHeartbeatUptime(ctx, siteB, now.Add(-time.Hour), now.Add(time.Minute)); len(other) != 0 {
+		t.Fatalf("site B sees site A: %+v", other)
+	}
+}
