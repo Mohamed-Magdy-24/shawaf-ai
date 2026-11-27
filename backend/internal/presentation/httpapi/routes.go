@@ -137,8 +137,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			return
 		case "trends":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleTrends(w, r, siteID) })(w, r)
+			return
 		case "camera-uptime":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraUptime(w, r, siteID) })(w, r)
+			return
 		case "response-stats":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleResponseStats(w, r, siteID) })(w, r)
 			return
