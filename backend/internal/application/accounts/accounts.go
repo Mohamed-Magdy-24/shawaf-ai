@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -24,7 +25,24 @@ func Validate(user, password string) error {
 	if !ValidUsername(user) || utf8.RuneCountInString(password) < 14 || len(password) > 256 || password[0] == ' ' || password[len(password)-1] == ' ' {
 		return ErrInput
 	}
+	if weakPassword(user, password) {
+		return ErrInput
+	}
 	return nil
+}
+
+// weakPassword rejects long but guessable passwords: digits only, very few different characters
+// (aaaaaaaaaaaaaaaa, 1212121212121212), or one that contains the username.
+func weakPassword(user, password string) bool {
+	distinct := map[rune]bool{}
+	digitsOnly := true
+	for _, r := range password {
+		distinct[r] = true
+		if r < '0' || r > '9' {
+			digitsOnly = false
+		}
+	}
+	return digitsOnly || len(distinct) < 6 || strings.Contains(strings.ToLower(password), strings.ToLower(user))
 }
 
 // step wraps ErrUnavailable with the failing step and the database's own
