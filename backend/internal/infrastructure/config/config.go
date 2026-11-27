@@ -44,6 +44,9 @@ func IsBurnedToken(token string) bool {
 		subtle.ConstantTimeCompare([]byte(hHex), []byte(burnedTokenSHA256_2)) == 1
 }
 
+// MinServiceTokenLen is the shortest service token accepted at startup (a 16-byte random value in hex).
+const MinServiceTokenLen = 32
+
 // ValidateServiceToken verifies at startup that the service token is configured and not burned
 func (c *Config) ValidateServiceToken() error {
 	token := c.EdgeServiceToken
@@ -52,6 +55,9 @@ func (c *Config) ValidateServiceToken() error {
 	}
 	if token == "" {
 		return fmt.Errorf("edge service token (EDGE_SERVICE_TOKEN) is unset: service token is required at startup")
+	}
+	if len(token) < MinServiceTokenLen {
+		return fmt.Errorf("edge service token is too short: use at least %d random characters", MinServiceTokenLen)
 	}
 	if IsBurnedToken(token) {
 		return fmt.Errorf("edge service token matches burned literal secret: rotated token is required")

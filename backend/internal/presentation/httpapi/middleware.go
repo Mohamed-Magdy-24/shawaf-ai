@@ -97,6 +97,21 @@ func (rl *RateLimiter) allow(ip string) bool {
 	return false
 }
 
+// exhausted reports whether ip has no tokens left, without spending one.
+func (rl *RateLimiter) exhausted(ip string) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	v, ok := rl.visitors[ip]
+	if !ok {
+		return false
+	}
+	return v.tokens+time.Since(v.lastCheck).Seconds()*rl.rate < 1.0
+}
+
+// workerAuthFailures throttles wrong service tokens per client address: a burst of 20, then one more every 3 s.
+// A locked address gets 429 even for a correct token, so guessing cannot outrun the limit.
+var workerAuthFailures = newRateLimiterFloat(1.0/3.0, 20)
+
 // RateLimiterMiddleware bounds request rates per client IP for anti-DoS protection
 func (s *Server) RateLimiterMiddleware(next http.Handler) http.Handler {
 	limiter := NewRateLimiter(5000, 10000)
@@ -162,6 +177,11 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		clientIP := getClientIP(r)
+		if workerAuthFailures.exhausted(clientIP) {
+			http.Error(w, `{"error":"too many failed attempts"}`, http.StatusTooManyRequests)
+			return
+		}
 
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
@@ -173,6 +193,7 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		// Defense-in-depth: Burned tokens are immediately rejected
 		if config.IsBurnedToken(tokenStr) {
+			workerAuthFailures.allow(clientIP)
 			http.Error(w, `{"error":"unauthorized: burned token rejected"}`, http.StatusUnauthorized)
 			return
 		}
@@ -191,6 +212,7 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		if !valid {
+			workerAuthFailures.allow(clientIP)
 			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
 			return
 		}
