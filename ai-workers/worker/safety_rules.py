@@ -141,12 +141,60 @@ class NearMissMonitor:
         return False
 
 
+class FightMonitor:
+    """Two or more people very close together and both moving fast for `hold_sec`.
+
+    A rule of thumb on box movement only. It cannot tell a fight from a hug, a handshake, sport or two people carrying
+    a load together, so it is a lead for a person to look at, never a verdict. Never measured on real footage.
+    Speed is in body heights per second, so it does not depend on how far from the camera the people stand.
+    """
+
+    def __init__(self, max_gap: float = tunable("FIGHT_MAX_GAP", 0.6), min_speed: float = tunable("FIGHT_MIN_SPEED", 1.5),
+                 hold_sec: float = tunable("FIGHT_HOLD_SEC", 2.0), cooldown_sec: float = tunable("FIGHT_COOLDOWN_SEC", 60.0)):
+        self.max_gap, self.min_speed, self.hold, self.cooldown = max_gap, min_speed, hold_sec, cooldown_sec
+        self._prev: Dict[int, Tuple[float, float, float, float]] = {}   # id -> (t, cx, cy, height)
+        self._since: Optional[float] = None
+        self._last = -1e9
+
+    def update(self, now: float, boxes: Dict[int, Box]) -> bool:
+        speeds: Dict[int, float] = {}
+        cur: Dict[int, Tuple[float, float, float, float]] = {}
+        for t, (x1, y1, x2, y2) in boxes.items():
+            h = max(y2 - y1, 1e-6)
+            cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+            cur[t] = (now, cx, cy, h)
+            p = self._prev.get(t)
+            if p is not None and now > p[0]:
+                speeds[t] = (((cx - p[1]) ** 2 + (cy - p[2]) ** 2) ** 0.5) / h / (now - p[0])
+        self._prev = cur
+        fast = [t for t, v in speeds.items() if v >= self.min_speed]
+        hit = False
+        for i, a in enumerate(fast):
+            for b in fast[i + 1:]:
+                ca, cb = cur[a], cur[b]
+                gap = (((ca[1] - cb[1]) ** 2 + (ca[2] - cb[2]) ** 2) ** 0.5) / max(ca[3], cb[3])
+                if gap <= self.max_gap:
+                    hit = True
+        if not hit:
+            self._since = None
+            return False
+        if self._since is None:
+            self._since = now
+        if now - self._since >= self.hold and now - self._last >= self.cooldown:
+            self._last = now
+            self._since = None
+            return True
+        return False
+
+
 # What each rule is and how far it can be trusted today. The server shows this next to the switch, so the screen never overstates it.
 RULES = {
     "fall": {"title": "Fall", "status": "heuristic",
              "note": "Watches for a person who goes from standing to lying and stays down. A geometry rule, tested on made-up tracks only, not on real falls."},
     "blocked_exit": {"title": "Blocked walkway or exit", "status": "needs_setup",
-                     "note": "Logic is ready and tested. It needs a keep-clear area drawn per camera, which is not in the app yet."},
+                     "note": "Raises a signal when a person stands in a drawn keep-clear area for too long. It only watches cameras that have an area drawn in Reports. Tested on made-up tracks only."},
+    "fight": {"title": "Rough fight guess", "status": "heuristic",
+              "note": "Two or more people very close together and moving fast for a couple of seconds. It cannot tell a fight from a hug, sport or carrying a load, so expect false alarms. Never measured on real footage."},
     "fire_smoke": {"title": "Fire and smoke", "status": "needs_model",
                    "note": "The vote that turns noisy frames into one alarm is ready. No fire or smoke model is installed, so nothing can trigger it."},
     "near_miss": {"title": "Vehicle near a person", "status": "needs_model",

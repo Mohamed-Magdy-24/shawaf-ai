@@ -78,7 +78,7 @@ def test_near_miss_holds_and_cools_down():
 
 
 def test_every_rule_states_its_status():
-    assert set(RULES) == {"fall", "blocked_exit", "fire_smoke", "near_miss", "ppe_zone"}
+    assert set(RULES) == {"fall", "blocked_exit", "fight", "fire_smoke", "near_miss", "ppe_zone"}
     assert all(r["status"] in {"heuristic", "needs_setup", "needs_model"} and r["note"] for r in RULES.values())
 
 
@@ -117,3 +117,21 @@ def test_keep_clear_source_reads_area_and_keeps_old_on_error():
     assert s.area == [(0.1, 0.1), (0.6, 0.1), (0.6, 0.5)]
     s._fetch()
     assert s.area is not None
+
+
+def test_fight_rule_fires_for_close_fast_movers_only():
+    from worker.safety_rules import FightMonitor
+    close_fast = FightMonitor()
+    out = False
+    for i in range(12):   # both people jerk the same way every 0.5 s and stay 0.3 body heights apart
+        sw = 0.8 if i % 2 else 0.0
+        out = close_fast.update(i * 0.5, {1: (0.40 + sw * 0.5, 0.2, 0.5 + sw * 0.5, 0.6), 2: (0.52 + sw * 0.5, 0.2, 0.62 + sw * 0.5, 0.6)}) or out
+    assert out is True
+    still = FightMonitor()
+    assert not any(still.update(i * 0.5, {1: (0.4, 0.2, 0.5, 0.6), 2: (0.52, 0.2, 0.62, 0.6)}) for i in range(20))
+    far = FightMonitor()
+    fired = False
+    for i in range(12):   # fast, but 4 body heights apart
+        sw = 0.8 if i % 2 else 0.0
+        fired = far.update(i * 0.5, {1: (0.05 + sw * 0.5, 0.2, 0.15 + sw * 0.5, 0.6), 2: (1.85 + sw * 0.5, 0.2, 1.95 + sw * 0.5, 0.6)}) or fired
+    assert fired is False

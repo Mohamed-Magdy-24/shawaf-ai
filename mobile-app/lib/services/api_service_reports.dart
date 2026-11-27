@@ -201,6 +201,17 @@ mixin _ApiReports on _ApiCore {
   }
 
   /// Report Export (CSV or XLSX raw bytes)
+  /// The weekly trends of a site as a spreadsheet file (CSV), straight from the server.
+  Future<List<int>> downloadTrendsExport(String siteId, int weeks) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/trends')
+        .replace(queryParameters: {'weeks': '$weeks', 'format': 'csv'});
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 200) return response.bodyBytes;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
   Future<List<int>> downloadReportExport(String siteId, String format,
       {String? startDate, String? endDate}) async {
     final queryParams = <String, String>{
