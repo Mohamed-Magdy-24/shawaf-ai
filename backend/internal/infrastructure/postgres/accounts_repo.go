@@ -58,8 +58,17 @@ func (d *DB) BootstrapAdmin(ctx context.Context, user, hash string) error {
 }
 
 func (d *DB) CreateOperator(ctx context.Context, user, hash string) error {
-	_, e := d.pool.ExecContext(ctx, `INSERT INTO operators(id,username,password_hash,display_name,role,allowed_sites) VALUES($1,$2,$3,$2,'operator',ARRAY(SELECT id::text FROM sites))`, uuid.NewString(), user, hash)
-	return e
+	// Usernames are unique ignoring case, so "Ali" and "ali" can never be two different people.
+	res, e := d.pool.ExecContext(ctx, `INSERT INTO operators(id,username,password_hash,display_name,role,allowed_sites)
+		SELECT $1::uuid,$2::varchar,$3::varchar,$2::varchar,'operator',ARRAY(SELECT id::text FROM sites)
+		WHERE NOT EXISTS (SELECT 1 FROM operators WHERE lower(username)=lower($2::text))`, uuid.NewString(), user, hash)
+	if e != nil {
+		return e
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ports.ErrUsernameTaken
+	}
+	return nil
 }
 
 func (d *DB) ResetOperatorPassword(ctx context.Context, id, hash string) (int64, error) {

@@ -1,6 +1,9 @@
 package ports
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // StepError reports which step of a multi-step account operation failed, with the
 // database's non-secret reason, so a local operator can tell causes apart.
@@ -18,3 +21,6 @@ type AccountStore interface {
 	// ResetAdminPassword re-enables and resets the admin with that username.
 	ResetAdminPassword(ctx context.Context, username, hash string) (int64, error)
 }
+
+// ErrUsernameTaken is returned when an account with the same username, ignoring upper and lower case, exists.
+var ErrUsernameTaken = errors.New("username already taken")

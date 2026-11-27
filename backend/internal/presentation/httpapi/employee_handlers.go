@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"io"
 	"net/http"
 	"strings"
@@ -240,7 +241,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 		for i, rec := range jsonRecords {
 			dept := rec.Department
 			if dept == "" {
-				dept = "OPERATIONS"
+				dept = domain.DepartmentNotSet
 			}
 			role := rec.Role
 			if role == "" {
@@ -277,7 +278,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 				if len(record) > 1 {
 					fullName = strings.TrimSpace(record[1])
 				}
-				dept := "OPERATIONS"
+				dept := domain.DepartmentNotSet
 				if len(record) > 2 && strings.TrimSpace(record[2]) != "" {
 					dept = strings.TrimSpace(record[2])
 				}

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"net/http"
 	"strings"
 	"time"
@@ -33,7 +34,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 	resp := PersonProfileResponse{
 		PersonID:            personID,
 		FullName:            personID,
-		Department:          "Operations",
+		Department:          domain.DepartmentNotSet,
 		PhotoURL:            fmt.Sprintf("/api/v1/persons/%s/avatar.png", personID),
 		TotalViolations:     0,
 		Violations7Days:     0,
@@ -46,7 +47,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	if personID == "unidentified" {
 		resp.FullName = "Unidentified Personnel"
-		resp.Department = "Unassigned / General"
+		resp.Department = domain.DepartmentNotSet
 	}
 
 	if s.persons == nil {

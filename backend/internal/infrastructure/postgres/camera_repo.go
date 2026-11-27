@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
@@ -223,7 +224,7 @@ func (d *DB) CreateEmployee(ctx context.Context, emp *ports.Employee) error {
 		}
 		dept := emp.Department
 		if dept == "" {
-			dept = "OPERATIONS"
+			dept = domain.DepartmentNotSet
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO employees (site_id, employee_id, full_name, department, source_type, is_active)
 			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (site_id, employee_id) DO NOTHING`,
@@ -257,7 +258,7 @@ func (d *DB) RegisterEmployee(ctx context.Context, emp *ports.Employee, embeddin
 		}
 		dept := emp.Department
 		if dept == "" {
-			dept = "OPERATIONS"
+			dept = domain.DepartmentNotSet
 		}
 
 		var photoPath *string

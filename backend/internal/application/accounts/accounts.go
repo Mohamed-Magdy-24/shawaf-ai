@@ -14,6 +14,7 @@ import (
 
 var ErrInput = errors.New("use a username of 3-64 letters, numbers, dots, underscores or hyphens, and a password of 14-256 characters without surrounding spaces")
 var ErrUnavailable = errors.New("account operation unavailable; check the account and installation state locally")
+var ErrUsernameTaken = errors.New("that username is already taken (usernames ignore upper and lower case)")
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$`)
 
 // Hasher turns a password into a stored hash. The application layer may not import
@@ -81,7 +82,10 @@ func Create(ctx context.Context, store ports.AccountStore, user, password string
 	if e != nil {
 		return ErrUnavailable
 	}
-	if store.CreateOperator(ctx, user, hash) != nil {
+	if e := store.CreateOperator(ctx, user, hash); e != nil {
+		if errors.Is(e, ports.ErrUsernameTaken) {
+			return ErrUsernameTaken
+		}
 		return ErrUnavailable
 	}
 	return nil
