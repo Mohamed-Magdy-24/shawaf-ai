@@ -43,6 +43,7 @@ type Server struct {
 	heatmaps          ports.HeatmapStore
 	gates             ports.GateStore
 	areas             ports.AreaStore
+	trends            ports.TrendStore
 	safety            ports.SafetyStore
 	responseStats     ports.ResponseStatsStore
 	uptime            ports.HeartbeatUptimeStore
@@ -187,6 +188,9 @@ func NewServer(
 	}
 	if ss, ok := repo.(ports.SafetyStore); ok {
 		s.safety = ss
+	}
+	if ts, ok := repo.(ports.TrendStore); ok {
+		s.trends = ts
 	}
 	if as, ok := repo.(ports.AreaStore); ok {
 		s.areas = as

@@ -444,3 +444,40 @@ func TestAreaRepoSetGetDeleteAndIsolation(t *testing.T) {
 		t.Fatal("area not deleted")
 	}
 }
+
+func TestWeeklyTrendsFillsEmptyWeeksAndCountsCurrentWeek(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Trend test','x',$2,'Africa/Cairo',true) ON CONFLICT DO NOTHING`, s, "T"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'tc','Cam','enc:x')`, siteA)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	if err := repo.RecordGate(ctx, siteA, "tc", time.Now().UTC().Truncate(5*time.Minute), 4, 1); err != nil {
+		t.Fatal(err)
+	}
+	got, tz, err := repo.WeeklyTrends(ctx, siteA, 4)
+	if err != nil || tz != "Africa/Cairo" || len(got) != 4 {
+		t.Fatalf("weeks wrong: %+v %s %v", got, tz, err)
+	}
+	if last := got[3]; last.GateIn != 4 || last.GateOut != 1 || got[0].GateIn != 0 {
+		t.Fatalf("current week counts wrong: %+v", got)
+	}
+	if other, _, _ := repo.WeeklyTrends(ctx, siteB, 4); other[3].GateIn != 0 {
+		t.Fatalf("site B sees site A: %+v", other)
+	}
+}
