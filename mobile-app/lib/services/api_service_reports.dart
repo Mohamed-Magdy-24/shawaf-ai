@@ -29,6 +29,27 @@ mixin _ApiReports on _ApiCore {
     throw Exception(friendlyHttpError(response.statusCode));
   }
 
+  /// Occupied minutes per hour of the day (site-local), per zone and in total.
+  Future<Map<String, dynamic>> getZoneHourly(String siteId,
+      {int days = 7}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/zone-activity/hourly')
+        .replace(queryParameters: {'days': '$days'});
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode == 200)
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
+  /// Occupancy of each zone during each shift of the site.
+  Future<Map<String, dynamic>> getZoneShifts(String siteId, {int days = 7}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/zone-activity/shifts').replace(queryParameters: {'days': '$days'});
+    final response = await _client.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    if (response.statusCode == 200) return jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
   /// Violations List
   Future<List<Map<String, dynamic>>> getViolations(String siteId,
       {String? status,

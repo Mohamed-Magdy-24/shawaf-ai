@@ -73,3 +73,116 @@ func (d *DB) ZoneActivity(ctx context.Context, siteID string, from, to time.Time
 	})
 	return out, err
 }
+
+func (d *DB) ZoneActivityHourly(ctx context.Context, siteID string, from, to time.Time) ([]ports.ZoneHourly, string, error) {
+	var out []ports.ZoneHourly
+	tz := "UTC"
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var t sql.NullString
+		if err := tx.QueryRow(`SELECT timezone FROM sites WHERE id=$1`, siteID).Scan(&t); err == nil && t.Valid && t.String != "" {
+			tz = t.String
+		}
+		// Each interval is cut at the site's local hour boundaries; the visit is counted in the hour it started.
+		rows, err := tx.Query(`
+			WITH iv AS (
+			  SELECT zone_id, zone_name, visits,
+			         GREATEST(started_at, $2) AT TIME ZONE $4 AS s, LEAST(ended_at, $3) AT TIME ZONE $4 AS e,
+			         started_at AT TIME ZONE $4 AS real_start
+			  FROM zone_occupancy WHERE site_id=$1 AND ended_at > $2 AND started_at < $3),
+			cut AS (
+			  SELECT zone_id, zone_name, visits, real_start, g AS hs, s, e FROM iv,
+			         generate_series(date_trunc('hour', s), date_trunc('hour', e), interval '1 hour') g)
+			SELECT zone_id, MAX(zone_name), EXTRACT(HOUR FROM hs)::int,
+			       SUM(GREATEST(EXTRACT(EPOCH FROM LEAST(e, hs + interval '1 hour') - GREATEST(s, hs)), 0)),
+			       SUM(CASE WHEN date_trunc('hour', real_start) = hs THEN visits ELSE 0 END)::int
+			FROM cut GROUP BY zone_id, EXTRACT(HOUR FROM hs) ORDER BY zone_id, 3`, siteID, from, to, tz)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r ports.ZoneHourly
+			if err := rows.Scan(&r.ZoneID, &r.ZoneName, &r.Hour, &r.OccupiedSeconds, &r.Visits); err != nil {
+				return err
+			}
+			out = append(out, r)
+		}
+		return rows.Err()
+	})
+	return out, tz, err
+}
+
+func (d *DB) ZoneSpans(ctx context.Context, siteID string, from, to time.Time) (ports.ZoneSpanSet, error) {
+	out := ports.ZoneSpanSet{Timezone: "UTC"}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var t sql.NullString
+		if err := tx.QueryRow(`SELECT timezone FROM sites WHERE id=$1`, siteID).Scan(&t); err == nil && t.Valid && t.String != "" {
+			out.Timezone = t.String
+		}
+		zr, err := tx.Query(`SELECT zone_id, name FROM zones WHERE site_id=$1 ORDER BY created_at, zone_id`, siteID)
+		if err != nil {
+			return err
+		}
+		for zr.Next() {
+			var z ports.ZoneSpan
+			if err := zr.Scan(&z.ZoneID, &z.ZoneName); err != nil {
+				zr.Close()
+				return err
+			}
+			out.Zones = append(out.Zones, z)
+		}
+		zr.Close()
+		sr, err := tx.Query(`SELECT zone_id, zone_name, started_at, ended_at FROM zone_occupancy
+			WHERE site_id=$1 AND ended_at > $2 AND started_at < $3 ORDER BY started_at`, siteID, from, to)
+		if err != nil {
+			return err
+		}
+		defer sr.Close()
+		for sr.Next() {
+			var z ports.ZoneSpan
+			if err := sr.Scan(&z.ZoneID, &z.ZoneName, &z.Start, &z.End); err != nil {
+				return err
+			}
+			out.Spans = append(out.Spans, z)
+		}
+		return sr.Err()
+	})
+	return out, err
+}
+
+var _ ports.ShiftStore = (*DB)(nil)
+
+func (d *DB) ListShifts(ctx context.Context, siteID string) ([]ports.Shift, error) {
+	var out []ports.Shift
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.Query(`SELECT shift_id::text, name, start_minute, end_minute FROM site_shifts WHERE site_id=$1 ORDER BY position, start_minute`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var s ports.Shift
+			if err := rows.Scan(&s.ID, &s.Name, &s.StartMin, &s.EndMin); err != nil {
+				return err
+			}
+			out = append(out, s)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (d *DB) ReplaceShifts(ctx context.Context, siteID string, shifts []ports.Shift) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM site_shifts WHERE site_id=$1`, siteID); err != nil {
+			return err
+		}
+		for i, s := range shifts {
+			if _, err := tx.Exec(`INSERT INTO site_shifts (site_id, name, start_minute, end_minute, position) VALUES ($1,$2,$3,$4,$5)`,
+				siteID, s.Name, s.StartMin, s.EndMin, i); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

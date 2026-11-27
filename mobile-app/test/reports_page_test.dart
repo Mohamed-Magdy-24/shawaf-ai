@@ -32,7 +32,7 @@ void main() {
   });
 
   testWidgets('page shows real totals, peak, comparison and the type table; empty period shows an honest empty state', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1366, 1400));
+    await tester.binding.setSurfaceSize(const Size(1366, 3600));
     var empty = false;
     Future<Map<String, dynamic>> loader(String site, int days, String metric) async => {
           'timezone': 'Africa/Cairo',
@@ -42,7 +42,7 @@ void main() {
           'top_days': empty ? [] : [{'date': '2026-11-24', 'weekday': 'Tue', 'count': 8, 'rank': 1}],
           'by_type': empty ? [] : [{'type': 'restricted_zone.entry.detected', 'count': 7, 'resolved': 2, 'last_at': '2026-11-24T10:00:00+02:00'}],
         };
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader))));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}))));
     await tester.pumpAndSettle();
     expect(find.text('Reports'), findsOneWidget);
     expect(find.text('Peak week'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
     Future<Map<String, dynamic>> loader(String site, int days, String metric) async => {
           'timezone': 'Africa/Cairo', 'days': _days(days, (i) => i % 3), 'change_pct': -12.0, 'previous': {'total': 5}, 'top_days': [], 'by_type': [{'type': 'ppe.missing', 'count': 3, 'resolved': 1, 'last_at': null}],
         };
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader))));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

@@ -18,6 +18,7 @@ type fakeZoneStore struct {
 	zone     string
 	notFound bool
 	rows     []ports.ZoneActivitySummary
+	hourly   []ports.ZoneHourly
 }
 
 func (f *fakeZoneStore) RecordZoneActivity(_ context.Context, _, cam, zone string, in []ports.ZoneInterval) error {
@@ -26,6 +27,12 @@ func (f *fakeZoneStore) RecordZoneActivity(_ context.Context, _, cam, zone strin
 	}
 	f.got, f.camera, f.zone = in, cam, zone
 	return nil
+}
+func (f *fakeZoneStore) ZoneActivityHourly(context.Context, string, time.Time, time.Time) ([]ports.ZoneHourly, string, error) {
+	return f.hourly, "Africa/Cairo", nil
+}
+func (f *fakeZoneStore) ZoneSpans(context.Context, string, time.Time, time.Time) (ports.ZoneSpanSet, error) {
+	return ports.ZoneSpanSet{}, nil
 }
 func (f *fakeZoneStore) ZoneActivity(context.Context, string, time.Time, time.Time) ([]ports.ZoneActivitySummary, error) {
 	return f.rows, nil
@@ -105,5 +112,49 @@ func TestZoneActivitySummaryComputesPercentAndAverageFromStoredData(t *testing.T
 	s.handleZoneActivity(rec, httptest.NewRequest(http.MethodGet, "/?window=bogus", nil), "site")
 	if rec.Code != 400 {
 		t.Fatalf("bogus window accepted")
+	}
+}
+
+func TestZoneHourlyBuildsTwentyFourBucketsFromStoredRows(t *testing.T) {
+	store := &fakeZoneStore{hourly: []ports.ZoneHourly{
+		{ZoneID: "a", ZoneName: "Press", Hour: 9, OccupiedSeconds: 1800, Visits: 4},
+		{ZoneID: "b", ZoneName: "Pack", Hour: 9, OccupiedSeconds: 600, Visits: 1},
+		{ZoneID: "b", ZoneName: "Pack", Hour: 14, OccupiedSeconds: 60, Visits: 1},
+		{ZoneID: "b", ZoneName: "Pack", Hour: 99, OccupiedSeconds: 60},
+	}}
+	s := zoneServer(store)
+	rec := httptest.NewRecorder()
+	s.handleZoneHourly(rec, httptest.NewRequest(http.MethodGet, "/?days=3", nil), "site")
+	var out struct {
+		Timezone string                   `json:"timezone"`
+		Hours    []map[string]interface{} `json:"hours"`
+		Zones    []map[string]interface{} `json:"zones"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Hours) != 24 || len(out.Zones) != 2 {
+		t.Fatalf("bad body %v %s", err, rec.Body.String())
+	}
+	if out.Hours[9]["occupied_minutes"].(float64) != 40 || out.Hours[9]["visits"].(float64) != 5 || out.Hours[3]["occupied_minutes"].(float64) != 0 {
+		t.Fatalf("wrong hours: %+v", out.Hours[9])
+	}
+	rec = httptest.NewRecorder()
+	s.handleZoneHourly(rec, httptest.NewRequest(http.MethodGet, "/?days=0", nil), "site")
+	if rec.Code != 400 {
+		t.Fatal("days=0 accepted")
+	}
+}
+
+func TestParseClockAndShiftInputRules(t *testing.T) {
+	for in, want := range map[string]int{"00:00": 0, "08:30": 510, "23:59": 1439} {
+		if got, ok := parseClock(in); !ok || got != want {
+			t.Fatalf("%s -> %d %v", in, got, ok)
+		}
+	}
+	for _, bad := range []string{"", "8:30", "24:00", "12:60", "ab:cd", "12-30", "12:300"} {
+		if _, ok := parseClock(bad); ok {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
+	if clock(1320) != "22:00" {
+		t.Fatal("clock format")
 	}
 }

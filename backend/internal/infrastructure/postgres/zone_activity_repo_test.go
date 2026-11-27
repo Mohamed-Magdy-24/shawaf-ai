@@ -82,6 +82,39 @@ func TestZoneActivityRepoUpsertsClipsToWindowAndIsolatesSites(t *testing.T) {
 			t.Fatalf("overlap not clipped: %v", r.OccupiedSeconds)
 		}
 	}
+	hrs, tz, err := repo.ZoneActivityHourly(ctx, siteA, now.Add(-time.Hour), now)
+	if err != nil || tz != "UTC" || len(hrs) == 0 {
+		t.Fatalf("hourly: %v %v %v", hrs, tz, err)
+	}
+	sum := 0.0
+	for _, h := range hrs {
+		sum += h.OccupiedSeconds
+	}
+	if sum < 59 || sum > 61 {
+		t.Fatalf("hourly buckets must add up to the occupied time (60s), got %v", sum)
+	}
+	set, err := repo.ZoneSpans(ctx, siteA, now.Add(-time.Hour), now)
+	if err != nil || len(set.Zones) != 2 || len(set.Spans) != 1 || set.Timezone != "UTC" {
+		t.Fatalf("spans: %+v %v", set, err)
+	}
+	sh := []ports.Shift{{Name: "Day", StartMin: 480, EndMin: 960}, {Name: "Night", StartMin: 1320, EndMin: 360}}
+	if err := repo.ReplaceShifts(ctx, siteA, sh); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.ListShifts(ctx, siteA)
+	if err != nil || len(got) != 2 || got[0].Name != "Day" || got[1].EndMin != 360 {
+		t.Fatalf("shifts: %+v %v", got, err)
+	}
+	_ = repo.ReplaceShifts(ctx, siteA, sh[:1])
+	if got, _ = repo.ListShifts(ctx, siteA); len(got) != 1 {
+		t.Fatalf("replace must swap the list: %+v", got)
+	}
+	if other, _ := repo.ListShifts(ctx, siteB); len(other) != 0 {
+		t.Fatalf("site B sees site A shifts")
+	}
+	if err := repo.ReplaceShifts(ctx, siteA, []ports.Shift{{Name: "Bad", StartMin: 100, EndMin: 100}}); err == nil {
+		t.Fatal("a shift with equal start and end must be refused by the database")
+	}
 	// unknown zone / other site
 	if err := repo.RecordZoneActivity(ctx, siteA, "zc", "nope", []ports.ZoneInterval{iv}); !errors.Is(err, ports.ErrNotFound) {
 		t.Fatalf("unknown zone should be ErrNotFound, got %v", err)

@@ -34,6 +34,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00015_refresh_token_rotation.sql:/docker-entrypoint-initdb.d/04m-refresh-rotation.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00016_audit_logs_append_only.sql:/docker-entrypoint-initdb.d/04n-audit-append-only.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00017_zone_occupancy.sql:/docker-entrypoint-initdb.d/04o-zone-occupancy.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00018_site_shifts.sql:/docker-entrypoint-initdb.d/04p-site-shifts.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

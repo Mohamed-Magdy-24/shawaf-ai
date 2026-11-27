@@ -10,6 +10,8 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../widgets/identity_settings_card.dart';
+import '../widgets/shifts_settings_card.dart';
+import '../../../sites/presentation/cubit/site_cubit.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -168,6 +170,12 @@ class _SettingsPageState extends State<SettingsPage> {
             const Text(
                 'One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
             const IdentitySettingsCard(),
+            const SizedBox(height: 16),
+            Builder(builder: (context) {
+              final site = context.watch<SiteCubit>().state;
+              return ShiftsSettingsCard(key: ValueKey('shifts-${site is SiteLoaded ? site.selectedSite.id : ''}'), siteId: site is SiteLoaded ? site.selectedSite.id : null);
+            }),
+            const SizedBox(height: 16),
             if (error != null) ...[
               Text(error!),
               TextButton(onPressed: load, child: const Text('Retry'))

@@ -126,7 +126,18 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteDashboardMetrics(w, r, siteID)
 			})(w, r)
 			return
+		case "shifts":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleShifts(w, r, siteID) })(w, r)
+			return
 		case "zone-activity":
+			if subSubResource == "shifts" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneShifts(w, r, siteID) })(w, r)
+				return
+			}
+			if subSubResource == "hourly" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneHourly(w, r, siteID) })(w, r)
+				return
+			}
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneActivity(w, r, siteID) })(w, r)
 			return
 		case "ws-ticket":

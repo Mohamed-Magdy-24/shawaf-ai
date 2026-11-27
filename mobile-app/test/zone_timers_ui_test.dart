@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
+import 'package:shawaf_ai_mobile/features/system/presentation/widgets/zone_hours_card.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/widgets/zone_occupancy_card.dart';
 import 'package:shawaf_ai_mobile/features/video/presentation/widgets/detection_overlay.dart';
 
@@ -156,5 +157,47 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('zone-retry')));
     await tester.pumpAndSettle();
     expect(find.text('Press line'), findsOneWidget);
+  });
+
+  testWidgets(
+      'busiest hours chart is drawn from real hourly data, names the peak hour, and shows empty and error states',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 900));
+    var mode = 'data';
+    final asked = <int>[];
+    Future<Map<String, dynamic>> loader(String site, int days) async {
+      asked.add(days);
+      if (mode == 'error') throw Exception('x');
+      return {
+        'timezone': 'Africa/Cairo',
+        'hours': [
+          for (var h = 0; h < 24; h++)
+            {
+              'hour': h,
+              'occupied_minutes':
+                  mode == 'empty' ? 0 : (h == 9 ? 40.0 : (h == 14 ? 5.0 : 0.0)),
+              'visits': 0
+            }
+        ]
+      };
+    }
+
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: ZoneHoursCard(siteId: 's1', loader: loader)))));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Peak hour 09:00, 40 min'), findsOneWidget);
+    expect(find.textContaining('Africa/Cairo'), findsOneWidget);
+    mode = 'empty';
+    await tester.tap(find.byKey(const ValueKey('zone-hours-30')));
+    await tester.pumpAndSettle();
+    expect(asked, [7, 30]);
+    expect(find.byKey(const ValueKey('zone-hours-empty')), findsOneWidget);
+    mode = 'error';
+    await tester.tap(find.byKey(const ValueKey('zone-hours-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('zone-hours-retry')), findsOneWidget);
   });
 }

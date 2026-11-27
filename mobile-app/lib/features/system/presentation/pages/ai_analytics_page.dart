@@ -14,7 +14,9 @@ import '../../../../core/widgets/error_state_view.dart';
 import '../../../../services/api_service.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/report_buckets.dart';
+import '../widgets/zone_hours_card.dart';
 import '../widgets/zone_occupancy_card.dart';
+import '../widgets/zone_shifts_card.dart';
 
 enum _Metric { all, open, resolved, identified }
 
@@ -34,7 +36,9 @@ class AiAnalyticsPage extends StatefulWidget {
   final String? siteIdOverride;
   final DailyLoader? loader;
   final ZoneActivityLoader? zoneLoader;
-  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader});
+  final ZoneHourlyLoader? hoursLoader;
+  final ZoneShiftsLoader? shiftsLoader;
+  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -299,6 +303,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         ),
         const SizedBox(height: 16),
         Reveal(index: 5, child: ZoneOccupancyCard(siteId: _siteId, loader: widget.zoneLoader)),
+        const SizedBox(height: 16),
+        Reveal(index: 5, child: ZoneHoursCard(siteId: _siteId, loader: widget.hoursLoader)),
+        const SizedBox(height: 16),
+        Reveal(index: 5, child: ZoneShiftsCard(siteId: _siteId, loader: widget.shiftsLoader)),
         const SizedBox(height: 16),
         Reveal(
           index: 6,
