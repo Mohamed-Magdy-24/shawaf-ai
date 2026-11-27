@@ -234,3 +234,69 @@ func TestGateRepoLineCountsAndSiteIsolation(t *testing.T) {
 		t.Fatal("line not deleted")
 	}
 }
+
+func TestSafetyRepoRulesSignalsReviewAndIsolation(t *testing.T) {
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("POSTGRES_DSN not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	siteA, siteB := uuid.NewString(), uuid.NewString()
+	for _, s := range []string{siteA, siteB} {
+		if _, err := db.Exec(`INSERT INTO sites (id,name,location,code,timezone,is_active) VALUES ($1,'Safety test','x',$2,'UTC',true) ON CONFLICT DO NOTHING`, s, "S"+s[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, _ := db.Begin()
+	_, _ = tx.Exec(`SELECT set_config('app.site_id',$1,true)`, siteA)
+	_, _ = tx.Exec(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'sc','Cam','enc:x')`, siteA)
+	_ = tx.Commit()
+	repo := NewPostgresRepo(db)
+	ctx := context.Background()
+	if on, err := repo.EnabledRules(ctx, siteA); err != nil || len(on) != 0 {
+		t.Fatalf("new site has rules on: %v %v", on, err)
+	}
+	if err := repo.SetRule(ctx, siteA, "fall", true); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := repo.EnabledRules(ctx, siteA); !on["fall"] {
+		t.Fatal("rule not on")
+	}
+	if on, _ := repo.EnabledRules(ctx, siteB); len(on) != 0 {
+		t.Fatal("site B sees site A rules")
+	}
+	id := uuid.NewString()
+	sig := ports.SafetySignal{ID: id, CameraID: "sc", Kind: "fall", OccurredAt: time.Now().UTC()}
+	if err := repo.RecordSignal(ctx, siteA, sig); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.RecordSignal(ctx, siteA, sig); err != nil { // a retry stores nothing twice
+		t.Fatal(err)
+	}
+	if err := repo.RecordSignal(ctx, siteA, ports.SafetySignal{ID: uuid.NewString(), CameraID: "nope", Kind: "fall", OccurredAt: time.Now()}); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("unknown camera: %v", err)
+	}
+	list, err := repo.ListSignals(ctx, siteA, "", 10)
+	if err != nil || len(list) != 1 || list[0].Status != "needs_review" {
+		t.Fatalf("list: %+v %v", list, err)
+	}
+	if other, _ := repo.ListSignals(ctx, siteB, "", 10); len(other) != 0 {
+		t.Fatal("site B sees site A signals")
+	}
+	if err := repo.ReviewSignal(ctx, siteB, id, "confirmed", "u"); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("site B reviewed site A's signal: %v", err)
+	}
+	if err := repo.ReviewSignal(ctx, siteA, id, "confirmed", "admin1"); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := repo.ListSignals(ctx, siteA, "confirmed", 10); len(l) != 1 || l[0].ReviewedAt == nil || l[0].ReviewedBy != "admin1" {
+		t.Fatalf("review not stored: %+v", l)
+	}
+	if l, _ := repo.ListSignals(ctx, siteA, "needs_review", 10); len(l) != 0 {
+		t.Fatal("reviewed signal still needs review")
+	}
+}

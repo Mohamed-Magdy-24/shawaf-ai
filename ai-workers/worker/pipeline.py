@@ -1,5 +1,6 @@
 import os
 import time
+import uuid
 import logging
 import threading
 from pathlib import Path
@@ -32,6 +33,8 @@ from worker.face_engine import FaceEngine
 from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 from worker.gate_counter import GateCounter, GateLineSource
+from worker.safety_rules import FallDetector
+from worker.safety_runtime import SafetyRulesSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 
@@ -57,7 +60,9 @@ class CameraPipeline:
         zone_reporter: Optional[ZoneActivityReporter] = None,
         heat_reporter: Optional[ZoneActivityReporter] = None,
         gate_reporter: Optional[ZoneActivityReporter] = None,
-        gate_source: Optional[GateLineSource] = None
+        gate_source: Optional[GateLineSource] = None,
+        safety_reporter: Optional[ZoneActivityReporter] = None,
+        safety_source: Optional[SafetyRulesSource] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -121,6 +126,9 @@ class CameraPipeline:
         self.gate_reporter = gate_reporter
         self.gate_source = gate_source
         self.gate = GateCounter()
+        self.safety_reporter = safety_reporter
+        self.safety_source = safety_source
+        self.fall = FallDetector()
         self._first_seen: dict = {}  # track id -> monotonic time first seen, to know how long we have looked at someone
         self._overlay_lock = threading.Lock()
 
@@ -207,6 +215,13 @@ class CameraPipeline:
             gb = self.gate.take(now)
             if gb:
                 self.gate_reporter.submit_payload({"camera_id": self.camera_id, **gb})
+        if self.safety_reporter is not None and self.safety_source is not None:
+            self.safety_source.poll(now)
+            if self.safety_source.is_on("fall"):
+                boxes = {int(d.track_id): (d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people}
+                for _ in self.fall.update(now, boxes):
+                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "fall",
+                                                         "occurred_at_ms": int(time.time() * 1000)})
         items = []
         for d in people:
             tid = int(d.track_id)
@@ -476,6 +491,8 @@ class AIWorkerSupervisor:
         self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
         self.heat_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/heatmap")
         self.gate_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/gate-crossings")
+        self.safety_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-signals")
+        self.safety_source = SafetyRulesSource(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -500,6 +517,8 @@ class AIWorkerSupervisor:
             zone_reporter=self.zone_reporter,
             heat_reporter=self.heat_reporter,
             gate_reporter=self.gate_reporter,
+            safety_reporter=self.safety_reporter,
+            safety_source=self.safety_source,
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
         self.pipelines[camera_id] = pipe

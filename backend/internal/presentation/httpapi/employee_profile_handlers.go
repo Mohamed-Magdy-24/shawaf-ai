@@ -51,7 +51,7 @@ func requestClaims(r *http.Request) *UserClaims {
 func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) *UserClaims {
 	c := requestClaims(r)
 	if c == nil || c.Role != "admin" {
-		s.writeError(w, http.StatusForbidden, "ADMIN_ONLY", "Only an administrator can manage employee photos.", nil)
+		s.writeError(w, http.StatusForbidden, "ADMIN_ONLY", "Only an administrator can do this.", nil)
 		return nil
 	}
 	return c

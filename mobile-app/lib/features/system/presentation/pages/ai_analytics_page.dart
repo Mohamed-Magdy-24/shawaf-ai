@@ -16,6 +16,7 @@ import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/report_buckets.dart';
 import '../widgets/heatmap_card.dart';
 import '../widgets/gate_counts_card.dart';
+import '../widgets/safety_card.dart';
 import '../widgets/zone_hours_card.dart';
 import '../widgets/zone_occupancy_card.dart';
 import '../widgets/zone_shifts_card.dart';
@@ -43,7 +44,9 @@ class AiAnalyticsPage extends StatefulWidget {
   final HeatmapLoader? heatLoader;
   final CameraListLoader? camerasLoader;
   final GateCountsLoader? gateLoader;
-  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader});
+  final SafetyLoader? safetyRulesLoader;
+  final SafetyLoader? safetySignalsLoader;
+  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.safetyRulesLoader, this.safetySignalsLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -316,6 +319,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         Reveal(index: 5, child: HeatmapCard(siteId: _siteId, loader: widget.heatLoader, camerasLoader: widget.camerasLoader)),
         const SizedBox(height: 16),
         Reveal(index: 5, child: GateCountsCard(siteId: _siteId, loader: widget.gateLoader, camerasLoader: widget.camerasLoader)),
+        const SizedBox(height: 16),
+        Reveal(index: 5, child: SafetyCard(siteId: _siteId, rulesLoader: widget.safetyRulesLoader, signalsLoader: widget.safetySignalsLoader)),
         const SizedBox(height: 16),
         Reveal(
           index: 6,
