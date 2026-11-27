@@ -72,6 +72,11 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		// Helper to wrap sub-routes with authentication and site-level tenant authorization
 		withSiteAuth := func(next func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 			return s.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+				if !methodAllowedForSiteResource(subResource, subSubResource, r.Method) {
+					w.Header().Set("Allow", "GET, HEAD")
+					s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "This resource can only be read.", nil)
+					return
+				}
 				if err := s.AuthorizeSiteAccess(r, siteID); err != nil {
 					s.writeError(w, http.StatusForbidden, "FORBIDDEN", "You are not authorized for this site.", nil)
 					return
@@ -364,4 +369,19 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.NotFound(w, r)
+}
+
+// readOnlySiteResources never change anything, so only GET and HEAD are served. Before this a
+// DELETE or POST to one of them quietly ran the read handler and answered 200.
+var readOnlySiteResources = map[string]bool{
+	"analytics": true, "dashboard": true, "trends": true, "response-daily": true, "zone-throughput": true,
+	"camera-uptime": true, "response-stats": true, "presence": true, "events": true,
+}
+
+func methodAllowedForSiteResource(subResource, subSubResource, method string) bool {
+	readOnly := readOnlySiteResources[subResource] || (subSubResource == "export" && (subResource == "events" || subResource == "employees"))
+	if !readOnly {
+		return true
+	}
+	return method == http.MethodGet || method == http.MethodHead
 }

@@ -1,3 +1,4 @@
+from worker.edge_http import http_get, http_post
 """Fetches which safety rules the site switched on, in the background, so the video loop never waits for the network."""
 import json
 import threading
@@ -39,12 +40,7 @@ class SafetyRulesSource:
     def is_on(self, rule: str) -> bool:
         return rule in self.enabled
 
-    @staticmethod
-    def _http_get(url: str, token: str) -> dict:
-        import urllib.request
-        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return json.loads(r.read().decode())
+    _http_get = staticmethod(http_get)
 
 
 class KeepClearSource:

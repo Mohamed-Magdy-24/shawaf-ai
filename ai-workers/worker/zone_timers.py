@@ -7,6 +7,7 @@ import threading
 import uuid
 from typing import Dict, List, Optional, Set
 from worker.tuning import tunable
+from worker.edge_http import http_get, http_post
 
 
 class ZoneTimer:
@@ -163,12 +164,5 @@ class ZoneActivityReporter:
                 if self._queue and self._queue[0] is item:
                     self._queue.pop(0)
 
-    @staticmethod
-    def _http_post(url: str, token: str, payload: dict) -> None:
-        import json
-        import urllib.request
-        req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
-                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            if r.status >= 300:
-                raise RuntimeError(f"zone-activity rejected: {r.status}")
+    _http_post = staticmethod(http_post)
+

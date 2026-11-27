@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/password_policy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -124,6 +125,15 @@ class _SettingsPageState extends State<SettingsPage> {
                                       pass.text.length > 256) {
                                     update(() => message =
                                         'Use a valid username and matching passwords of 14-256 characters without surrounding spaces.');
+                                    return;
+                                  }
+                                  final problem = passwordProblem(
+                                      account == null
+                                          ? user.text
+                                          : '${account['username'] ?? ''}',
+                                      pass.text);
+                                  if (problem != null) {
+                                    update(() => message = problem);
                                     return;
                                   }
                                   update(() => sending = true);

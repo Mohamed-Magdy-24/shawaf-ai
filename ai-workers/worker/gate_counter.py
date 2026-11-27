@@ -9,6 +9,7 @@ import json
 import threading
 import time
 from worker.tuning import tunable
+from worker.edge_http import http_get, http_post
 from typing import Dict, List, Optional, Tuple
 
 Point = Tuple[float, float]
@@ -117,9 +118,5 @@ class GateLineSource:
         finally:
             self._busy = False
 
-    @staticmethod
-    def _http_get(url: str, token: str) -> dict:
-        import urllib.request
-        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return json.loads(r.read().decode())
+    _http_get = staticmethod(http_get)
+
