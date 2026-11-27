@@ -44,6 +44,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 
 	// Edge Worker Ingestion (HTTP Gateway fallback, authenticated via worker shared secret)
 	mux.HandleFunc("/api/v1/edge/events", s.workerAuthMiddleware(s.handleEdgeSubmitEvent))
+	mux.HandleFunc("/api/v1/edge/zone-activity", s.workerAuthMiddleware(s.handleEdgeZoneActivity))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
 
@@ -124,6 +125,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteDashboardMetrics(w, r, siteID)
 			})(w, r)
+			return
+		case "zone-activity":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneActivity(w, r, siteID) })(w, r)
 			return
 		case "ws-ticket":
 			withSiteAuth(s.handleWSTicket)(w, r)

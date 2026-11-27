@@ -14,6 +14,7 @@ import '../../../../core/widgets/error_state_view.dart';
 import '../../../../services/api_service.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/report_buckets.dart';
+import '../widgets/zone_occupancy_card.dart';
 
 enum _Metric { all, open, resolved, identified }
 
@@ -32,7 +33,8 @@ class AiAnalyticsPage extends StatefulWidget {
   /// Test hooks: a fixed site id and a loader that replaces the HTTP call.
   final String? siteIdOverride;
   final DailyLoader? loader;
-  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader});
+  final ZoneActivityLoader? zoneLoader;
+  const AiAnalyticsPage({super.key, this.siteIdOverride, this.loader, this.zoneLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -295,6 +297,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             ]),
           ),
         ),
+        const SizedBox(height: 16),
+        Reveal(index: 5, child: ZoneOccupancyCard(siteId: _siteId, loader: widget.zoneLoader)),
         const SizedBox(height: 16),
         Reveal(
           index: 6,

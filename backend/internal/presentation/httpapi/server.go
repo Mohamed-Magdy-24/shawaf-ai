@@ -38,6 +38,7 @@ type Server struct {
 	persons           ports.PersonProfileStore
 	employees         ports.EmployeeProfileStore
 	incidents         ports.IncidentStore
+	zoneActivity      ports.ZoneActivityStore
 	violations        ports.ViolationStore
 	repo              domain.EventRepository
 	cameraPort        ports.CameraRegistryPort
@@ -167,6 +168,9 @@ func NewServer(
 	}
 	if is, ok := repo.(ports.IncidentStore); ok {
 		s.incidents = is
+	}
+	if za, ok := repo.(ports.ZoneActivityStore); ok {
+		s.zoneActivity = za
 	}
 	if es, ok := repo.(ports.EmployeeProfileStore); ok {
 		s.employees = es

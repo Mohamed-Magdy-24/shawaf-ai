@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 from worker.face_engine import FaceEngine
 from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
+from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 
 class CameraPipeline:
     """
@@ -50,7 +51,8 @@ class CameraPipeline:
         grpc_client: Optional[EdgeIngestionClient] = None,
         ppe_detector: Optional[PPEComplianceDetector] = None,
         identity: Optional[IdentityCoordinator] = None,
-        incident_clips: Optional[IncidentClips] = None
+        incident_clips: Optional[IncidentClips] = None,
+        zone_reporter: Optional[ZoneActivityReporter] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -107,14 +109,37 @@ class CameraPipeline:
         self.incident_clips = incident_clips
         self._incident_open_until = 0.0
         self._overlay: Optional[dict] = None
+        self.zone_timer = ZoneTimer()
+        self.zone_reporter = zone_reporter
+        self._first_seen: dict = {}  # track id -> monotonic time first seen, to know how long we have looked at someone
         self._overlay_lock = threading.Lock()
 
     def set_zone(self, polygon, zone_id: Optional[str] = None) -> None:
         """Replaces the restricted zone while the camera keeps running. Empty clears it."""
+        self._finish_zone_timer()  # a changed zone starts new timers; the old interval is saved first
         self.restricted_polygon = [tuple(pt) for pt in (polygon or [])]
         if zone_id is not None:
             self.zone_id = zone_id
             self.intrusion_evaluator.zone_id = zone_id
+
+    def _finish_zone_timer(self) -> None:
+        now = time.monotonic()
+        intervals = self.zone_timer.finish(now, time.time())
+        if self.zone_reporter is not None:
+            self.zone_reporter.submit(self.camera_id, self.zone_id, intervals)
+        self.zone_timer.reset()
+
+    def _role_of(self, track_id: int, now: float) -> str:
+        """worker = a face match to an enrolled employee (a lead to confirm). visitor = looked at for a while with
+        matching on and an enrolled gallery, and no match. person = we cannot tell (matching off, no enrolled faces, or too early)."""
+        who = self._who.get(track_id)
+        if who is not None and who.employee_id:
+            return "worker"
+        idn = self.identity
+        if (idn is not None and idn.active and idn.flags.face_matching and idn.engine is not None
+                and idn.engine.available and len(idn.gallery) and now - self._first_seen.get(track_id, now) >= 4.0):
+            return "visitor"
+        return "person"
 
     def _pixel_zone(self, w: int, h: int):
         return [(x * w, y * h) for x, y in self.restricted_polygon]
@@ -142,9 +167,30 @@ class CameraPipeline:
     def _publish_overlay(self, people: List[Detection], w: int, h: int) -> None:
         poly = [[min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)] for x, y in self.restricted_polygon]
         px_poly = self._pixel_zone(w, h)
+        now = time.monotonic()
+        has_zone = len(px_poly) >= 3
+        in_zone_ids = set()
+        for d in people:
+            tid = int(d.track_id)
+            self._first_seen.setdefault(tid, now)
+            if has_zone and check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly):
+                in_zone_ids.add(tid)
+        if len(self._first_seen) > 500:  # forget tracks that are long gone
+            self._first_seen = {t: v for t, v in self._first_seen.items() if now - v < 600 or t in in_zone_ids}
+        zone_state = None
+        if has_zone:
+            self.zone_timer.update(now, time.time(), in_zone_ids)
+            zone_state = self.zone_timer.snapshot(now)
+            if self.zone_reporter is not None and self.zone_id:
+                intervals = self.zone_timer.drain(now)
+                if intervals:
+                    self.zone_reporter.submit(self.camera_id, self.zone_id, intervals)
         items = []
         for d in people:
+            tid = int(d.track_id)
             items.append({
+                "role": self._role_of(tid, now),
+                "dwell_sec": self.zone_timer.dwell_of(tid, now) if tid in in_zone_ids else None,
                 "x1": min(max(d.x1 / w, 0.0), 1.0), "y1": min(max(d.y1 / h, 0.0), 1.0),
                 "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
                 "label": "person", "confidence": round(float(d.confidence), 3),
@@ -154,7 +200,7 @@ class CameraPipeline:
             })
         with self._overlay_lock:
             self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
-                             "zone_id": self.zone_id, "polygon": poly, "detections": items}
+                             "zone_id": self.zone_id, "polygon": poly, "detections": items, "zone_timer": zone_state}
 
     def _follow_incident(self, journey_id: int, now: float) -> None:
         """While the followed person's incident is open, this camera records a segment of it."""
@@ -376,6 +422,7 @@ class CameraPipeline:
         self.decoder.stop()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
+        self._finish_zone_timer()
         self.clips.finish()
         self.clips.wait(15)
         logger.info("Camera pipeline stopped for [%s]", self.camera_id)
@@ -396,6 +443,7 @@ class AIWorkerSupervisor:
         self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine)
         self.incident_clips = IncidentClips(config.snapshot_base_dir, config.ffmpeg_bin)
         self.coordinator.on_close.append(self._close_incident_clips)
+        self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -416,7 +464,8 @@ class AIWorkerSupervisor:
             detector=self.detector,
             grpc_client=self.grpc_client,
             identity=self.coordinator,
-            incident_clips=self.incident_clips
+            incident_clips=self.incident_clips,
+            zone_reporter=self.zone_reporter
         )
         self.pipelines[camera_id] = pipe
         return pipe

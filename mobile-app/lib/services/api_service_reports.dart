@@ -16,6 +16,19 @@ mixin _ApiReports on _ApiCore {
     throw Exception(friendlyHttpError(response.statusCode));
   }
 
+  /// How long each zone of the site was occupied in a window ([window] is today, 24h or 7d). Zone level only.
+  Future<Map<String, dynamic>> getZoneActivity(String siteId,
+      {String window = 'today'}) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/zone-activity')
+        .replace(queryParameters: {'window': window});
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode == 200)
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
   /// Violations List
   Future<List<Map<String, dynamic>>> getViolations(String siteId,
       {String? status,
