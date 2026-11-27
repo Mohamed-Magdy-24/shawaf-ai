@@ -26,7 +26,7 @@ def test_occupied_then_empty_timers_and_one_interval():
     assert not s["occupied"] and s["seen_occupied"] and s["state_sec"] == 12.0  # empty since second 13
     out = t.drain(1025.0)
     assert len(out) == 1 and out[0]["open"] is False
-    assert out[0]["peak_people"] == 2 and out[0]["visits"] == 2
+    assert out[0]["peak_people"] == 2 and out[0]["visits"] == 1  # track 2 was inside only 1 s: not a visit
     assert out[0]["started_at"] == 1_700_000_005 and out[0]["ended_at"] == 1_700_000_013
     # person seconds: 1s*1 (5->6) + 2 stalled-capped steps; integrated only over real steps
     assert 8.0 <= out[0]["person_seconds"] <= 11.0
@@ -92,3 +92,10 @@ def test_reporter_reads_the_site_late():
     site[0] = "s-1"
     r.submit("c", "z", [{"a": 2}])
     assert sent[0]["site_id"] == "s-1"
+
+
+def test_flicker_ids_are_not_counted_as_visits():
+    t = ZoneTimer(min_visit_sec=2)
+    run(t, [(0, [1]), (0.5, [1]), (1.0, [2]), (1.5, [3]), (2.0, [4]), (2.5, [4]), (6, [5]), (9, [5])])
+    out = t.drain(1009.0, force=True)
+    assert out[0]["visits"] == 1  # only track 5 stayed 2 s; the short-lived ids were flicker or id switches

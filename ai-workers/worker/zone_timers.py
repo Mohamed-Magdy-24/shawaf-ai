@@ -9,9 +9,10 @@ from typing import Dict, List, Optional, Set
 
 
 class ZoneTimer:
-    def __init__(self, grace_sec: float = 3.0, flush_every_sec: float = 15.0, max_step_sec: float = 2.0):
+    def __init__(self, grace_sec: float = 3.0, flush_every_sec: float = 15.0, max_step_sec: float = 2.0, min_visit_sec: float = 2.0):
         self.grace = grace_sec            # a person who drops out of detection for less than this is still "there"
         self.flush_every = flush_every_sec
+        self.min_visit = min_visit_sec    # a visit counts only once somebody has stayed this long: a one-frame flicker is not a visit
         self.max_step = max_step_sec      # a stalled stream must not be counted as time spent
         self.reset()
 
@@ -20,7 +21,7 @@ class ZoneTimer:
         self._last_update: Optional[float] = None
         self._last_present: Optional[float] = None    # monotonic time somebody was last seen inside
         self._state_since: Optional[float] = None
-        self._tracks: Dict[int, List[float]] = {}     # track id -> [first_in, last_in]
+        self._tracks: Dict[int, list] = {}            # track id -> [first_in, last_in, counted_as_visit]
         self._open: Optional[dict] = None
         self._closed: List[dict] = []
         self._last_flush = 0.0
@@ -34,17 +35,20 @@ class ZoneTimer:
         self._last_update = now
         for tid in track_ids:
             if tid not in self._tracks:
-                self._tracks[tid] = [now, now]
-                if self._open is not None:
-                    self._open["visits"] += 1
+                self._tracks[tid] = [now, now, False]
             self._tracks[tid][1] = now
         # people who have been gone longer than the grace period have left
-        for tid in [t for t, (_, last) in self._tracks.items() if now - last > self.grace]:
+        for tid in [t for t, v in self._tracks.items() if now - v[1] > self.grace]:
             del self._tracks[tid]
         if track_ids:
+            for tid in track_ids:
+                tr = self._tracks[tid]
+                if not tr[2] and now - tr[0] >= self.min_visit and self._open is not None:
+                    tr[2] = True
+                    self._open["visits"] += 1
             if self._open is None:
                 self._open = {"interval_id": str(uuid.uuid4()), "started_at": wall_now, "ended_at": wall_now,
-                              "peak_people": 0, "person_seconds": 0.0, "visits": len(track_ids), "_mono_start": now}
+                              "peak_people": 0, "person_seconds": 0.0, "visits": 0, "_mono_start": now}
                 self._state_since = now
                 self._last_flush = now
             self._last_present = now
@@ -67,12 +71,12 @@ class ZoneTimer:
         since = self._state_since if self._state_since is not None else now
         return {
             "occupied": occupied,
-            "people": len([1 for _, (_, last) in self._tracks.items() if now - last <= self.grace]),
+            "people": len([1 for v in self._tracks.values() if now - v[1] <= self.grace]),
             "state_sec": round(max(now - since, 0.0), 1),
             # False until we have actually seen the zone occupied once: "empty" then means "empty since we started watching"
             "seen_occupied": self._last_present is not None,
             "watching_sec": round(max(now - (self._started_at if self._started_at is not None else now), 0.0), 1),
-            "dwell_sec": {tid: round(max(last - first, 0.0), 1) for tid, (first, last) in self._tracks.items()},
+            "dwell_sec": {tid: round(max(v[1] - v[0], 0.0), 1) for tid, v in self._tracks.items()},
         }
 
     def dwell_of(self, track_id: int, now: float) -> Optional[float]:
