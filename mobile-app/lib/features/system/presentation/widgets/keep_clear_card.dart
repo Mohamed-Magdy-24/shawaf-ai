@@ -1,3 +1,4 @@
+import 'camera_rows.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -122,13 +123,7 @@ class _KeepClearCardState extends State<KeepClearCard> {
     try {
       final cams = widget.camerasLoader != null
           ? await widget.camerasLoader!(id)
-          : [
-              for (final c
-                  in ((await sl<IApiClient>().get('/api/v1/sites/$id/cameras')
-                          as Map)['cameras'] as List? ??
-                      const []))
-                if (c is Map) Map<String, dynamic>.from(c)
-            ];
+          : cameraRows(await sl<IApiClient>().get('/api/v1/sites/$id/cameras'));
       if (!mounted || seq != _seq) return;
       _cameras = cams;
       _camera ??= cams.isEmpty ? null : '${cams.first['camera_id']}';

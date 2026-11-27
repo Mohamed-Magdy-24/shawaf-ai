@@ -1,3 +1,4 @@
+import 'camera_rows.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/di/service_locator.dart';
@@ -94,10 +95,7 @@ class _HeatmapCardState extends State<HeatmapCard> {
   Future<List<Map<String, dynamic>>> _listCameras(String id) async {
     if (widget.camerasLoader != null) return widget.camerasLoader!(id);
     final r = await sl<IApiClient>().get('/api/v1/sites/$id/cameras');
-    return [
-      for (final c in ((r is Map ? r['cameras'] : null) as List? ?? const []))
-        if (c is Map) Map<String, dynamic>.from(c)
-    ];
+    return cameraRows(r);
   }
 
   Future<void> _load({bool reloadCameras = false}) async {

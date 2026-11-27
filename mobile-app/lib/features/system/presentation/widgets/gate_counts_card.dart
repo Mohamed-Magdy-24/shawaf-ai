@@ -1,3 +1,4 @@
+import 'camera_rows.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
@@ -150,10 +151,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
   Future<List<Map<String, dynamic>>> _listCameras(String id) async {
     if (widget.camerasLoader != null) return widget.camerasLoader!(id);
     final r = await sl<IApiClient>().get('/api/v1/sites/$id/cameras');
-    return [
-      for (final c in ((r is Map ? r['cameras'] : null) as List? ?? const []))
-        if (c is Map) Map<String, dynamic>.from(c)
-    ];
+    return cameraRows(r);
   }
 
   Future<void> _openEditor() async {
@@ -168,13 +166,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
     try {
       final cams = widget.camerasLoader != null
           ? await widget.camerasLoader!(id)
-          : [
-              for (final c
-                  in ((await sl<IApiClient>().get('/api/v1/sites/$id/cameras')
-                          as Map)['cameras'] as List? ??
-                      const []))
-                if (c is Map) Map<String, dynamic>.from(c)
-            ];
+          : cameraRows(await sl<IApiClient>().get('/api/v1/sites/$id/cameras'));
       _cameras = cams;
       _camera ??= cams.isEmpty ? null : '${cams.first['camera_id']}';
       await _loadLine();
@@ -435,7 +427,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
               key: const ValueKey('gate-empty'))
         else ...[
           if (shifts.isNotEmpty) ...[
-            Text('By shift', style: AppTypography.labelLarge),
+            Text('By shift', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
             for (final s in shifts)
               _row(
                   '${s['name']}  ${s['start']}-${s['end']}',
@@ -444,7 +436,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
                   key: ValueKey('gate-shift-${s['shift_id']}')),
             const SizedBox(height: 10),
           ],
-          Text('By camera', style: AppTypography.labelLarge),
+          Text('By camera', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
           for (final c in cams)
             _row(
                 _camName('${c['camera_id']}'),

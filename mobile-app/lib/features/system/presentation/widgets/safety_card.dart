@@ -202,7 +202,7 @@ class _SafetyCardState extends State<SafetyCard> {
                 child: const Text('RETRY')),
           ])
         else ...[
-          Text('Rules', style: AppTypography.labelLarge),
+          Text('Rules', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
           for (final r in _rules)
             Padding(
               key: ValueKey('safety-rule-${r['key']}'),
@@ -227,7 +227,7 @@ class _SafetyCardState extends State<SafetyCard> {
               ]),
             ),
           const SizedBox(height: 12),
-          Text('Signals', style: AppTypography.labelLarge),
+          Text('Signals', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
           if (_signals.isEmpty)
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),

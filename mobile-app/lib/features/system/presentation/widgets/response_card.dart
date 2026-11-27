@@ -171,7 +171,7 @@ class _ResponseCardState extends State<ResponseCard> {
           ]),
           if (shifts.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Alerts by shift', style: AppTypography.labelLarge),
+            Text('Alerts by shift', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
             for (final s in shifts)
               _row('${s['name']}  ${s['start']}-${s['end']}',
                   ((s['violations'] as num?) ?? 0).toInt(),
@@ -179,7 +179,7 @@ class _ResponseCardState extends State<ResponseCard> {
           ],
           if (cams.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('Alerts by camera', style: AppTypography.labelLarge),
+            Text('Alerts by camera', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),
             for (final c in cams)
               _row(
                   '${c['camera_id']}', ((c['violations'] as num?) ?? 0).toInt(),
