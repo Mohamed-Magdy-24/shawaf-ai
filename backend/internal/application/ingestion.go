@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,7 +38,21 @@ type SubmitEventRequest struct {
 // ErrInvalidEvent marks an event the worker must not retry: it can never be stored as sent.
 var ErrInvalidEvent = errors.New("invalid event")
 
-const maxEventClockSkew = 5 * time.Minute
+const (
+	maxEventClockSkew = 5 * time.Minute
+	maxBBoxValues     = 16
+)
+
+var eventIDPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
+
+func hasControlChars(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
 
 func validateEvent(req *SubmitEventRequest) error {
 	switch req.Severity {
@@ -47,6 +63,21 @@ func validateEvent(req *SubmitEventRequest) error {
 	if req.EventType == "" || len(req.EventType) > 100 || len(req.SiteID) > 64 || len(req.CameraID) > 100 ||
 		len(req.ZoneID) > 100 || len(req.SnapshotRelPath) > 255 || len(req.EmployeeID) > 100 || len(req.EmployeeName) > 200 {
 		return fmt.Errorf("%w: missing or oversized field", ErrInvalidEvent)
+	}
+	if len(req.EventID) > 64 || (req.EventID != "" && !eventIDPattern.MatchString(req.EventID)) {
+		return fmt.Errorf("%w: event_id must be up to 64 letters, digits or . _ : -", ErrInvalidEvent)
+	}
+	for _, f := range []string{req.EventType, req.SiteID, req.CameraID, req.ZoneID, req.ModelID, req.ModelVersion, req.RuleID,
+		req.RuleVersion, req.SnapshotRelPath, req.SubjectStatus, req.EmployeeID, req.EmployeeName} {
+		if hasControlChars(f) {
+			return fmt.Errorf("%w: control characters are not allowed", ErrInvalidEvent)
+		}
+	}
+	if p := req.SnapshotRelPath; p != "" && (strings.HasPrefix(p, "/") || strings.Contains(p, "..") || strings.Contains(p, "\\")) {
+		return fmt.Errorf("%w: snapshot path must be relative and stay inside the evidence folder", ErrInvalidEvent)
+	}
+	if len(req.BBox) > maxBBoxValues {
+		return fmt.Errorf("%w: bbox has too many values", ErrInvalidEvent)
 	}
 	if c := float64(req.Confidence); math.IsNaN(c) || c < 0 || c > 1 {
 		return fmt.Errorf("%w: confidence must be between 0 and 1", ErrInvalidEvent)

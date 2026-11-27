@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -64,6 +65,7 @@ type Hub struct {
 	broadcastCh  chan *BroadcastMessage
 	registerCh   chan *Client
 	unregisterCh chan *Client
+	dropped      atomic.Int64 // live alerts not pushed because the fan-out queue was full
 }
 
 type BroadcastMessage struct {
@@ -395,9 +397,18 @@ func (h *Hub) BroadcastEvent(siteID string, event interface{}) error {
 	if err != nil {
 		return err
 	}
-	h.Broadcast(siteID, bytes)
+	// Live push is best effort: the alert is already stored, and the app reads the inbox. A full
+	// queue must never stall the ingest request that is waiting on this call.
+	select {
+	case h.broadcastCh <- &BroadcastMessage{SiteID: siteID, Payload: bytes}:
+	default:
+		h.dropped.Add(1)
+	}
 	return nil
 }
+
+// DroppedBroadcasts is how many live alerts were skipped because the fan-out queue was full.
+func (h *Hub) DroppedBroadcasts() int64 { return h.dropped.Load() }
 
 // Name implements outbox.NotificationChannel
 func (h *Hub) Name() string {

@@ -61,6 +61,9 @@ func (s *Server) handleCameras(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"cameras": cameras})
 }
 
+// A camera counts as streaming only if its worker reported within this window.
+const heartbeatFreshness = 15 * time.Second
+
 func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, siteID string) {
 	if s.cameraPort != nil {
 		cameras, err := s.cameraPort.GetCameras(r.Context(), siteID)
@@ -74,6 +77,15 @@ func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, si
 		// Inventory ACTIVE is not measured stream health. Include stored worker
 		// heartbeat separately so the player is not permanently DISCONNECTED.
 		enriched := make([]map[string]interface{}, 0, len(cameras))
+		// One query for every camera's heartbeat (not one per camera).
+		beats := map[string]ports.CameraHealthRow{}
+		if s.cameraAdmin != nil {
+			if rows, err := s.cameraAdmin.ListCameraHealth(r.Context(), siteID); err == nil {
+				for _, h := range rows {
+					beats[h.CameraID] = h
+				}
+			}
+		}
 		for _, camera := range cameras {
 			data, _ := json.Marshal(camera)
 			var row map[string]interface{}
@@ -81,15 +93,13 @@ func (s *Server) handleGetSiteCameras(w http.ResponseWriter, r *http.Request, si
 			row["is_active"] = camera.Status == "ACTIVE"
 			row["health_status"] = "DISCONNECTED"
 			row["current_fps"] = 0
-			if s.cameraAdmin != nil {
-				if beat, ok := s.cameraAdmin.CameraHeartbeat(r.Context(), siteID, camera.CameraID); ok {
-					row["last_heartbeat"] = beat.LastHeartbeat
-					row["current_fps"] = beat.FPS
-					if beat.Online && time.Since(beat.LastHeartbeat) < 15*time.Second {
-						row["health_status"] = "STREAMING"
-					} else {
-						row["health_status"] = "STALE"
-					}
+			if beat, ok := beats[camera.CameraID]; ok && beat.LastHeartbeat != nil {
+				row["last_heartbeat"] = *beat.LastHeartbeat
+				row["current_fps"] = beat.FPSDecoded
+				if beat.Online && time.Since(*beat.LastHeartbeat) < heartbeatFreshness {
+					row["health_status"] = "STREAMING"
+				} else {
+					row["health_status"] = "STALE"
 				}
 			}
 			enriched = append(enriched, row)
