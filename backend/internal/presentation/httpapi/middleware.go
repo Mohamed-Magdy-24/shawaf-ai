@@ -27,6 +27,11 @@ func (s *Server) SecurityHeadersMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-XSS-Protection", "1; mode=block")
 		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			// API answers carry personal data; handlers that serve files set their own value.
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -280,6 +285,9 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 				s.writeError(w, 401, "SESSION_EXPIRED", "Session expired. Sign in again.", nil)
 				return
 			}
+			if op.Role == "operator" {
+				claims.SiteIDs = narrowSites(claims.SiteIDs, op.AllowedSites)
+			}
 		} else if s.dbConfigured {
 			// A database is configured but no session store is wired: fail closed.
 			s.writeError(w, 503, "AUTH_UNAVAILABLE", "Session check unavailable", nil)
@@ -407,3 +415,18 @@ func (s *Server) Handler(mux http.Handler) http.Handler {
 }
 
 func init() { ws.OriginAllowed = isAllowedOrigin }
+
+// narrowSites keeps only the token's sites that the operator still has in the database, so a
+// site removed from an operator takes effect on the next request, not when the token expires.
+func narrowSites(claimed, live []string) []string {
+	out := make([]string, 0, len(claimed))
+	for _, c := range claimed {
+		for _, l := range live {
+			if strings.EqualFold(c, l) {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}

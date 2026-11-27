@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"net/http"
 	"os"
@@ -23,6 +24,10 @@ func (s *Server) handleViolationClip(w http.ResponseWriter, r *http.Request, id 
 func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, id string, clip bool) {
 	if r.Method != http.MethodGet && !(clip && r.Method == http.MethodHead) {
 		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET required", nil)
+		return
+	}
+	if _, e := uuid.Parse(id); e != nil {
+		http.NotFound(w, r)
 		return
 	}
 	if s.violations == nil {

@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 
+	"github.com/lib/pq"
+
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
 
@@ -16,8 +18,8 @@ func (d *DB) IsTokenRevoked(ctx context.Context, tokenID string) (bool, error) {
 
 func (d *DB) GetOperatorState(ctx context.Context, operatorID string) (ports.OperatorState, error) {
 	var st ports.OperatorState
-	err := d.pool.QueryRowContext(ctx, "SELECT disabled,credential_version,role FROM operators WHERE id=$1", operatorID).
-		Scan(&st.Disabled, &st.CredentialVersion, &st.Role)
+	err := d.pool.QueryRowContext(ctx, "SELECT disabled,credential_version,role,allowed_sites FROM operators WHERE id=$1", operatorID).
+		Scan(&st.Disabled, &st.CredentialVersion, &st.Role, pq.Array(&st.AllowedSites))
 	return st, err
 }
 

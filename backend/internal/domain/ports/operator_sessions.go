@@ -7,6 +7,8 @@ type OperatorState struct {
 	Disabled          bool
 	CredentialVersion int64
 	Role              string
+	// AllowedSites is the live site list. A token's site claims can only narrow to it.
+	AllowedSites []string
 }
 
 // OperatorSummary is one row of the admin account list.
