@@ -33,7 +33,8 @@ from worker.face_engine import FaceEngine
 from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 from worker.gate_counter import GateCounter, GateLineSource
-from worker.safety_rules import FallDetector, FightMonitor, KeepClearMonitor
+from worker.safety_rules import FallDetector, FightMonitor, KeepClearMonitor, NearMissMonitor
+from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, load_extra_models
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
@@ -63,7 +64,9 @@ class CameraPipeline:
         gate_source: Optional[GateLineSource] = None,
         safety_reporter: Optional[ZoneActivityReporter] = None,
         safety_source: Optional[SafetyRulesSource] = None,
-        keep_clear_source: Optional[KeepClearSource] = None
+        keep_clear_source: Optional[KeepClearSource] = None,
+        extra_models: Optional[ExtraModels] = None,
+        capability_reporter: Optional[ZoneActivityReporter] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -86,6 +89,7 @@ class CameraPipeline:
         self.sampler = MultiRateFrameSampler({
             "intrusion": config.sample_rate_fps,     # 2.0 FPS
             "ppe": config.ppe_sample_rate_fps,       # 0.5 FPS
+            "ppe_model": config.ppe_sample_rate_fps,  # same pace for the pretrained helmet and vest model
         })
 
         # Rule Evaluators
@@ -131,6 +135,12 @@ class CameraPipeline:
         self.safety_source = safety_source
         self.fall = FallDetector()
         self.fight = FightMonitor()
+        self.near_miss = NearMissMonitor()
+        self.extra_models = extra_models
+        self.capability_reporter = capability_reporter
+        self._next_capability = 0.0
+        self._ppe_signal = PpeSignalMonitor()
+        self._vehicles: List[Detection] = []
         self.keep_clear_source = keep_clear_source
         self._keep_clear_area = None
         self._keep_clear = None
@@ -171,6 +181,7 @@ class CameraPipeline:
         """Runs the detector, gives each person a track id and publishes the live overlay."""
         detections = self.detector.detect(frame)
         people = [d for d in detections if "person" in d.label.lower()]
+        self._vehicles = [d for d in detections if d.label.lower() in VEHICLE_LABELS]
         self.tracker.update(people)
         h, w = frame.shape[:2]
         self._who = {}
@@ -231,6 +242,15 @@ class CameraPipeline:
                 fboxes = {int(d.track_id): (d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people}
                 if self.fight.update(now, fboxes):
                     self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "fight",
+                                                         "occurred_at_ms": int(time.time() * 1000)})
+            if self.extra_models is not None and self.capability_reporter is not None and now >= self._next_capability:
+                self._next_capability = now + 60.0   # tell the server which model rules this worker can run
+                self.capability_reporter.submit_payload({"rules": self.extra_models.capabilities(coco_vehicles=bool(VEHICLE_LABELS & {str(x).lower() for x in (getattr(self.detector, 'labels', None) or [])}))})
+            if self.safety_source.is_on("near_miss"):
+                pb = [(d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people]
+                vb = [(d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in self._vehicles]
+                if self.near_miss.update(now, pb, vb):
+                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "near_miss",
                                                          "occurred_at_ms": int(time.time() * 1000)})
             if self.keep_clear_source is not None:
                 self.keep_clear_source.poll(now)
@@ -401,6 +421,19 @@ class CameraPipeline:
             if self.clips.recording:
                 self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono) or now_mono < self._incident_open_until)
 
+        # 2a. Pretrained helmet and vest model (only when its files are installed and the site switched the rule on)
+        if (self.extra_models is not None and self.extra_models.ppe is not None and self.safety_reporter is not None
+                and self.safety_source is not None and self.safety_source.is_on("ppe_zone")
+                and self.sampler.should_sample("ppe_model", now_mono)):
+            try:
+                kind = self._ppe_signal.update(now_mono, self.extra_models.ppe.workers(frame))
+            except Exception as e:  # a model error must never stop the camera
+                logger.error("PPE model failed on a frame: %s", e)
+                kind = None
+            if kind:
+                self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "ppe_zone",
+                                                     "occurred_at_ms": int(time.time() * 1000)})
+
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
             if cached_detections is None:
@@ -514,6 +547,8 @@ class AIWorkerSupervisor:
         self.gate_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/gate-crossings")
         self.safety_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-signals")
         self.safety_source = SafetyRulesSource(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
+        self.extra_models = load_extra_models()
+        self.capability_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-capabilities", max_queue=2)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
@@ -540,6 +575,8 @@ class AIWorkerSupervisor:
             gate_reporter=self.gate_reporter,
             safety_reporter=self.safety_reporter,
             safety_source=self.safety_source,
+            extra_models=self.extra_models,
+            capability_reporter=self.capability_reporter,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )

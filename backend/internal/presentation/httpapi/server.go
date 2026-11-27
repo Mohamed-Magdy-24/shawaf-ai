@@ -17,6 +17,7 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/application"
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/safety"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/go2rtc"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/governance"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/photovault"
@@ -46,6 +47,8 @@ type Server struct {
 	trends            ports.TrendStore
 	charts            ports.ChartStore
 	safety            ports.SafetyStore
+	capsOnce          sync.Once
+	caps              *safety.Capabilities
 	responseStats     ports.ResponseStatsStore
 	uptime            ports.HeartbeatUptimeStore
 	violations        ports.ViolationStore

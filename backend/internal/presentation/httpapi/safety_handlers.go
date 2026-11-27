@@ -13,6 +13,39 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/domain/safety"
 )
 
+// capabilities is the memory of which model-backed rules the worker said it can run.
+func (s *Server) capabilities() *safety.Capabilities {
+	s.capsOnce.Do(func() { s.caps = safety.NewCapabilities() })
+	return s.caps
+}
+
+// ruleAvailable is true when the worker can raise the rule today: built in, or its model is installed.
+func (s *Server) ruleAvailable(siteID string, rule safety.Rule) bool {
+	return rule.Live || s.capabilities().Has(siteID, rule.Key)
+}
+
+// handleEdgeSafetyCapabilities lets the worker say which model-backed rules it can run (shared-secret auth).
+func (s *Server) handleEdgeSafetyCapabilities(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SiteID string   `json:"site_id"`
+		Rules  []string `json:"rules"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil || len(req.Rules) > 20 {
+		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
+		return
+	}
+	if _, err := uuid.Parse(req.SiteID); err != nil {
+		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
+		return
+	}
+	s.capabilities().Report(req.SiteID, req.Rules)
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true})
+}
+
 // handleEdgeSafetyRules tells the worker which live rules the site switched on (shared-secret auth).
 func (s *Server) handleEdgeSafetyRules(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -32,7 +65,7 @@ func (s *Server) handleEdgeSafetyRules(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, rule := range safety.Rules {
-			if rule.Live && on[rule.Key] {
+			if s.ruleAvailable(site, rule) && on[rule.Key] {
 				enabled = append(enabled, rule.Key)
 			}
 		}
@@ -62,7 +95,7 @@ func (s *Server) handleEdgeSafetySignal(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	rule, known := safety.Find(req.Kind)
-	if _, err := uuid.Parse(req.SiteID); err != nil || req.CameraID == "" || len(req.CameraID) > 100 || !known || !rule.Live {
+	if _, err := uuid.Parse(req.SiteID); err != nil || req.CameraID == "" || len(req.CameraID) > 100 || !known || !s.ruleAvailable(req.SiteID, rule) {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
@@ -114,8 +147,13 @@ func (s *Server) handleSafety(w http.ResponseWriter, r *http.Request, siteID str
 		}
 		out := make([]map[string]interface{}, 0, len(safety.Rules))
 		for _, rule := range safety.Rules {
-			out = append(out, map[string]interface{}{"key": rule.Key, "title": rule.Title, "status": rule.Status, "note": rule.Note,
-				"available": rule.Live, "enabled": rule.Live && on[rule.Key]})
+			avail := s.ruleAvailable(siteID, rule)
+			status, note := rule.Status, rule.Note
+			if avail && !rule.Live {
+				status, note = "pretrained", rule.WithModel
+			}
+			out = append(out, map[string]interface{}{"key": rule.Key, "title": rule.Title, "status": status, "note": note,
+				"available": avail, "enabled": avail && on[rule.Key]})
 		}
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"rules": out})
 	case len(parts) == 2 && parts[0] == "rules":
@@ -134,7 +172,7 @@ func (s *Server) handleSafety(w http.ResponseWriter, r *http.Request, siteID str
 			s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "Send a known rule and enabled true or false.", nil)
 			return
 		}
-		if !rule.Live && *in.Enabled {
+		if !s.ruleAvailable(siteID, rule) && *in.Enabled {
 			s.writeError(w, http.StatusConflict, "NOT_AVAILABLE", "This rule cannot be switched on yet: "+rule.Note, nil)
 			return
 		}

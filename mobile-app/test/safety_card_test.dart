@@ -6,6 +6,7 @@ import 'package:shawaf_ai_mobile/features/system/presentation/widgets/safety_car
 void main() {
   test('status words never overstate a rule', () {
     expect(safetyStatusLabel('needs_model'), 'Needs a trained model');
+    expect(safetyStatusLabel('pretrained'), contains('not tested on your cameras'));
     expect(safetyStatusLabel('heuristic'), contains('not measured'));
   });
 

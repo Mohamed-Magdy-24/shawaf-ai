@@ -17,6 +17,8 @@ String safetyStatusLabel(String status) {
       return 'Rule of thumb, not measured on real events';
     case 'needs_setup':
       return 'Needs setup';
+    case 'pretrained':
+      return 'Pretrained open model, not tested on your cameras';
     case 'needs_model':
       return 'Needs a trained model';
     default:

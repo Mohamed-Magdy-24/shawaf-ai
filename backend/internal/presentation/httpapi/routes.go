@@ -46,6 +46,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/events", s.workerAuthMiddleware(s.handleEdgeSubmitEvent))
 	mux.HandleFunc("/api/v1/edge/zone-activity", s.workerAuthMiddleware(s.handleEdgeZoneActivity))
 	mux.HandleFunc("/api/v1/edge/safety-rules", s.workerAuthMiddleware(s.handleEdgeSafetyRules))
+	mux.HandleFunc("/api/v1/edge/safety-capabilities", s.workerAuthMiddleware(s.handleEdgeSafetyCapabilities))
 	mux.HandleFunc("/api/v1/edge/safety-signals", s.workerAuthMiddleware(s.handleEdgeSafetySignal))
 	mux.HandleFunc("/api/v1/edge/gate-line", s.workerAuthMiddleware(s.handleEdgeGateLine))
 	mux.HandleFunc("/api/v1/edge/keep-clear", s.workerAuthMiddleware(s.handleEdgeKeepClear))

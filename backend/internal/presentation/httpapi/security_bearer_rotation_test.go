@@ -117,6 +117,7 @@ func TestSecurity_Test2_BurnedTokens_Rejected401Or403_OnEveryRoute(t *testing.T)
 		{"EdgeHeartbeat", http.MethodPost, "/api/v1/edge/heartbeat", `{"site_id":"11111111-1111-1111-1111-111111111111","camera_id":"cam_01","fps":15.0}`},
 		{"EdgeZoneActivity", http.MethodPost, "/api/v1/edge/zone-activity", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
 		{"EdgeSafetySignal", http.MethodPost, "/api/v1/edge/safety-signals", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
+		{"EdgeSafetyCapabilities", http.MethodPost, "/api/v1/edge/safety-capabilities", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
 		{"EdgeSafetyRules", http.MethodGet, "/api/v1/edge/safety-rules?site_id=11111111-1111-1111-1111-111111111111", ""},
 		{"EdgeGateCrossings", http.MethodPost, "/api/v1/edge/gate-crossings", `{"site_id":"11111111-1111-1111-1111-111111111111"}`},
 		{"EdgeGateLine", http.MethodGet, "/api/v1/edge/gate-line?site_id=11111111-1111-1111-1111-111111111111&camera_id=c", ""},

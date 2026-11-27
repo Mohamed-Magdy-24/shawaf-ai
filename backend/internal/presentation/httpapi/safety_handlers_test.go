@@ -139,3 +139,47 @@ func TestCatalogueMatchesTheWorkerRules(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerCapabilitiesUnlockModelRulesOnlyWhileFresh(t *testing.T) {
+	f := &fakeSafety{on: map[string]bool{"ppe_zone": true}}
+	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	s.safety = f
+	rules := func() string {
+		rec := httptest.NewRecorder()
+		s.handleEdgeSafetyRules(rec, httptest.NewRequest(http.MethodGet, "/?site_id="+sid, nil))
+		return rec.Body.String()
+	}
+	if strings.Contains(rules(), "ppe_zone") {
+		t.Fatal("model rule offered with no model")
+	}
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		s.handleEdgeSafetyCapabilities(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+		return rec.Code
+	}
+	if post(`{"site_id":"bad","rules":["ppe_zone"]}`) != 400 || post(`x`) != 400 {
+		t.Fatal("bad capability report accepted")
+	}
+	if post(`{"site_id":"`+sid+`","rules":["ppe_zone","fall","nonsense"]}`) != 200 {
+		t.Fatal("good report refused")
+	}
+	if !strings.Contains(rules(), "ppe_zone") {
+		t.Fatal("installed model not offered")
+	}
+	rec := httptest.NewRecorder()
+	s.handleSafety(rec, httptest.NewRequest(http.MethodGet, "/", nil), sid, []string{"rules"})
+	if !strings.Contains(rec.Body.String(), `"status":"pretrained"`) {
+		t.Fatalf("status not updated: %s", rec.Body.String())
+	}
+	// a rule with no model on this worker stays refused
+	rec = httptest.NewRecorder()
+	s.handleEdgeSafetySignal(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"site_id":"`+sid+`","camera_id":"c","kind":"fire_smoke"}`)))
+	if rec.Code != 400 {
+		t.Fatalf("fire_smoke accepted without a model: %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	s.handleEdgeSafetySignal(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"site_id":"`+sid+`","camera_id":"c","kind":"ppe_zone"}`)))
+	if rec.Code != 200 || len(f.signals) != 1 {
+		t.Fatalf("ppe signal refused: %d", rec.Code)
+	}
+}
