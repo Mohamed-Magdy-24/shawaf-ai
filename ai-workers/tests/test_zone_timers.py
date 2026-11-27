@@ -116,3 +116,14 @@ def test_payload_batch_id_is_stable_across_retries():
     r.flush()
     r.submit_payload({"camera_id": "c", "in": 1})
     assert len(sent) == 2 and sent[0]["batch_id"] and sent[0]["batch_id"] != sent[1]["batch_id"]
+
+
+def test_tunable_reads_env_and_ignores_bad_values(monkeypatch):
+    from worker.tuning import tunable
+    assert tunable("X_TEST", 3.0) == 3.0
+    monkeypatch.setenv("SHAWAF_X_TEST", "4.5")
+    assert tunable("X_TEST", 3.0) == 4.5
+    monkeypatch.setenv("SHAWAF_X_TEST", "abc")
+    assert tunable("X_TEST", 3.0) == 3.0
+    monkeypatch.setenv("SHAWAF_X_TEST", "-1")
+    assert tunable("X_TEST", 3.0) == 3.0

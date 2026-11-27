@@ -6,10 +6,11 @@ the place and the people currently in it by track number, never a named person's
 import threading
 import uuid
 from typing import Dict, List, Optional, Set
+from worker.tuning import tunable
 
 
 class ZoneTimer:
-    def __init__(self, grace_sec: float = 3.0, flush_every_sec: float = 15.0, max_step_sec: float = 2.0, min_visit_sec: float = 2.0):
+    def __init__(self, grace_sec: float = tunable("ZONE_GRACE_SEC", 3.0), flush_every_sec: float = tunable("ZONE_FLUSH_SEC", 15.0), max_step_sec: float = tunable("ZONE_MAX_STEP_SEC", 2.0), min_visit_sec: float = tunable("ZONE_MIN_VISIT_SEC", 2.0)):
         self.grace = grace_sec            # a person who drops out of detection for less than this is still "there"
         self.flush_every = flush_every_sec
         self.min_visit = min_visit_sec    # a visit counts only once somebody has stayed this long: a one-frame flicker is not a visit

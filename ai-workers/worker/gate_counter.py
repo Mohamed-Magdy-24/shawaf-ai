@@ -8,6 +8,7 @@ A person is counted when the foot point of their box crosses the line between tw
 import json
 import threading
 import time
+from worker.tuning import tunable
 from typing import Dict, List, Optional, Tuple
 
 Point = Tuple[float, float]
@@ -24,7 +25,7 @@ def _segments_cross(p1: Point, p2: Point, a: Point, b: Point) -> bool:
 
 
 class GateCounter:
-    def __init__(self, flush_every_sec: float = 30.0, cooldown_sec: float = 3.0, max_jump: float = 0.35):
+    def __init__(self, flush_every_sec: float = tunable("GATE_FLUSH_SEC", 30.0), cooldown_sec: float = tunable("GATE_COOLDOWN_SEC", 3.0), max_jump: float = tunable("GATE_MAX_JUMP", 0.35)):
         self.flush_every = flush_every_sec
         self.cooldown = cooldown_sec     # the same track is not counted twice within this time (jitter on the line)
         self.max_jump = max_jump         # a foot point that jumps further than this between frames is an id switch, not a walk

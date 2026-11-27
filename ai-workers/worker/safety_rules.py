@@ -10,6 +10,7 @@ Every signal that leaves the worker is a lead for a human to confirm, never a fi
 """
 from collections import deque
 from typing import Deque, Dict, Iterable, List, Optional, Tuple
+from worker.tuning import tunable
 
 Box = Tuple[float, float, float, float]   # x1, y1, x2, y2 in 0..1 of the picture
 
@@ -20,7 +21,7 @@ class FallDetector:
     Fires once per fall, after the person has stayed down for `down_sec`. Standing up again re-arms it.
     """
 
-    def __init__(self, down_sec: float = 3.0, upright_ratio: float = 1.3, lying_ratio: float = 0.9, memory_sec: float = 4.0):
+    def __init__(self, down_sec: float = tunable("FALL_DOWN_SEC", 3.0), upright_ratio: float = tunable("FALL_UPRIGHT_RATIO", 1.3), lying_ratio: float = tunable("FALL_LYING_RATIO", 0.9), memory_sec: float = tunable("FALL_MEMORY_SEC", 4.0)):
         self.down_sec = down_sec
         self.upright = upright_ratio    # height / width above this is upright
         self.lying = lying_ratio        # height / width below this is lying
@@ -72,7 +73,7 @@ def _inside(poly: List[Tuple[float, float]], x: float, y: float) -> bool:
 class KeepClearMonitor:
     """Something stays in an area that must stay free (a walkway, an exit) for longer than `limit_sec`."""
 
-    def __init__(self, polygon: List[Tuple[float, float]], limit_sec: float = 20.0):
+    def __init__(self, polygon: List[Tuple[float, float]], limit_sec: float = tunable("BLOCKED_EXIT_LIMIT_SEC", 20.0)):
         self.polygon = polygon
         self.limit = limit_sec
         self._since: Dict[int, float] = {}
@@ -98,7 +99,7 @@ class KeepClearMonitor:
 class TemporalVote:
     """One alarm from many noisy frames: at least `need` hits in the last `window` frames, then silent for `cooldown_sec`."""
 
-    def __init__(self, need: int = 6, window: int = 10, cooldown_sec: float = 60.0):
+    def __init__(self, need: int = int(tunable("VOTE_NEED", 6)), window: int = int(tunable("VOTE_WINDOW", 10)), cooldown_sec: float = tunable("VOTE_COOLDOWN_SEC", 60.0)):
         self.need, self.window, self.cooldown = need, window, cooldown_sec
         self._hist: Deque[bool] = deque(maxlen=window)
         self._last_alarm = -1e9
@@ -115,7 +116,7 @@ class TemporalVote:
 class NearMissMonitor:
     """A person and a vehicle closer than `min_gap` (in picture widths) for `hold_sec`. Needs a vehicle detector to feed it."""
 
-    def __init__(self, min_gap: float = 0.08, hold_sec: float = 1.0, cooldown_sec: float = 30.0):
+    def __init__(self, min_gap: float = tunable("NEAR_MISS_MIN_GAP", 0.08), hold_sec: float = tunable("NEAR_MISS_HOLD_SEC", 1.0), cooldown_sec: float = tunable("NEAR_MISS_COOLDOWN_SEC", 30.0)):
         self.gap, self.hold, self.cooldown = min_gap, hold_sec, cooldown_sec
         self._since: Optional[float] = None
         self._last = -1e9
