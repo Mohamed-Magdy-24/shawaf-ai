@@ -78,6 +78,8 @@ def _published_ports(path):
 def test_compose_publishes_only_loopback_and_never_internal_services():
     for name in ['docker-compose.local.yml', 'docker-compose.prod.yml']:
         for spec in _published_ports(ROOT / 'deploy' / name):
+            # ${NAME:-127.0.0.1} is loopback unless the user opts in to LAN access (enable-lan-access.ps1)
+            spec = re.sub(r'\$\{[A-Z0-9_]+:-(127\.0\.0\.1)\}', r'\1', spec)
             parts = spec.split(':')
             if name.endswith('prod.yml') and parts[0] in ('80', '443'):
                 continue  # the reverse proxy is the only intended LAN entry point

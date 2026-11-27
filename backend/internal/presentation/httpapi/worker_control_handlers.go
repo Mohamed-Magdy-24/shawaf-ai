@@ -112,60 +112,82 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 		s.writeError(w, 400, "INVALID_ACTION", "Use start or stop", nil)
 		return
 	}
-	stream, err := s.cameraAdmin.CameraStreamURL(r.Context(), site, cameraID)
-	if err != nil {
-		s.writeError(w, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site", nil)
-		return
-	}
 	if input.Action == "start" {
-		stream, err = crypto.DecryptCameraURL(stream)
-		if err != nil {
-			s.writeError(w, 503, "ENCRYPTION", "Camera credential cannot be opened.", nil)
+		result, status, code, msg := s.startInference(r.Context(), site, cameraID)
+		if code != "" {
+			s.writeError(w, status, code, msg, nil)
 			return
 		}
-	}
-	if input.Action == "start" && network.ValidateCameraTarget(r.Context(), stream) != nil {
-		s.writeError(w, 400, "INVALID_TARGET", "Camera target prohibited or unresolved", nil)
+		if status < 300 {
+			// Remember that this camera should keep running, so a worker restart brings it back.
+			_ = s.cameraAdmin.SetInferenceDesired(r.Context(), site, cameraID, true)
+		}
+		s.writeJSON(w, status, result)
 		return
+	}
+	// An operator stop is final: forget the wish first so the reconciler never restarts it.
+	_ = s.cameraAdmin.SetInferenceDesired(r.Context(), site, cameraID, false)
+	key := site + "/" + cameraID
+	workerLeases.Lock()
+	defer workerLeases.Unlock()
+	result, status := s.workerRequest(r.Context(), "POST", "/cameras/stop", map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": ""})
+	if status < 300 {
+		if l := workerLeases.m[key]; l != nil {
+			delete(workerLeases.m, key)
+			l.Release()
+		}
+	}
+	s.writeJSON(w, status, result)
+}
+
+// startInference starts one camera on the worker: opens the stored (encrypted) address, checks
+// the target, takes the relay lease and sends the start with the drawn zone. The returned code is
+// empty on success (the status then comes from the worker). Used by the operator start and by the
+// reconciler that restores cameras after a worker restart.
+func (s *Server) startInference(ctx context.Context, site, cameraID string) (map[string]interface{}, int, string, string) {
+	stream, err := s.cameraAdmin.CameraStreamURL(ctx, site, cameraID)
+	if err != nil {
+		return nil, 404, "CAMERA_NOT_FOUND", "Camera does not exist in selected site"
+	}
+	stream, err = crypto.DecryptCameraURL(stream)
+	if err != nil {
+		return nil, 503, "ENCRYPTION", "Camera credential cannot be opened."
+	}
+	if network.ValidateCameraTarget(ctx, stream) != nil {
+		return nil, 400, "INVALID_TARGET", "Camera target prohibited or unresolved"
 	}
 	key := site + "/" + cameraID
 	workerLeases.Lock()
 	defer workerLeases.Unlock()
+	if existing := workerLeases.m[key]; existing != nil {
+		select {
+		case <-existing.Done():
+			delete(workerLeases.m, key)
+		default:
+		}
+	}
 	var lease *rtspguard.Lease
-	if input.Action == "start" {
-		if existing := workerLeases.m[key]; existing != nil {
-			select {
-			case <-existing.Done():
-				delete(workerLeases.m, key)
-			default:
+	if existing := workerLeases.m[key]; existing != nil {
+		stream = existing.URL
+	} else {
+		// Worker start must complete before runtime checks begin.
+		startedAt := time.Now()
+		lease, err = rtspguard.NewLease(stream, func() bool {
+			if time.Since(startedAt) < 10*time.Second {
+				return true
 			}
+			return s.InferenceRunning(site, cameraID)
+		}, 30*time.Second)
+		if err != nil {
+			return nil, 503, "GUARD", "Camera relay busy"
 		}
-		if existing := workerLeases.m[key]; existing != nil {
-			stream = existing.URL
-		} else {
-			runtimeCheck := func() bool { return s.InferenceRunning(site, cameraID) }
-			// Worker start must complete before runtime checks begin.
-			startedAt := time.Now()
-			lease, err = rtspguard.NewLease(stream, func() bool {
-				if time.Since(startedAt) < 10*time.Second {
-					return true
-				}
-				return runtimeCheck()
-			}, 30*time.Second)
-			if err != nil {
-				s.writeError(w, 503, "GUARD", "Camera relay busy", nil)
-				return
-			}
-			stream = lease.URL
-		}
+		stream = lease.URL
 	}
 	startBody := map[string]interface{}{"site_id": site, "camera_id": cameraID, "rtsp_url": stream}
-	if input.Action == "start" {
-		for k, v := range s.workerZoneFields(r, site, cameraID) {
-			startBody[k] = v
-		}
+	for k, v := range s.workerZoneFieldsCtx(ctx, site, cameraID) {
+		startBody[k] = v
 	}
-	result, status := s.workerRequest(r.Context(), "POST", "/cameras/"+input.Action, startBody)
+	result, status := s.workerRequest(ctx, "POST", "/cameras/start", startBody)
 	if lease != nil {
 		if status >= 300 {
 			lease.Release()
@@ -181,13 +203,7 @@ func (s *Server) handleCameraInference(w http.ResponseWriter, r *http.Request, s
 			}()
 		}
 	}
-	if input.Action == "stop" && status < 300 {
-		if l := workerLeases.m[key]; l != nil {
-			delete(workerLeases.m, key)
-			l.Release()
-		}
-	}
-	s.writeJSON(w, status, result)
+	return result, status, "", ""
 }
 
 // handleCameraDetections returns the worker's latest real detections for one camera

@@ -20,4 +20,5 @@ COPY --from=builder /bin/edged /app/edged
 
 EXPOSE 8080 50051
 
+USER 10001:10001
 ENTRYPOINT ["/app/edged"]

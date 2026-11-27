@@ -41,6 +41,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00022_ingest_batches.sql:/docker-entrypoint-initdb.d/04t-ingest-batches.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00023_camera_heartbeats.sql:/docker-entrypoint-initdb.d/04u-camera-heartbeats.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00024_camera_areas.sql:/docker-entrypoint-initdb.d/04v-camera-areas.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00025_camera_inference_desired.sql:/docker-entrypoint-initdb.d/04w-camera-inference-desired.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -89,8 +90,8 @@ services:
     # port 8555 is published on the loopback interface only (never 0.0.0.0): it carries video
     # only for sessions that edged already authorised and negotiated.
     ports:
-      - "127.0.0.1:8555:8555/tcp"
-      - "127.0.0.1:8555:8555/udp"
+      - "${GO2RTC_BIND:-127.0.0.1}:8555:8555/tcp"
+      - "${GO2RTC_BIND:-127.0.0.1}:8555:8555/udp"
     environment:
       GO2RTC_WEBRTC_CANDIDATE: ${GO2RTC_WEBRTC_CANDIDATE:-127.0.0.1:8555}
     # go2rtc 1.9.15 answers HTTP 400 ("permission denied") to every stream PUT/DELETE when its
@@ -103,6 +104,86 @@ services:
       - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
     depends_on:
       - mediamtx
+    networks:
+      - surv_net
+
+  evidence-init:
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    container_name: surv_evidence_init
+    user: "0:0"
+    # Only the capabilities needed to change ownership; runs once and exits.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    # Idempotent: touches only entries not already owned by 10001, so an evidence volume made by
+    # root in earlier runs becomes writable by the unprivileged user. Content and mode are kept.
+    command:
+      - sh
+      - -c
+      - "mkdir -p /var/lib/surveillance/evidence && find /var/lib/surveillance/evidence ! -user 10001 -exec chown 10001:10001 {} + && echo evidence volume ready"
+    volumes:
+      - evidence_data:/var/lib/surveillance/evidence
+    restart: "no"
+    networks:
+      - surv_net
+
+  proxy:
+    # HTTPS in front of the console and the API. Certificate from Caddy's own local authority.
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    container_name: surv_proxy
+    restart: unless-stopped
+    mem_limit: 128m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      SHAWAF_HOSTS: ${SHAWAF_HOSTS:-localhost:8443}
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    # Loopback by default. enable-lan-access.ps1 sets PROXY_BIND to the PC's LAN address for phones.
+    ports:
+      - "${PROXY_BIND:-127.0.0.1}:8443:8443"
+    depends_on:
+      edged:
+        condition: service_healthy
+    volumes:
+      - ./caddy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - ../mobile-app/build/web:/srv/web:ro
+      - proxy_data:/data
+      - proxy_config:/config
+    networks:
+      - surv_net
+
+  backup:
+    # Automatic daily database backup into ../backups (kept: last 14). See docs/operations/BACKUP_RESTORE.md
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    container_name: surv_backup
+    restart: unless-stopped
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["sh", "/backup/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_SUPER_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_SUPER_PASSWORD:?Set POSTGRES_SUPER_PASSWORD in your local environment}
+      PGDATABASE: ${POSTGRES_DB:-surveillance}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backup:/backup:ro
+      - ../backups:/backups
     networks:
       - surv_net
 
@@ -144,12 +225,18 @@ services:
       RTSP_GUARD_ADVERTISE: edged:58556
       GO2RTC_INTERNAL_URL: ${GO2RTC_INTERNAL_URL:-http://go2rtc:1984}
       GO2RTC_URL: ${GO2RTC_URL:-http://go2rtc:1984}
+      # Only the HTTPS proxy sits in front of edged; trust its forwarded client address.
+      EDGED_TRUST_PROXY: "true"
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:50051:50051"
+    # Runs as an unprivileged user. evidence-init gives that user the evidence volume first.
+    user: "10001:10001"
     depends_on:
       postgres:
         condition: service_healthy
+      evidence-init:
+        condition: service_completed_successfully
     volumes:
       - evidence_data:/var/lib/surveillance/evidence
     healthcheck:
@@ -169,6 +256,10 @@ services:
     security_opt:
       - no-new-privileges:true
     command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx"]
+    user: "10001:10001"
+    depends_on:
+      evidence-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     mem_limit: 1536m
     env_file:
@@ -213,6 +304,8 @@ services:
 volumes:
   pg_data:
   evidence_data:
+  proxy_data:
+  proxy_config:
 
 networks:
   surv_net:

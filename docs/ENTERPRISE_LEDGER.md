@@ -20,7 +20,7 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 | Import/export hardening | OWASP CSV injection, ASVS V12 | 2 MB / 5000-row import caps, no fake embeddings stored, CSV/XLSX formula neutralised, 366-day range cap, exports return errors instead of partial files, employee export and dashboard offender names read under site RLS, `POST /violations` admin-only with field limits | Concept only | `analytics_hardening_test.go`, `employee_import_test.go` |
 | rtspguard refuses loopback and self targets, recovers panics | OWASP SSRF | Test-only allow flag | Concept only | `rtspguard/*_test.go` |
 | Dependencies | govulncheck | excelize 2.11.1, grpc 1.85.0, x/net 0.63.0, `toolchain go1.26.11`; binary scan shows no remaining advisories on that toolchain | n/a | govulncheck -mode=binary |
-| Opt-in non-root containers | CIS Docker 4.1 | `deploy/docker-compose.nonroot.yml` with idempotent evidence-volume chown to 10001 | Concept only | YAML valid; NOT run under Docker |
+| Non-root containers (default) | CIS Docker 4.1 | `deploy/docker-compose.local.yml` with idempotent evidence-volume chown to 10001 | Concept only | YAML valid; NOT run under Docker |
 | Events carry only the reported model identity | Data provenance practice | Backend no longer defaults to a named model/version | n/a | `TestSubmitEventDoesNotInventModelIdentity` |
 | Tenant-scoped lookup by id | OWASP ASVS V4 | Violation get/transition search only the caller's sites; other sites return 404 (was 403 after a cross-site scan) | n/a | `TestGetViolationIsScopedToCallerSites` |
 | Bounded, invalidated cache | Cache design practice | Presence cache capped at 256 entries, purged on employee changes; TTL 500 ms | n/a | `TestPresenceCacheStaysBounded` |
@@ -34,7 +34,7 @@ Each row: practice, where it comes from, the change made in this repo, the licen
 - Rewriting the 15 `setState` files into Cubits: they hold local form and refresh state; data already flows through Cubits and repositories. A rewrite without a device test run is more risk than value.
 
 ## Open items (not verified here)
-- Steps for the user: (1) build the images with Docker; (2) `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.nonroot.yml up` and follow docs/operations/NONROOT_CONTAINERS.md; (3) run against the real Dahua camera on Windows and confirm the worker, WebRTC and evidence writes.
+- Steps for the user: (1) build the images with Docker; (2) `docker compose -f deploy/docker-compose.local.yml up -d --build` and follow docs/operations/NONROOT_CONTAINERS.md; (3) run against the real Dahua camera on Windows and confirm the worker, WebRTC and evidence writes.
 - Known, not changed: ingestion default rule id `spatial_polygon_v1`. The python worker now has no model-id fallback: it reports the model file stem and `sha256:<12>` of the file, and refuses to start without a real model (exit 2; `ModelNotAvailableError`).
 - The Docker hardening was not run under Docker in this environment.
 - `govulncheck` reports standard library advisories fixed in a newer Go 1.26 patch than the one in this sandbox; the Docker builder image must be rebuilt on the latest 1.26 patch (CI now fails on this).

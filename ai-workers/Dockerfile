@@ -15,5 +15,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY worker/ ./worker/
 
 ENV PYTHONUNBUFFERED=1
+USER 10001:10001
 
 CMD ["python", "-m", "worker.main"]

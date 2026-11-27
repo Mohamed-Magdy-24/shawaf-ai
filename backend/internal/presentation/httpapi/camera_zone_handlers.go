@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -77,10 +78,14 @@ func zoneFromGeoJSON(raw []byte) []zonePoint {
 
 // loadCameraZone returns the stored restricted zone for a camera, or nil when none is drawn.
 func (s *Server) loadCameraZone(r *http.Request, site, cameraID string) ([]zonePoint, string, error) {
+	return s.loadCameraZoneCtx(r.Context(), site, cameraID)
+}
+
+func (s *Server) loadCameraZoneCtx(ctx context.Context, site, cameraID string) ([]zonePoint, string, error) {
 	if s.cameraAdmin == nil {
 		return nil, "", errors.New("camera store unavailable")
 	}
-	raw, zoneID, found, err := s.cameraAdmin.GetZone(r.Context(), site, cameraID, restrictedRisk)
+	raw, zoneID, found, err := s.cameraAdmin.GetZone(ctx, site, cameraID, restrictedRisk)
 	if err != nil {
 		return nil, "", err
 	}
@@ -100,7 +105,11 @@ func zonePayload(points []zonePoint) []interface{} {
 
 // workerZoneFields are the polygon and zone id sent to the worker when a camera starts.
 func (s *Server) workerZoneFields(r *http.Request, site, cameraID string) map[string]interface{} {
-	points, zoneID, err := s.loadCameraZone(r, site, cameraID)
+	return s.workerZoneFieldsCtx(r.Context(), site, cameraID)
+}
+
+func (s *Server) workerZoneFieldsCtx(ctx context.Context, site, cameraID string) map[string]interface{} {
+	points, zoneID, err := s.loadCameraZoneCtx(ctx, site, cameraID)
 	if err != nil || len(points) == 0 {
 		return map[string]interface{}{"polygon": []interface{}{}, "zone_id": ""}
 	}

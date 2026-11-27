@@ -1,0 +1,41 @@
+# HTTPS for the local trial. One address serves the web console and the API, so the browser sees
+# one secure origin. The certificate comes from Caddy's own local authority (tls internal); install
+# its root certificate once (deploy/windows/enable-https.ps1 does that).
+# SHAWAF_HOSTS: comma list of host:8443 addresses the certificate must cover (default localhost:8443).
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+{$SHAWAF_HOSTS:localhost:8443} {
+	tls internal
+	encode zstd gzip
+
+	header {
+		# HSTS is host-wide in browsers, not per port. Sending it here would also force https
+		# on the plain-http console of the same host name, so it is removed.
+		-Strict-Transport-Security
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+
+	# Never serve hidden files, source maps or backups from the web folder.
+	@hidden path */.* /.* *.map *~ *.bak *.env *.py
+	handle @hidden {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy {$SHAWAF_UPSTREAM:edged:8080}
+	}
+	handle /healthz {
+		reverse_proxy {$SHAWAF_UPSTREAM:edged:8080}
+	}
+	handle {
+		root * {$SHAWAF_WEB_ROOT:/srv/web}
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -37,6 +37,11 @@ type CameraAdminStore interface {
 	DeleteNVR(ctx context.Context, siteID, nvrID string) (inUse int, deleted int64, err error)
 	// CameraStreamURL returns the stored (encrypted) stream URL, or ErrNotFound.
 	CameraStreamURL(ctx context.Context, siteID, cameraID string) (string, error)
+	// SetInferenceDesired records whether the operator wants this camera analysed. A worker restart
+	// then restores exactly the cameras that were on.
+	SetInferenceDesired(ctx context.Context, siteID, cameraID string, desired bool) error
+	// ListDesiredCameras returns the cameras of a site the operator left running.
+	ListDesiredCameras(ctx context.Context, siteID string) ([]string, error)
 	// CameraUptime lists the site's cameras with Online nil when no heartbeat arrived in the last 60 seconds.
 	CameraUptime(ctx context.Context, siteID string) ([]CameraUptimeRow, error)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -22,7 +23,20 @@ var (
 var dummyArgonHash = func() string { h, _ := crypto.HashPassword(uuid.NewString()); return h }()
 
 // Use the direct peer. Untrusted forwarding headers must not bypass rate limits.
+// getClientIP is the address the limiter and lockout count against. X-Forwarded-For is believed
+// only when EDGED_TRUST_PROXY=true and the connection comes from a private or loopback address
+// (the HTTPS proxy in the same compose network). Otherwise a caller could pick its own address.
 func getClientIP(r *http.Request) string {
+	if os.Getenv("EDGED_TRUST_PROXY") == "true" {
+		if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+			if peer := net.ParseIP(host); peer != nil && (peer.IsPrivate() || peer.IsLoopback()) {
+				parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+				if last := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); last != nil {
+					return last.String()
+				}
+			}
+		}
+	}
 	ip := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host

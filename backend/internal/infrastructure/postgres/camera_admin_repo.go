@@ -147,6 +147,33 @@ func (d *DB) CameraStreamURL(ctx context.Context, siteID, cameraID string) (stri
 	return raw, notFound(err)
 }
 
+func (d *DB) SetInferenceDesired(ctx context.Context, siteID, cameraID string, desired bool) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE cameras SET inference_desired=$3 WHERE site_id=$1 AND camera_id=$2`, siteID, cameraID, desired)
+		return err
+	})
+}
+
+func (d *DB) ListDesiredCameras(ctx context.Context, siteID string) ([]string, error) {
+	var out []string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT camera_id FROM cameras WHERE site_id=$1 AND inference_desired ORDER BY camera_id`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			out = append(out, id)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 func (d *DB) CameraUptime(ctx context.Context, siteID string) ([]ports.CameraUptimeRow, error) {
 	var out []ports.CameraUptimeRow
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {

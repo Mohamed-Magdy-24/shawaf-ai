@@ -1,0 +1,143 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
+	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/postgres"
+)
+
+// After the worker restarts it runs nothing. The reconciler must start exactly the cameras the
+// operator left on, leave running ones alone and never restart one the operator stopped.
+func TestReconcilerRestoresCamerasAfterWorkerRestart(t *testing.T) {
+	t.Setenv("EDGED_ENCRYPTION_KEY", "integration-test-key-0123456789abcdef")
+	t.Setenv("RTSP_GUARD_BIND", "127.0.0.1:0")
+	t.Setenv("RTSP_GUARD_ADVERTISE", "127.0.0.1:0")
+	db := getTestDB(t)
+	repo := postgres.NewDBFromPool(db)
+	s := NewServer(db, repo, nil, nil, nil, "test-signing-key-not-a-user-credential")
+	s.SetPorts(repo, nil, nil, nil)
+	site := uuid.NewString()
+	if _, err := db.Exec(`INSERT INTO sites(id, code, name, location, timezone) VALUES($1,$2,'rec-test','test','UTC')`, site, "R"+site[:8]); err != nil {
+		t.Skipf("cannot create a test site with this DB role: %v", err)
+	}
+	defer db.Exec(`DELETE FROM sites WHERE id=$1`, site)
+	enc, err := crypto.EncryptCameraURL("rtsp://192.168.50.20:554/stream1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"on-down", "on-up", "off"} {
+		tx, _ := db.Begin()
+		tx.Exec(`SELECT set_config('app.site_id', $1, true)`, site)
+		if _, err := tx.Exec(`INSERT INTO cameras(site_id, camera_id, name, rtsp_sub_url) VALUES($1,$2,$2,$3)`, site, id, enc); err != nil {
+			t.Fatal(err)
+		}
+		tx.Commit()
+	}
+	ctx := context.Background()
+	for id, want := range map[string]bool{"on-down": true, "on-up": true, "off": false} {
+		if err := repo.SetInferenceDesired(ctx, site, id, want); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mu sync.Mutex
+	var started []string
+	runningNow := []interface{}{map[string]interface{}{"camera_id": "on-up", "running": true}}
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/runtime" {
+			json.NewEncoder(w).Encode(map[string]interface{}{"site_id": site, "cameras": runningNow})
+			return
+		}
+		var m map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&m)
+		started = append(started, m["camera_id"].(string))
+		json.NewEncoder(w).Encode(map[string]interface{}{"status": "started"})
+	}))
+	defer worker.Close()
+	t.Setenv("WORKER_CONTROL_URL", worker.URL)
+	t.Setenv("WORKER_CONTROL_TOKEN", "tok")
+	defer func() {
+		workerLeases.Lock()
+		for k, l := range workerLeases.m {
+			l.Release()
+			delete(workerLeases.m, k)
+		}
+		workerLeases.Unlock()
+	}()
+
+	if n := s.reconcileInferenceOnce(ctx); n != 1 {
+		t.Fatalf("expected one restart, got %d (started %v)", n, started)
+	}
+	if len(started) != 1 || started[0] != "on-down" {
+		t.Fatalf("only the wanted camera that was not running may start, got %v", started)
+	}
+	// Worker unreachable: nothing happens and nothing breaks.
+	worker.Close()
+	if n := s.reconcileInferenceOnce(ctx); n != 0 {
+		t.Fatalf("a dead worker cannot restart anything, got %d", n)
+	}
+}
+
+// The operator's start marks the camera as wanted and the operator's stop clears it, so a stop
+// is never undone by the reconciler.
+func TestOperatorStartAndStopSetTheWantedFlag(t *testing.T) {
+	t.Setenv("EDGED_ENCRYPTION_KEY", "integration-test-key-0123456789abcdef")
+	t.Setenv("RTSP_GUARD_BIND", "127.0.0.1:0")
+	t.Setenv("RTSP_GUARD_ADVERTISE", "127.0.0.1:0")
+	db := getTestDB(t)
+	repo := postgres.NewDBFromPool(db)
+	s := NewServer(db, repo, nil, nil, nil, "test-signing-key-not-a-user-credential")
+	s.SetPorts(repo, nil, nil, nil)
+	site := uuid.NewString()
+	if _, err := db.Exec(`INSERT INTO sites(id, code, name, location, timezone) VALUES($1,$2,'flag-test','test','UTC')`, site, "F"+site[:8]); err != nil {
+		t.Skipf("cannot create a test site with this DB role: %v", err)
+	}
+	defer db.Exec(`DELETE FROM sites WHERE id=$1`, site)
+	enc, _ := crypto.EncryptCameraURL("rtsp://192.168.50.21:554/stream1")
+	tx, _ := db.Begin()
+	tx.Exec(`SELECT set_config('app.site_id', $1, true)`, site)
+	if _, err := tx.Exec(`INSERT INTO cameras(site_id, camera_id, name, rtsp_sub_url) VALUES($1,'c1','c1',$2)`, site, enc); err != nil {
+		t.Fatal(err)
+	}
+	tx.Commit()
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]interface{}{"status": "ok"})
+	}))
+	defer worker.Close()
+	t.Setenv("WORKER_CONTROL_URL", worker.URL)
+	t.Setenv("WORKER_CONTROL_TOKEN", "tok")
+	defer func() {
+		workerLeases.Lock()
+		for k, l := range workerLeases.m {
+			l.Release()
+			delete(workerLeases.m, k)
+		}
+		workerLeases.Unlock()
+	}()
+	act := func(action string) int {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(`{"action":"`+action+`"}`))
+		r = r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{Role: "admin"}))
+		w := httptest.NewRecorder()
+		s.handleCameraInference(w, r, site, "c1")
+		return w.Code
+	}
+	wanted := func() int {
+		ids, _ := repo.ListDesiredCameras(context.Background(), site)
+		return len(ids)
+	}
+	if act("start") != 200 || wanted() != 1 {
+		t.Fatalf("start must mark the camera wanted (wanted=%d)", wanted())
+	}
+	if act("stop") != 200 || wanted() != 0 {
+		t.Fatalf("stop must clear the flag (wanted=%d)", wanted())
+	}
+}

@@ -1,2 +1,4 @@
 
 scripts/reset_local_demo_container.sh text eol=lf
+*.sh text eol=lf
+deploy/backup/* text eol=lf

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Strongly-typed configuration class for Shawaf AI.
 /// All environment overrides are passed strictly via --dart-define.
 class AppConfig {
@@ -12,6 +14,16 @@ class AppConfig {
     defaultValue: 'ws://127.0.0.1:8080/api/v1/ws',
   );
 
+  static const String _definedApi = String.fromEnvironment('API_BASE_URL');
+
+  /// The page's own address when the web console is opened over https (the Caddy proxy serves the
+  /// console and the API from one origin). Null for plain http, native apps and builds that were
+  /// given an explicit API_BASE_URL, so those keep their old behaviour.
+  static String? sameOriginServer(Uri page, {bool web = kIsWeb, String defined = _definedApi}) {
+    if (!web || defined.isNotEmpty || page.scheme != 'https' || page.host.isEmpty) return null;
+    return page.origin;
+  }
+
   static String? _runtimeServer;
 
   /// Set by the user's saved server address (see ServerSettings). Null means use the build default.
@@ -20,10 +32,11 @@ class AppConfig {
   /// True when the user has chosen a server address themselves.
   static bool get hasRuntimeServer => _runtimeServer != null;
 
-  static String get apiBaseUrl => _runtimeServer ?? _defaultApi;
+
+  static String get apiBaseUrl => _runtimeServer ?? sameOriginServer(Uri.base) ?? _defaultApi;
 
   static String get wsBaseUrl {
-    final s = _runtimeServer;
+    final s = _runtimeServer ?? sameOriginServer(Uri.base);
     if (s == null) return _defaultWs;
     return '${s.replaceFirst(RegExp('^http'), 'ws')}/api/v1/ws';
   }

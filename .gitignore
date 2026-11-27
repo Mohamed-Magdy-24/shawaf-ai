@@ -37,3 +37,4 @@ employee-photos/
 *.npy
 *.npz
 FACE_MODEL_DIR/
+backups/
