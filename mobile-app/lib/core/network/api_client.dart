@@ -256,6 +256,13 @@ class ApiClient implements IApiClient {
             return decoded['data'];
           }
           if (decoded.containsKey('model_loaded')) return decoded;
+          // Report payloads (gate counts, response stats) carry a
+          // `cameras` breakdown next to their totals; they are not a bare
+          // camera list, so they must reach the caller whole.
+          if (decoded.containsKey('available') &&
+              decoded.containsKey('days')) {
+            return decoded;
+          }
           const resourceKeys = [
             'sites',
             'cameras',
