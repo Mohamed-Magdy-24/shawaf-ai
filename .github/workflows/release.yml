@@ -1,7 +1,8 @@
 name: Release (CD)
 
-# Push a tag like v0.2.0 to build the release files and attach them to a GitHub Release.
-# Run it by hand from the Actions tab to do the same build WITHOUT publishing (files stay as run artifacts).
+# Push a tag like v0.2.0 to build the release files. They are kept as run artifacts for 90 days.
+# The GitHub Release page carries only the Android APKs (release-android.yml).
+# Run it by hand from the Actions tab for the same build.
 # This workflow does not deploy to any server. See docs/operations/DEPLOY.md.
 on:
   push:
