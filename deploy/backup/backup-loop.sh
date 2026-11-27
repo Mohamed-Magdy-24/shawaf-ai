@@ -7,6 +7,8 @@
 # encryption key (EDGED_ENCRYPTION_KEY in .env). Keep that key somewhere else, or the photos
 # and saved camera passwords in a restored database cannot be opened.
 set -u
+# Dumps hold password hashes and encrypted credentials: only the backup user may read them.
+umask 077
 DIR="${BACKUP_DIR:-/backups}"
 KEEP="${BACKUP_KEEP:-14}"
 EVERY="${BACKUP_EVERY_HOURS:-24}"

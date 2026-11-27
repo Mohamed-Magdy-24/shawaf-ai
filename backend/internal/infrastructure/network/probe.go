@@ -62,7 +62,7 @@ func isSafeTargetHost(host string) error {
 	if h == "" || h == "metadata.google.internal" || (h == "localhost" && !AllowLoopbackTargets) {
 		return fmt.Errorf("prohibited target")
 	}
-	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || (ip.IsLoopback() && !AllowLoopbackTargets) || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || isIPv6UniqueLocal(ip)) {
+	if ip := net.ParseIP(h); ip != nil && (ip.IsUnspecified() || (ip.IsLoopback() && !AllowLoopbackTargets) || ip.IsMulticast() || isNAT64(ip) || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || isIPv6UniqueLocal(ip)) {
 		return fmt.Errorf("prohibited target")
 	}
 	return nil
@@ -205,4 +205,17 @@ func TestRTSPConnection(parent context.Context, raw string, timeout time.Duratio
 	res.Reachable = true
 	res.Data.StreamInfo = &StreamInfo{Codec: codec, Width: img.Width, Height: img.Height}
 	return res
+}
+
+// isNAT64 reports the 64:ff9b::/96 prefix, which can wrap a prohibited IPv4 address such as 169.254.169.254.
+func isNAT64(ip net.IP) bool {
+	return len(ip) == net.IPv6len && ip.To4() == nil && ip[0] == 0x00 && ip[1] == 0x64 && ip[2] == 0xff && ip[3] == 0x9b &&
+		func() bool {
+			for _, b := range ip[4:12] {
+				if b != 0 {
+					return false
+				}
+			}
+			return true
+		}()
 }

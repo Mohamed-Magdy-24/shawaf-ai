@@ -9,6 +9,9 @@ DB="${PGDATABASE:-surveillance}"
 [ -n "$MODE" ] && [ -f "$FILE" ] || { echo "usage: restore.sh verify|restore /backups/FILE.dump"; exit 2; }
 if [ -f "$FILE.sha256" ]; then
 	(cd "$(dirname "$FILE")" && sha256sum -c "$(basename "$FILE").sha256") || { echo "checksum mismatch, not restoring"; exit 1; }
+elif [ "$MODE" = "restore" ] && [ "${ALLOW_UNVERIFIED_BACKUP:-}" != "1" ]; then
+	echo "no .sha256 file next to the dump, refusing to replace the live database (set ALLOW_UNVERIFIED_BACKUP=1 to override)"
+	exit 1
 else
 	echo "warning: no .sha256 file next to the dump"
 fi
