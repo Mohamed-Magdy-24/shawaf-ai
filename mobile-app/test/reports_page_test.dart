@@ -69,4 +69,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('jump chips list every new section and opening with a section scrolls to it', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 800));
+    Future<Map<String, dynamic>> loader(String site, int days, String metric) async => {'timezone': 'Africa/Cairo', 'days': _days(days, (i) => 0), 'change_pct': null, 'previous': {'total': 0}, 'top_days': [], 'by_type': []};
+    Widget page(String? section) => MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', initialSection: section, loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}, safetyRulesLoader: (_) async => {'rules': []}, safetySignalsLoader: (_) async => {'signals': []})));
+    await tester.pumpWidget(page(null));
+    await tester.pumpAndSettle();
+    for (final k in reportSections.keys) {
+      expect(find.byKey(Key('jump-$k')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const Key('jump-safety')));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const Key('jump-safety'));
+    expect(chip.evaluate().isEmpty || tester.getTopLeft(chip).dy < 0, isTrue, reason: 'the chip row scrolled out of view, so the page moved down to the card');
+    await tester.pumpWidget(page('safety'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

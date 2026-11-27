@@ -131,7 +131,7 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/analytics',
           pageBuilder: (context, state) =>
-              const NoTransitionPage(child: AiAnalyticsPage()),
+              NoTransitionPage(child: AiAnalyticsPage(initialSection: state.uri.queryParameters['section'])),
         ),
         GoRoute(
           path: '/diagnostics',
