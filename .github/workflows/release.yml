@@ -47,7 +47,7 @@ jobs:
           GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags "$LD" -o ../out/edged-linux-amd64 ./cmd/edged
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LD" -o ../out/edged-windows-amd64.exe ./cmd/edged
       - uses: actions/upload-artifact@v4
-        with: { name: backend, path: out/ }
+        with: { name: backend, path: out/, retention-days: 90 }
 
   web:
     name: Web console build
@@ -70,7 +70,7 @@ jobs:
           mkdir -p out
           (cd mobile-app/build/web && zip -qr "$GITHUB_WORKSPACE/out/shawaf-ai-web.zip" .)
       - uses: actions/upload-artifact@v4
-        with: { name: web, path: out/ }
+        with: { name: web, path: out/, retention-days: 90 }
 
   images:
     name: Container images (backend and worker)
@@ -87,7 +87,7 @@ jobs:
           docker save shawaf-edged:release | gzip -9 > out/shawaf-edged-image.tar.gz
           docker save shawaf-worker:release | gzip -9 > out/shawaf-worker-image.tar.gz
       - uses: actions/upload-artifact@v4
-        with: { name: images, path: out/ }
+        with: { name: images, path: out/, retention-days: 90 }
 
   bundle:
     name: Worker and deploy bundles
@@ -101,18 +101,16 @@ jobs:
           zip -qr out/shawaf-ai-worker.zip ai-workers/worker ai-workers/requirements.txt ai-workers/Dockerfile scripts/fetch_models.py scripts/eval_clips.py docs/third_party THIRD_PARTY_NOTICES.md
           zip -qr out/shawaf-ai-deploy.zip deploy docs/operations scripts config.example Makefile make.ps1 serve_web.py THIRD_PARTY_NOTICES.md
       - uses: actions/upload-artifact@v4
-        with: { name: bundle, path: out/ }
+        with: { name: bundle, path: out/, retention-days: 90 }
 
-  publish:
-    name: Publish the GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+  checksums:
+    name: Checksums for the retained files
     needs: [backend, web, images, bundle]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -122,19 +120,8 @@ jobs:
         run: |
           for f in $(ls | grep -v '^SHA256SUMS-release.txt$'); do sha256sum "$f"; done > SHA256SUMS-release.txt
           ls -l
-      - name: Publish
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          generate_release_notes: true
-          append_body: true
-          body: |
-            ## Shawaf AI ${{ github.ref_name }}
-            Built by Mohamed Magdy. Files in this release:
-            - `shawaf-ai-web.zip`: the web console, built with `--no-web-resources-cdn` (serve it with `serve_web.py`).
-            - `edged-windows-amd64.exe` and `edged-linux-amd64`: the backend.
-            - `shawaf-edged-image.tar.gz` and `shawaf-worker-image.tar.gz`: container images (`gunzip -c FILE | docker load`).
-            - `shawaf-ai-worker.zip` and `shawaf-ai-deploy.zip`: worker source and the compose and provisioning files.
-            - `SHA256SUMS-release.txt`: check downloads with `sha256sum -c`.
-            Nothing here is deployed automatically. Follow `docs/operations/DEPLOY.md`. Third-party licenses are in `THIRD_PARTY_NOTICES.md` inside the deploy and worker zips.
-          files: |
-            dist/*
+          name: checksums
+          path: dist/SHA256SUMS-release.txt
+          retention-days: 90
