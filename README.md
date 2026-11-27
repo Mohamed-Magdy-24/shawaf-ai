@@ -265,6 +265,12 @@ CREATE POLICY events_tenant_isolation ON events
 
 ---
 
+## Author and third-party code
+
+Shawaf AI is designed, written and maintained by Mohamed Magdy. It uses open-source models, services and packages. Each keeps its own license and copyright; the full list is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). How to build and publish a release is in [docs/operations/DEPLOY.md](docs/operations/DEPLOY.md).
+
+---
+
 <div align="center">
 
 **Shawaf AI** • Built with Precision for Industrial Safety Excellence • 2026

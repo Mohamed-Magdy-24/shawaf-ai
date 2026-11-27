@@ -2,7 +2,7 @@
 ## Industrial AI Surveillance Platform — BNF / RNF
 **Document Classification:** Authoritative Factory Commissioning, Operational Runbooks & Disaster Recovery Plan  
 **Phase:** Phase 0 — Complete Project Assessment  
-**Author:** Antigravity — Principal AI Engineer & Production Operations Lead  
+**Author:** Mohamed Magdy  
 **Governing Standard:** Section 21 & Section 28 of Ultimate Master Directive (`Prompt.md`)  
 **Date:** 2026-11-18  
 
