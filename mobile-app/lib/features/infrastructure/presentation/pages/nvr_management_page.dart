@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
@@ -40,7 +40,9 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
         _channels.text.split(',').map((s) => int.tryParse(s.trim())).toList();
     if (values.isEmpty ||
         values.any((v) => v == null || v < 1 || v > 256) ||
-        values.length > 64) throw const FormatException();
+        values.length > 64) {
+      throw const FormatException();
+    }
     return values.cast<int>().toSet().toList();
   }
 
@@ -59,7 +61,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.panel,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
         title: Text('Delete $name?', style: AppTypography.titleLarge),
         content: Text('Removes the saved NVR and its stored password. Cameras already added from it are not touched, but the NVR must have no cameras linked to it.', style: AppTypography.bodyMedium),
         actions: [
@@ -83,8 +85,9 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
     List<int> channels;
     try {
       channels = _selected();
-      if (_host.text.trim().isEmpty || _name.text.trim().isEmpty)
+      if (_host.text.trim().isEmpty || _name.text.trim().isEmpty) {
         throw const FormatException();
+      }
     } catch (_) {
       setState(() => _results.add(
           'Enter NVR name, host and comma-separated channels from 1 to 256 (at most 64 per operation).'));
@@ -117,30 +120,34 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
               'name': '${_name.text.trim()} channel $channel',
               'rtsp_url': _url(channel)
             });
-            if (mounted)
+            if (mounted) {
               setState(() => _results.add(
                   'Channel $channel: camera row saved. Inference NOT started.'));
+            }
           } else {
             final result = await api.post(
                 '/api/v1/sites/$site/cameras/test-connection',
                 body: {'rtsp_url': _url(channel)});
             final data = result as Map;
             final stages = data['stages'] as Map? ?? {};
-            if (mounted)
+            if (mounted) {
               setState(() => _results.add(
                   'Channel $channel: ${stages['frame_decoded'] == true ? 'real frame decoded' : 'NOT verified; failed stage ${data['failed_stage'] ?? 'unknown'}'}'));
+            }
           }
         } catch (_) {
-          if (mounted)
+          if (mounted) {
             setState(() => _results.add(
                 'Channel $channel: failed. No success assumed. Check permission, path, network and credentials.'));
+          }
         }
       }
       if (save && mounted) setState(() => _load(site));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _results.add(
             'NVR save failed. Check backend encryption configuration, permission and input. No camera startup was requested.'));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -157,8 +164,9 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
   @override
   Widget build(BuildContext context) =>
       BlocBuilder<SiteCubit, SiteState>(builder: (context, state) {
-        if (state is! SiteLoaded)
+        if (state is! SiteLoaded) {
           return const Center(child: Text('Select a site first'));
+        }
         final site = state.selectedSite.id;
         if (_site != site) _load(site);
         return Scaffold(
@@ -176,9 +184,10 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
               FutureBuilder<dynamic>(
                   future: _inventory,
                   builder: (context, s) {
-                    if (s.hasError)
+                    if (s.hasError) {
                       return const Text(
                           'NVR inventory unavailable. No appliances are assumed.');
+                    }
                     if (!s.hasData) return const LinearProgressIndicator();
                     final list = s.data as List? ?? [];
                     return Column(children: [

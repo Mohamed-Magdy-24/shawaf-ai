@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
@@ -88,9 +88,9 @@ class AppTheme {
         backgroundColor: AppColors.ink,
         contentTextStyle: TextStyle(color: AppColors.onInk, fontFamily: AppTypography.fontFamily, fontSize: 13),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       ),
-      focusColor: AppColors.ink.withOpacity(0.10),
+      focusColor: AppColors.ink.withValues(alpha: 0.10),
       filledButtonTheme: FilledButtonThemeData(style: _focusRing(FilledButton.styleFrom(), onFill: true)),
       textButtonTheme: TextButtonThemeData(style: _focusRing(TextButton.styleFrom())),
       iconButtonTheme: IconButtonThemeData(style: _focusRing(IconButton.styleFrom())),

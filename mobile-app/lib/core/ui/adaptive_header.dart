@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A title with a control on its right. Below [stackBelow] logical pixels the
 /// control drops under the title instead of squeezing it.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -230,7 +230,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             _scroll(SizedBox(width: 310, child: Segmented<int>(options: const [0, 1], selected: _spanIx, label: _spanLabel, onChanged: (i) { setState(() { _spanIx = i; _focus = null; }); _load(); }))),
           ]);
 
-      return ListView(cacheExtent: 30000, padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
+      return ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(30000), padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
         Reveal(
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 16, runSpacing: 12, children: [
             SizedBox(

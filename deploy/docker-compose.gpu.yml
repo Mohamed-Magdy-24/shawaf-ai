@@ -1,0 +1,16 @@
+# Optional GPU overlay. Needs an NVIDIA GPU, current driver and Docker Desktop with WSL2 GPU support.
+#   docker compose -f docker-compose.local.yml -f docker-compose.gpu.yml up -d --build ai-worker
+# Check it worked:  docker logs surv_ai_worker | findstr Detector   (should say CUDAExecutionProvider)
+# NOT built or run by the author (no GPU, no Docker in the sandbox).
+services:
+  ai-worker:
+    build:
+      context: ../ai-workers
+      dockerfile: Dockerfile.gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

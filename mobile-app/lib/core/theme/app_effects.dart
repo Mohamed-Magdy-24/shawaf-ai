@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Radii, shadows and motion for the soft-card design language. One place, no literals in pages.
@@ -28,7 +28,7 @@ class AppShadows {
       ];
 
   static List<BoxShadow> get button => [
-        BoxShadow(color: const Color(0x33000000), blurRadius: 16, offset: const Offset(0, 6)),
+        const BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 6)),
       ];
 }
 

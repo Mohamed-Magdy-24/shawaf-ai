@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 /// Segmented control with a sliding active pill (Everyone / Mine, Board / List, 6 weeks / 12 weeks).
@@ -87,7 +87,7 @@ class FilterPill extends StatelessWidget {
 class Pressable extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
-  const Pressable({required this.child, required this.onTap});
+  const Pressable({super.key, required this.child, required this.onTap});
   @override
   State<Pressable> createState() => _PressableState();
 }

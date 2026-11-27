@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
@@ -26,8 +26,9 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
   @override
   Widget build(BuildContext context) =>
       BlocBuilder<SiteCubit, SiteState>(builder: (context, state) {
-        if (state is! SiteLoaded)
+        if (state is! SiteLoaded) {
           return const Center(child: Text('Select a site first'));
+        }
         final site = state.selectedSite.id;
         if (_site != site) _load(site);
         return Scaffold(
@@ -41,13 +42,15 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
             body: FutureBuilder<dynamic>(
                 future: _runtime,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done)
+                  if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snapshot.hasError)
+                  }
+                  if (snapshot.hasError) {
                     return const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
                             'Worker runtime is unavailable. Active zones are unknown, not verified. Check the worker control service and selected site.'));
+                  }
                   final result = snapshot.data as Map<String, dynamic>? ?? {};
                   final cameras = result['cameras'] as List? ?? [];
                   return ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([

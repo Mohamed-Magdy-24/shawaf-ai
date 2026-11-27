@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+// Live video session caps (backpressure for the shared go2rtc and the PC's network).
+const (
+	maxLiveSessions          = 32
+	maxLiveSessionsPerUser   = 4
+	maxLiveSessionsPerCamera = 8
+)
+
 type sessionLimits struct {
 	mu             sync.Mutex
 	total          int
@@ -18,7 +25,7 @@ var liveSessions = sessionLimits{users: map[string]int{}, cameras: map[string]in
 func (l *sessionLimits) acquire(user, camera string) (func(), error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.total >= 32 || l.users[user] >= 4 || l.cameras[camera] >= 8 {
+	if l.total >= maxLiveSessions || l.users[user] >= maxLiveSessionsPerUser || l.cameras[camera] >= maxLiveSessionsPerCamera {
 		return nil, fmt.Errorf("live session capacity reached")
 	}
 	l.total++

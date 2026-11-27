@@ -1,7 +1,6 @@
 import 'package:go_router/go_router.dart';
 import '../../../../core/ui/reveal.dart';
-import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
@@ -348,7 +347,7 @@ class AlertDetailPage extends StatelessWidget {
                       decoration: InputDecoration(
                         hintText: 'Enter reason or action details...',
                         hintStyle: TextStyle(color: AppColors.textOnDarkDim, fontSize: 13),
-                        contentPadding: EdgeInsets.all(12),
+                        contentPadding: const EdgeInsets.all(12),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,

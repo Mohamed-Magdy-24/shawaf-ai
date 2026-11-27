@@ -31,5 +31,5 @@ All container images in `deploy/docker-compose.local.yml`, `backend/Dockerfile`,
 | `alexxit/go2rtc` | `alexxit/go2rtc:latest@sha256:e098de5c2f8040dc3d4784ed2d5cfdac3b0979f9349afe587ef6a670a14b9f4d` | WebRTC live streaming sidecar (internal-only) |
 | `golang` (Builder) | `golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191` | Go modular monolith multi-stage builder |
 | `alpine` (Runtime) | `alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc` | Hardened minimal container runtime |
-| `python` (Worker) | `python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535` | Python 3.11 edge AI worker & camsim |
+| `python` (Worker) | `python:3.11-slim@sha256:61e01f72680f86a5279ad510818ab7b2ee9f049822589d4e34e33e044360356c` | Python 3.11 edge AI worker & camsim |
 

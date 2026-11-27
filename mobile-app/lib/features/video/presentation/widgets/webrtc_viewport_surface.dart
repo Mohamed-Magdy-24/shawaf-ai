@@ -41,9 +41,9 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
         return Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
-          SizedBox(height: 8),
-          Text('ACCESS DENIED'),
-          Text('Your account cannot view this video. Contact your IT admin.',
+          const SizedBox(height: 8),
+          const Text('ACCESS DENIED'),
+          const Text('Your account cannot view this video. Contact your IT admin.',
               textAlign: TextAlign.center),
         ]));
       case StreamViewState.offline:

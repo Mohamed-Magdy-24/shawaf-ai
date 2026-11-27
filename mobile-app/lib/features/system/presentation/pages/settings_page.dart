@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -36,10 +36,11 @@ class _SettingsPageState extends State<SettingsPage> {
       final r = await api.get('/api/v1/admin/accounts');
       if (mounted) setState(() => accounts = (r as Map)['accounts'] as List);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => error = e is ForbiddenException
             ? 'Only the IT admin can manage accounts.'
             : 'Cannot load accounts. Check the server and try again.');
+      }
     }
   }
 
@@ -48,16 +49,18 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       await api.post('/api/v1/admin/accounts', body: body);
       await load();
-      if (mounted)
+      if (mounted) {
         AppToast.show(context,
             'Account updated. Existing sessions for changed accounts are invalidated.',
             icon: Icons.check_circle_outline);
+      }
       return true;
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(context,
             'Account change failed. Check the details, permissions and connection.',
             icon: Icons.error_outline);
+      }
       return false;
     } finally {
       if (mounted) setState(() => busy = false);

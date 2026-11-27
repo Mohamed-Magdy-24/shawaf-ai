@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 
 /// Industrial Typography Specification
@@ -64,7 +64,7 @@ class AppTypography {
   // Monospace Telemetry Styles
   static TextStyle get telemetry => TextStyle(
     fontFamily: fontFamilyMono,
-    fontFamilyFallback: ['Courier New', 'monospace'],
+    fontFamilyFallback: const ['Courier New', 'monospace'],
     fontSize: 13.0,
     fontWeight: FontWeight.w500,
     height: 18.0 / 13.0,
@@ -73,7 +73,7 @@ class AppTypography {
 
   static TextStyle get telemetrySmall => TextStyle(
     fontFamily: fontFamilyMono,
-    fontFamilyFallback: ['Courier New', 'monospace'],
+    fontFamilyFallback: const ['Courier New', 'monospace'],
     fontSize: 11.0,
     fontWeight: FontWeight.w500,
     height: 14.0 / 11.0,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../models/models.dart';
 import '../theme/app_theme.dart';
@@ -84,7 +84,7 @@ class _PaletteState extends State<_Palette> {
                         for (final e in shown)
                           ListTile(
                             dense: true,
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+                            shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
                             leading: Icon(e.icon, size: 18, color: AppColors.textSecondary),
                             title: Text(e.title, style: AppTypography.titleSmall),
                             subtitle: Text(e.subtitle, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),

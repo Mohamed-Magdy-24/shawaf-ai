@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Refresh control that really awaits the reload: it spins and ignores taps
 /// while the reload runs, so the user always sees that the data is refreshing.

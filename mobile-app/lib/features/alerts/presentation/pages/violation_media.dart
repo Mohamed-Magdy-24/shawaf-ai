@@ -26,9 +26,10 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
         await api.getViolationSnapshot(widget.event.id, download: true);
     final name = 'violation-${widget.event.id}-snapshot.jpg';
     final where = await api.saveExportFile(name, data);
-    if (mounted)
+    if (mounted) {
       AppToast.show(context, 'Snapshot downloaded: $where',
           icon: Icons.check_circle_outline);
+    }
   }
 
   void _enlarge() {
@@ -51,12 +52,14 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
           : FutureBuilder<List<int>>(
               future: _image,
               builder: (context, state) {
-                if (state.connectionState != ConnectionState.done)
+                if (state.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
-                if (state.hasError || state.data == null)
+                }
+                if (state.hasError || state.data == null) {
                   return const Center(
                       child: Text(
                           'Snapshot unavailable. Check the evidence file and connection.'));
+                }
                 _bytes = state.data;
                 return Stack(children: [
                   Positioned.fill(
@@ -109,10 +112,11 @@ class _EvidenceButtonState extends State<_EvidenceButton> {
     try {
       await widget.onPressed();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         AppToast.show(context,
             '${widget.label[0]}${widget.label.substring(1).toLowerCase()} failed. Check the connection and try again.',
             icon: Icons.error_outline);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -138,7 +142,7 @@ class _EvidenceButtonState extends State<_EvidenceButton> {
 class SnapshotLightbox extends StatelessWidget {
   final Uint8List bytes;
   final Future<void> Function() onDownload;
-  const SnapshotLightbox({required this.bytes, required this.onDownload});
+  const SnapshotLightbox({super.key, required this.bytes, required this.onDownload});
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
         bindings: {
@@ -230,9 +234,10 @@ class _ViolationClipState extends State<ViolationClip> {
                         ),
                       ]),
                     );
-                if (state.hasError)
+                if (state.hasError) {
                   return retry(
                       'Clip could not be loaded. Check the connection.');
+                }
                 final data = state.data;
                 if (data == null) {
                   return retry(
@@ -269,9 +274,10 @@ class _ViolationClipState extends State<ViolationClip> {
                         if (bytes == null) throw Exception('clip missing');
                         final where = await api.saveExportFile(
                             'violation-${widget.eventId}-clip.mp4', bytes);
-                        if (mounted)
+                        if (context.mounted) {
                           AppToast.show(context, 'Clip downloaded: $where',
                               icon: Icons.check_circle_outline);
+                        }
                       },
                     ),
                   ]),

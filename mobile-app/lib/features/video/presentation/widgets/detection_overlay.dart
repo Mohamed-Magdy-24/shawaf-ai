@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -81,8 +81,9 @@ String overlayLabel(OverlayPerson p) {
 
 /// The zone chip: what the zone is doing and for how long.
 String zoneChipText(ZoneTimerState z) {
-  if (z.occupied)
+  if (z.occupied) {
     return 'Zone occupied ${formatDwell(z.stateSec)} · ${z.people} ${z.people == 1 ? 'person' : 'people'}';
+  }
   if (z.seenOccupied) return 'Zone empty ${formatDwell(z.stateSec)}';
   return 'Zone empty · nobody seen in ${formatDwell(z.watchingSec)} of watching';
 }

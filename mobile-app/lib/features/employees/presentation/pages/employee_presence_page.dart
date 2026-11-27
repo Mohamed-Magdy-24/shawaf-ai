@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -134,7 +134,7 @@ class EmployeePresencePage extends StatelessWidget {
                                     horizontal: 16, vertical: 12),
                                 decoration: BoxDecoration(
                                   color: AppColors.canvas,
-                                  borderRadius: BorderRadius.vertical(
+                                  borderRadius: const BorderRadius.vertical(
                                       top: Radius.circular(8)),
                                   border: Border(
                                       bottom: BorderSide(

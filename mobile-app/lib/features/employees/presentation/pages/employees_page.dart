@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/ui/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,7 +15,6 @@ import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
-import '../../../auth/presentation/cubit/auth_state.dart';
 import '../cubit/employee_cubit.dart';
 import '../widgets/employee_drawer.dart';
 import '../widgets/employee_photo.dart';
@@ -40,7 +39,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         final ok = id.text.trim().isNotEmpty && name.text.trim().isNotEmpty && dept.text.trim().isNotEmpty;
         return AlertDialog(
           backgroundColor: AppColors.panel,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
           title: Text('Enroll employee', style: AppTypography.titleLarge),
           content: SizedBox(
             width: 420,
@@ -91,7 +90,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
         backgroundColor: AppColors.panel,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
         title: Text('Import employees (CSV)', style: AppTypography.titleLarge),
         content: SizedBox(
           width: 480,

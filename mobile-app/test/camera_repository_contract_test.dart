@@ -12,7 +12,7 @@ void main() {
     final api = ApiClient(
         baseUrl: 'http://127.0.0.1',
         httpClient: MockClient((req) async {
-          if (req.url.path.endsWith('test-connection'))
+          if (req.url.path.endsWith('test-connection')) {
             return http.Response(
                 jsonEncode({
                   'reachable': false,
@@ -23,6 +23,7 @@ void main() {
                   }
                 }),
                 200);
+          }
           return http.Response(
               jsonEncode({
                 'ok': true,

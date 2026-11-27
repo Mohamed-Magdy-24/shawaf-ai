@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
@@ -52,17 +52,19 @@ class _ZoneShiftsCardState extends State<ZoneShiftsCard> {
                   ? sl<ApiService>()
                   : ApiService())
               .getZoneShifts(id, days: _days);
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _data = res;
           _loading = false;
         });
+      }
     } catch (_) {
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _error = 'Could not load shift occupancy.';
           _loading = false;
         });
+      }
     }
   }
 

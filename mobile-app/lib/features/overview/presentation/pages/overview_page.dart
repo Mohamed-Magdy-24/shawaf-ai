@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -66,7 +66,7 @@ class OverviewPage extends StatelessWidget {
       final stats = Reveal(
         index: 2,
         child: Column(children: [
-          _Stat(icon: Icons.videocam_outlined, label: 'Cameras streaming', child: Row(children: [CountUp(value: streaming, style: AppTypography.displayLarge.copyWith(fontSize: 30)), Text(' / ${cams.length}', style: AppTypography.titleLarge.copyWith(color: AppColors.textMuted))]), trailing: ProgressRing(value: cams.isEmpty ? null : streaming / cams.length, centerText: cams.isEmpty ? '–' : '${(streaming * 100 / cams.length).round()}%', size: 54), onTap: () => context.go('/cameras')),
+          _Stat(icon: Icons.videocam_outlined, label: 'Cameras streaming', trailing: ProgressRing(value: cams.isEmpty ? null : streaming / cams.length, centerText: cams.isEmpty ? '–' : '${(streaming * 100 / cams.length).round()}%', size: 54), onTap: () => context.go('/cameras'), child: Row(children: [CountUp(value: streaming, style: AppTypography.displayLarge.copyWith(fontSize: 30)), Text(' / ${cams.length}', style: AppTypography.titleLarge.copyWith(color: AppColors.textMuted))])),
           const SizedBox(height: 14),
           _Stat(icon: Icons.notifications_active_outlined, label: 'Awaiting review', child: CountUp(value: open.length, style: AppTypography.displayLarge.copyWith(fontSize: 30, color: open.isEmpty ? AppColors.ink : AppColors.sev1Red)), onTap: () => context.go('/inbox')),
           const SizedBox(height: 14),

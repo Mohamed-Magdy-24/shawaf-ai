@@ -18,8 +18,9 @@ class ServerSettings {
     final uri = Uri.tryParse(text);
     if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
     if (uri.scheme != 'http' && uri.scheme != 'https') return null;
-    if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.fragment.isNotEmpty)
+    if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.fragment.isNotEmpty) {
       return null;
+    }
     if (uri.path.isNotEmpty && uri.path != '/') return null;
     final port = uri.hasPort ? ':${uri.port}' : '';
     final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;

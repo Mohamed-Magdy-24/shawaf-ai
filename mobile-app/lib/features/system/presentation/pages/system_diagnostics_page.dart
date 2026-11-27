@@ -1,6 +1,6 @@
 import 'dart:convert';
 import '../../../../core/ui/reveal.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import '../../../../core/config/app_config.dart';
 import '../../../infrastructure/presentation/pages/safety_zones_page.dart';
@@ -39,11 +39,13 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
         FutureBuilder<Map<String, dynamic>>(
             future: _health,
             builder: (context, s) {
-              if (s.connectionState != ConnectionState.done)
+              if (s.connectionState != ConnectionState.done) {
                 return const LinearProgressIndicator();
-              if (s.hasError)
+              }
+              if (s.hasError) {
                 return const Text(
                     'Backend health unavailable. No service is assumed online.');
+              }
               final data = s.data ?? {};
               final components = data['components'] as Map? ?? {};
               return Column(

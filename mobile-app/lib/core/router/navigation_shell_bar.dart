@@ -97,7 +97,7 @@ class _FloatingBar extends StatelessWidget {
             key: const Key('site-switcher'),
             tooltip: 'Switch site',
             offset: const Offset(0, 48),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+            shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
             color: AppColors.panel,
             onSelected: (v) {
               if (v == '__add') {
@@ -167,7 +167,7 @@ class _FloatingBar extends StatelessWidget {
       tooltip: 'More pages',
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: (p) => context.go(p),
       itemBuilder: (_) => [
         for (final d in more)
@@ -223,7 +223,7 @@ class _FloatingBar extends StatelessWidget {
       tooltip: 'New violations',
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: onOpenViolation,
       itemBuilder: (menuContext) {
         // Read the inbox at open time so the list is never older than the badge.
@@ -287,7 +287,7 @@ class _FloatingBar extends StatelessWidget {
       tooltip: 'Create',
       offset: const Offset(0, 50),
       color: AppColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: (p) => context.go(p),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -335,7 +335,7 @@ class _FloatingBar extends StatelessWidget {
       tooltip: 'Account',
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
       onSelected: (v) {
         if (v == 'out') {
           context.read<AuthCubit>().logout();

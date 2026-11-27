@@ -1,13 +1,12 @@
 import '../../../../core/ui/adaptive_header.dart';
 import '../../../../core/ui/app_dialog.dart';
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../domain/repositories/alert_repository.dart';
-import '../cubit/alert_inbox_state.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/count_up.dart';
@@ -174,7 +173,7 @@ class _BoardState extends State<_Board> {
         final ok = c.text.trim().length >= 10;
         return AlertDialog(
           backgroundColor: AppColors.panel,
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
           title: Text(title, style: AppTypography.titleLarge),
           content: SizedBox(
             width: 380,

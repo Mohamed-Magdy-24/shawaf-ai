@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Compact modern sans-serif typography scale (Inter) for Shawaf AI B2B SaaS Planner.
@@ -104,7 +104,7 @@ class AppTypography {
   static TextStyle get monospace => TextStyle(
     fontSize: 12,
     fontFamily: fontFamily,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: const [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
     letterSpacing: 0.1,
     color: AppColors.textPrimary,
@@ -113,7 +113,7 @@ class AppTypography {
   static TextStyle get tabularMono => TextStyle(
     fontSize: 13,
     fontFamily: fontFamily,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: const [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
     color: AppColors.textPrimary,
@@ -122,7 +122,7 @@ class AppTypography {
   static TextStyle get tabularMonoSmall => TextStyle(
     fontSize: 11,
     fontFamily: fontFamily,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: const [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
     color: AppColors.textSecondary,

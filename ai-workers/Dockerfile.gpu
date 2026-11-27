@@ -1,0 +1,18 @@
+# GPU build of the worker (NVIDIA CUDA 12 + cuDNN 9, onnxruntime-gpu). Same code as the CPU image.
+# If the machine has no usable GPU the worker still starts and runs on the CPU provider.
+# Use:  docker compose -f docker-compose.local.yml -f docker-compose.gpu.yml up -d --build ai-worker
+FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu22.04@sha256:5f0d2d827f6436b3cb7468fd8acbdc8c1d41261614e579ae49afe6141da51133
+
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    python3 python3-pip ffmpeg libgl1 libglib2.0-0 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+# requirements.txt pins onnxruntime (CPU). The GPU build swaps it for the same version of onnxruntime-gpu.
+RUN grep -v '^onnxruntime==' requirements.txt > /tmp/req.txt \
+    && pip3 install --no-cache-dir -r /tmp/req.txt onnxruntime-gpu==1.20.1
+COPY worker/ ./worker/
+COPY bench/capacity_probe.py ./bench/capacity_probe.py
+ENV PYTHONUNBUFFERED=1
+USER 10001:10001
+CMD ["python3", "-m", "worker.main"]

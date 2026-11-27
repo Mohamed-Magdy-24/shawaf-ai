@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/charts.dart';
@@ -53,17 +53,19 @@ class _ZoneHoursCardState extends State<ZoneHoursCard> {
                   ? sl<ApiService>()
                   : ApiService())
               .getZoneHourly(id, days: _days);
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _data = res;
           _loading = false;
         });
+      }
     } catch (_) {
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _error = 'Could not load busiest hours.';
           _loading = false;
         });
+      }
     }
   }
 

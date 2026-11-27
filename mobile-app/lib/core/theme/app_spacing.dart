@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 8px Grid Constants and Radius values for Shawaf AI B2B SaaS Planner.
 class AppSpacing {

@@ -84,12 +84,14 @@ class ApiService extends _ApiCore with _ApiPeople, _ApiReports, _ApiSocket {
               : null);
       return data;
     } else {
-      if (response.statusCode == 401)
+      if (response.statusCode == 401) {
         throw const AuthException(
             'Username or password is incorrect. Check both and try again.');
-      if (response.statusCode == 403)
+      }
+      if (response.statusCode == 403) {
         throw const AuthException(
             'This account is disabled. Contact your IT admin.');
+      }
       throw AuthException(friendlyHttpError(response.statusCode));
     }
   }
@@ -363,6 +365,7 @@ class ApiService extends _ApiCore with _ApiPeople, _ApiReports, _ApiSocket {
   }
 
   /// ADR-017: Mint single-use short-lived WebSocket ticket from server
+  @override
   Future<String> requestWsTicket(String siteId) async {
     final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/ws-ticket');
     final response = await _client
@@ -390,10 +393,12 @@ class ApiService extends _ApiCore with _ApiPeople, _ApiReports, _ApiSocket {
       {String? range, String? startDate, String? endDate}) async {
     final queryParams = <String, String>{'site_id': siteId};
     if (range != null && range.isNotEmpty) queryParams['range'] = range;
-    if (startDate != null && startDate.isNotEmpty)
+    if (startDate != null && startDate.isNotEmpty) {
       queryParams['start_date'] = startDate;
-    if (endDate != null && endDate.isNotEmpty)
+    }
+    if (endDate != null && endDate.isNotEmpty) {
       queryParams['end_date'] = endDate;
+    }
 
     final uri = Uri.parse('$baseUrl/api/v1/analytics/dashboard')
         .replace(queryParameters: queryParams);

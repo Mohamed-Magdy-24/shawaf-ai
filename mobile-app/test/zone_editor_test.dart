@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
@@ -19,7 +19,7 @@ class _Auth extends AuthCubit {
   }
 }
 
-class _Api implements IApiClient {
+class FakeApi implements IApiClient {
   dynamic saved = {'has_zone': false, 'polygon': []};
   final calls = <String>[];
   dynamic body;
@@ -35,8 +35,8 @@ class _Api implements IApiClient {
 
 const cam = Camera(id: 'c1', siteId: 's1', name: 'Cam', fpsTarget: 5, isActive: true, healthStatus: 'X', currentFPS: 0);
 
-Future<_Api> pump(WidgetTester t, String role, {dynamic saved}) async {
-  final api = _Api();
+Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved}) async {
+  final api = FakeApi();
   if (saved != null) api.saved = saved;
   if (sl.isRegistered<IApiClient>()) sl.unregister<IApiClient>();
   sl.registerSingleton<IApiClient>(api);
@@ -73,7 +73,7 @@ void main() {
     expect(find.text('SAVE ZONE (0 points)'), findsOneWidget);
     final surface = find.byKey(const ValueKey('zone-draw-surface'));
     final r = t.getRect(surface);
-    for (final f in [Offset(.4, .2), Offset(.6, .2), Offset(.5, .8)]) {
+    for (final f in [const Offset(.4, .2), const Offset(.6, .2), const Offset(.5, .8)]) {
       await t.tapAt(Offset(r.left + r.width * f.dx, r.top + r.height * f.dy));
       await t.pump();
     }

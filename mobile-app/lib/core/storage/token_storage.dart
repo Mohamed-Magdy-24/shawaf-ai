@@ -7,10 +7,14 @@ abstract class ITokenStorage {
 class TokenStorage implements ITokenStorage {
  String? _access,_refresh;
  TokenStorage([Object? ignored]);
- Future<void> saveTokens({required String accessToken,String? refreshToken}) async {_access=accessToken;_refresh=refreshToken;}
- Future<String?> getAccessToken() async=>_access;
- Future<String?> getRefreshToken() async=>_refresh;
- Future<void> clearTokens() async{_access=null;_refresh=null;}
+ @override
+  Future<void> saveTokens({required String accessToken,String? refreshToken}) async {_access=accessToken;_refresh=refreshToken;}
+ @override
+  Future<String?> getAccessToken() async=>_access;
+ @override
+  Future<String?> getRefreshToken() async=>_refresh;
+ @override
+  Future<void> clearTokens() async{_access=null;_refresh=null;}
 }
 
 /// Phone and tablet builds keep the session in the device keystore (Android Keystore / iOS Keychain),

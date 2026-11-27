@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/service_locator.dart';
@@ -29,9 +29,10 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
       await sl<IApiClient>().post(
           '/api/v1/sites/${cam.siteId}/cameras/${cam.id}/inference',
           body: {'action': action});
-      if (mounted)
+      if (mounted) {
         setState(() => _message =
             'Worker accepted the $action request. Check runtime zones and real events; accepted startup is not verified detection.');
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _message =

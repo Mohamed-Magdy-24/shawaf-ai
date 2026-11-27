@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Result of the edit dialog.
@@ -44,7 +44,7 @@ class _EditEmployeeDialogState extends State<EditEmployeeDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.panel,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
       title: Text('Edit employee', style: AppTypography.titleLarge),
       content: SizedBox(
         width: 380,

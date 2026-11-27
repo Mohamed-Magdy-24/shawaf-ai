@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_theme.dart';
@@ -36,9 +36,10 @@ class _DeepLinkState<T> extends State<DeepLink<T>> {
     super.initState();
     if (widget.extra == null && widget.fetch != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted)
+        if (mounted) {
           setState(
               () => _fetched = widget.fetch!(context).catchError((_) => null));
+        }
       });
     }
   }
@@ -53,8 +54,9 @@ class _DeepLinkState<T> extends State<DeepLink<T>> {
       body = FutureBuilder<T?>(
         future: _fetched,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done)
+          if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
+          }
           final v = snap.data;
           return v != null ? widget.builder(v) : _missing(context);
         },

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/unavailable_page.dart';
 
 class SecurityPage extends StatelessWidget {

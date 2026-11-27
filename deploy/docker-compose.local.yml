@@ -184,6 +184,7 @@ services:
     volumes:
       - ./backup:/backup:ro
       - ../backups:/backups
+      - evidence_data:/evidence:ro
     networks:
       - surv_net
 
@@ -257,11 +258,9 @@ services:
       - no-new-privileges:true
     command: ["python", "-m", "worker.main", "--model-path", "/app/models/yolox_nano_fp32.onnx"]
     user: "10001:10001"
-    depends_on:
-      evidence-init:
-        condition: service_completed_successfully
     restart: unless-stopped
-    mem_limit: 1536m
+    mem_limit: ${WORKER_MEM_LIMIT:-1536m}
+    cpus: ${WORKER_CPUS:-2.0}
     env_file:
       - ../.env
     environment:
@@ -292,9 +291,14 @@ services:
       EVIDENCE_DIR: "/var/lib/surveillance/evidence"
       SNAPSHOT_BASE_DIR: "/var/lib/surveillance/evidence"
     depends_on:
-      - edged
-      - mediamtx
-      - camsim
+      edged:
+        condition: service_started
+      mediamtx:
+        condition: service_started
+      camsim:
+        condition: service_started
+      evidence-init:
+        condition: service_completed_successfully
     volumes:
       - evidence_data:/var/lib/surveillance/evidence
       - ../data/models:/app/models:ro

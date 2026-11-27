@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -272,7 +272,7 @@ class _InboxPageState extends State<InboxPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             decoration: BoxDecoration(
               color: AppColors.elevated,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
               border: Border(bottom: BorderSide(color: AppColors.borderline)),
             ),
             child: Row(

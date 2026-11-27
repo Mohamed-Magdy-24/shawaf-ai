@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
 import 'package:shawaf_ai_mobile/features/system/domain/report_buckets.dart';
@@ -6,7 +6,7 @@ import 'package:shawaf_ai_mobile/features/system/presentation/pages/ai_analytics
 
 List<Map<String, dynamic>> _days(int n, int Function(int) f) {
   final end = DateTime(2026, 11, 25);
-  return [for (var i = 0; i < n; i++) {'date': '${end.subtract(Duration(days: n - 1 - i)).toIso8601String().substring(0, 10)}', 'weekday': 'x', 'count': f(i)}];
+  return [for (var i = 0; i < n; i++) {'date': end.subtract(Duration(days: n - 1 - i)).toIso8601String().substring(0, 10), 'weekday': 'x', 'count': f(i)}];
 }
 
 void main() {

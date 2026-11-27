@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../../../core/di/service_locator.dart';
@@ -222,7 +222,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       final gathered = Completer<void>();
       _peerConnection!.onIceGatheringState = (state) {
         if (state == RTCIceGatheringState.RTCIceGatheringStateComplete &&
-            !gathered.isCompleted) gathered.complete();
+            !gathered.isCompleted) {
+          gathered.complete();
+        }
       };
       await _peerConnection!.setLocalDescription(offer);
       await gathered.future
@@ -276,12 +278,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       await _cleanUpConnection();
       if (e is ForbiddenException) {
         _reconnectTimer?.cancel();
-        if (mounted)
+        if (mounted) {
           setState(() {
             _viewState = StreamViewState.accessDenied;
             _errorMessage =
                 'Your account cannot view this video. Contact your IT admin.';
           });
+        }
       } else {
         _handleStreamInterruption(
             'Video unavailable. Check camera, server and connection.');

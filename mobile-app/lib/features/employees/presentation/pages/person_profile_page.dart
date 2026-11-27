@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -94,8 +94,9 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       final siteId = widget.siteId ??
           (siteState is SiteLoaded ? siteState.selectedSite.id : null) ??
           '';
-      if (siteId.isEmpty)
+      if (siteId.isEmpty) {
         throw StateError('Select a site before loading a profile');
+      }
 
       final res = await api.getPersonProfile(siteId, widget.personId);
       if (mounted) {

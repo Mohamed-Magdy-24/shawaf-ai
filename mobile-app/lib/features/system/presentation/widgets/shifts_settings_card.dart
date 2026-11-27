@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -18,8 +18,9 @@ String? shiftsProblem(List<Map<String, String>> rows) {
     final n = (r['name'] ?? '').trim();
     if (n.isEmpty) return 'Every shift needs a name.';
     if (!names.add(n.toLowerCase())) return 'Two shifts have the same name.';
-    if (!isClock(r['start'] ?? '') || !isClock(r['end'] ?? ''))
+    if (!isClock(r['start'] ?? '') || !isClock(r['end'] ?? '')) {
       return 'Use HH:MM for start and end, for example 06:00.';
+    }
     if (r['start'] == r['end']) return '"$n" starts and ends at the same time.';
   }
   return null;
@@ -95,17 +96,19 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
     });
     try {
       final res = await _api.get('/api/v1/sites/$id/shifts');
-      if (mounted)
+      if (mounted) {
         setState(() {
           _fill(res);
           _loading = false;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = 'Could not load shifts.';
           _loading = false;
         });
+      }
     }
   }
 
@@ -132,15 +135,17 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
             {'name': r['name']!.trim(), 'start': r['start'], 'end': r['end']}
         ]
       });
-      if (mounted)
+      if (mounted) {
         setState(() {
           _fill(res);
           _note = 'Shifts saved.';
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'Could not save. Only an administrator can change shifts.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

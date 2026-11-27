@@ -141,3 +141,88 @@ func TestOperatorStartAndStopSetTheWantedFlag(t *testing.T) {
 		t.Fatalf("stop must clear the flag (wanted=%d)", wanted())
 	}
 }
+
+// One camera that fails to start must not stop the others from being restored, and it is tried
+// again on the next pass (per-camera recovery, not all-or-nothing).
+func TestReconcilerIsolatesAFailingCameraAndRetriesIt(t *testing.T) {
+	t.Setenv("EDGED_ENCRYPTION_KEY", "integration-test-key-0123456789abcdef")
+	t.Setenv("RTSP_GUARD_BIND", "127.0.0.1:0")
+	t.Setenv("RTSP_GUARD_ADVERTISE", "127.0.0.1:0")
+	db := getTestDB(t)
+	repo := postgres.NewDBFromPool(db)
+	s := NewServer(db, repo, nil, nil, nil, "test-signing-key-not-a-user-credential")
+	s.SetPorts(repo, nil, nil, nil)
+	site := uuid.NewString()
+	if _, err := db.Exec(`INSERT INTO sites(id, code, name, location, timezone) VALUES($1,$2,'iso-test','test','UTC')`, site, "I"+site[:8]); err != nil {
+		t.Skipf("cannot create a test site with this DB role: %v", err)
+	}
+	defer db.Exec(`DELETE FROM sites WHERE id=$1`, site)
+	enc, _ := crypto.EncryptCameraURL("rtsp://192.168.50.22:554/stream1")
+	ctx := context.Background()
+	for _, id := range []string{"a-bad", "b-good"} {
+		tx, _ := db.Begin()
+		tx.Exec(`SELECT set_config('app.site_id', $1, true)`, site)
+		if _, err := tx.Exec(`INSERT INTO cameras(site_id, camera_id, name, rtsp_sub_url) VALUES($1,$2,$2,$3)`, site, id, enc); err != nil {
+			t.Fatal(err)
+		}
+		tx.Commit()
+		if err := repo.SetInferenceDesired(ctx, site, id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mu sync.Mutex
+	running := map[string]bool{}
+	badFails := 1
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/runtime" {
+			var cams []interface{}
+			for id := range running {
+				cams = append(cams, map[string]interface{}{"camera_id": id, "running": true})
+			}
+			json.NewEncoder(w).Encode(map[string]interface{}{"site_id": site, "cameras": cams})
+			return
+		}
+		var m map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&m)
+		id := m["camera_id"].(string)
+		if id == "a-bad" && badFails > 0 {
+			badFails--
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]interface{}{"error": "camera unreachable"})
+			return
+		}
+		running[id] = true
+		json.NewEncoder(w).Encode(map[string]interface{}{"status": "started"})
+	}))
+	defer worker.Close()
+	t.Setenv("WORKER_CONTROL_URL", worker.URL)
+	t.Setenv("WORKER_CONTROL_TOKEN", "tok")
+	defer func() {
+		workerLeases.Lock()
+		for k, l := range workerLeases.m {
+			l.Release()
+			delete(workerLeases.m, k)
+		}
+		workerLeases.Unlock()
+	}()
+
+	if n := s.reconcileInferenceOnce(ctx); n != 1 {
+		t.Fatalf("first pass: the good camera must start even though the bad one failed, got %d", n)
+	}
+	mu.Lock()
+	if !running["b-good"] || running["a-bad"] {
+		mu.Unlock()
+		t.Fatalf("after pass 1 expected only b-good running, got %v", running)
+	}
+	mu.Unlock()
+	if n := s.reconcileInferenceOnce(ctx); n != 1 {
+		t.Fatalf("second pass must retry and start the failed camera, got %d", n)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !running["a-bad"] || !running["b-good"] {
+		t.Fatalf("after pass 2 both must run, got %v", running)
+	}
+}

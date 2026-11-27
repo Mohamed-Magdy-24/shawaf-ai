@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../models/models.dart';
@@ -92,7 +92,7 @@ class TimelineBoard extends StatelessWidget {
 
   Widget _pill(BuildContext context, SurveillanceEvent e, double trackW, DateTime dayStart) {
     final mins = e.occurredAt.toLocal().difference(dayStart).inMinutes.clamp(0, 1439);
-    final w = 76.0;
+    const w = 76.0;
     final left = (mins / 1440 * trackW).clamp(0.0, trackW - w);
     final sev = e.severity.toUpperCase();
     final bg = e.state.toUpperCase() == 'NEW' ? (sev.contains('1') || sev == 'CRITICAL' || sev == 'HIGH' ? AppColors.sev1Red : AppColors.ink) : AppColors.pillInactiveBg;

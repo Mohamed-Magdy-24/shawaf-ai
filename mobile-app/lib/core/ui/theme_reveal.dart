@@ -1,5 +1,5 @@
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../config/app_config.dart';
 import 'package:flutter/rendering.dart';
 import '../theme/app_effects.dart';

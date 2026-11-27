@@ -11,8 +11,9 @@ mixin _ApiReports on _ApiCore {
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
-    if (response.statusCode == 200)
+    if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
+    }
     throw Exception(friendlyHttpError(response.statusCode));
   }
 
@@ -24,8 +25,9 @@ mixin _ApiReports on _ApiCore {
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
-    if (response.statusCode == 200)
+    if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
+    }
     throw Exception(friendlyHttpError(response.statusCode));
   }
 
@@ -37,8 +39,9 @@ mixin _ApiReports on _ApiCore {
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
-    if (response.statusCode == 200)
+    if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
+    }
     throw Exception(friendlyHttpError(response.statusCode));
   }
 
@@ -63,14 +66,18 @@ mixin _ApiReports on _ApiCore {
     if (date != null && date.isNotEmpty) queryParams['date'] = date;
     if (status != null && status.isNotEmpty) queryParams['status'] = status;
     if (type != null && type.isNotEmpty) queryParams['type'] = type;
-    if (personId != null && personId.isNotEmpty)
+    if (personId != null && personId.isNotEmpty) {
       queryParams['person_id'] = personId;
-    if (cameraId != null && cameraId.isNotEmpty)
+    }
+    if (cameraId != null && cameraId.isNotEmpty) {
       queryParams['camera_id'] = cameraId;
-    if (startDate != null && startDate.isNotEmpty)
+    }
+    if (startDate != null && startDate.isNotEmpty) {
       queryParams['start_date'] = startDate;
-    if (endDate != null && endDate.isNotEmpty)
+    }
+    if (endDate != null && endDate.isNotEmpty) {
       queryParams['end_date'] = endDate;
+    }
 
     final uri = Uri.parse('$baseUrl/api/v1/violations')
         .replace(queryParameters: queryParams);
@@ -164,8 +171,9 @@ mixin _ApiReports on _ApiCore {
     final response = await _client
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 15));
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw Exception('Incident unavailable (HTTP ${response.statusCode})');
+    }
     final body = jsonDecode(response.body);
     return body is Map<String, dynamic>
         ? (body['data'] as Map<String, dynamic>? ?? body)
@@ -180,8 +188,9 @@ mixin _ApiReports on _ApiCore {
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 60));
     if (response.statusCode == 404) return null;
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw Exception('Clip unavailable (HTTP ${response.statusCode})');
+    }
     return response.bodyBytes;
   }
 
@@ -218,10 +227,12 @@ mixin _ApiReports on _ApiCore {
       'site_id': siteId,
       'format': format.toLowerCase(),
     };
-    if (startDate != null && startDate.isNotEmpty)
+    if (startDate != null && startDate.isNotEmpty) {
       queryParams['start_date'] = startDate;
-    if (endDate != null && endDate.isNotEmpty)
+    }
+    if (endDate != null && endDate.isNotEmpty) {
       queryParams['end_date'] = endDate;
+    }
 
     final uri = Uri.parse('$baseUrl/api/v1/reports/export')
         .replace(queryParameters: queryParams);

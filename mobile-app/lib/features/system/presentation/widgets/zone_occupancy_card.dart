@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
@@ -10,8 +10,9 @@ typedef ZoneActivityLoader = Future<Map<String, dynamic>> Function(
 /// mm:ss under an hour, otherwise "2h 05m". Used for occupied time and average time in a zone.
 String formatSpan(num seconds) {
   final s = seconds.isNaN || seconds < 0 ? 0 : seconds.round();
-  if (s < 3600)
+  if (s < 3600) {
     return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+  }
   return '${s ~/ 3600}h ${((s % 3600) ~/ 60).toString().padLeft(2, '0')}m';
 }
 
@@ -65,17 +66,19 @@ class _ZoneOccupancyCardState extends State<ZoneOccupancyCard> {
                   ? sl<ApiService>()
                   : ApiService())
               .getZoneActivity(id, window: _window);
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _data = res;
           _loading = false;
         });
+      }
     } catch (_) {
-      if (mounted && seq == _seq)
+      if (mounted && seq == _seq) {
         setState(() {
           _error = 'Could not load zone occupancy.';
           _loading = false;
         });
+      }
     }
   }
 
