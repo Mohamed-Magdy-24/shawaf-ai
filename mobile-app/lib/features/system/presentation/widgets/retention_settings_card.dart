@@ -53,9 +53,10 @@ class _RetentionSettingsCardState extends State<RetentionSettingsCard> {
   }
 
   Future<void> _save() async {
+    final max = _max;
     final n = int.tryParse(_days.text.trim());
-    if (n == null || n < 0 || n > (_max ?? 3650)) {
-      setState(() => _error = 'Enter a whole number of days from 0 to ${_max ?? 3650}.');
+    if (max == null || n == null || n < 0 || n > max) {
+      setState(() => _error = max == null ? 'The limit has not loaded yet.' : 'Enter a whole number of days from 0 to $max.');
       return;
     }
     setState(() { _busy = true; _error = null; });

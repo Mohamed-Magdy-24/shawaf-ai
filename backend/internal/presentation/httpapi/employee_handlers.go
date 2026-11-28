@@ -133,6 +133,10 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			}
 		}
 
+		if hasControlChars(fullName) || hasControlChars(department) {
+			s.writeError(w, http.StatusBadRequest, "INVALID_TEXT", "Names and departments cannot contain line breaks or control characters.", nil)
+			return
+		}
 		if !accounts.ValidUsername(empID) || fullName == "" || len(fullName) > 128 {
 			http.Error(w, `{"error":"employee_id and full_name are required"}`, http.StatusBadRequest)
 			return
@@ -338,6 +342,10 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 			})
 			continue
 		}
+		if hasControlChars(row.FullName) || hasControlChars(row.Department) || hasControlChars(row.Role) {
+			invalidRows = append(invalidRows, InvalidRow{RowNumber: row.RowNumber, Field: "full_name", Reason: "INVALID_FORMAT"})
+			continue
+		}
 		if len(row.FullName) > 128 || len(row.Department) > 64 || len(row.Role) > 64 {
 			invalidRows = append(invalidRows, InvalidRow{
 				RowNumber: row.RowNumber,
@@ -477,4 +485,14 @@ func (s *Server) createEmployee(ctx context.Context, emp *ports.Employee) error 
 		return ports.ErrEmployeeExists
 	}
 	return s.employeePort.RegisterEmployee(ctx, emp, nil, "")
+}
+
+// hasControlChars reports line breaks, tabs and other control characters. They break lists, filters and exports.
+func hasControlChars(v string) bool {
+	for _, r := range v {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
 }
