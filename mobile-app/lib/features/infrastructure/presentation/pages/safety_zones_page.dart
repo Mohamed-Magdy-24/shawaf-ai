@@ -56,7 +56,8 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
   Future<List<SavedZone>> _fetch(String site) async {
     final res = await sl<IApiClient>()
         .get('/api/v1/zones', queryParams: {'site_id': site});
-    final list = res is Map ? res['data'] : null;
+    // The client returns the unwrapped list for collection endpoints; accept the wrapped form too.
+    final list = res is List ? res : (res is Map ? (res['data'] ?? res['zones']) : null);
     if (list is! List) throw const FormatException('Unexpected zones response');
     return [
       for (final j in list)

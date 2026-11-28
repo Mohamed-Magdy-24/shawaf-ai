@@ -55,6 +55,7 @@ class _ZoneRuleFormState extends State<ZoneRuleForm> {
             key: const ValueKey('zone-name'),
             controller: _name,
             maxLength: 150,
+        buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
             decoration: const InputDecoration(
                 labelText: 'Zone name', hintText: 'For example: Press area'),
             onChanged: (v) => _set(_rule.copyWith(name: v)),
@@ -74,6 +75,7 @@ class _ZoneRuleFormState extends State<ZoneRuleForm> {
             key: const ValueKey('zone-label'),
             controller: _label,
             maxLength: 200,
+        buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
             decoration: const InputDecoration(
                 labelText: 'What the violation says',
                 hintText: 'For example: Entered the press area'),
