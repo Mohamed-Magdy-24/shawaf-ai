@@ -1,0 +1,14 @@
+# What fits on a 1-core, 2 GB machine in about two hours. A real GPU run uses factory_v1.yaml as it is.
+include: factory_v1.yaml
+name: factory_v1_cpu
+data:
+  work_dir: ${WORK_DIR}/dataset_cpu
+  max_images_per_source: 1500
+train:
+  epochs: 8
+  batch_size: 8
+  warmup_epochs: 1
+  threads: 1
+  checkpoint_dir: ${WORK_DIR}/runs/cpu
+export:
+  out_dir: ${WORK_DIR}/export/cpu
