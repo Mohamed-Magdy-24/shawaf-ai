@@ -65,6 +65,11 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   int _reconnectAttempts = 0;
   int _connectionSessionId = 0;
   static const int _maxBackoffSeconds = 60;
+  // After this many failed automatic retries the player stops and waits for the person to press Reconnect.
+  static const int _maxAutoRetries = 8;
+  // Pressing Reconnect again while a connection is being set up is ignored for this long.
+  static const Duration _manualCooldown = Duration(seconds: 2);
+  DateTime _lastManualReconnect = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -136,13 +141,22 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         'optional': [],
       };
 
-      _peerConnection = await createPeerConnection(configuration, constraints);
+      final created = await createPeerConnection(configuration, constraints);
+      if (!mounted || sessionId != _connectionSessionId) {
+        // A newer attempt started while this one was being created: close this one so it never leaks.
+        try {
+          await created.close();
+          await created.dispose();
+        } catch (_) {}
+        return;
+      }
+      _peerConnection = created;
       _receivedBytes = -1;
       _lastMediaProgress = DateTime.now();
       _mediaHealthTimer?.cancel();
       _mediaHealthTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
         final pc = _peerConnection;
-        if (!mounted || pc == null || sessionId != _connectionSessionId) return;
+        if (!mounted || pc == null || !identical(pc, created) || sessionId != _connectionSessionId) return;
         try {
           final stats = await pc.getStats();
           num bytes = 0;
@@ -165,10 +179,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           }
         } catch (_) {}
       });
-      if (!mounted || sessionId != _connectionSessionId) {
-        await _cleanUpConnection();
-        return;
-      }
+      if (!mounted || sessionId != _connectionSessionId) return;
 
       _peerConnection?.onTrack = (RTCTrackEvent event) async {
         if (event.track.kind == 'video') {
@@ -197,6 +208,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       };
 
       _peerConnection?.onConnectionState = (RTCPeerConnectionState state) {
+        if (!mounted || sessionId != _connectionSessionId) return;
         if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
             state ==
                 RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
@@ -205,6 +217,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       };
 
       _peerConnection?.onIceConnectionState = (RTCIceConnectionState state) {
+        if (!mounted || sessionId != _connectionSessionId) return;
         if (state == RTCIceConnectionState.RTCIceConnectionStateFailed ||
             state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
           _handleStreamInterruption('WebRTC ICE Connection $state');
@@ -275,6 +288,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
         // In local test environments or without hardware acceleration
         debugPrint('[WebRtcViewport] Video pipeline notice: $e');
       }
+      if (!mounted || sessionId != _connectionSessionId) return;
       await _cleanUpConnection();
       if (e is ForbiddenException) {
         _reconnectTimer?.cancel();
@@ -301,6 +315,15 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       return;
     }
     _reconnectAttempts++;
+    if (_reconnectAttempts > _maxAutoRetries) {
+      _reconnectTimer?.cancel();
+      setState(() {
+        _viewState = StreamViewState.offline;
+        _errorMessage =
+            'Video unavailable after several tries. Check the camera, then press Reconnect.';
+      });
+      return;
+    }
     // 5, 10, 20, 40, then 60 seconds between automatic retries.
     final backoffSec = (5 * (1 << (_reconnectAttempts - 1).clamp(0, 4)))
         .clamp(5, _maxBackoffSeconds);
@@ -319,6 +342,13 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   }
 
   Future<void> _manualReconnect() async {
+    final now = DateTime.now();
+    // Ignore rapid repeat presses while a connection is already being set up.
+    if (_viewState == StreamViewState.connecting &&
+        now.difference(_lastManualReconnect) < _manualCooldown) {
+      return;
+    }
+    _lastManualReconnect = now;
     _reconnectTimer?.cancel();
     _reconnectAttempts = 0;
     await _cleanUpConnection();
@@ -327,12 +357,19 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
   Future<void> _cleanUpConnection() async {
     _mediaHealthTimer?.cancel();
+    final old = _peerConnection;
+    _peerConnection = null;
     try {
       _renderer.srcObject = null;
-      await _peerConnection?.close();
-      await _peerConnection?.dispose();
     } catch (_) {}
-    _peerConnection = null;
+    try {
+      old?.onTrack = null;
+      old?.onAddStream = null;
+      old?.onConnectionState = null;
+      old?.onIceConnectionState = null;
+      await old?.close();
+      await old?.dispose();
+    } catch (_) {}
   }
 
   @override

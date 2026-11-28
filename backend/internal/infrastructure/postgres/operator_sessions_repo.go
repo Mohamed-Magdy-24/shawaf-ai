@@ -53,3 +53,11 @@ func (d *DB) SetOperatorDisabled(ctx context.Context, operatorID string, disable
 	}
 	return res.RowsAffected()
 }
+
+func (d *DB) DeleteOperator(ctx context.Context, operatorID string) (int64, error) {
+	res, err := d.pool.ExecContext(ctx, `DELETE FROM operators WHERE id=$1 AND role='operator'`, operatorID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

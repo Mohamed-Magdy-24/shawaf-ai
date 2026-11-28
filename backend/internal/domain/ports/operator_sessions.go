@@ -30,4 +30,6 @@ type OperatorSessionStore interface {
 	ListOperators(ctx context.Context) ([]OperatorSummary, error)
 	// SetOperatorDisabled changes a non-admin account and invalidates its sessions. It returns the rows changed.
 	SetOperatorDisabled(ctx context.Context, operatorID string, disabled bool) (int64, error)
+	// DeleteOperator removes a non-admin account for good and returns the rows removed. Audit rows keep the id.
+	DeleteOperator(ctx context.Context, operatorID string) (int64, error)
 }

@@ -280,7 +280,7 @@ class _BoardState extends State<_Board> {
             Expanded(
               child: items.isEmpty
                   ? Center(child: Text(col.state == 'NEW' ? 'Nothing to review' : 'Drop a violation here', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)))
-                  : ListView.separated(itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(height: 10), itemBuilder: (_, i) => _card(items[i])),
+                  : ListView.separated(padding: const EdgeInsets.only(right: 16), itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(height: 10), itemBuilder: (_, i) => _card(items[i])),
             ),
           ]),
         );

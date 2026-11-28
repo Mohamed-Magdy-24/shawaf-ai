@@ -20,6 +20,7 @@ import 'shortcut_listener.dart';
 import '../widgets/degraded_banner.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
+import '../../features/alerts/presentation/widgets/clean_violations.dart' show isAdminUser;
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
@@ -192,6 +193,9 @@ class _NavigationShellState extends State<NavigationShell> {
           PaletteEntry(d.label, 'Page', d.icon, () => router.go(d.path)),
         PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined,
             () => router.go('/cameras/add')),
+        if (isAdminUser(context))
+          PaletteEntry('Create account', 'Action', Icons.person_add_alt_outlined,
+              () => router.go('/settings?tab=accounts&new=1')),
       ],
       cameras: _cameras(context),
       violations: _alerts(context),

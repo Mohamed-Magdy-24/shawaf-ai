@@ -25,7 +25,10 @@ import '../../../alerts/presentation/widgets/clean_violations.dart';
 class SettingsPage extends StatefulWidget {
   /// Which tab opens first: site, detection, accounts, data or system.
   final String? initialTab;
-  const SettingsPage({super.key, this.initialTab});
+
+  /// Opens the Create account form at once (used by the New menu).
+  final bool openCreate;
+  const SettingsPage({super.key, this.initialTab, this.openCreate = false});
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -39,6 +42,11 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     load();
+    if (widget.openCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) form();
+      });
+    }
   }
 
   Future<void> load() async {
@@ -293,7 +301,34 @@ class _SettingsPageState extends State<SettingsPage> {
                                     });
                                   },
                             child: Text(
-                                a['disabled'] == true ? 'Enable' : 'Disable'))
+                                a['disabled'] == true ? 'Enable' : 'Disable')),
+                      if (a['is_admin'] != true)
+                        TextButton(
+                            key: Key('delete-account-${a['username']}'),
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    final ok = await showAppDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                              icon: const Icon(Icons.delete_outline),
+                                              title: Text('Delete ${a['username']}?'),
+                                              content: const Text(
+                                                  'The account is removed for good and signed out at once. Past audit entries stay. To keep the account, choose Disable instead.'),
+                                              actions: [
+                                                TextButton(
+                                                    onPressed: () => Navigator.pop(ctx, false),
+                                                    child: const Text('Cancel')),
+                                                FilledButton(
+                                                    key: const Key('confirm-delete-account'),
+                                                    onPressed: () => Navigator.pop(ctx, true),
+                                                    child: const Text('Delete account')),
+                                              ],
+                                            ));
+                                    if (ok != true) return;
+                                    await action({'action': 'delete', 'id': a['id']});
+                                  },
+                            child: const Text('Delete'))
                     ])),
             ]
       ]);

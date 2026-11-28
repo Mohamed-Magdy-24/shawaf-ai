@@ -172,13 +172,15 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 	if e != nil {
 		return "", e
 	}
+	liveSessions.replaceOldest(claims.UserID, site+"/"+camera)
 	release, e := liveSessions.acquire(claims.UserID, site+"/"+camera)
 	if e != nil {
 		lease.Release()
 		return "", e
 	}
 	name := "session_" + uuid.NewString()
-	lease.OnRelease(func() { release(); s.go2rtcProxy.DeleteStream(name) })
+	forget := liveSessions.track(claims.UserID, site+"/"+camera, lease.Release)
+	lease.OnRelease(func() { forget(); release(); s.go2rtcProxy.DeleteStream(name) })
 	answer, e := s.go2rtcProxy.ExchangeGuardedSDP(r.Context(), name, lease.URL, offer)
 	if e != nil {
 		lease.Release()

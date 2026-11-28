@@ -280,6 +280,14 @@ class _FloatingBar extends StatelessWidget {
               const SizedBox(width: 12),
               Text('Import employees', style: AppTypography.bodyMedium)
             ])),
+        if (isAdminUser(context))
+          PopupMenuItem(
+              value: '/settings?tab=accounts&new=1',
+              child: Row(children: [
+                const Icon(Icons.person_add_alt_outlined, size: 17),
+                const SizedBox(width: 12),
+                Text('Create account', style: AppTypography.bodyMedium)
+              ])),
       ],
       child: Container(
         height: 44,

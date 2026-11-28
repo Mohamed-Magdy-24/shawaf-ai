@@ -68,6 +68,16 @@ func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
 		if e == nil && n != 1 {
 			err = accounts.ErrUnavailable
 		}
+	case "delete":
+		if in.ID == claims.UserID || s.sessions == nil {
+			s.writeError(w, 400, "INPUT", "This account cannot be deleted.", nil)
+			return
+		}
+		n, e := s.sessions.DeleteOperator(r.Context(), in.ID)
+		err = e
+		if e == nil && n != 1 {
+			err = accounts.ErrUnavailable
+		}
 	default:
 		err = accounts.ErrInput
 	}

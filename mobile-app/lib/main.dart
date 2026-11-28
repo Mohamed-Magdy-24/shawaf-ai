@@ -1,3 +1,4 @@
+import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app.dart';
@@ -20,6 +21,20 @@ import 'services/api_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A failure inside one widget (for example a camera player) shows a quiet grey box there
+  // instead of blanking the whole app. Uncaught async errors are logged, not fatal.
+  ErrorWidget.builder = (details) => Container(
+        color: const Color(0xFFE6E6E6),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(12),
+        child: const Text('This part could not be shown. Refresh the page or try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF555555), fontSize: 12, decoration: TextDecoration.none)),
+      );
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught error: $error');
+    return true;
+  };
   await installLocalCaTrust();
   await ServerSettings.load();
   setupServiceLocator();
