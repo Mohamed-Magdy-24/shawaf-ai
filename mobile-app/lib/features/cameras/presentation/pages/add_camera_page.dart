@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
+import '../../../../core/ui/password_field.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -99,7 +101,10 @@ class _AddCameraPageState extends State<AddCameraPage> {
 
   void _probeConnection() async {
     final siteCubit = context.read<SiteCubit>();
-    if (siteCubit.state is! SiteLoaded) return;
+    if (siteCubit.state is! SiteLoaded) {
+      setState(() => _errorMessage = 'Create a site first. A camera belongs to a site.');
+      return;
+    }
     final siteId = (siteCubit.state as SiteLoaded).selectedSite.id;
 
     final ip = _hostIpController.text.trim();
@@ -150,7 +155,10 @@ class _AddCameraPageState extends State<AddCameraPage> {
   void _saveCamera() async {
     if (_isSaving) return; // one save at a time
     final siteCubit = context.read<SiteCubit>();
-    if (siteCubit.state is! SiteLoaded) return;
+    if (siteCubit.state is! SiteLoaded) {
+      setState(() => _errorMessage = 'Create a site first. A camera belongs to a site.');
+      return;
+    }
     final siteId = (siteCubit.state as SiteLoaded).selectedSite.id;
 
     final name = _nameController.text.trim();
@@ -228,6 +236,22 @@ class _AddCameraPageState extends State<AddCameraPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<SiteCubit>().state is! SiteLoaded) {
+      return Scaffold(
+        backgroundColor: AppColors.canvas,
+        appBar: AppBar(
+          title: const Text('Add camera'),
+          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.canPop() ? context.pop() : context.go('/overview')),
+        ),
+        body: EmptyStateView(
+          icon: Icons.domain_add_outlined,
+          title: 'Create a site first',
+          description: 'A camera belongs to a site. Create your site on the Overview page, then add the camera here.',
+          actionLabel: 'Go to Overview',
+          onAction: () => context.go('/overview'),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
@@ -361,9 +385,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
                       ),
                       AppSpacing.hGap12,
                       Expanded(
-                        child: TextField(
+                        child: PasswordField(
                           controller: _passwordController,
-                          obscureText: true,
                           style: AppTypography.bodySmall
                               .copyWith(color: AppColors.ink),
                           decoration: const InputDecoration(

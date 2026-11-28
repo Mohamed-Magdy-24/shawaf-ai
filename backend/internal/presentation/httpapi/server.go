@@ -41,6 +41,7 @@ type Server struct {
 	incidents         ports.IncidentStore
 	zoneActivity      ports.ZoneActivityStore
 	shifts            ports.ShiftStore
+	retention         ports.RetentionStore
 	heatmaps          ports.HeatmapStore
 	gates             ports.GateStore
 	areas             ports.AreaStore
@@ -52,6 +53,7 @@ type Server struct {
 	responseStats     ports.ResponseStatsStore
 	uptime            ports.HeartbeatUptimeStore
 	violations        ports.ViolationStore
+	cleaner           ports.EvidenceCleaner
 	repo              domain.EventRepository
 	cameraPort        ports.CameraRegistryPort
 	nvrPort           ports.NVRRegistryPort
@@ -205,6 +207,9 @@ func NewServer(
 	if gs, ok := repo.(ports.GateStore); ok {
 		s.gates = gs
 	}
+	if rs, ok := repo.(ports.RetentionStore); ok {
+		s.retention = rs
+	}
 	if ss, ok := repo.(ports.ShiftStore); ok {
 		s.shifts = ss
 	}
@@ -216,6 +221,9 @@ func NewServer(
 	}
 	if ps, ok := repo.(ports.PersonProfileStore); ok {
 		s.persons = ps
+	}
+	if ec, ok := repo.(ports.EvidenceCleaner); ok {
+		s.cleaner = ec
 	}
 	if ca, ok := repo.(ports.CameraAdminStore); ok {
 		s.cameraAdmin = ca

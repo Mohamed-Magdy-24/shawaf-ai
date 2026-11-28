@@ -87,6 +87,14 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 
 // handleSiteViolationAction routes /api/v1/sites/{site_id}/violations/{id}/{action}
 func (s *Server) handleSiteViolationAction(w http.ResponseWriter, r *http.Request, siteID, violationID, action string) {
+	if violationID == "clean" && action == "" {
+		s.handleCleanViolations(w, r, siteID)
+		return
+	}
+	if action == "" && r.Method == http.MethodDelete {
+		s.handleDeleteViolation(w, r, siteID, violationID)
+		return
+	}
 	switch action {
 	case "acknowledge":
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")

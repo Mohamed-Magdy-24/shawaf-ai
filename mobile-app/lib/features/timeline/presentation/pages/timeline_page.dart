@@ -11,6 +11,7 @@ import '../../../../models/models.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../widgets/timeline_board.dart';
+import '../../../alerts/presentation/widgets/clean_violations.dart';
 
 enum TimelineDay { today, yesterday }
 
@@ -49,7 +50,7 @@ class _TimelinePageState extends State<TimelinePage> {
       children: [
         Reveal(
           child: AdaptiveHeader(
-            trailingWidth: 220,
+            trailingWidth: isAdminUser(context) ? 340 : 220,
             crossAxisAlignment: CrossAxisAlignment.end,
             lead: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
@@ -59,7 +60,7 @@ class _TimelinePageState extends State<TimelinePage> {
                 Text(' violations across ${byCamera.length} of ${cameras.length} cameras', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
               ]),
             ]),
-            trailing: Segmented<TimelineDay>(options: TimelineDay.values, selected: _day, label: (d) => d == TimelineDay.today ? 'Today' : 'Yesterday', onChanged: (d) => setState(() => _day = d)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [const CleanViolationsButton(), if (isAdminUser(context)) const SizedBox(width: 10), Segmented<TimelineDay>(options: TimelineDay.values, selected: _day, label: (d) => d == TimelineDay.today ? 'Today' : 'Yesterday', onChanged: (d) => setState(() => _day = d))]),
           ),
         ),
         const SizedBox(height: 20),

@@ -145,7 +145,7 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: '/settings',
           pageBuilder: (context, state) =>
-              const NoTransitionPage(child: SettingsPage()),
+              NoTransitionPage(child: SettingsPage(initialTab: state.uri.queryParameters['tab'])),
         ),
         GoRoute(
           path: '/security',

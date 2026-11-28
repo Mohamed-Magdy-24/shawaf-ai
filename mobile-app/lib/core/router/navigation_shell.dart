@@ -139,13 +139,13 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
     _Dest('Sites', Icons.apartment_outlined, '/sites'),
     _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
-    _Dest('Safety Rules', Icons.health_and_safety_outlined, '/analytics?section=safety'),
+    _Dest('Safety Rules', Icons.health_and_safety_outlined, '/settings?tab=detection'),
     _Dest('Heatmap and Gates', Icons.blur_on_outlined, '/analytics?section=heatmap'),
     _Dest('Response and Uptime', Icons.timer_outlined, '/analytics?section=response'),
     _Dest('Diagnostics', Icons.monitor_heart_outlined, '/diagnostics'),
     _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
     _Dest('Security', Icons.shield_outlined, '/security'),
-    _Dest('Accounts', Icons.settings_outlined, '/settings'),
+    _Dest('Settings', Icons.settings_outlined, '/settings'),
   ];
 
   /// Index into [_primary], or -1 when the current page lives in the More menu.

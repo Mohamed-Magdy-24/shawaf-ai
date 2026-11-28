@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/ui/password_field.dart';
 import '../../../../core/ui/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
@@ -199,9 +200,8 @@ class _EditCameraDialogState extends State<_EditCameraDialog> {
             const SizedBox(height: 12),
             TextField(controller: _fps, decoration: InputDecoration(labelText: 'FPS target (1 to 60)', errorText: _fpsError)),
             const SizedBox(height: 12),
-            TextField(
+            PasswordField(
                 controller: _url,
-                obscureText: true,
                 decoration: const InputDecoration(
                     labelText: 'New stream URL (optional)',
                     helperText: 'Leave empty to keep the saved URL. The saved URL is encrypted and never shown. Stop inference before changing it.',

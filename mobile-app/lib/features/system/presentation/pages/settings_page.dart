@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/ui/password_field.dart';
 import 'package:shawaf_ai_mobile/features/system/domain/password_policy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,16 +7,25 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../widgets/identity_settings_card.dart';
 import '../widgets/shifts_settings_card.dart';
+import '../widgets/retention_settings_card.dart';
+import '../widgets/keep_clear_card.dart';
+import '../widgets/safety_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/segmented.dart';
+import '../../../../core/ui/soft_card.dart';
+import '../../../alerts/presentation/widgets/clean_violations.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  /// Which tab opens first: site, detection, accounts, data or system.
+  final String? initialTab;
+  const SettingsPage({super.key, this.initialTab});
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -89,19 +99,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                 controller: user,
                                 decoration: const InputDecoration(
                                     labelText: 'Username')),
-                          TextField(
+                          PasswordField(
                               controller: pass,
-                              obscureText: true,
-                              enableSuggestions: false,
-                              autocorrect: false,
                               decoration: const InputDecoration(
                                   labelText:
                                       'New password (14-256 characters)')),
-                          TextField(
+                          PasswordField(
                               controller: confirm,
-                              obscureText: true,
-                              enableSuggestions: false,
-                              autocorrect: false,
                               decoration: const InputDecoration(
                                   labelText: 'Repeat password')),
                           if (message != null) Text(message!),
@@ -172,23 +176,55 @@ class _SettingsPageState extends State<SettingsPage> {
     confirm.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      body: ListView(
-          padding: const EdgeInsets.all(24),
-          children: Reveal.stagger([
-            Text('Accounts',
-                style: AppTypography.displayLarge.copyWith(fontSize: 34)),
-            const SizedBox(height: 12),
-            const Text(
-                'One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
-            const IdentitySettingsCard(),
-            const SizedBox(height: 16),
-            Builder(builder: (context) {
-              final site = context.watch<SiteCubit>().state;
-              return ShiftsSettingsCard(key: ValueKey('shifts-${site is SiteLoaded ? site.selectedSite.id : ''}'), siteId: site is SiteLoaded ? site.selectedSite.id : null);
-            }),
-            const SizedBox(height: 16),
+  late _Tab _tab = _Tab.values.firstWhere((t) => t.name == widget.initialTab, orElse: () => _Tab.site);
+
+  Widget _siteTab() => Builder(builder: (context) {
+        final st = context.watch<SiteCubit>().state;
+        final site = st is SiteLoaded ? st.selectedSite : null;
+        Widget row(String k, String v) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(children: [
+              SizedBox(width: 150, child: Text(k, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary))),
+              Expanded(child: SelectableText(v, style: AppTypography.bodyMedium)),
+            ]));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SoftCard(
+              padding: const EdgeInsets.all(22),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('This site', style: AppTypography.titleLarge),
+                const SizedBox(height: 4),
+                Text('Reports and the timeline count days in this timezone.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                const SizedBox(height: 12),
+                if (site == null)
+                  Text('No site yet. Create one on the Overview page.', key: const Key('settings-no-site'), style: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted))
+                else ...[
+                  row('Name', site.name),
+                  row('Code', site.code),
+                  row('Timezone', site.timezone),
+                ],
+                row('Server', AppConfig.apiBaseUrl),
+                const SizedBox(height: 10),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                        key: const Key('settings-refresh'),
+                        onPressed: () {
+                          context.read<SiteCubit>().loadSites(preferredSiteCode: site?.code);
+                          AppToast.show(context, 'Refreshing sites and data', icon: Icons.refresh_rounded);
+                        },
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Refresh sites and data'))),
+              ])),
+          const SizedBox(height: 16),
+          const IdentitySettingsCard(),
+          const SizedBox(height: 16),
+          ShiftsSettingsCard(key: ValueKey('shifts-${site?.id ?? ''}'), siteId: site?.id),
+        ]);
+      });
+
+  Widget _accountsTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
+        const SizedBox(height: 16),
             if (error != null) ...[
               Text(error!),
               TextButton(onPressed: load, child: const Text('Retry'))
@@ -260,5 +296,89 @@ class _SettingsPageState extends State<SettingsPage> {
                                 a['disabled'] == true ? 'Enable' : 'Disable'))
                     ])),
             ]
+      ]);
+
+  Widget _dataTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Builder(builder: (context) {
+          final st = context.watch<SiteCubit>().state;
+          return RetentionSettingsCard(key: ValueKey('retention-${st is SiteLoaded ? st.selectedSite.id : ''}'), siteId: st is SiteLoaded ? st.selectedSite.id : null, isAdmin: isAdminUser(context));
+        }),
+        const SizedBox(height: 16),
+        _evidenceCard(),
+      ]);
+
+  Widget _evidenceCard() => SoftCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Stored evidence', style: AppTypography.titleLarge),
+        const SizedBox(height: 6),
+        Text(
+            'Snapshots and short video clips of violations are kept on the server disk, in the evidence folder of this site. '
+            'Open a violation to watch its clip. The IT admin can delete one violation from its page or the card, or clean many at once.',
+            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+        const SizedBox(height: 14),
+        if (isAdminUser(context))
+          const Align(alignment: Alignment.centerLeft, child: CleanViolationsButton())
+        else
+          Text('Only the IT admin can delete evidence.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+      ]));
+
+  Widget _detectionTab() => Builder(builder: (context) {
+        final st = context.watch<SiteCubit>().state;
+        final id = st is SiteLoaded ? st.selectedSite.id : null;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _link(context, Icons.crop_square_rounded, 'Safety zones', 'Draw and edit the zones cameras watch', '/zones'),
+          const SizedBox(height: 16),
+          KeepClearCard(key: ValueKey('walkway-$id'), siteId: id),
+          const SizedBox(height: 16),
+          SafetyCard(key: ValueKey('safety-$id'), siteId: id),
+        ]);
+      });
+
+  Widget _systemTab() => Builder(builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _link(context, Icons.videocam_outlined, 'Cameras', 'Add, edit and test cameras', '/cameras'),
+        _link(context, Icons.dns_outlined, 'NVRs', 'Recorders and their channels', '/nvrs'),
+        _link(context, Icons.apartment_outlined, 'Sites', 'Sites and facilities', '/sites'),
+        _link(context, Icons.monitor_heart_outlined, 'Diagnostics', 'Measured system status', '/diagnostics'),
+        _link(context, Icons.history_edu_outlined, 'Audit trail', 'Who did what, and when', '/audit'),
+        _link(context, Icons.shield_outlined, 'Security', 'Sign-in protection and sessions', '/security'),
+      ]));
+
+  Widget _link(BuildContext context, IconData icon, String title, String sub, String path) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+          onTap: () => context.go(path),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(children: [
+            Icon(icon, size: 20, color: AppColors.textSecondary),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: AppTypography.titleSmall),
+              const SizedBox(height: 2),
+              Text(sub, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            ])),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+          ])));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      body: ListView(
+          padding: const EdgeInsets.all(24),
+          children: Reveal.stagger([
+            Text('Settings', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            const SizedBox(height: 14),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                    width: 560,
+                    child: Segmented<_Tab>(
+                        options: _Tab.values,
+                        selected: _tab,
+                        label: (t) => switch (t) { _Tab.site => 'Site', _Tab.detection => 'Detection', _Tab.accounts => 'Accounts', _Tab.data => 'Data', _Tab.system => 'System' },
+                        onChanged: (t) => setState(() => _tab = t)))),
+            const SizedBox(height: 18),
+            switch (_tab) { _Tab.site => _siteTab(), _Tab.detection => _detectionTab(), _Tab.accounts => _accountsTab(), _Tab.data => _dataTab(), _Tab.system => _systemTab() },
           ])));
 }
+
+enum _Tab { site, detection, accounts, data, system }

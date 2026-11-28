@@ -102,6 +102,28 @@ mixin _ApiReports on _ApiCore {
     }
   }
 
+  Future<Map<String, dynamic>> _cleanCall(Future<http.Response> Function() send) async {
+    final response = await send().timeout(const Duration(seconds: 30));
+    Map<String, dynamic> body = const {};
+    try {
+      final b = jsonDecode(response.body);
+      if (b is Map<String, dynamic>) body = b;
+    } catch (_) {}
+    if (response.statusCode == 200) return body;
+    final err = body['error'];
+    final msg = err is Map<String, dynamic> && err['message'] is String ? err['message'] as String : friendlyHttpError(response.statusCode);
+    throw Exception(msg);
+  }
+
+  /// Admin only: deletes one violation, its event row and its snapshot and clip files.
+  Future<Map<String, dynamic>> deleteViolation(String siteId, String violationId) =>
+      _cleanCall(() => _client.delete(Uri.parse('$baseUrl/api/v1/sites/$siteId/violations/$violationId'), headers: _headers()));
+
+  /// Admin only: deletes every violation of the site (or those older than [olderThanDays]) with their files.
+  Future<Map<String, dynamic>> cleanViolations(String siteId, {int? olderThanDays}) =>
+      _cleanCall(() => _client.post(Uri.parse('$baseUrl/api/v1/sites/$siteId/violations/clean'),
+          headers: _headers(), body: jsonEncode({'confirm': 'DELETE', if (olderThanDays != null) 'older_than_days': olderThanDays})));
+
   /// Single Violation Detail
   Future<Map<String, dynamic>> getViolationDetail(String violationId) async {
     final uri = Uri.parse('$baseUrl/api/v1/violations/$violationId');

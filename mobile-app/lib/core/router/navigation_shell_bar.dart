@@ -88,12 +88,6 @@ class _FloatingBar extends StatelessWidget {
     final siteMenu = sites == null
         ? const SizedBox.shrink()
         : PopupMenuButton<String>(
-            popUpAnimationStyle: const AnimationStyle(
-              curve: Curves.easeOutCubic,
-              duration: Duration(milliseconds: 180),
-              reverseCurve: Curves.easeInCubic,
-              reverseDuration: Duration(milliseconds: 120),
-            ),
             key: const Key('site-switcher'),
             tooltip: 'Switch site',
             offset: const Offset(0, 48),
@@ -157,12 +151,6 @@ class _FloatingBar extends StatelessWidget {
           );
 
     final moreMenu = PopupMenuButton<String>(
-      popUpAnimationStyle: const AnimationStyle(
-        curve: Curves.easeOutCubic,
-        duration: Duration(milliseconds: 180),
-        reverseCurve: Curves.easeInCubic,
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       key: const Key('nav-more'),
       tooltip: 'More pages',
       offset: const Offset(0, 48),
@@ -213,12 +201,6 @@ class _FloatingBar extends StatelessWidget {
     );
 
     final bell = PopupMenuButton<SurveillanceEvent>(
-      popUpAnimationStyle: const AnimationStyle(
-        curve: Curves.easeOutCubic,
-        duration: Duration(milliseconds: 180),
-        reverseCurve: Curves.easeInCubic,
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       key: const Key('bell'),
       tooltip: 'New violations',
       offset: const Offset(0, 48),
@@ -277,12 +259,6 @@ class _FloatingBar extends StatelessWidget {
     );
 
     final newMenu = PopupMenuButton<String>(
-      popUpAnimationStyle: const AnimationStyle(
-        curve: Curves.easeOutCubic,
-        duration: Duration(milliseconds: 180),
-        reverseCurve: Curves.easeInCubic,
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       key: const Key('new-button'),
       tooltip: 'Create',
       offset: const Offset(0, 50),
@@ -325,12 +301,6 @@ class _FloatingBar extends StatelessWidget {
     );
 
     final avatar = PopupMenuButton<String>(
-      popUpAnimationStyle: const AnimationStyle(
-        curve: Curves.easeOutCubic,
-        duration: Duration(milliseconds: 180),
-        reverseCurve: Curves.easeInCubic,
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       key: const Key('account-menu'),
       tooltip: 'Account',
       offset: const Offset(0, 48),
@@ -356,7 +326,7 @@ class _FloatingBar extends StatelessWidget {
                 style: AppTypography.titleSmall)),
         PopupMenuItem(
             value: '/settings',
-            child: Text('Accounts', style: AppTypography.bodyMedium)),
+            child: Text('Settings', style: AppTypography.bodyMedium)),
         PopupMenuItem(
             value: 'refresh',
             child: Text('Refresh sites and data',

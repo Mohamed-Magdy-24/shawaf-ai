@@ -18,6 +18,7 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../cubit/employee_cubit.dart';
 import '../widgets/employee_drawer.dart';
 import '../widgets/employee_photo.dart';
+import '../../domain/import_rows.dart';
 
 /// Team: enrolled employees as soft cards with department filter pills and search.
 /// "Last seen" comes from stored presence records only. A card opens the employee record in the side drawer.
@@ -84,7 +85,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
     );
   }
 
-  void _import(BuildContext context, String siteId) {
+  void _import(BuildContext context, String siteId, {String? department, List<String> known = const []}) {
     final csv = TextEditingController();
     showAppDialog<void>(
       context: context,
@@ -95,20 +96,35 @@ class _EmployeesPageState extends State<EmployeesPage> {
         content: SizedBox(
           width: 480,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Paste rows as employee_id,full_name,department. A header row is optional.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            Text(department == null ? 'Paste rows from Excel or CSV as employee_id, full_name, department. A header row is optional. Rows with several departments are sorted into them.' : 'Paste rows from Excel or CSV as employee_id, full_name. Rows without a department are added to $department.', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 12),
             TextField(key: const Key('import-csv'), controller: csv, maxLines: 6, onChanged: (_) => set(() {}), style: AppTypography.tabularMonoSmall),
+            Builder(builder: (_) {
+              final plan = parseImportRows(csv.text, defaultDepartment: department, known: known);
+              if (plan.rows.isEmpty && plan.skipped == 0) return const SizedBox.shrink();
+              final fresh = plan.newDepartments(known);
+              return Padding(
+                key: const Key('import-preview'),
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '${plan.rows.length} row${plan.rows.length == 1 ? '' : 's'} ready: ${plan.perDepartment.entries.map((e) => '${e.key} ${e.value}').join(', ')}.'
+                  '${fresh.isEmpty ? '' : ' New department${fresh.length == 1 ? '' : 's'} to add: ${fresh.join(', ')}.'}'
+                  '${plan.skipped == 0 ? '' : ' ${plan.skipped} line${plan.skipped == 1 ? '' : 's'} skipped (id or name missing).'}',
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                ),
+              );
+            }),
           ]),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             key: const Key('import-save'),
-            onPressed: csv.text.trim().isEmpty
+            onPressed: parseImportRows(csv.text, defaultDepartment: department, known: known).rows.isEmpty
                 ? null
                 : () async {
                     try {
-                      final n = await context.read<EmployeeCubit>().bulkImport(siteId, csv.text.trim());
+                      final n = await context.read<EmployeeCubit>().bulkImport(siteId, parseImportRows(csv.text, defaultDepartment: department, known: known).toCsv());
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (context.mounted) AppToast.show(context, 'Imported $n records. Existing IDs and invalid rows were skipped.');
                     } catch (_) {
@@ -158,7 +174,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
               ]),
             ),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              OutlinedButton.icon(key: const Key('import-employees'), onPressed: () => _import(context, site.id), icon: const Icon(Icons.upload_file_outlined, size: 18), label: const Text('Import CSV')),
+              OutlinedButton.icon(key: const Key('import-employees'), onPressed: () => _import(context, site.id, department: _dept, known: depts), icon: const Icon(Icons.upload_file_outlined, size: 18), label: Text(_dept == null ? 'Import from Excel / CSV' : 'Import into $_dept')),
               const SizedBox(width: 8),
               FilledButton.icon(key: const Key('enroll-employee'), onPressed: () => _enroll(context, site.id), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('Enroll')),
             ]),

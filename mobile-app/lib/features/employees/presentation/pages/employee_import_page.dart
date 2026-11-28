@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/empty_state_view.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -9,6 +10,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/employee_cubit.dart';
+import '../../domain/import_rows.dart';
 
 class EmployeeImportPage extends StatefulWidget {
   const EmployeeImportPage({super.key});
@@ -23,6 +25,12 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
   bool _isProcessing = false;
   int _validCount = 0;
   String? _statusMessage;
+  ImportPlan? _plan;
+
+  List<String> _knownDepartments() {
+    final st = context.read<EmployeeCubit>().state;
+    return st is EmployeeLoaded ? {for (final e in st.employees) e.department}.toList() : const [];
+  }
 
   void _processPreview() {
     final text = _dataController.text.trim();
@@ -32,9 +40,14 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
       return;
     }
 
-    final lines = text.split('\n').where((l) => l.trim().isNotEmpty).toList();
+    final plan = parseImportRows(text, known: _knownDepartments());
+    if (plan.rows.isEmpty) {
+      setState(() => _statusMessage = 'No usable rows. Each row needs an employee id and a name.');
+      return;
+    }
     setState(() {
-      _validCount = lines.length;
+      _validCount = plan.rows.length;
+      _plan = plan;
       _currentStep = 2;
       _statusMessage = null;
     });
@@ -45,7 +58,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
     try {
       final count = await context
           .read<EmployeeCubit>()
-          .bulkImport(siteId, _dataController.text.trim());
+          .bulkImport(siteId, (_plan ?? parseImportRows(_dataController.text, known: _knownDepartments())).toCsv());
       if (mounted) {
         setState(() {
           _isProcessing = false;
@@ -70,6 +83,22 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
         final site = siteState is SiteLoaded ? siteState.selectedSite : null;
         final siteCode = site?.code ?? '—';
         final siteId = site?.id ?? '';
+        if (site == null) {
+          return Scaffold(
+            backgroundColor: AppColors.canvas,
+            appBar: AppBar(
+              title: const Text('Import employees'),
+              leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/employees')),
+            ),
+            body: EmptyStateView(
+              icon: Icons.domain_add_outlined,
+              title: 'Create a site first',
+              description: 'Employees belong to a site. Create your site on the Overview page, then import them here.',
+              actionLabel: 'Go to Overview',
+              onAction: () => context.go('/overview'),
+            ),
+          );
+        }
 
         return Scaffold(
           backgroundColor: AppColors.canvas,
@@ -171,9 +200,18 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Non-empty input rows: $_validCount',
+                              Text('Rows ready: $_validCount${_plan == null || _plan!.skipped == 0 ? '' : ' (${_plan!.skipped} skipped)'}',
                                   style: AppTypography.tabularMonoSmall
                                       .copyWith(fontWeight: FontWeight.bold)),
+                              if (_plan != null) ...[
+                                AppSpacing.vGap8,
+                                Text(_plan!.perDepartment.entries.map((e) => '${e.key}: ${e.value}').join('   '),
+                                    key: const Key('import-page-departments'), style: AppTypography.tabularMonoSmall.copyWith(fontSize: 12)),
+                                if (_plan!.newDepartments(_knownDepartments()).isNotEmpty) ...[
+                                  AppSpacing.vGap8,
+                                  Text('New departments to add: ${_plan!.newDepartments(_knownDepartments()).join(', ')}', style: AppTypography.tabularMonoSmall.copyWith(fontSize: 12)),
+                                ],
+                              ],
                               AppSpacing.vGap8,
                               Text(
                                   'Conflict Strategy: ON CONFLICT (site_id, employee_id) DO NOTHING',

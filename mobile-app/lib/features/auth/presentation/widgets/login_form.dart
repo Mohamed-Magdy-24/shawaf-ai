@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/ui/password_field.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -61,9 +62,8 @@ class LoginForm extends StatelessWidget {
           ),
         ),
         AppSpacing.vGap16,
-        TextField(
+        PasswordField(
           controller: passwordController,
-          obscureText: true,
           enabled: !isLoading,
           onSubmitted: (_) => onSubmit(),
           decoration: InputDecoration(

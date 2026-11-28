@@ -18,6 +18,7 @@ import '../../../../models/models.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
+import '../widgets/clean_violations.dart';
 
 part 'violation_media.dart';
 
@@ -86,6 +87,19 @@ class AlertDetailPage extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.canPop() ? context.pop() : context.go('/inbox'),
         ),
+        actions: [
+          if (isAdminUser(context))
+            IconButton(
+              key: const Key('delete-violation'),
+              tooltip: 'Delete this violation',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                if (await confirmAndDeleteViolation(context, event) && context.mounted) {
+                  context.canPop() ? context.pop() : context.go('/inbox');
+                }
+              },
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: AppSpacing.p20,

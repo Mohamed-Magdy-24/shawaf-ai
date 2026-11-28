@@ -16,13 +16,11 @@ import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/report_buckets.dart';
 import '../widgets/heatmap_card.dart';
 import '../widgets/gate_counts_card.dart';
-import '../widgets/safety_card.dart';
 import '../widgets/response_card.dart';
 import '../widgets/uptime_card.dart';
 import '../widgets/trends_card.dart';
 import '../widgets/response_days_card.dart';
 import '../widgets/zone_throughput_card.dart';
-import '../widgets/keep_clear_card.dart';
 import '../widgets/zone_hours_card.dart';
 import '../widgets/zone_occupancy_card.dart';
 import '../widgets/zone_shifts_card.dart';
@@ -55,13 +53,9 @@ class AiAnalyticsPage extends StatefulWidget {
   final TrendsLoader? trendsLoader;
   final ResponseDaysLoader? responseDaysLoader;
   final ZoneThroughputLoader? zoneThroughputLoader;
-  final KeepClearLoader? keepClearLoader;
-  final KeepClearSaver? keepClearSaver;
-  final SafetyLoader? safetyRulesLoader;
-  final SafetyLoader? safetySignalsLoader;
   /// One of the keys in [reportSections]: the page scrolls to that card when it opens.
   final String? initialSection;
-  const AiAnalyticsPage({super.key, this.initialSection, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.responseDaysLoader, this.zoneThroughputLoader, this.keepClearLoader, this.keepClearSaver, this.safetyRulesLoader, this.safetySignalsLoader});
+  const AiAnalyticsPage({super.key, this.initialSection, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.responseDaysLoader, this.zoneThroughputLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -74,19 +68,65 @@ const reportSections = <String, String>{
   'response': 'Response times',
   'throughput': 'Zone throughput',
   'uptime': 'Camera uptime',
-  'walkway': 'Walkways',
-  'safety': 'Safety rules',
 };
 
 class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
   final Map<String, GlobalKey> _sec = {for (final k in reportSections.keys) k: GlobalKey()};
 
+  // The detail cards sit in collapsed groups, so the page stays short. Opening one builds its cards.
+  final Set<String> _open = {};
+
   void _jump(String key) {
-    final c = _sec[key]?.currentContext;
-    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic, alignment: 0.02);
+    if (!_open.contains(key)) setState(() => _open.add(key));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _sec[key]?.currentContext;
+      if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic, alignment: 0.02);
+    });
   }
 
-  Widget _card(String key, Widget child) => KeyedSubtree(key: _sec[key], child: Reveal(index: 5, child: child));
+  static const _sectionInfo = <String, String>{
+    'zones': 'Time spent in each zone, by hour and by shift',
+    'heatmap': 'Where people were seen on each camera',
+    'gates': 'People counted in and out at the gates',
+    'response': 'How fast violations are acknowledged and resolved',
+    'throughput': 'Zone traffic and the trend over the weeks',
+    'uptime': 'How long each camera was online',
+  };
+
+  /// A collapsed group: a header row that opens the cards below it.
+  Widget _section(String key, List<Widget> cards) {
+    final open = _open.contains(key);
+    return KeyedSubtree(
+      key: _sec[key],
+      child: Reveal(
+        index: 5,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: InkWell(
+              key: Key('section-$key'),
+              borderRadius: AppRadius.cardAll,
+              onTap: () => setState(() => open ? _open.remove(key) : _open.add(key)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(reportSections[key]!, style: AppTypography.titleLarge),
+                      const SizedBox(height: 2),
+                      Text(_sectionInfo[key] ?? '', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                    ]),
+                  ),
+                  Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
+                ]),
+              ),
+            ),
+          ),
+          if (open) for (final c in cards) ...[const SizedBox(height: 16), c],
+        ]),
+      ),
+    );
+  }
 
   _Metric _metric = _Metric.all;
   ReportGroup _group = ReportGroup.week;
@@ -251,15 +291,6 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         const SizedBox(height: 14),
         Reveal(
           index: 1,
-          child: Wrap(key: const Key('reports-jump'), spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('Jump to', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
-            for (final e in reportSections.entries)
-              ActionChip(key: Key('jump-${e.key}'), label: Text(e.value), onPressed: () => _jump(e.key)),
-          ]),
-        ),
-        const SizedBox(height: 14),
-        Reveal(
-          index: 1,
           child: wide
               ? Row(children: [tabs(), const Spacer(), range()])
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [tabs(), const SizedBox(height: 10), range()]),
@@ -371,29 +402,17 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           ),
         ),
         const SizedBox(height: 16),
-        _card('zones', ZoneOccupancyCard(siteId: _siteId, loader: widget.zoneLoader)),
-        const SizedBox(height: 16),
-        Reveal(index: 5, child: ZoneHoursCard(siteId: _siteId, loader: widget.hoursLoader)),
-        const SizedBox(height: 16),
-        Reveal(index: 5, child: ZoneShiftsCard(siteId: _siteId, loader: widget.shiftsLoader)),
-        const SizedBox(height: 16),
-        _card('heatmap', HeatmapCard(siteId: _siteId, loader: widget.heatLoader, camerasLoader: widget.camerasLoader)),
-        const SizedBox(height: 16),
-        _card('gates', GateCountsCard(siteId: _siteId, loader: widget.gateLoader, camerasLoader: widget.camerasLoader)),
-        const SizedBox(height: 16),
-        _card('response', ResponseCard(siteId: _siteId, loader: widget.responseLoader)),
-        const SizedBox(height: 16),
-        Reveal(index: 5, child: ResponseDaysCard(siteId: _siteId, loader: widget.responseDaysLoader)),
-        const SizedBox(height: 16),
-        _card('throughput', ZoneThroughputCard(siteId: _siteId, loader: widget.zoneThroughputLoader)),
-        const SizedBox(height: 16),
-        Reveal(index: 5, child: TrendsCard(siteId: _siteId, loader: widget.trendsLoader)),
-        const SizedBox(height: 16),
-        _card('uptime', UptimeCard(siteId: _siteId, loader: widget.uptimeLoader)),
-        const SizedBox(height: 16),
-        _card('walkway', KeepClearCard(siteId: _siteId, camerasLoader: widget.camerasLoader, areaLoader: widget.keepClearLoader, areaSaver: widget.keepClearSaver)),
-        const SizedBox(height: 16),
-        _card('safety', SafetyCard(siteId: _siteId, rulesLoader: widget.safetyRulesLoader, signalsLoader: widget.safetySignalsLoader)),
+        _section('zones', [ZoneOccupancyCard(siteId: _siteId, loader: widget.zoneLoader), ZoneHoursCard(siteId: _siteId, loader: widget.hoursLoader), ZoneShiftsCard(siteId: _siteId, loader: widget.shiftsLoader)]),
+        const SizedBox(height: 12),
+        _section('heatmap', [HeatmapCard(siteId: _siteId, loader: widget.heatLoader, camerasLoader: widget.camerasLoader)]),
+        const SizedBox(height: 12),
+        _section('gates', [GateCountsCard(siteId: _siteId, loader: widget.gateLoader, camerasLoader: widget.camerasLoader)]),
+        const SizedBox(height: 12),
+        _section('response', [ResponseCard(siteId: _siteId, loader: widget.responseLoader), ResponseDaysCard(siteId: _siteId, loader: widget.responseDaysLoader)]),
+        const SizedBox(height: 12),
+        _section('throughput', [ZoneThroughputCard(siteId: _siteId, loader: widget.zoneThroughputLoader), TrendsCard(siteId: _siteId, loader: widget.trendsLoader)]),
+        const SizedBox(height: 12),
+        _section('uptime', [UptimeCard(siteId: _siteId, loader: widget.uptimeLoader)]),
         const SizedBox(height: 16),
         Reveal(
           index: 6,

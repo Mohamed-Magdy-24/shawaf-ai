@@ -46,11 +46,11 @@ class AppColors {
   static Color get onInk => dark ? const Color(0xFF0A0C0C) : const Color(0xFFFFFFFF);
   static Color get ink => dark ? const Color(0xFFEAECE7) : const Color(0xFF0A0A0A); // primary charcoal
   static Color get textPrimary => ink;
-  static Color get textSecondary => dark ? const Color(0xFFB4B6B2) : const Color(0xFF4A4B47); // medium charcoal / readable secondary
-  static Color get textMuted => dark ? const Color(0xFF8A8C88) : const Color(0xFF6F706B); // muted metadata
+  static Color get textSecondary => dark ? const Color(0xFFCDCFCA) : const Color(0xFF4A4B47); // medium charcoal / readable secondary
+  static Color get textMuted => dark ? const Color(0xFFAEB0AB) : const Color(0xFF6F706B); // muted metadata
   static Color get muted => textMuted; // alias for backward compatibility
-  static Color get dim => dark ? const Color(0xFF6A6C68) : const Color(0xFF8E8F89); // tiny muted metadata
-  static Color get textDisabled => dark ? const Color(0xFF474946) : const Color(0xFFBDBCAF);
+  static Color get dim => dark ? const Color(0xFF93958F) : const Color(0xFF8E8F89); // tiny muted metadata
+  static Color get textDisabled => dark ? const Color(0xFF6B6D69) : const Color(0xFFBDBCAF);
   static Color get textOnDark => onInk;
   static Color get textOnDarkMuted => dark ? const Color(0xFF4A4B47) : const Color(0xFFA1A1AA);
 
@@ -70,7 +70,7 @@ class AppColors {
   static Color get pillActiveBg => dark ? const Color(0xFFEAECE7) : const Color(0xFF1A1A1A); // black pill for active
   static Color get pillActiveFg => dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);
   static Color get pillInactiveBg => dark ? const Color(0xFF1D1F1F) : const Color(0xFFDFE1DA); // muted gray pill for inactive
-  static Color get pillInactiveFg => dark ? const Color(0xFFB4B6B2) : const Color(0xFF57564F);
+  static Color get pillInactiveFg => dark ? const Color(0xFFCDCFCA) : const Color(0xFF57564F);
 
   // Severity Badges (Light Mode)
   static Color get sev1Red => crimson;

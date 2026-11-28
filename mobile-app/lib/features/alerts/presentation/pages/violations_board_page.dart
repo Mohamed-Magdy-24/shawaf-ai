@@ -17,6 +17,7 @@ import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
 import 'inbox_page.dart';
+import '../widgets/clean_violations.dart';
 
 enum _View { board, list }
 
@@ -78,9 +79,9 @@ class _ViolationsPageState extends State<ViolationsPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
         child: AdaptiveHeader(
-          trailingWidth: 200,
+          trailingWidth: isAdminUser(context) ? 320 : 200,
           lead: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
-          trailing: Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [const CleanViolationsButton(), if (isAdminUser(context)) const SizedBox(width: 10), Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v))]),
         ),
       ),
       if (day != null)
@@ -290,7 +291,7 @@ class _BoardState extends State<_Board> {
   Widget _card(SurveillanceEvent e) {
     final t = e.occurredAt.toLocal();
     final movable = _canMove(_stateOf(e), 'RESOLVED');
-    final body = _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), onOpen: () => context.push('/alerts/${e.id}', extra: e));
+    final body = _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), onOpen: () => context.push('/alerts/${e.id}', extra: e), onDelete: isAdminUser(context) ? () => confirmAndDeleteViolation(context, e) : null);
     if (!movable) return body;
     return Draggable<SurveillanceEvent>(
       data: e,
@@ -306,7 +307,8 @@ class _CardBody extends StatelessWidget {
   final String time;
   final bool lifted;
   final VoidCallback onOpen;
-  const _CardBody({required this.event, required this.time, required this.onOpen, this.lifted = false});
+  final VoidCallback? onDelete;
+  const _CardBody({required this.event, required this.time, required this.onOpen, this.onDelete, this.lifted = false});
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +338,7 @@ class _CardBody extends StatelessWidget {
           Text(time, style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
           const Spacer(),
           Text('${(event.confidence * 100).round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
+          if (onDelete != null) InkResponse(key: Key('delete-${event.id}'), onTap: onDelete, radius: 16, child: Padding(padding: const EdgeInsets.only(left: 10), child: Icon(Icons.delete_outline, size: 16, color: AppColors.textMuted))),
         ]),
       ]),
     );

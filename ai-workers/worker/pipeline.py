@@ -123,6 +123,7 @@ class CameraPipeline:
         self._who: dict = {}
         self.incident_clips = incident_clips
         self._incident_open_until = 0.0
+        self._ppe_clip_until = 0.0  # keep a helmet/vest clip recording until this monotonic time
         self._overlay: Optional[dict] = None
         self.zone_timer = ZoneTimer()
         self.zone_reporter = zone_reporter
@@ -419,7 +420,7 @@ class CameraPipeline:
                     self._register_violation_segment(intruders, clip_rel)
                 generated_events.append(event_id)
             if self.clips.recording:
-                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono) or now_mono < self._incident_open_until)
+                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono) or now_mono < self._incident_open_until or now_mono < self._ppe_clip_until)
 
         # 2a. Pretrained helmet and vest model (only when its files are installed and the site switched the rule on)
         if (self.extra_models is not None and self.extra_models.ppe is not None and self.safety_reporter is not None
@@ -489,7 +490,17 @@ class CameraPipeline:
                     except Exception as e:
                         logger.error("Failed to transmit PPE event: %s", e)
 
+                # A short video clip next to the snapshot (same path, .mp4), like intrusion evidence.
+                # One recorder: when a clip is already running this violation is covered by it.
+                if event_id and not self.clips.recording:
+                    self.clips.start(os.path.splitext(rel_path)[0] + ".mp4", now_mono)
+                    self._ppe_clip_until = now_mono + 10.0
+
                 generated_events.append(event_id)
+
+        # Helmet and vest clips end on their own (the intrusion tick only runs while intrusion is sampled).
+        if self.clips.recording and now_mono >= self._ppe_clip_until and not self.intrusion_evaluator.occupied(now_mono) and now_mono >= self._incident_open_until:
+            self.clips.tick(now_mono, False)
 
         return generated_events
 

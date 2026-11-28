@@ -48,9 +48,7 @@ void main() {
                         heatLoader: (_, __, ___) async => {'cells': []},
                         camerasLoader: (_) async => [],
                         gateLoader: (_, __) async => {'cameras': [], 'shifts': []},
-                        responseLoader: (_, __) async => {'total': 0},
-                        safetyRulesLoader: (_) async => {'rules': []},
-                        safetySignalsLoader: (_) async => {'signals': []}))),
+                        responseLoader: (_, __) async => {'total': 0}))),
           ));
           await tester.pumpAndSettle();
           expect(find.text('Reports'), findsOneWidget);

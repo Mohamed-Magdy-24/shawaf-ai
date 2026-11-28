@@ -42,7 +42,7 @@ void main() {
           'top_days': empty ? [] : [{'date': '2026-11-24', 'weekday': 'Tue', 'count': 8, 'rank': 1}],
           'by_type': empty ? [] : [{'type': 'restricted_zone.entry.detected', 'count': 7, 'resolved': 2, 'last_at': '2026-11-24T10:00:00+02:00'}],
         };
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}, safetyRulesLoader: (_) async => {'rules': []}, safetySignalsLoader: (_) async => {'signals': []}))));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}))));
     await tester.pumpAndSettle();
     expect(find.text('Reports'), findsOneWidget);
     expect(find.text('Peak week'), findsOneWidget);
@@ -65,25 +65,27 @@ void main() {
     Future<Map<String, dynamic>> loader(String site, int days, String metric) async => {
           'timezone': 'Africa/Cairo', 'days': _days(days, (i) => i % 3), 'change_pct': -12.0, 'previous': {'total': 5}, 'top_days': [], 'by_type': [{'type': 'ppe.missing', 'count': 3, 'resolved': 1, 'last_at': null}],
         };
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}, safetyRulesLoader: (_) async => {'rules': []}, safetySignalsLoader: (_) async => {'signals': []}))));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('jump chips list every new section and opening with a section scrolls to it', (tester) async {
+  testWidgets('report sections are collapsed headers that open on tap, and a deep link opens one', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1366, 800));
     Future<Map<String, dynamic>> loader(String site, int days, String metric) async => {'timezone': 'Africa/Cairo', 'days': _days(days, (i) => 0), 'change_pct': null, 'previous': {'total': 0}, 'top_days': [], 'by_type': []};
-    Widget page(String? section) => MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', initialSection: section, loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0}, safetyRulesLoader: (_) async => {'rules': []}, safetySignalsLoader: (_) async => {'signals': []})));
+    Widget page(String? section) => MaterialApp(theme: AppTheme.darkTheme, home: Scaffold(body: AiAnalyticsPage(siteIdOverride: 's1', initialSection: section, loader: loader, zoneLoader: (_, __) async => {'zones': []}, hoursLoader: (_, __) async => {'hours': []}, shiftsLoader: (_, __) async => {'shifts': []}, heatLoader: (_, __, ___) async => {'cells': []}, camerasLoader: (_) async => [], gateLoader: (_, __) async => {'cameras': [], 'shifts': []}, responseLoader: (_, __) async => {'total': 0})));
     await tester.pumpWidget(page(null));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reports-jump')), findsNothing, reason: 'Jump to chips moved into Settings');
     for (final k in reportSections.keys) {
-      expect(find.byKey(Key('jump-$k')), findsOneWidget);
+      expect(find.byKey(Key('section-$k')), findsOneWidget);
     }
-    await tester.tap(find.byKey(const Key('jump-safety')));
+    expect(find.text('Heatmap'), findsOneWidget, reason: 'only the header while collapsed');
+    await tester.ensureVisible(find.byKey(const Key('section-heatmap')));
+    await tester.tap(find.byKey(const Key('section-heatmap')));
     await tester.pumpAndSettle();
-    final chip = find.byKey(const Key('jump-safety'));
-    expect(chip.evaluate().isEmpty || tester.getTopLeft(chip).dy < 0, isTrue, reason: 'the chip row scrolled out of view, so the page moved down to the card');
-    await tester.pumpWidget(page('safety'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(page('gates'));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

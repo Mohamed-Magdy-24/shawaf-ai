@@ -132,6 +132,7 @@ func main() {
 	defer stopIncidents()
 	apiServer.StartIncidentSync(incidentCtx, 5*time.Second)
 	apiServer.StartInferenceReconciler(incidentCtx, 15*time.Second)
+	apiServer.StartRetentionSweeper(incidentCtx, time.Hour)
 	// Live producers are created only for authenticated viewing sessions.
 
 	mux := http.NewServeMux()

@@ -138,6 +138,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				s.handleSiteDashboardMetrics(w, r, siteID)
 			})(w, r)
 			return
+		case "retention":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleRetention(w, r, siteID) })(w, r)
+			return
 		case "shifts":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleShifts(w, r, siteID) })(w, r)
 			return

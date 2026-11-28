@@ -53,6 +53,20 @@ class AppTheme {
         onSurface: AppColors.textPrimary,
         onError: AppColors.primaryTextOn,
       ),
+      // Scrollbars stay visible with a track, on the web and desktop, so large lists and wide tables
+      // can always be reached by dragging. Black/white/grey like the rest. Phones keep their own.
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: const WidgetStatePropertyAll(true),
+        trackVisibility: const WidgetStatePropertyAll(true),
+        thickness: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged) ? 12.0 : 9.0),
+        radius: const Radius.circular(8),
+        interactive: true,
+        thumbColor: WidgetStateProperty.resolveWith((s) => AppColors.textMuted.withValues(alpha: s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged) ? 0.95 : 0.7)),
+        trackColor: WidgetStatePropertyAll(AppColors.pillInactiveBg.withValues(alpha: 0.6)),
+        trackBorderColor: WidgetStatePropertyAll(AppColors.borderline),
+        crossAxisMargin: 2,
+        minThumbLength: 48,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,

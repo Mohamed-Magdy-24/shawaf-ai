@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/ui/password_field.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
@@ -236,9 +237,8 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                   decoration: const InputDecoration(
                       labelText: 'Username entered locally')),
               const SizedBox(height: 16),
-              TextField(
+              PasswordField(
                   controller: _pass,
-                  obscureText: true,
                   decoration: const InputDecoration(
                       labelText: 'Password entered locally')),
               const SizedBox(height: 16),
