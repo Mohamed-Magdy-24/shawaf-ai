@@ -331,6 +331,8 @@ class _CardBody extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Text(event.cameraName ?? event.cameraId, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+        if (event.zoneName != null)
+          Text(event.zoneName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 10),
         Row(children: [
           Icon(Icons.schedule_rounded, size: 13, color: AppColors.textMuted),

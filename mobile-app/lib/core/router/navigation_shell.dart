@@ -87,8 +87,9 @@ class _NavigationShellState extends State<NavigationShell> {
     final first = events.first;
     final what = first.label;
     final cam = first.cameraName ?? first.cameraId;
+    final where = first.zoneName == null ? cam : '${first.zoneName} ($cam)';
     final text = events.length == 1
-        ? 'New violation: $what on $cam'
+        ? 'New violation: ${first.ruleText ?? what} on $where'
         : '${events.length} new violations (latest: $what on $cam)';
     AppToast.show(context, text,
         icon: Icons.warning_amber_rounded,

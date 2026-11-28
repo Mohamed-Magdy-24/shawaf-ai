@@ -229,6 +229,13 @@ class SurveillanceEvent extends Equatable {
   String? get employeeId => metadata['employee_id'] as String?;
   String? get siteName => metadata['site_name'] as String?;
   String? get cameraName => metadata['camera_name'] as String?;
+
+  /// Where it happened and under which rule, as stored with the violation. Null when the sighting was not inside a named zone.
+  String? get zoneName => _text(metadata['zone_name']);
+  String? get ruleText => _text(metadata['rule_text']);
+  String? get personName => _text(metadata['person_name']) ?? _text(metadata['employee_name']);
+  String? get department => _text(metadata['department']);
+  static String? _text(dynamic v) => v is String && v.trim().isNotEmpty ? v : null;
   String? get snapshotUrl =>
       (metadata['snapshot_url'] as String?) ??
       (metadata['snapshot_rel_path'] as String?);
@@ -293,6 +300,10 @@ class SurveillanceEvent extends Equatable {
       } else if (json['metadata'] is Map<String, dynamic>) {
         meta = json['metadata'];
       }
+    }
+    // Live events carry the zone, rule and person at the top level; stored violations carry them in metadata.
+    for (final k in const ['zone_name', 'rule_text', 'employee_name', 'employee_id', 'camera_name']) {
+      if (json[k] != null) meta.putIfAbsent(k, () => json[k]);
     }
     return SurveillanceEvent(
       id: json['id'] ?? '',

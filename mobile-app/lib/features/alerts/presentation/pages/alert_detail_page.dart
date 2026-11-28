@@ -71,9 +71,9 @@ class AlertDetailPage extends StatelessWidget {
         event.employeeId!.isNotEmpty &&
         event.employeeId != 'unidentified';
     final personDisplayId = isIdentified ? event.employeeId! : 'unidentified';
-    final personDisplayName = isIdentified
-        ? (event.employeeName ?? 'Identified Personnel')
-        : 'Unidentified Worker';
+    final personDisplayName = isIdentified ? (event.personName ?? 'Identified Personnel') : 'Unknown person';
+    final departmentDisplay = event.department ?? 'Unknown';
+    final zoneDisplay = event.zoneName ?? 'Unknown zone';
 
     final siteDisplay = event.siteName ?? (event.siteId.isNotEmpty ? event.siteId : 'Unknown site');
     final cameraDisplay = event.cameraName ?? (event.cameraId.isNotEmpty ? event.cameraId : 'Unknown camera');
@@ -170,11 +170,17 @@ class AlertDetailPage extends StatelessWidget {
                         children: [
                           Icon(Icons.crop_free, size: 14, color: AppColors.textMuted),
                           AppSpacing.hGap4,
-                          Text('Zone: ${event.zoneId}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                          Text('Zone: $zoneDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
                       ),
                     ],
                   ),
+                  if (event.ruleText != null) ...[
+                    AppSpacing.vGap8,
+                    Text(event.ruleText!, style: AppTypography.bodyMedium),
+                  ],
+                  AppSpacing.vGap8,
+                  Text('Department: $departmentDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                   AppSpacing.vGap12,
                   InkWell(
                     onTap: () {
@@ -200,7 +206,7 @@ class AlertDetailPage extends StatelessWidget {
                           Icon(Icons.person_outline, size: 16, color: AppColors.cobalt),
                           AppSpacing.hGap8,
                           Text(
-                            '$personDisplayName ($personDisplayId)',
+                            '$personDisplayName (${isIdentified ? personDisplayId : 'ID Unknown'})',
                             style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                           ),
                           AppSpacing.hGap8,
