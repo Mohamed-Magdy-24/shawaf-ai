@@ -14,6 +14,9 @@ void main() {
     expect(ServerSettings.normalize(' https://shawaf.local/ '),
         'https://shawaf.local');
     expect(ServerSettings.normalize('http://10.0.0.5'), 'http://10.0.0.5');
+    // A bare address with no port is the secure console the PC serves, not http on port 80.
+    expect(ServerSettings.normalize('10.10.10.199'), 'https://10.10.10.199:${ServerSettings.secureProxyPort}');
+    expect(ServerSettings.normalize('https://10.10.10.199:8443'), 'https://10.10.10.199:8443');
   });
 
   test('normalize rejects things that are not a server address', () {

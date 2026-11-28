@@ -1,3 +1,4 @@
+import '../../../../core/config/app_config.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -37,7 +38,7 @@ class AuthCubit extends Cubit<AuthState> {
       ));
       return true;
     } catch (e) {
-      final msg = e is AuthException ? e.message : 'Cannot reach the server. Check that local services are running and try again.';
+      final msg = e is AuthException ? e.message : 'Cannot reach the server at ${AppConfig.apiBaseUrl}. Check the address, that this device is on the same network as the PC, and that LAN access is on. For https, install the PC certificate from the Server address screen.';
       emit(AuthUnauthenticated(msg));
       return false;
     }

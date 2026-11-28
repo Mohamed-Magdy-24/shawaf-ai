@@ -15,8 +15,10 @@ you trust that authority once.
 1. `powershell -ExecutionPolicy Bypass -File deploy\windows\enable-lan-access.ps1`
    It finds the PC's LAN address, adds it to the certificate, opens the firewall (private networks only)
    for TCP 8443 and TCP/UDP 8555, and sets the live-video address (`GO2RTC_WEBRTC_CANDIDATE`).
-2. Send `deploy\shawaf-local-root.crt` (made by enable-https.ps1) to the phone and install it as a CA certificate.
-3. In the app, set the server to `https://<PC address>:8443`.
+2. Send `deploy\shawaf-local-root.crt` (made by enable-https.ps1) to the phone (cable, Drive or chat).
+3. In the app: Server address > "Install PC certificate (.crt)" and pick that file. Installing it in Android settings is not enough, the app keeps its own copy.
+4. In the same box type the PC address, for example `10.10.10.199`. With no port the app uses `https://<address>:8443`. (A bare address used to mean http on port 80, where nothing listens.)
+5. Phone and PC must be on the same Wi-Fi. If it still cannot connect, run `enable-lan-access.ps1` again and check that the Windows network is set to Private.
 To switch LAN access off again: `enable-lan-access.ps1 -Off`. Without it everything stays on this PC only.
 
 ## Status

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app.dart';
 import 'core/config/server_settings.dart';
+import 'core/network/trust/local_ca.dart';
 import 'core/di/service_locator.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/sites/presentation/cubit/site_cubit.dart';
@@ -19,6 +20,7 @@ import 'services/api_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await installLocalCaTrust();
   await ServerSettings.load();
   setupServiceLocator();
   runApp(const ShawafAiApp());

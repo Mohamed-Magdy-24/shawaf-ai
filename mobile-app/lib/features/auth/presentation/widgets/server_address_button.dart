@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/network/trust/local_ca.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/config/server_settings.dart';
@@ -29,7 +34,7 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                    'The address of the Shawaf server on your network, for example 192.168.1.20:8080.'),
+                    'The address of the Shawaf PC on your network. Type just the PC address (for example 192.168.1.20) for the secure console on port ${ServerSettings.secureProxyPort}, or add a port for plain http (192.168.1.20:8080).'),
                 const SizedBox(height: 12),
                 TextField(
                   controller: controller,
@@ -38,6 +43,20 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
                   autocorrect: false,
                   decoration:
                       InputDecoration(labelText: 'Server', errorText: error),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  key: const Key('trust-certificate'),
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  label: Text(localCaTrusted ? 'PC certificate installed. Replace' : 'Install PC certificate (.crt)'),
+                  onPressed: () async {
+                    final picked = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+                    final bytes = picked?.files.single.bytes;
+                    if (bytes == null) return;
+                    final problem = await trustCaPem(utf8.decode(bytes, allowMalformed: true));
+                    if (!ctx.mounted) return;
+                    setLocal(() => error = problem ?? 'Certificate installed. Save the address to continue.');
+                  },
                 ),
               ]),
           actions: [
