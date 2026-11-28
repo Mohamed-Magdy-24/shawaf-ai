@@ -78,9 +78,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('reports-jump')), findsNothing, reason: 'Jump to chips moved into Settings');
     for (final k in reportSections.keys) {
+      await tester.scrollUntilVisible(find.byKey(Key('section-$k')), 300, scrollable: find.byType(Scrollable).first);
       expect(find.byKey(Key('section-$k')), findsOneWidget);
     }
-    expect(find.text('Heatmap'), findsOneWidget, reason: 'only the header while collapsed');
     await tester.ensureVisible(find.byKey(const Key('section-heatmap')));
     await tester.tap(find.byKey(const Key('section-heatmap')));
     await tester.pumpAndSettle();

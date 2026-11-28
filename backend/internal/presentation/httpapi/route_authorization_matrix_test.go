@@ -150,6 +150,9 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"PUT", "/api/v1/sites/" + site + "/safety/rules/fall"},
+		{"PUT", "/api/v1/sites/" + site + "/retention"},
+		{"POST", "/api/v1/sites/" + site + "/violations/clean"},
+		{"DELETE", "/api/v1/sites/" + site + "/violations/" + uuid.NewString()},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {
 			t.Errorf("site operator on admin-only route: %s %s returned %d, want 403", c.method, c.path, code)

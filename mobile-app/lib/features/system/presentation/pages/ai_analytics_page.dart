@@ -283,8 +283,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               ]),
             ),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton.icon(key: const Key('export-csv'), onPressed: _exporting ? null : () => _export('csv'), icon: _exporting ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_rounded, size: 18), label: const Text('Export CSV')),
-              OutlinedButton.icon(key: const Key('export-xlsx'), onPressed: _exporting ? null : () => _export('xlsx'), icon: const Icon(Icons.table_chart_outlined, size: 18), label: const Text('Export Excel')),
+              Tooltip(message: 'Plain text file (.csv). Opens in Excel, Notepad or any tool.', child: OutlinedButton.icon(key: const Key('export-csv'), onPressed: _exporting ? null : () => _export('csv'), icon: _exporting ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_rounded, size: 18), label: const Text('Export CSV (plain text)'))),
+              Tooltip(message: 'Excel workbook (.xlsx) with formatted columns.', child: OutlinedButton.icon(key: const Key('export-xlsx'), onPressed: _exporting ? null : () => _export('xlsx'), icon: const Icon(Icons.table_chart_outlined, size: 18), label: const Text('Export Excel (.xlsx)'))),
             ]),
           ]),
         ),
