@@ -12,8 +12,15 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
 
   final StreamController<List<SurveillanceEvent>> _newAlerts = StreamController.broadcast();
   Set<String> _known = {};
+  final StreamController<List<SurveillanceEvent>> _identified = StreamController.broadcast();
+  Set<String> _identifiedIds = {};
   bool _seeded = false;
   bool _refreshing = false;
+
+  /// Violations whose person became known since the last refresh (the follow-up after recording stops).
+  Stream<List<SurveillanceEvent>> get identifiedAlerts => _identified.stream;
+
+  static bool _isIdentified(SurveillanceEvent e) => (e.employeeId ?? '').isNotEmpty;
 
   /// Violations that appeared since the last load or refresh (state NEW only).
   Stream<List<SurveillanceEvent>> get newAlerts => _newAlerts.stream;
@@ -28,6 +35,7 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
       final alerts = await _repository.getAlertsInbox(siteId);
       _cache = alerts;
       _known = alerts.map((e) => e.id).toSet();
+      _identifiedIds = alerts.where(_isIdentified).map((e) => e.id).toSet();
       _seeded = true;
       if (alerts.isEmpty) {
         emit(const AlertInboxEmpty());
@@ -60,8 +68,12 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
       final changed = fresh.isNotEmpty ||
           alerts.length != _cache.length ||
           _signature(alerts) != _signature(_cache);
+      final nowIdentified = alerts.where(_isIdentified).toList();
+      final newlyIdentified = nowIdentified.where((e) => !_identifiedIds.contains(e.id)).toList();
+      _identifiedIds = {..._identifiedIds, ...nowIdentified.map((e) => e.id)};
       _known = {..._known, ...alerts.map((e) => e.id)};
       _cache = alerts;
+      if (newlyIdentified.isNotEmpty && !_identified.isClosed) _identified.add(newlyIdentified);
       if (changed) emit(alerts.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(alerts));
       final news = fresh.where((e) => e.state.toUpperCase() == 'NEW').toList();
       if (news.isNotEmpty && !_newAlerts.isClosed) _newAlerts.add(news);
@@ -77,6 +89,7 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
   @override
   Future<void> close() {
     _newAlerts.close();
+    _identified.close();
     return super.close();
   }
 

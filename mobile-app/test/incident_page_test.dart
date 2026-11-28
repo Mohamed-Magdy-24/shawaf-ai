@@ -11,6 +11,8 @@ class _Api implements ApiService {
   @override
   Future<List<int>?> getJourneyClip(String s, String i) async => null;
   @override
+  Future<List<int>?> getJourneyIdentityPhoto(String s, String i) async => null;
+  @override
   dynamic noSuchMethod(Invocation i) => null;
 }
 
@@ -38,6 +40,33 @@ void main() {
     expect(find.text('Gate'), findsOneWidget);
     expect(find.byKey(const Key('incident-violation-v1')), findsOneWidget);
     expect(find.textContaining('No combined clip'), findsOneWidget);
+  });
+
+  testWidgets('identity card shows ID, department and workplace', (t) async {
+    api.data = {'employee_id': 'E7', 'employee_name': 'Sara Ali', 'department': 'Ops', 'site_name': 'Plant One', 'match_score': 0.7, 'journey': [], 'violations': []};
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'i')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('incident-identity-card')), findsOneWidget);
+    expect(find.text('ID E7'), findsOneWidget);
+    expect(find.text('Plant One'), findsOneWidget);
+  });
+
+  testWidgets('capped and unidentified says so, and an ordinary anonymous incident has no card', (t) async {
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    api.data = {'end_reason': 'hard_cap', 'journey': [], 'violations': []};
+    await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'i')));
+    await t.pumpAndSettle();
+    expect(find.text('Unidentified, max recording reached'), findsOneWidget);
+    api.data = {'end_reason': 'left', 'journey': [], 'violations': []};
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'j')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('incident-identity-card')), findsNothing);
   });
 
   testWidgets('anonymous incident says unidentified', (t) async {

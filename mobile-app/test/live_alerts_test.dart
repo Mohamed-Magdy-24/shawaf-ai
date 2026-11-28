@@ -66,4 +66,31 @@ void main() {
     expect((cubit.state as AlertInboxLoaded).alerts.first.state, 'ACKNOWLEDGED');
     await cubit.close();
   });
+
+  test('a violation that becomes identified notifies once, an already identified one does not', () async {
+    SurveillanceEvent withPerson(String id, {String? emp}) => SurveillanceEvent(
+        id: id, siteId: 's', cameraId: 'cam', zoneId: 'z', eventType: 'INTRUSION', severity: 'SEV1', state: 'NEW',
+        confidence: 0.9, trackId: 1, occurredAt: DateTime.utc(2026, 1, 1),
+        metadata: {if (emp != null) 'employee_id': emp, if (emp != null) 'employee_name': 'Sara Ali'});
+    final repo = FakeRepo()..data = [withPerson('a'), withPerson('old', emp: 'E9')];
+    final cubit = AlertInboxCubit(repository: repo);
+    await cubit.loadAlerts('s');
+    final seen = <List<SurveillanceEvent>>[];
+    cubit.identifiedAlerts.listen(seen.add);
+
+    await cubit.refreshSilently('s');
+    expect(seen, isEmpty, reason: 'nothing changed, and the already identified one is not news');
+
+    repo.data = [withPerson('a', emp: 'E1'), withPerson('old', emp: 'E9')];
+    await cubit.refreshSilently('s');
+    await Future<void>.delayed(Duration.zero);
+    expect(seen.length, 1);
+    expect(seen.first.single.id, 'a');
+    expect(seen.first.single.personName, 'Sara Ali');
+
+    await cubit.refreshSilently('s');
+    await Future<void>.delayed(Duration.zero);
+    expect(seen.length, 1);
+    await cubit.close();
+  });
 }

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log"
@@ -16,6 +17,13 @@ import (
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
 
+// The matched head crop is a small JPEG; anything larger is refused rather than stored.
+const maxIdentityPhotoB64 = 700 << 10
+
+func identityPhotoAAD(siteID, incidentID string) []byte {
+	return []byte(siteID + "|" + incidentID + "|identity-photo")
+}
+
 var clipRelPattern = regexp.MustCompile(`^[0-9a-f-]{36}/incidents/[0-9a-f-]{36}/incident\.mp4$`)
 
 type workerIncident struct {
@@ -28,7 +36,10 @@ type workerIncident struct {
 	EndReason  string   `json:"end_reason"`
 	Cameras    []string `json:"cameras"`
 	ClipRel    string   `json:"clip_rel"`
-	Sightings  []struct {
+	// Reported again by the worker when a person is identified after the safety stop.
+	LateIdentification bool   `json:"late_identification"`
+	IdentityPhoto      string `json:"identity_photo"` // base64 JPEG of the matched head, sealed here before storing
+	Sightings          []struct {
 		CameraID  string  `json:"camera_id"`
 		FirstSeen float64 `json:"first_seen"`
 		LastSeen  float64 `json:"last_seen"`
@@ -109,9 +120,24 @@ func (s *Server) storeIncident(ctx context.Context, siteID string, in workerInci
 		t := fromUnix(*in.Identified)
 		identAt = &t
 	}
+	var sealed []byte
+	if in.IdentityPhoto != "" && len(in.IdentityPhoto) <= maxIdentityPhotoB64 && in.EmployeeID != nil {
+		if raw, e := base64.StdEncoding.DecodeString(in.IdentityPhoto); e == nil && len(raw) > 0 {
+			if v, e := s.photoSeal(); e == nil {
+				sealed, _ = v.Seal(raw, identityPhotoAAD(siteID, in.ID))
+			}
+		}
+	}
+	if in.LateIdentification {
+		if in.EmployeeID == nil || *in.EmployeeID == "" || in.Identified == nil {
+			return nil
+		}
+		_, err := s.incidents.UpdateIdentity(ctx, siteID, in.ID, *in.EmployeeID, fromUnix(*in.Identified), in.MatchScore, sealed)
+		return err
+	}
 	rec := ports.IncidentInput{ID: in.ID, EmployeeID: in.EmployeeID, MatchScore: in.MatchScore,
 		StartedAt: fromUnix(in.StartedAt), IdentifiedAt: identAt, EndedAt: fromUnix(in.EndedAt),
-		EndReason: in.EndReason, Cameras: in.Cameras, ClipPath: clip}
+		EndReason: in.EndReason, Cameras: in.Cameras, ClipPath: clip, IdentityPhotoSealed: sealed}
 	for _, sg := range in.Sightings {
 		rec.Sightings = append(rec.Sightings, ports.IncidentSighting{CameraID: sg.CameraID, FirstSeen: fromUnix(sg.FirstSeen), LastSeen: fromUnix(sg.LastSeen)})
 	}
@@ -121,24 +147,26 @@ func (s *Server) storeIncident(ctx context.Context, siteID string, in workerInci
 func incidentViewOf(r ports.IncidentSummary) incidentView {
 	return incidentView{ID: r.ID, EmployeeID: r.EmployeeID, EmployeeName: r.EmployeeName, Department: r.Department,
 		MatchScore: r.MatchScore, StartedAt: r.StartedAt, IdentifiedAt: r.IdentifiedAt, EndedAt: r.EndedAt,
-		EndReason: r.EndReason, Cameras: r.Cameras, HasClip: r.HasClip}
+		EndReason: r.EndReason, Cameras: r.Cameras, HasClip: r.HasClip, HasIdentityPhoto: r.HasIdentityPhoto}
 }
 
 type incidentView struct {
-	ID           string          `json:"id"`
-	EmployeeID   *string         `json:"employee_id"`
-	EmployeeName *string         `json:"employee_name"`
-	Department   *string         `json:"department"`
-	MatchScore   *float64        `json:"match_score"`
-	StartedAt    time.Time       `json:"started_at"`
-	IdentifiedAt *time.Time      `json:"identified_at"`
-	EndedAt      *time.Time      `json:"ended_at"`
-	EndReason    *string         `json:"end_reason"`
-	Cameras      []string        `json:"cameras"`
-	HasClip      bool            `json:"has_clip"`
-	Journey      []incidentStop  `json:"journey,omitempty"`
-	Violations   []incidentViol  `json:"violations,omitempty"`
-	_            json.RawMessage `json:"-"`
+	ID               string          `json:"id"`
+	EmployeeID       *string         `json:"employee_id"`
+	EmployeeName     *string         `json:"employee_name"`
+	Department       *string         `json:"department"`
+	MatchScore       *float64        `json:"match_score"`
+	StartedAt        time.Time       `json:"started_at"`
+	IdentifiedAt     *time.Time      `json:"identified_at"`
+	EndedAt          *time.Time      `json:"ended_at"`
+	EndReason        *string         `json:"end_reason"`
+	Cameras          []string        `json:"cameras"`
+	HasClip          bool            `json:"has_clip"`
+	HasIdentityPhoto bool            `json:"has_identity_photo"`
+	SiteName         string          `json:"site_name,omitempty"`
+	Journey          []incidentStop  `json:"journey,omitempty"`
+	Violations       []incidentViol  `json:"violations,omitempty"`
+	_                json.RawMessage `json:"-"`
 }
 type incidentStop struct {
 	CameraID   string    `json:"camera_id"`
@@ -173,6 +201,10 @@ func (s *Server) handleIncidents(w http.ResponseWriter, r *http.Request, siteID 
 		s.serveIncidentClip(w, r, siteID, id)
 		return
 	}
+	if len(parts) == 7 && parts[6] == "identity-photo" {
+		s.serveIdentityPhoto(w, r, siteID, id)
+		return
+	}
 	if len(parts) != 6 {
 		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "Not found.", nil)
 		return
@@ -191,6 +223,7 @@ func (s *Server) handleIncidents(w http.ResponseWriter, r *http.Request, siteID 
 		return
 	}
 	v := incidentViewOf(det.IncidentSummary)
+	v.SiteName = det.SiteName
 	for _, st := range det.Journey {
 		v.Journey = append(v.Journey, incidentStop{CameraID: st.CameraID, CameraName: st.CameraName, FirstSeen: st.FirstSeen, LastSeen: st.LastSeen})
 	}
@@ -245,4 +278,34 @@ func (s *Server) serveIncidentClip(w http.ResponseWriter, r *http.Request, siteI
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "video/mp4")
 	http.ServeFile(w, r, full)
+}
+
+// serveIdentityPhoto returns the matched head crop. Like every biometric photo it is admin only and
+// is decrypted per request, never cached.
+func (s *Server) serveIdentityPhoto(w http.ResponseWriter, r *http.Request, siteID, id string) {
+	if s.requireAdmin(w, r) == nil {
+		return
+	}
+	if s.incidents == nil {
+		http.NotFound(w, r)
+		return
+	}
+	sealed, err := s.incidents.IdentityPhotoSealed(r.Context(), siteID, id)
+	if err != nil || len(sealed) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	v, err := s.photoSeal()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	plain, err := v.Open(sealed, identityPhotoAAD(siteID, id))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(plain)
 }

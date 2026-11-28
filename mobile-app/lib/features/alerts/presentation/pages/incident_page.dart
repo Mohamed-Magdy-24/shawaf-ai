@@ -21,7 +21,18 @@ class _IncidentPageState extends State<IncidentPage> {
   late Future<Map<String, dynamic>> _data = sl<ApiService>().getJourney(widget.siteId, widget.incidentId);
   late Future<List<int>?> _clip = sl<ApiService>().getJourneyClip(widget.siteId, widget.incidentId);
 
+  late Future<List<int>?> _photo = _loadPhoto();
+
+  Future<List<int>?> _loadPhoto() async {
+    try {
+      return await sl<ApiService>().getJourneyIdentityPhoto(widget.siteId, widget.incidentId);
+    } catch (_) {
+      return null; // the card still shows the name and the details
+    }
+  }
+
   void _reload() => setState(() {
+        _photo = _loadPhoto();
         _data = sl<ApiService>().getJourney(widget.siteId, widget.incidentId);
         _clip = sl<ApiService>().getJourneyClip(widget.siteId, widget.incidentId);
       });
@@ -59,6 +70,56 @@ class _IncidentPageState extends State<IncidentPage> {
   DateTime? _t(dynamic v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
   String _fmt(DateTime? d) => d == null ? '-' : DateFormat('d MMM, HH:mm:ss').format(d);
 
+  /// Who the person turned out to be, beside the clip: photo, name, ID, department, workplace.
+  /// A violation that hit the recording limit with nobody identified says so plainly.
+  Widget _identityCard(Map<String, dynamic> d, bool identified) {
+    final capped = d['end_reason'] == 'hard_cap';
+    if (!identified && !capped) return const SizedBox.shrink();
+    final rows = <String>[
+      if (identified && (d['employee_id'] as String?)?.isNotEmpty == true) 'ID ${d['employee_id']}',
+      if ((d['department'] as String?)?.isNotEmpty == true) '${d['department']}',
+      if ((d['site_name'] as String?)?.isNotEmpty == true) '${d['site_name']}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        key: const Key('incident-identity-card'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.elevated, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: AppColors.borderline)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 84,
+            height: 84,
+            child: FutureBuilder<List<int>?>(
+              future: _photo,
+              builder: (context, s) {
+                final data = s.data;
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  child: data == null
+                      ? Container(color: AppColors.canvas, child: Icon(Icons.person_outline, color: AppColors.textMuted))
+                      : Image.memory(Uint8List.fromList(data), key: const Key('incident-identity-photo'), fit: BoxFit.cover),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(identified ? '${d['employee_name']}' : 'Unidentified, max recording reached', key: const Key('incident-identity-name'), style: AppTypography.titleSmall),
+              const SizedBox(height: 4),
+              if (identified)
+                for (final r in rows) Text(r, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary))
+              else
+                Text('Recording stopped at the time limit. Tracking continues; the identity is added here if the person is recognised later.',
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _body(Map<String, dynamic> d) {
     final name = d['employee_name'] as String?;
     final score = (d['match_score'] as num?)?.toDouble();
@@ -91,6 +152,7 @@ class _IncidentPageState extends State<IncidentPage> {
           ]),
         ),
         const SizedBox(height: 16),
+        _identityCard(d, identified),
         SizedBox(
           height: 320,
           child: FutureBuilder<List<int>?>(

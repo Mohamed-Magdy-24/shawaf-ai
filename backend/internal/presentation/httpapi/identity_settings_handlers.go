@@ -10,12 +10,18 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
 
 // Identity features are admin switches, both OFF by default. A missing row means off.
 type identitySettings struct {
 	FaceMatching       bool      `json:"face_matching"`
 	CrossCameraLinking bool      `json:"cross_camera_linking"`
+	ReidWindowSec      int       `json:"reid_window_sec"`
+	TrackHoldMs        int       `json:"track_hold_ms"`
+	IdTailSec          int       `json:"id_tail_sec"`
+	IncidentCapSec     int       `json:"incident_cap_sec"`
 	UpdatedBy          string    `json:"updated_by"`
 	UpdatedByName      string    `json:"updated_by_name"`
 	UpdatedAt          time.Time `json:"updated_at"`
@@ -29,7 +35,7 @@ func (s *Server) loadIdentitySettings(ctx context.Context, siteID string) (ident
 		return identitySettings{}, errors.New("identity settings store is not configured")
 	}
 	v, err := s.identityStore.GetIdentitySettings(ctx, siteID)
-	return identitySettings{FaceMatching: v.FaceMatching, CrossCameraLinking: v.CrossCameraLinking, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt}, err
+	return identitySettings{FaceMatching: v.FaceMatching, CrossCameraLinking: v.CrossCameraLinking, ReidWindowSec: v.ReidWindowSec, TrackHoldMs: v.TrackHoldMs, IdTailSec: v.IdTailSec, IncidentCapSec: v.IncidentCapSec, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt}, err
 }
 
 func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, siteID string) {
@@ -53,6 +59,10 @@ func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, 
 		var in struct {
 			FaceMatching       *bool `json:"face_matching"`
 			CrossCameraLinking *bool `json:"cross_camera_linking"`
+			ReidWindowSec      *int  `json:"reid_window_sec"`
+			TrackHoldMs        *int  `json:"track_hold_ms"`
+			IdTailSec          *int  `json:"id_tail_sec"`
+			IncidentCapSec     *int  `json:"incident_cap_sec"`
 		}
 		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in) != nil || in.FaceMatching == nil || in.CrossCameraLinking == nil {
 			s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "face_matching and cross_camera_linking are required booleans.", nil)
@@ -62,7 +72,37 @@ func (s *Server) handleIdentitySettings(w http.ResponseWriter, r *http.Request, 
 		if s.identityStore == nil {
 			err = errors.New("identity settings store is not configured")
 		} else {
-			err = s.identityStore.SaveIdentitySettings(r.Context(), siteID, *in.FaceMatching, *in.CrossCameraLinking, c.UserID)
+			cur, _ := s.identityStore.GetIdentitySettings(r.Context(), siteID)
+			next := ports.IdentitySettings{FaceMatching: *in.FaceMatching, CrossCameraLinking: *in.CrossCameraLinking, ReidWindowSec: cur.ReidWindowSec, TrackHoldMs: cur.TrackHoldMs, IdTailSec: cur.IdTailSec, IncidentCapSec: cur.IncidentCapSec}
+			if in.ReidWindowSec != nil {
+				next.ReidWindowSec = *in.ReidWindowSec
+			}
+			if in.TrackHoldMs != nil {
+				next.TrackHoldMs = *in.TrackHoldMs
+			}
+			if in.IdTailSec != nil {
+				next.IdTailSec = *in.IdTailSec
+			}
+			if in.IncidentCapSec != nil {
+				next.IncidentCapSec = *in.IncidentCapSec
+			}
+			if next.IdTailSec < ports.MinIdTailSec || next.IdTailSec > ports.MaxIdTailSec {
+				s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "id_tail_sec must be between 1 and 300 seconds.", nil)
+				return
+			}
+			if next.IncidentCapSec < ports.MinIncidentCapSec || next.IncidentCapSec > ports.MaxIncidentCapSec {
+				s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "incident_cap_sec must be between 30 and 21600 seconds.", nil)
+				return
+			}
+			if next.ReidWindowSec < ports.MinReidWindowSec || next.ReidWindowSec > ports.MaxReidWindowSec {
+				s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "reid_window_sec must be between 30 and 86400 seconds.", nil)
+				return
+			}
+			if next.TrackHoldMs < ports.MinTrackHoldMs || next.TrackHoldMs > ports.MaxTrackHoldMs {
+				s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "track_hold_ms must be between 500 and 10000.", nil)
+				return
+			}
+			err = s.identityStore.SaveIdentitySettings(r.Context(), siteID, next, c.UserID)
 		}
 		if err != nil {
 			s.writeError(w, http.StatusInternalServerError, "INTERNAL", "Could not save settings.", nil)
@@ -124,12 +164,20 @@ func (s *Server) syncIdentityToWorker(ctx context.Context, siteID string) {
 	if err != nil {
 		return
 	}
-	payload := map[string]interface{}{"site_id": siteID, "face_matching": st.FaceMatching, "cross_camera_linking": st.CrossCameraLinking}
+	payload := map[string]interface{}{"site_id": siteID, "face_matching": st.FaceMatching, "cross_camera_linking": st.CrossCameraLinking, "reid_window_sec": st.ReidWindowSec, "track_hold_ms": st.TrackHoldMs, "id_tail_sec": st.IdTailSec, "incident_cap_sec": st.IncidentCapSec}
 	if st.FaceMatching {
 		payload["employees"] = s.buildGallery(ctx, siteID)
 	}
 	b, _ := json.Marshal(payload)
 	s.workerRaw(ctx, "/faces/settings", b)
+}
+
+// syncIdentityToWorkerBounded re-pushes the saved settings after a camera starts, so a worker that was
+// restarted (power cut, update) does not run with the switches and times back at their defaults.
+func (s *Server) syncIdentityToWorkerBounded(siteID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	s.syncIdentityToWorker(ctx, siteID)
 }
 
 type photoRow struct {

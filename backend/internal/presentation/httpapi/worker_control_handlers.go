@@ -69,6 +69,8 @@ func (s *Server) startWorkerCamera(ctx context.Context, camera *ports.Camera) ma
 	result, status := s.workerRequest(ctx, "POST", "/cameras/start", map[string]interface{}{"site_id": camera.SiteID, "camera_id": camera.CameraID, "rtsp_url": camera.RTSPURL})
 	if status >= 300 {
 		result["status"] = "not_started"
+	} else {
+		go s.syncIdentityToWorkerBounded(camera.SiteID)
 	}
 	return result
 }
@@ -188,6 +190,9 @@ func (s *Server) startInference(ctx context.Context, site, cameraID string) (map
 		startBody[k] = v
 	}
 	result, status := s.workerRequest(ctx, "POST", "/cameras/start", startBody)
+	if status < 300 {
+		go s.syncIdentityToWorkerBounded(site)
+	}
 	if lease != nil {
 		if status >= 300 {
 			lease.Release()

@@ -55,6 +55,12 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 
 ---
 
+### 2.4 Appearance Re-ID Model: `reid/osnet_x0_25_msmt17.onnx`
+- **Purpose:** appearance embedding (512-d) used to follow one person across cameras. Runs on CPU, about 12.5 ms per crop.
+- **Code license:** MIT (torchreid, OSNet architecture).
+- **Weights:** `osnet_x0_25` MSMT17 weights from the Hugging Face repo `kaiyangzhou/osnet`, license metadata MIT. Exported to ONNX without the classifier head.
+- **Caveat for legal review:** the weights were trained on the MSMT17 dataset, whose own terms are research oriented. The weights carry an MIT label, but the employer should confirm before production use. The system falls back to a colour-histogram embedder when the file is absent.
+
 ## 3. Verbatim Quoted License Texts (Code & Weights)
 
 ### 3.1 Upstream Code License (Megvii YOLOX — Apache License 2.0)
@@ -180,3 +186,4 @@ limitations under the License.
 | Primary Detection (Real YOLOX-Nano) | `data/models/yolox_nano_fp32.onnx` | `c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d` | Apache-2.0 | VERIFIED_MEASURED |
 | Secondary Cleanroom Test Net | `data/models/cleanroom_yolox_nano_fp32.onnx` | `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e` | Apache-2.0 | VERIFIED_CLEANROOM |
 | Procedural Synthetic Fallback | `data/models/synthetic_detector.onnx` | `54ede63921af66394484b9359b65b784baf5414169bfabe423793918fcb45c98` | MIT | VERIFIED_SYNTHETIC |
+| Appearance Re-ID (OSNet x0.25, MSMT17) | `data/models/reid/osnet_x0_25_msmt17.onnx` | `a9e76857a0b1ee16b0adbbfbdfef5841a25a2eca4301d8363a3281174bea88db` | MIT (weights trained on MSMT17, see 2.4) | VERIFIED_MEASURED |

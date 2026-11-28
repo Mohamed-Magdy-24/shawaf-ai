@@ -45,4 +45,36 @@ void main() {
     expect(find.textContaining('face models are not available'), findsOneWidget);
     expect(find.textContaining('Last changed by admin1'), findsOneWidget);
   });
+
+  testWidgets('times load from the server, save in server units, and bad values are refused before sending', (t) async {
+    final api = _Api()..state = {..._Api().state, 'reid_window_sec': 600, 'track_hold_ms': 1500, 'id_tail_sec': 10, 'incident_cap_sec': 3600};
+    if (sl.isRegistered<IApiClient>()) await sl.unregister<IApiClient>();
+    sl.registerSingleton<IApiClient>(api);
+    t.view.physicalSize = const Size(1400, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: BlocProvider<SiteCubit>.value(value: _Cubit(), child: const SingleChildScrollView(child: IdentitySettingsCard())))));
+    await t.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(t.widget<TextField>(fields.at(0)).controller!.text, '10');
+    expect(t.widget<TextField>(fields.at(1)).controller!.text, '1.5');
+    expect(t.widget<TextField>(fields.at(2)).controller!.text, '10');
+    expect(t.widget<TextField>(fields.at(3)).controller!.text, '60');
+
+    await t.enterText(fields.at(3), '0');
+    await t.tap(find.text('Save times'));
+    await t.pumpAndSettle();
+    expect(api.puts, isEmpty);
+    expect(find.textContaining('Safety stop'), findsWidgets);
+
+    await t.enterText(fields.at(3), '90');
+    await t.enterText(fields.at(0), '5');
+    await t.tap(find.text('Save times'));
+    await t.pumpAndSettle();
+    expect(api.puts.single['reid_window_sec'], 300);
+    expect(api.puts.single['incident_cap_sec'], 5400);
+    expect(api.puts.single['track_hold_ms'], 1500);
+    expect(api.puts.single['id_tail_sec'], 10);
+    expect(find.text('Saved'), findsOneWidget);
+  });
 }

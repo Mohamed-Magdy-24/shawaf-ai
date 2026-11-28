@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -142,5 +143,79 @@ func TestIncidentStoreValidatesAndServesCombinedClip(t *testing.T) {
 	}
 	if w = get(other, "api/v1/sites/"+other+"/journeys/"+id2+"/clip"); w.Code != http.StatusNotFound {
 		t.Fatalf("another site must not get the clip: %d", w.Code)
+	}
+}
+
+func TestLateIdentificationFillsTheIncidentAndKeepsThePhotoOnlyAsCiphertext(t *testing.T) {
+	t.Setenv("EDGED_ENCRYPTION_KEY", "integration-test-key-0123456789abcdef")
+	db := getTestDB(t)
+	s := NewServer(db, postgres.NewDBFromPool(db), nil, nil, nil, "test-signing-key-not-a-user-credential")
+	s.SetEvidenceDir(t.TempDir())
+	site := uuid.NewString()
+	if _, err := db.Exec(`INSERT INTO sites(id, code, name, location, timezone) VALUES($1,$2,'Plant One','test','UTC')`, site, "L"+site[:7]); err != nil {
+		t.Skipf("cannot create a test site with this DB role: %v", err)
+	}
+	defer db.Exec(`DELETE FROM sites WHERE id=$1`, site)
+	seed := func(q string, args ...interface{}) {
+		tx, _ := db.Begin()
+		tx.Exec(`SELECT set_config('app.site_id', $1, true)`, site)
+		if _, err := tx.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+		tx.Commit()
+	}
+	seed(`INSERT INTO cameras (site_id,camera_id,name,rtsp_sub_url) VALUES ($1,'camA','Gate','enc:x')`, site)
+	seed(`INSERT INTO employees(site_id, employee_id, full_name, department) VALUES($1,'EMP9','Ines Test','Ops')`, site)
+	seed(`INSERT INTO site_identity_settings(site_id, face_matching) VALUES($1,true)`, site)
+	vid, id := uuid.NewString(), uuid.NewString()
+	seed(`INSERT INTO violations(id, site_id, camera_id, type, snapshot_path) VALUES($2,$1,'camA','RESTRICTED_ZONE','x')`, site, vid)
+	now := float64(time.Now().Unix())
+	ctx := context.Background()
+
+	// The safety stop fired with nobody identified: stored anonymous, linked to the violation.
+	if err := s.storeIncident(ctx, site, workerIncident{ID: id, StartedAt: now - 3700, EndedAt: now + 5, EndReason: "hard_cap", Cameras: []string{"camA"}}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() (emp *string, person *string, sealed []byte) {
+		tx, _ := db.Begin()
+		defer tx.Commit()
+		tx.Exec(`SELECT set_config('app.site_id', $1, true)`, site)
+		tx.QueryRow(`SELECT employee_id, identity_photo_sealed FROM incidents WHERE id=$1`, id).Scan(&emp, &sealed)
+		tx.QueryRow(`SELECT person_id FROM violations WHERE id=$1`, vid).Scan(&person)
+		return
+	}
+	if emp, person, _ := read(); emp != nil || person != nil {
+		t.Fatalf("must start unidentified: %v %v", emp, person)
+	}
+
+	// Identified later: the incident, the violation and the sealed photo are filled in.
+	jpeg := []byte("\xff\xd8not-really-a-photo")
+	ts := now
+	emp9 := "EMP9"
+	late := workerIncident{ID: id, EmployeeID: &emp9, Identified: &ts, MatchScore: 0.7, LateIdentification: true, IdentityPhoto: base64.StdEncoding.EncodeToString(jpeg)}
+	if err := s.storeIncident(ctx, site, late); err != nil {
+		t.Fatal(err)
+	}
+	emp, person, sealed := read()
+	if emp == nil || *emp != "EMP9" || person == nil || *person != "EMP9" {
+		t.Fatalf("late identity not recorded: %v %v", emp, person)
+	}
+	if len(sealed) == 0 || bytes.Contains(sealed, jpeg) {
+		t.Fatal("the photo must be stored, and only as ciphertext")
+	}
+	v, _ := s.photoSeal()
+	if plain, err := v.Open(sealed, identityPhotoAAD(site, id)); err != nil || !bytes.Equal(plain, jpeg) {
+		t.Fatalf("round trip failed: %v", err)
+	}
+	if _, err := v.Open(sealed, identityPhotoAAD(site, uuid.NewString())); err == nil {
+		t.Fatal("ciphertext must be bound to its incident")
+	}
+
+	// A second report cannot overwrite who was identified.
+	other := "EMP-OTHER"
+	late.EmployeeID = &other
+	_ = s.storeIncident(ctx, site, late)
+	if emp, _, _ := read(); emp == nil || *emp != "EMP9" {
+		t.Fatalf("identity was overwritten: %v", emp)
 	}
 }

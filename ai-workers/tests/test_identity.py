@@ -60,11 +60,12 @@ def test_incident_stops_10s_after_identification_and_new_one_on_reviolation():
     assert created2 and inc2.incident_id != inc.incident_id
 
 
-def test_unidentified_ends_on_exit_timeout_and_hard_cap():
+def test_unidentified_ends_on_match_window_and_hard_cap():
     m = IncidentManager(CFG)
     m.violation(1, "cam1", 0)
-    assert m.tick(29, {1: 0}) == []
-    assert m.tick(31, {1: 0})[0].end_reason == "left"
+    assert m.tick(31, {1: 0}) == [], "still inside the match window: the person may reappear on another camera"
+    assert m.tick(119, {1: 0}) == []
+    assert m.tick(121, {1: 0})[0].end_reason == "left"
     m.violation(2, "cam1", 1000)
     assert m.tick(1300, {2: 1299})[0].end_reason == "hard_cap"
 
@@ -157,3 +158,31 @@ def test_closed_incident_waits_for_clip_then_is_handed_over_once():
     assert {s["camera_id"] for s in d["sightings"]} == {"cam1", "cam2"}
     c.ack([d["id"]])
     assert c.take_finalised() == []
+
+
+def test_capped_incident_is_identified_late_and_reported_again():
+    m = IncidentManager(CFG)
+    inc, _ = m.violation(1, "cam1", 0)
+    done = m.tick(300, {1: 299})
+    assert done[0].end_reason == "hard_cap" and done[0].employee_id is None
+    late = m.identified(1, "E7", 310)
+    assert late is inc and late.employee_id == "E7" and late.late and late.finalised
+    assert m.identified(1, "E7", 311) is None, "reported once"
+
+
+def test_capped_incident_is_forgotten_when_the_person_leaves_the_window():
+    m = IncidentManager(CFG)
+    m.violation(1, "cam1", 0)
+    m.tick(300, {1: 299})
+    assert 1 in m.watching
+    m.tick(900, {})
+    assert 1 not in m.watching
+    assert m.identified(1, "E7", 901) is None
+
+
+def test_incident_dict_carries_photo_only_when_there_is_one():
+    m = IncidentManager(CFG)
+    inc, _ = m.violation(1, "cam1", 0)
+    assert inc.to_dict()["identity_photo"] == ""
+    inc.identity_photo = b"\xff\xd8abc"
+    assert inc.to_dict()["identity_photo"] == "/9hhYmM="

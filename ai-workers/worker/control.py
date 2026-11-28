@@ -117,18 +117,24 @@ def start_control_server(supervisor, bind=None, port=8091):
                     else:
                         note = ''
                     with lock:
+                        before = (fl.face_matching, fl.cross_camera_linking)
                         fl.face_matching = want_faces
                         fl.cross_camera_linking = data.get('cross_camera_linking') is True
                         window = data.get('reid_window_sec')
                         hold = data.get('track_hold_ms')
                         if isinstance(window, (int, float)) and not isinstance(window, bool) and window > 0:
                             supervisor.coordinator.set_match_window(window)
+                        for key, attr in (('id_tail_sec', 'stop_after_identify_sec'), ('incident_cap_sec', 'incident_hard_cap_sec')):
+                            val = data.get(key)
+                            if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+                                setattr(supervisor.coordinator.cfg, attr, float(val))
                         if isinstance(hold, (int, float)) and not isinstance(hold, bool) and hold > 0:
                             supervisor.track_hold_sec = hold / 1000.0
                             for pipe in list(supervisor.pipelines.values()):
                                 pipe.set_track_hold(supervisor.track_hold_sec)
                         supervisor.gallery.clear()
-                        supervisor.coordinator.reset()
+                        if before != (fl.face_matching, fl.cross_camera_linking):
+                            supervisor.coordinator.reset()  # a switch changed: forget journeys. Re-pushing the same settings keeps them.
                         if want_faces:
                             for eid, embs in (data.get('employees') or {}).items():
                                 supervisor.gallery.set(str(eid), [np.asarray(e, np.float32) for e in embs])

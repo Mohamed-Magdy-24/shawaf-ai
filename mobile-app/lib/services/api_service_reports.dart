@@ -216,6 +216,21 @@ mixin _ApiReports on _ApiCore {
     return response.bodyBytes;
   }
 
+  /// The head crop that matched the person, or null when there is none or this user may not see
+  /// biometric photos (404 / 403).
+  Future<List<int>?> getJourneyIdentityPhoto(String siteId, String id) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/sites/${Uri.encodeComponent(siteId)}/journeys/${Uri.encodeComponent(id)}/identity-photo');
+    final response = await _client
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 404 || response.statusCode == 403) return null;
+    if (response.statusCode != 200) {
+      throw Exception('Photo unavailable (HTTP ${response.statusCode})');
+    }
+    return response.bodyBytes;
+  }
+
   /// Person Profile Dossier
   Future<Map<String, dynamic>> getPersonProfile(
       String siteId, String personId) async {

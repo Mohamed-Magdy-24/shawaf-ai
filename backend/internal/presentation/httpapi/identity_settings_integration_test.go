@@ -49,4 +49,38 @@ func TestIdentitySettingsDefaultOffAdminOnlyAndPersisted(t *testing.T) {
 	if !st.FaceMatching || st.CrossCameraLinking || st.UpdatedBy != "u-admin" {
 		t.Fatalf("saved state wrong: %+v", st)
 	}
+	// Defaults come from the one place that defines them, not from the handler.
+	if st.ReidWindowSec != 600 || st.TrackHoldMs != 1500 || st.IdTailSec != 10 || st.IncidentCapSec != 3600 {
+		t.Fatalf("defaults wrong: %+v", st)
+	}
+	if w := call("PUT", "admin", `{"face_matching":true,"cross_camera_linking":true,"reid_window_sec":300,"track_hold_ms":2000,"id_tail_sec":15,"incident_cap_sec":7200}`); w.Code != http.StatusOK {
+		t.Fatalf("times save failed: %d %s", w.Code, w.Body.String())
+	}
+	w = call("GET", "operator", "")
+	st = identitySettings{}
+	_ = json.Unmarshal(w.Body.Bytes(), &st)
+	if st.ReidWindowSec != 300 || st.TrackHoldMs != 2000 || st.IdTailSec != 15 || st.IncidentCapSec != 7200 {
+		t.Fatalf("times not persisted: %+v", st)
+	}
+	// A save that leaves the times out keeps what is stored.
+	if w := call("PUT", "admin", `{"face_matching":true,"cross_camera_linking":false}`); w.Code != http.StatusOK {
+		t.Fatalf("switch-only save failed: %d", w.Code)
+	}
+	w = call("GET", "operator", "")
+	st = identitySettings{}
+	_ = json.Unmarshal(w.Body.Bytes(), &st)
+	if st.ReidWindowSec != 300 || st.IncidentCapSec != 7200 {
+		t.Fatalf("switch-only save must not reset the times: %+v", st)
+	}
+	for _, bad := range []string{
+		`{"face_matching":true,"cross_camera_linking":true,"reid_window_sec":5}`,
+		`{"face_matching":true,"cross_camera_linking":true,"reid_window_sec":99999999}`,
+		`{"face_matching":true,"cross_camera_linking":true,"track_hold_ms":10}`,
+		`{"face_matching":true,"cross_camera_linking":true,"id_tail_sec":0}`,
+		`{"face_matching":true,"cross_camera_linking":true,"incident_cap_sec":1}`,
+	} {
+		if w := call("PUT", "admin", bad); w.Code != http.StatusBadRequest {
+			t.Fatalf("out-of-range value must be refused (%s): %d", bad, w.Code)
+		}
+	}
 }

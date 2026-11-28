@@ -26,6 +26,8 @@ type IncidentInput struct {
 	Cameras      []string
 	ClipPath     string
 	Sightings    []IncidentSighting
+	// IdentityPhotoSealed is the matched head crop, already encrypted by the caller. Never plaintext.
+	IdentityPhotoSealed []byte
 }
 
 type IncidentSummary struct {
@@ -37,6 +39,7 @@ type IncidentSummary struct {
 	EndReason                            *string
 	Cameras                              []string
 	HasClip                              bool
+	HasIdentityPhoto                     bool
 }
 
 type IncidentStop struct {
@@ -51,6 +54,7 @@ type IncidentViolation struct {
 
 type IncidentDetail struct {
 	IncidentSummary
+	SiteName   string // where the person works, for the identity card
 	Journey    []IncidentStop
 	Violations []IncidentViolation
 }
@@ -64,4 +68,9 @@ type IncidentStore interface {
 	GetIncident(ctx context.Context, siteID, id string) (IncidentDetail, error)
 	// IncidentClipPath returns the stored relative clip path, or "" when none.
 	IncidentClipPath(ctx context.Context, siteID, id string) (string, error)
+	// UpdateIdentity records a person identified after the safety stop. It only fills an incident that
+	// has no person yet, and only for an active employee while face matching is on. Returns true when it changed the incident.
+	UpdateIdentity(ctx context.Context, siteID, id, employeeID string, identifiedAt time.Time, matchScore float64, photoSealed []byte) (bool, error)
+	// IdentityPhotoSealed returns the ciphertext, or nil when there is none.
+	IdentityPhotoSealed(ctx context.Context, siteID, id string) ([]byte, error)
 }

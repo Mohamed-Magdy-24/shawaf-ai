@@ -52,6 +52,7 @@ class _NavigationShellState extends State<NavigationShell> {
 
   Timer? _liveTimer;
   StreamSubscription<List<SurveillanceEvent>>? _newAlertSub;
+  StreamSubscription<List<SurveillanceEvent>>? _identifiedSub;
 
   /// How often the app asks the backend for new violations. 3 s is cheap (one small
   /// request) and keeps the Violations page, Overview counters and the badge live.
@@ -66,6 +67,7 @@ class _NavigationShellState extends State<NavigationShell> {
       if (state is SiteLoaded) _loadSite(state);
       final cubit = context.read<AlertInboxCubit>();
       _newAlertSub = cubit.newAlerts.listen(_notifyNewAlerts);
+      _identifiedSub = cubit.identifiedAlerts.listen(_notifyIdentified);
       _liveTimer = Timer.periodic(liveRefreshInterval, (_) {
         if (!mounted) return;
         final site = context.read<SiteCubit>().state;
@@ -78,7 +80,27 @@ class _NavigationShellState extends State<NavigationShell> {
   void dispose() {
     _liveTimer?.cancel();
     _newAlertSub?.cancel();
+    _identifiedSub?.cancel();
     super.dispose();
+  }
+
+  /// The follow-up once recording has stopped and the person is known: who, department, where, which rule.
+  void _notifyIdentified(List<SurveillanceEvent> events) {
+    if (!mounted || events.isEmpty) return;
+    final e = events.first;
+    final cam = e.cameraName ?? e.cameraId;
+    final where = e.zoneName == null ? cam : '${e.zoneName} ($cam)';
+    final who = e.personName ?? e.employeeId ?? 'Unknown';
+    final id = e.employeeId ?? 'Unknown';
+    final dept = e.department ?? 'Unknown';
+    final text = events.length == 1
+        ? 'Identified: $who, ID $id, $dept. ${e.ruleText ?? e.label} in $where. Clip and snapshot saved.'
+        : '${events.length} violations identified (latest: $who, ID $id, $dept)';
+    AppToast.show(context, text,
+        icon: Icons.badge_outlined,
+        actionLabel: 'View',
+        duration: const Duration(seconds: 10),
+        onAction: () => _openViolation(e));
   }
 
   void _notifyNewAlerts(List<SurveillanceEvent> events) {

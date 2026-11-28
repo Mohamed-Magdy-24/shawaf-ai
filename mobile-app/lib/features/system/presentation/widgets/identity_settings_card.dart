@@ -17,6 +17,79 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
   String? error;
   bool busy = false;
   String? siteId;
+  final _window = TextEditingController();
+  final _hold = TextEditingController();
+  final _tail = TextEditingController();
+  final _cap = TextEditingController();
+  String? timesError;
+  bool timesSaved = false;
+
+  @override
+  void dispose() {
+    _window.dispose();
+    _hold.dispose();
+    _tail.dispose();
+    _cap.dispose();
+    super.dispose();
+  }
+
+  String _num(num v) => v == v.roundToDouble() ? v.round().toString() : v.toString();
+
+  void _fillTimes(Map<String, dynamic> m) {
+    _window.text = _num((m['reid_window_sec'] as num? ?? 0) / 60);
+    _hold.text = _num((m['track_hold_ms'] as num? ?? 0) / 1000);
+    _tail.text = _num(m['id_tail_sec'] as num? ?? 0);
+    _cap.text = _num((m['incident_cap_sec'] as num? ?? 0) / 60);
+  }
+
+  /// Ranges mirror the server (ports.IdentitySettings); the server still validates.
+  Future<void> _saveTimes() async {
+    final window = double.tryParse(_window.text.trim());
+    final hold = double.tryParse(_hold.text.trim());
+    final tail = double.tryParse(_tail.text.trim());
+    final cap = double.tryParse(_cap.text.trim());
+    final bad = window == null || window < 0.5 || window > 1440
+        ? 'Matching window: 0.5 to 1440 minutes.'
+        : hold == null || hold < 0.5 || hold > 10
+            ? 'Track hold: 0.5 to 10 seconds.'
+            : tail == null || tail < 1 || tail > 300
+                ? 'Recording after identification: 1 to 300 seconds.'
+                : cap == null || cap < 0.5 || cap > 360
+                    ? 'Safety stop: 0.5 to 360 minutes.'
+                    : null;
+    if (bad != null) {
+      setState(() { timesError = bad; timesSaved = false; });
+      return;
+    }
+    final cur = st!;
+    setState(() { busy = true; timesError = null; timesSaved = false; });
+    try {
+      final r = await api.put(_path, body: {
+        'face_matching': cur['face_matching'] == true,
+        'cross_camera_linking': cur['cross_camera_linking'] == true,
+        'reid_window_sec': (window! * 60).round(),
+        'track_hold_ms': (hold! * 1000).round(),
+        'id_tail_sec': tail!.round(),
+        'incident_cap_sec': (cap! * 60).round(),
+      });
+      final m = Map<String, dynamic>.from(r as Map);
+      if (mounted) setState(() { st = m; _fillTimes(m); timesSaved = true; });
+    } catch (e) {
+      if (mounted) setState(() => timesError = 'Could not save. Only an administrator can change this.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget _timeField(TextEditingController c, String label, String hint) => SizedBox(
+        width: 220,
+        child: TextField(
+          controller: c,
+          enabled: !busy,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: label, helperText: hint, counterText: ''),
+        ),
+      );
   IApiClient get api => sl<IApiClient>();
 
   String get _path => '/api/v1/sites/$siteId/identity-settings';
@@ -24,7 +97,10 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
   Future<void> _load() async {
     try {
       final r = await api.get(_path);
-      if (mounted) setState(() => st = Map<String, dynamic>.from(r as Map));
+      if (mounted) {
+        final m = Map<String, dynamic>.from(r as Map);
+        setState(() { st = m; _fillTimes(m); });
+      }
     } catch (e) {
       if (mounted) setState(() => error = 'Could not load identity settings.');
     }
@@ -88,6 +164,26 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
               value: s['cross_camera_linking'] == true,
               onChanged: busy ? null : (v) => _set(cross: v),
             ),
+            const SizedBox(height: 12),
+            Text('Tracking and recording times', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            const Text('When a violation starts, recording and a snapshot start at once and the person is followed, '
+                'across cameras, until identified. Recording then stops after the time below. If nobody is identified '
+                'the safety stop ends it and the violation stays Unknown.'),
+            const SizedBox(height: 12),
+            Wrap(spacing: 16, runSpacing: 12, children: [
+              _timeField(_window, 'Cross-camera matching window (min)', 'A person who left one camera is matched to a new person on another inside this time'),
+              _timeField(_hold, 'Same-camera track hold (s)', 'How long a hidden person keeps the same id'),
+              _timeField(_tail, 'Keep recording after identification (s)', 'Then recording stops'),
+              _timeField(_cap, 'Safety stop (min)', 'Total recording per violation across all cameras'),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              FilledButton(onPressed: busy ? null : _saveTimes, child: const Text('Save times')),
+              const SizedBox(width: 12),
+              if (timesSaved) const Text('Saved'),
+              if (timesError != null) Flexible(child: Text(timesError!, style: theme.textTheme.bodyMedium)),
+            ]),
             if (faceOn && !ready)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
