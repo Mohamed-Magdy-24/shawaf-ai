@@ -31,6 +31,13 @@ class _IncidentPageState extends State<IncidentPage> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant IncidentPage old) {
+    super.didUpdateWidget(old);
+    // The same page can be shown for another incident when only the route parameter changes.
+    if (old.incidentId != widget.incidentId || old.siteId != widget.siteId) _reload();
+  }
+
   void _reload() => setState(() {
         _photo = _loadPhoto();
         _data = sl<ApiService>().getJourney(widget.siteId, widget.incidentId);

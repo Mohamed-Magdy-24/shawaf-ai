@@ -63,7 +63,6 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Unidentified, max recording reached'), findsOneWidget);
     api.data = {'end_reason': 'left', 'journey': [], 'violations': []};
-    await t.pumpWidget(const SizedBox());
     await t.pumpWidget(const MaterialApp(home: IncidentPage(siteId: 's', incidentId: 'j')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('incident-identity-card')), findsNothing);
