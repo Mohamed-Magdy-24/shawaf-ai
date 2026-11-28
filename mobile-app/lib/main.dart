@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app.dart';
+import 'core/ui/load_gate.dart';
 import 'core/config/server_settings.dart';
 import 'core/network/trust/local_ca.dart';
 import 'core/di/service_locator.dart';
@@ -59,6 +60,10 @@ class ShawafAiApp extends StatefulWidget {
 
 class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
   late final SurveillanceRepository _repo;
+  late final AuthCubit _auth;
+
+  /// Completes when a remembered session has been restored or ruled out, so no screen is built before that.
+  late final Future<void> _session;
 
   @override
   void initState() {
@@ -66,6 +71,8 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     setupServiceLocator();
     _repo = widget.repository ?? sl<SurveillanceRepository>();
+    _auth = AuthCubit(repository: _repo);
+    _session = _auth.restore();
   }
 
   @override
@@ -88,6 +95,7 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _auth.close();
     _repo.dispose();
     super.dispose();
   }
@@ -100,7 +108,7 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider<AuthCubit>(create: (_) => AuthCubit(repository: _repo)..restore()),
+          BlocProvider<AuthCubit>.value(value: _auth),
           BlocProvider<SiteCubit>(
               create: (_) =>
                   SiteCubit(repository: _repo, memory: PrefsSiteMemory())
@@ -129,7 +137,11 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
                 debugShowCheckedModeBanner: false,
                 home: widget.homeOverride,
               )
-            : const ShawafApp(),
+            : FutureBuilder<void>(
+                future: _session,
+                builder: (context, snap) => Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: LoadGate(ready: snap.connectionState == ConnectionState.done, child: const ShawafApp()))),
       ),
     );
   }
