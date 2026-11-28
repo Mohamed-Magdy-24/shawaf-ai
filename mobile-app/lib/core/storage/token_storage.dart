@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-// Web: session tokens stay in process memory, never browser local/session storage. Mobile: device keystore.
+import 'remembered_login.dart';
+// Web: session tokens stay in process memory. Only when the person ticks Remember me, the single-use refresh
+// token is also kept in this browser's storage (see RememberedLogin). Mobile: device keystore.
 abstract class ITokenStorage {
  Future<void> saveTokens({required String accessToken,String? refreshToken});
  Future<String?> getAccessToken(); Future<String?> getRefreshToken(); Future<void> clearTokens();
@@ -8,13 +10,13 @@ class TokenStorage implements ITokenStorage {
  String? _access,_refresh;
  TokenStorage([Object? ignored]);
  @override
-  Future<void> saveTokens({required String accessToken,String? refreshToken}) async {_access=accessToken;_refresh=refreshToken;}
+  Future<void> saveTokens({required String accessToken,String? refreshToken}) async {_access=accessToken;_refresh=refreshToken;await RememberedLogin.saveRefresh(refreshToken);}
  @override
   Future<String?> getAccessToken() async=>_access;
  @override
-  Future<String?> getRefreshToken() async=>_refresh;
+  Future<String?> getRefreshToken() async=>_refresh ?? await RememberedLogin.refreshToken();
  @override
-  Future<void> clearTokens() async{_access=null;_refresh=null;}
+  Future<void> clearTokens() async{_access=null;_refresh=null;await RememberedLogin.clearSession();}
 }
 
 /// Phone and tablet builds keep the session in the device keystore (Android Keystore / iOS Keychain),

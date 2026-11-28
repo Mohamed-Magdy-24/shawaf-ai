@@ -11,6 +11,8 @@ class LoginForm extends StatelessWidget {
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback onSubmit;
+  final bool remember;
+  final ValueChanged<bool>? onRememberChanged;
 
   const LoginForm({
     super.key,
@@ -19,6 +21,8 @@ class LoginForm extends StatelessWidget {
     required this.isLoading,
     this.errorMessage,
     required this.onSubmit,
+    this.remember = false,
+    this.onRememberChanged,
   });
 
   @override
@@ -72,7 +76,22 @@ class LoginForm extends StatelessWidget {
                 Icon(Icons.lock_outline, color: AppColors.textSecondary),
           ),
         ),
-        AppSpacing.vGap24,
+        AppSpacing.vGap8,
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Checkbox(
+              key: const Key('remember-me'),
+              value: remember,
+              onChanged: isLoading || onRememberChanged == null ? null : (v) => onRememberChanged!(v ?? false)),
+          Expanded(
+              child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Remember me on this device', style: AppTypography.bodySmall),
+                    Text('Keeps your username and signs you in next time. Your password is never saved. Signing out clears it.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted, fontSize: 11)),
+                  ]))),
+        ]),
+        AppSpacing.vGap16,
         AppButton(
           label: 'SIGN IN',
           icon: Icons.login,

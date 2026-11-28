@@ -11,14 +11,34 @@ import '../../../../core/widgets/app_card.dart';
 import '../cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../widgets/login_form.dart';
+import '../../../../core/storage/remembered_login.dart';
 
-class LoginPage extends StatelessWidget {
-  final TextEditingController usernameController;
-  final TextEditingController passwordController;
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
 
-  LoginPage({super.key})
-      : usernameController = TextEditingController(),
-        passwordController = TextEditingController();
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+  bool remember = false;
+
+  @override
+  void initState() {
+    super.initState();
+    RememberedLogin.isOn().then((on) async {
+      final u = on ? await RememberedLogin.username() : '';
+      if (mounted && on) setState(() { remember = true; if (usernameController.text.isEmpty) usernameController.text = u; });
+    });
+  }
+
+  @override
+  void dispose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,10 +82,13 @@ class LoginPage extends StatelessWidget {
                         passwordController: passwordController,
                         isLoading: isLoading,
                         errorMessage: errorMessage,
+                        remember: remember,
+                        onRememberChanged: (v) => setState(() => remember = v),
                         onSubmit: () {
                           context.read<AuthCubit>().login(
                                 usernameController.text,
                                 passwordController.text,
+                                remember: remember,
                               );
                         },
                       ),

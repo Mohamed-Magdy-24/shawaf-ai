@@ -18,7 +18,9 @@ class CameraDetailPage extends StatefulWidget {
 class _CameraDetailPageState extends State<CameraDetailPage> {
   String? _message;
   bool _busy = false;
-  int _playerVersion = 0;
+  // A GlobalKey keeps the same player alive when the page rebuilds or the list around it shifts
+  // (a message appearing, a button busy state). Only an explicit Reconnect makes a new one.
+  GlobalKey _playerKey = GlobalKey(debugLabel: 'camera-player');
   bool _overlayOn = false;
   bool _zoneMode = false;
   Future<void> _inference(String action) async {
@@ -67,10 +69,9 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   selected: _overlayOn,
                   onSelected: (v) => setState(() {
                         _overlayOn = v;
-                        _playerVersion++;
                       })),
               OutlinedButton(
-                  onPressed: () => setState(() => _playerVersion++),
+                  onPressed: () => setState(() => _playerKey = GlobalKey(debugLabel: 'camera-player')),
                   child: const Text('RECONNECT PLAYER')),
               ElevatedButton(
                   onPressed: _busy ? null : () => _inference('start'),
@@ -94,15 +95,16 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   }),
             ]),
             const SizedBox(height: 16),
-            if (_zoneMode)
-              ZoneEditor(camera: cam)
-            else
-              WebRtcViewport(
-                  key: ValueKey('${cam.id}-$_playerVersion'),
-                  camera: cam,
-                  streamProfile: _overlayOn ? 'sub' : 'main',
-                  showBoundingBoxes: _overlayOn,
-                  showTelemetryHud: true),
+            if (_zoneMode) ZoneEditor(camera: cam),
+            // The live player stays mounted (hidden) while drawing a zone, so it never reconnects.
+            Offstage(
+                offstage: _zoneMode,
+                child: WebRtcViewport(
+                    key: _playerKey,
+                    camera: cam,
+                    streamProfile: _overlayOn ? 'sub' : 'main',
+                    showBoundingBoxes: _overlayOn,
+                    showTelemetryHud: true)),
             const SizedBox(height: 16),
             const SizedBox(height: 12),
             const Text(

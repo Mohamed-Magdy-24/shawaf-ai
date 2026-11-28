@@ -100,7 +100,7 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider<AuthCubit>(create: (_) => AuthCubit(repository: _repo)),
+          BlocProvider<AuthCubit>(create: (_) => AuthCubit(repository: _repo)..restore()),
           BlocProvider<SiteCubit>(
               create: (_) =>
                   SiteCubit(repository: _repo, memory: PrefsSiteMemory())

@@ -1,3 +1,4 @@
+import 'core/ui/edge_scrollbar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
@@ -35,6 +36,7 @@ class _ShawafAppState extends State<ShawafApp> {
       title: 'Shawaf AI',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.current,
+      scrollBehavior: const EdgeScrollBehavior(),
       routerConfig: appRouter,
     ));
   }
