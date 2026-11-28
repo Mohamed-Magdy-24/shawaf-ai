@@ -281,6 +281,8 @@ class _NavigationShellState extends State<NavigationShell> {
                               duration: MediaQuery.disableAnimationsOf(context)
                                   ? Duration.zero
                                   : AppMotion.slow,
+                              // The old page leaves at once: two pages are never layered while one fades in.
+                              reverseDuration: Duration.zero,
                               switchInCurve: AppMotion.emphasized,
                               switchOutCurve: Curves.easeIn,
                               transitionBuilder: (child, a) => FadeTransition(

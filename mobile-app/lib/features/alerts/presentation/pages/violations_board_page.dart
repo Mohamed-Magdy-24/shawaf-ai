@@ -98,7 +98,7 @@ class _ViolationsPageState extends State<ViolationsPage> {
             ),
           ),
         ),
-      Expanded(child: AnimatedSwitcher(duration: AppMotion.base, child: _view == _View.board ? _Board(key: const ValueKey('board'), events: ev) : InboxPage(key: const ValueKey('list'), events: ev))),
+      Expanded(child: AnimatedSwitcher(duration: AppMotion.base, reverseDuration: Duration.zero, child: _view == _View.board ? _Board(key: const ValueKey('board'), events: ev) : InboxPage(key: const ValueKey('list'), events: ev))),
     ]));
   }
 }
