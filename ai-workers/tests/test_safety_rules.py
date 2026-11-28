@@ -78,7 +78,7 @@ def test_near_miss_holds_and_cools_down():
 
 
 def test_every_rule_states_its_status():
-    assert set(RULES) == {"fall", "blocked_exit", "fight", "fire_smoke", "near_miss", "ppe_zone"}
+    assert set(RULES) == {"fall", "blocked_exit", "fight", "fire_smoke", "near_miss", "ppe_zone", "head_cover", "face_mask", "smoking"}
     assert all(r["status"] in {"heuristic", "needs_setup", "needs_model"} and r["note"] for r in RULES.values())
 
 

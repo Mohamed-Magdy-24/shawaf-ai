@@ -35,6 +35,7 @@ from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 from worker.gate_counter import GateCounter, GateLineSource
 from worker.safety_rules import FallDetector, FightMonitor, KeepClearMonitor, NearMissMonitor
+from worker.factory_rules import SignalVote, active_kinds, runnable
 from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, load_extra_models
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
@@ -91,6 +92,7 @@ class CameraPipeline:
             "intrusion": config.sample_rate_fps,     # default 5 FPS, measured 33 ms per frame on one CPU core
             "ppe": config.ppe_sample_rate_fps,       # 0.5 FPS
             "ppe_model": config.ppe_sample_rate_fps,  # same pace for the pretrained helmet and vest model
+            "factory_model": config.ppe_sample_rate_fps,  # and for the factory violation detector
         })
 
         # Rule Evaluators
@@ -144,6 +146,7 @@ class CameraPipeline:
         self.capability_reporter = capability_reporter
         self._next_capability = 0.0
         self._ppe_signal = PpeSignalMonitor()
+        self._factory_vote = SignalVote()
         self._vehicles: List[Detection] = []
         self.keep_clear_source = keep_clear_source
         self._keep_clear_area = None
@@ -441,6 +444,23 @@ class CameraPipeline:
             if kind:
                 self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "ppe_zone",
                                                      "occurred_at_ms": int(time.time() * 1000)})
+
+        # 2b. Factory violation detector (head cover, face mask, smoking, fire and smoke, helmet and vest).
+        # Sampled slowly and only when the site switched a rule on that this model is trained for.
+        if (self.extra_models is not None and self.extra_models.factory is not None and self.safety_reporter is not None
+                and self.safety_source is not None):
+            can_run = runnable(self.extra_models.factory, self.safety_source.enabled)
+            if self.extra_models.ppe is not None:
+                can_run.discard("ppe_zone")   # the dedicated helmet and vest model already covers it
+            if can_run and self.sampler.should_sample("factory_model", now_mono):
+                try:
+                    raised = self._factory_vote.update(now_mono, active_kinds(self.extra_models.factory.detect(frame), can_run))
+                except Exception as e:  # a model error must never stop the camera
+                    logger.error("Factory model failed on a frame: %s", e)
+                    raised = []
+                for kind in raised:
+                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": kind,
+                                                         "occurred_at_ms": int(time.time() * 1000)})
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):

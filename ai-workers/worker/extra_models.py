@@ -177,13 +177,17 @@ class PpeSignalMonitor:
 
 
 class ExtraModels:
-    def __init__(self, ppe: Optional[PpeModel] = None):
+    def __init__(self, ppe: Optional[PpeModel] = None, factory=None):
         self.ppe = ppe
+        self.factory = factory   # worker.factory_model.FactoryDetector, trained by training/
 
     def capabilities(self, coco_vehicles: bool) -> List[str]:
         caps = []
         if self.ppe is not None:
             caps.append("ppe_zone")
+        if self.factory is not None:
+            from worker.factory_rules import capabilities as factory_caps
+            caps += [k for k in factory_caps(self.factory) if k not in caps]
         if coco_vehicles:
             caps.append("near_miss")
         return caps
@@ -199,4 +203,5 @@ def load_extra_models(directory: Optional[str] = None) -> ExtraModels:
             logger.info("PPE model loaded from %s", ppe_dir)
         except Exception as e:  # a broken file must not stop the camera
             logger.error("PPE model found but could not be loaded: %s", e)
-    return ExtraModels(ppe)
+    from worker.factory_model import load_factory_detector
+    return ExtraModels(ppe, load_factory_detector(d))
