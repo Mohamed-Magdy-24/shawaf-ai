@@ -5,6 +5,7 @@
 config.local
 *.onnx
 !data/models/*.onnx
+!data/models/reid/*.onnx
 *.mp4
 !data/synthetic/*.mp4
 data/evidence/

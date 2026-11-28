@@ -119,6 +119,14 @@ def start_control_server(supervisor, bind=None, port=8091):
                     with lock:
                         fl.face_matching = want_faces
                         fl.cross_camera_linking = data.get('cross_camera_linking') is True
+                        window = data.get('reid_window_sec')
+                        hold = data.get('track_hold_ms')
+                        if isinstance(window, (int, float)) and not isinstance(window, bool) and window > 0:
+                            supervisor.coordinator.set_match_window(window)
+                        if isinstance(hold, (int, float)) and not isinstance(hold, bool) and hold > 0:
+                            supervisor.track_hold_sec = hold / 1000.0
+                            for pipe in list(supervisor.pipelines.values()):
+                                pipe.set_track_hold(supervisor.track_hold_sec)
                         supervisor.gallery.clear()
                         supervisor.coordinator.reset()
                         if want_faces:

@@ -11,6 +11,7 @@ import numpy as np
 from worker.config import WorkerConfig
 from worker.decoder import RTSPStreamDecoder, CameraStreamHealthData
 from worker.iou_tracker import IoUTracker
+from worker.appearance import create_embedder
 from worker.clip_recorder import ClipRecorder
 from worker.sampler import MultiRateFrameSampler
 from worker.inference import ONNXDetector, Detection
@@ -119,6 +120,7 @@ class CameraPipeline:
         self._running = False
         self._thread: Optional[threading.Thread] = None
         # A track survives about 1.5 s without a detection, whatever the sample rate.
+        self._sample_fps = config.sample_rate_fps
         self.tracker = IoUTracker(max_missed=max(3, round(1.5 * config.sample_rate_fps)))
         self.identity = identity  # None or switched off: the anonymous path below is unchanged
         self._who: dict = {}
@@ -333,6 +335,10 @@ class CameraPipeline:
             out = dict(self._overlay)
         out["age_ms"] = max(0, int(time.time() * 1000) - out["captured_at_ms"])
         return out
+
+    def set_track_hold(self, seconds: float) -> None:
+        """How long a person can vanish (occlusion, missed detection) and keep the same id. A Settings value."""
+        self.tracker.max_missed = max(1, round(float(seconds) * self._sample_fps))
 
     def start(self):
         """Starts stream decoder and processing thread."""
@@ -551,7 +557,7 @@ class AIWorkerSupervisor:
         self.face_engine = FaceEngine()
         self.gallery = Gallery()
         self.identity = IdentityFlags()
-        self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine)
+        self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine, embedder=create_embedder())
         self.incident_clips = IncidentClips(config.snapshot_base_dir, config.ffmpeg_bin)
         self.coordinator.on_close.append(self._close_incident_clips)
         self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
@@ -562,6 +568,7 @@ class AIWorkerSupervisor:
         self.extra_models = load_extra_models()
         self.capability_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-capabilities", max_queue=2)
         self.pipelines: Dict[str, CameraPipeline] = {}
+        self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
 
@@ -592,6 +599,7 @@ class AIWorkerSupervisor:
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
+        pipe.set_track_hold(self.track_hold_sec)
         self.pipelines[camera_id] = pipe
         return pipe
 

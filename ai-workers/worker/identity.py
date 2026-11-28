@@ -37,7 +37,7 @@ class IdentityConfig:
     min_det_score: float = field(default_factory=lambda: _f("FACE_MIN_DET_SCORE", 0.8))
     min_sharpness: float = field(default_factory=lambda: _f("FACE_MIN_SHARPNESS", 40.0))
     reid_threshold: float = field(default_factory=lambda: _f("REID_THRESHOLD", 0.8))
-    journey_gap_sec: float = field(default_factory=lambda: _f("JOURNEY_GAP_SEC", 120.0))
+    journey_gap_sec: float = field(default_factory=lambda: _f("JOURNEY_GAP_SEC", 600.0))
     journey_exit_sec: float = field(default_factory=lambda: _f("JOURNEY_EXIT_SEC", 30.0))
     stop_after_identify_sec: float = field(default_factory=lambda: _f("INCIDENT_STOP_AFTER_ID_SEC", 10.0))
     incident_hard_cap_sec: float = field(default_factory=lambda: _f("INCIDENT_HARD_CAP_SEC", 300.0))
@@ -139,7 +139,7 @@ class JourneyLinker:
             j.cameras.append(camera)
 
     def expire(self, now: float) -> List[Journey]:
-        gone = [j for j in self.journeys.values() if now - j.last_seen > self.cfg.journey_exit_sec]
+        gone = [j for j in self.journeys.values() if now - j.last_seen > self.cfg.journey_gap_sec]
         for j in gone:
             del self.journeys[j.journey_id]
         return gone
@@ -229,20 +229,9 @@ class IncidentManager:
 
 
 def appearance_embedding(bgr: np.ndarray) -> np.ndarray:
-    """Clothing-colour descriptor: hue/saturation histograms of the upper and lower body.
-    Cheap, licence-free, and only good enough to link a person between cameras inside a short window
-    when clothing differs. It is NOT biometric identification and is never used to name anyone."""
-    import cv2
-    h, w = bgr.shape[:2]
-    if h < 8 or w < 4:
-        return np.zeros(64, np.float32)
-    hsv = cv2.cvtColor(bgr[:, int(w * 0.15):int(w * 0.85)], cv2.COLOR_BGR2HSV)
-    parts = []
-    for a, b in ((0.15, 0.5), (0.5, 0.95)):
-        roi = hsv[int(h * a):int(h * b)]
-        hist = cv2.calcHist([roi], [0, 1], None, [8, 4], [0, 180, 0, 256]).flatten().astype(np.float32)
-        parts.append(hist / (hist.sum() + 1e-6))
-    return normalise(np.concatenate(parts))
+    """Clothing-colour descriptor (kept for callers that want the colour adapter directly)."""
+    from worker.appearance import ColourEmbedder
+    return ColourEmbedder().embed(bgr)
 
 
 @dataclass
@@ -255,8 +244,13 @@ class Identity:
 class IdentityCoordinator:
     """Shared by all camera pipelines of one site. Does nothing while both switches are off."""
 
-    def __init__(self, flags: "IdentityFlags", gallery: Gallery, engine, cfg: Optional[IdentityConfig] = None) -> None:
+    def __init__(self, flags: "IdentityFlags", gallery: Gallery, engine, cfg: Optional[IdentityConfig] = None,
+                 embedder=None) -> None:
+        from worker.appearance import ColourEmbedder
+        self.embedder = embedder or ColourEmbedder()
         self.cfg = cfg or IdentityConfig()
+        if cfg is None and "REID_THRESHOLD" not in os.environ:
+            self.cfg.reid_threshold = self.embedder.default_threshold  # each adapter has its own calibrated score
         self.flags, self.gallery, self.engine = flags, gallery, engine
         self._linkers = {True: JourneyLinker(self.cfg, True), False: JourneyLinker(self.cfg, False)}
         self.incidents = IncidentManager(self.cfg)
@@ -277,7 +271,7 @@ class IdentityCoordinator:
         if not self.active or crop_bgr is None or crop_bgr.size == 0:
             return None
         lk = self._linker()
-        jid = lk.observe(camera, track_id, appearance_embedding(crop_bgr), now)
+        jid = lk.observe(camera, track_id, self.embedder.embed(crop_bgr), now)
         who = self._who.setdefault(jid, Identity(jid))
         self.incidents.seen_on(jid, camera)
         if (self.flags.face_matching and who.employee_id is None and self.engine is not None
@@ -339,6 +333,10 @@ class IdentityCoordinator:
 
     def open_incident(self, journey_id: int) -> Optional[Incident]:
         return self.incidents.open.get(journey_id)
+
+    def set_match_window(self, seconds: float) -> None:
+        """How long after leaving a camera a person can still be matched on another (a Settings value)."""
+        self.cfg.journey_gap_sec = float(seconds)
 
     def reset(self) -> None:
         """Called when a switch changes: forget journeys and identities (no biometric state lingers)."""
