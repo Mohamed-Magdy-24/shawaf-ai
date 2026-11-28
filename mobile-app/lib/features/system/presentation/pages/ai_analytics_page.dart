@@ -230,7 +230,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             _scroll(SizedBox(width: 310, child: Segmented<int>(options: const [0, 1], selected: _spanIx, label: _spanLabel, onChanged: (i) { setState(() { _spanIx = i; _focus = null; }); _load(); }))),
           ]);
 
-      return ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(30000), padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
+      // ignore: deprecated_member_use
+      return ListView(cacheExtent: 30000, padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
         Reveal(
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 16, runSpacing: 12, children: [
             SizedBox(

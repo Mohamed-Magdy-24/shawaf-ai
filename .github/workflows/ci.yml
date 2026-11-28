@@ -94,6 +94,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.7'
           channel: 'stable'
           cache: true
 
@@ -108,6 +109,10 @@ jobs:
       - name: Run Flutter Tests
         working-directory: mobile-app
         run: flutter test
+
+      - name: Build the web console (same command as the release)
+        working-directory: mobile-app
+        run: flutter build web --release --no-web-resources-cdn
 
   master-ci-gates:
     name: Master CI Quality Gates & Security Verification
