@@ -87,7 +87,7 @@ class CameraPipeline:
             ffmpeg_bin=config.ffmpeg_bin
         )
         self.sampler = MultiRateFrameSampler({
-            "intrusion": config.sample_rate_fps,     # 2.0 FPS
+            "intrusion": config.sample_rate_fps,     # default 5 FPS, measured 33 ms per frame on one CPU core
             "ppe": config.ppe_sample_rate_fps,       # 0.5 FPS
             "ppe_model": config.ppe_sample_rate_fps,  # same pace for the pretrained helmet and vest model
         })
@@ -118,7 +118,8 @@ class CameraPipeline:
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
-        self.tracker = IoUTracker()
+        # A track survives about 1.5 s without a detection, whatever the sample rate.
+        self.tracker = IoUTracker(max_missed=max(3, round(1.5 * config.sample_rate_fps)))
         self.identity = identity  # None or switched off: the anonymous path below is unchanged
         self._who: dict = {}
         self.incident_clips = incident_clips

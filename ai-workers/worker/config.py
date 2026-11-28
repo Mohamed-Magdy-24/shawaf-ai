@@ -41,7 +41,7 @@ try:
                 str(Path(__file__).resolve().parents[2] / "data" / "snapshots")
             )
         )
-        sample_rate_fps: float = Field(default_factory=lambda: float(os.getenv("SAMPLE_RATE_FPS", "2.0")))
+        sample_rate_fps: float = Field(default_factory=lambda: float(os.getenv("SAMPLE_RATE_FPS", "5.0")))
         ppe_sample_rate_fps: float = Field(default_factory=lambda: float(os.getenv("PPE_SAMPLE_RATE_FPS", "0.5")))
         heartbeat_interval_sec: float = Field(default_factory=lambda: float(os.getenv("HEARTBEAT_INTERVAL_SEC", "5.0")))
         coverage_lost_timeout_sec: float = Field(default_factory=lambda: float(os.getenv("COVERAGE_LOST_TIMEOUT_SEC", "15.0")))
@@ -85,7 +85,7 @@ except ImportError:
                 ""
             )
             self.snapshot_base_dir = snapshot_base_dir if snapshot_base_dir is not None else os.getenv("SNAPSHOT_BASE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "snapshots"))
-            self.sample_rate_fps = float(sample_rate_fps) if sample_rate_fps is not None else float(os.getenv("SAMPLE_RATE_FPS", "2.0"))
+            self.sample_rate_fps = float(sample_rate_fps) if sample_rate_fps is not None else float(os.getenv("SAMPLE_RATE_FPS", "5.0"))
             self.ppe_sample_rate_fps = float(ppe_sample_rate_fps) if ppe_sample_rate_fps is not None else float(os.getenv("PPE_SAMPLE_RATE_FPS", "0.5"))
             self.heartbeat_interval_sec = float(heartbeat_interval_sec) if heartbeat_interval_sec is not None else float(os.getenv("HEARTBEAT_INTERVAL_SEC", "5.0"))
             self.coverage_lost_timeout_sec = float(coverage_lost_timeout_sec) if coverage_lost_timeout_sec is not None else float(os.getenv("COVERAGE_LOST_TIMEOUT_SEC", "15.0"))
