@@ -41,7 +41,7 @@ Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved, ValueNotifier<
   if (sl.isRegistered<IApiClient>()) sl.unregister<IApiClient>();
   sl.registerSingleton<IApiClient>(api);
   addTearDown(() => sl.unregister<IApiClient>());
-  await t.binding.setSurfaceSize(const Size(900, 900));
+  await t.binding.setSurfaceSize(const Size(900, 2400));
   addTearDown(() => t.binding.setSurfaceSize(null));
   await t.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -68,6 +68,8 @@ void main() {
     }
     expect(unsaved.value, 3);
     expect(find.textContaining('NOT SAVED YET'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('zone-name')), 'Press area');
+    await t.pump();
     await t.tap(find.textContaining('SAVE ZONE ('));
     await t.pump();
     await t.pump();
@@ -95,10 +97,17 @@ void main() {
       await t.pump();
     }
     expect(find.text('SAVE ZONE (3 points)'), findsOneWidget);
+    // A zone cannot be saved without a name.
+    expect(t.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'SAVE ZONE (3 points)')).onPressed, isNull);
+    await t.enterText(find.byKey(const ValueKey('zone-name')), 'Press area');
+    await t.pump();
     await t.tap(find.text('SAVE ZONE (3 points)'));
     await t.pumpAndSettle();
     expect(api.calls, contains('PUT /api/v1/sites/s1/cameras/c1/zone'));
     expect((api.body['polygon'] as List).length, 3);
+    expect(api.body['name'], 'Press area');
+    expect(api.body['rule_mode'], 'FORBIDDEN');
+    expect(api.body['days'], [0, 1, 2, 3, 4, 5, 6]);
     for (final p in api.body['polygon']) {
       expect(p[0], inInclusiveRange(0.0, 1.0));
       expect(p[1], inInclusiveRange(0.0, 1.0));
