@@ -12,7 +12,7 @@ class OverlayPerson {
   final bool inZone;
 
   /// Face-match lead, present only while the admin has face matching on.
-  final String? employeeId, employeeName;
+  final String? employeeId, employeeName, department;
   final double? identityConfidence;
 
   /// 'worker' (matched to an enrolled employee, a lead to confirm), 'visitor' (looked at, no match, matching on)
@@ -25,6 +25,7 @@ class OverlayPerson {
       this.trackId, this.inZone,
       {this.employeeId,
       this.employeeName,
+      this.department,
       this.identityConfidence,
       this.role = 'person',
       this.dwellSec});
@@ -62,18 +63,21 @@ String formatDwell(double seconds) {
   return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
 }
 
-/// Text above a person's box: role, then the enrolled name when there is a lead, then time in the zone.
+/// Text above a person's box. Unknown person: "Person ID: Unknown · Dept: Unknown". A face-match lead on
+/// enrolled data shows the real name (and department when the worker sends it). Then time in the zone.
 String overlayLabel(OverlayPerson p) {
   final parts = <String>[];
   if (p.employeeId != null) {
     parts.add('Worker');
     parts.add(p.employeeName ?? p.employeeId!);
+    if (p.department != null && p.department!.isNotEmpty) parts.add('Dept: ${p.department}');
     parts.add('lead to confirm');
   } else if (p.role == 'visitor') {
     parts.add('Visitor');
   } else {
-    parts.add('Person');
-    parts.add('ID ${p.trackId}');
+    // Nobody enrolled matches: say so, never show the tracker's internal number as if it were an identity.
+    parts.add('Person ID: Unknown');
+    parts.add('Dept: Unknown');
   }
   if (p.dwellSec != null) parts.add(formatDwell(p.dwellSec!));
   return ' ${parts.join(' · ')} ';
@@ -120,6 +124,7 @@ class LiveOverlay {
               b['in_zone'] == true,
               employeeId: b['employee_id'] as String?,
               employeeName: b['employee_name'] as String?,
+              department: b['department'] as String?,
               identityConfidence:
                   (b['identity_confidence'] as num?)?.toDouble(),
               role: (b['role'] as String?) ?? 'person',

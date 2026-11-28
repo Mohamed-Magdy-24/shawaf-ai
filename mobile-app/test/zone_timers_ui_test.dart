@@ -28,7 +28,7 @@ void main() {
     expect(overlayLabel(p(emp: 'E1', name: 'Sara', role: 'worker', dwell: 134)),
         ' Worker · Sara · lead to confirm · 02:14 ');
     expect(overlayLabel(p(role: 'visitor', dwell: 35)), ' Visitor · 00:35 ');
-    expect(overlayLabel(p()), ' Person · ID 4 ');
+    expect(overlayLabel(p()), ' Person ID: Unknown · Dept: Unknown ');
   });
 
   test('zone chip: occupied, empty after use, empty since watching began', () {
