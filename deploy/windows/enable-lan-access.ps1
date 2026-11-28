@@ -6,10 +6,13 @@ It does four things and prints each one:
   2. writes PROXY_BIND, SHAWAF_HOSTS, GO2RTC_BIND, GO2RTC_WEBRTC_CANDIDATE into .env
   3. opens Windows Firewall for TCP 8443 (the secure console) and TCP+UDP 8555 (live video), private networks only
   4. restarts the proxy and go2rtc
-To undo: run it with -Off.
+To undo: run it with -Off (removes the .env values and the three firewall rules, then restarts the proxy).
+The firewall rules only accept connections from your own network segment (-RemoteAddress LocalSubnet by default).
+To allow one phone only: -RemoteAddress 192.168.1.50. To allow a range: -RemoteAddress 192.168.1.0/24.
+WARNING: do not run this on a company or factory network without approval from its IT team. It makes this PC reachable by other devices on that network.
 NOT run by the author (no Windows machine). Read it before you run it.
 #>
-param([string]$Ip = '', [switch]$Off)
+param([string]$Ip = '', [string]$RemoteAddress = 'LocalSubnet', [switch]$Off)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $envFile = Join-Path $root '.env'
@@ -45,10 +48,11 @@ if ($Off) {
     Set-EnvValue 'GO2RTC_BIND' $Ip
     Set-EnvValue 'GO2RTC_WEBRTC_CANDIDATE' "${Ip}:8555"
     foreach ($r in $rules) { Get-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
-    New-NetFirewallRule -DisplayName $rules[0] -Direction Inbound -Protocol TCP -LocalPort 8443 -Profile Private -Action Allow | Out-Null
-    New-NetFirewallRule -DisplayName $rules[1] -Direction Inbound -Protocol TCP -LocalPort 8555 -Profile Private -Action Allow | Out-Null
-    New-NetFirewallRule -DisplayName $rules[2] -Direction Inbound -Protocol UDP -LocalPort 8555 -Profile Private -Action Allow | Out-Null
-    Write-Host 'Firewall opened for private networks only.'
+    New-NetFirewallRule -DisplayName $rules[0] -Direction Inbound -Protocol TCP -LocalPort 8443 -Profile Private -RemoteAddress $RemoteAddress -Action Allow | Out-Null
+    New-NetFirewallRule -DisplayName $rules[1] -Direction Inbound -Protocol TCP -LocalPort 8555 -Profile Private -RemoteAddress $RemoteAddress -Action Allow | Out-Null
+    New-NetFirewallRule -DisplayName $rules[2] -Direction Inbound -Protocol UDP -LocalPort 8555 -Profile Private -RemoteAddress $RemoteAddress -Action Allow | Out-Null
+    Write-Host "Firewall opened for private networks only, and only for connections from: $RemoteAddress"
+    Write-Host 'To undo: powershell -ExecutionPolicy Bypass -File deploy\windows\enable-lan-access.ps1 -Off'
 }
 Push-Location (Join-Path $root 'deploy')
 try { docker compose -f docker-compose.local.yml up -d proxy go2rtc } finally { Pop-Location }

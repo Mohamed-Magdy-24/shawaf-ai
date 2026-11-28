@@ -19,7 +19,8 @@ you trust that authority once.
 3. In the app: Server address > "Install PC certificate (.crt)" and pick that file. Installing it in Android settings is not enough, the app keeps its own copy.
 4. In the same box type the PC address, for example `10.10.10.199`. With no port the app uses `https://<address>:8443`. (A bare address used to mean http on port 80, where nothing listens.)
 5. Phone and PC must be on the same Wi-Fi. If it still cannot connect, run `enable-lan-access.ps1` again and check that the Windows network is set to Private.
-To switch LAN access off again: `enable-lan-access.ps1 -Off`. Without it everything stays on this PC only.
+The firewall rules only accept connections from your own network segment (`LocalSubnet`). To narrow it further add `-RemoteAddress <phone address>`. Do not run this on a company or factory network without approval from its IT team: it makes the PC reachable by other devices there.
+To switch LAN access off again (removes the firewall rules and the .env values): `enable-lan-access.ps1 -Off`. Without it everything stays on this PC only.
 
 ## Status
 Proven in the sandbox: the same Caddyfile in front of the real edged: HTTPS with a local CA, one
