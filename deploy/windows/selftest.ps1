@@ -7,7 +7,9 @@ NOT run by the author (no Windows machine).
 #>
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$compose = @('compose', '-f', (Join-Path $root 'deploy\docker-compose.local.yml'))
+# The compose file needs the passwords from the root .env (it refuses to start without them), so every
+# compose call passes it explicitly. Without it `compose exec` stops with a missing-variable error.
+$compose = @('compose', '--env-file', (Join-Path $root '.env'), '-f', (Join-Path $root 'deploy\docker-compose.local.yml'))
 $script:fail = 0
 function Result([string]$Name, [string]$State, [string]$Detail = '') {
     if ($State -eq 'FAIL') { $script:fail++ }
@@ -27,14 +29,15 @@ Check 'edged runs as uid 10001' { (docker exec surv_edged id -u) -eq '10001' }
 Check 'ai-worker runs as uid 10001' { (docker exec surv_ai_worker id -u) -eq '10001' }
 Check 'edged is healthy' { (docker inspect -f '{{.State.Health.Status}}' surv_edged 2>$null) -eq 'healthy' }
 Check 'HTTPS answers on https://localhost:8443/healthz (trusted certificate)' {
-    $o = curl.exe -s -m 10 https://localhost:8443/healthz 2>&1
+    # --ssl-no-revoke: Windows curl (Schannel) rejects the local CA leaf because it has no revocation address.
+    $o = curl.exe -s -m 10 --ssl-no-revoke https://localhost:8443/healthz 2>&1
     if ($LASTEXITCODE -eq 60 -or $LASTEXITCODE -eq 35) { return 'certificate not trusted yet: run deploy\windows\enable-https.ps1' }
     $o -match 'SERVING'
 }
 Check 'HTTPS works with the proxy certificate even if not installed' {
     $tmp = Join-Path $env:TEMP 'shawaf-selftest-root.crt'
     docker cp surv_proxy:/data/caddy/pki/authorities/local/root.crt $tmp 2>$null | Out-Null
-    (curl.exe -s -m 10 --cacert $tmp https://localhost:8443/healthz) -match 'SERVING'
+    (curl.exe -s -m 10 --ssl-no-revoke --cacert $tmp https://localhost:8443/healthz) -match 'SERVING'
 }
 Check 'hidden files are refused (404)' { (curl.exe -s -k -o NUL -w '%{http_code}' https://localhost:8443/.env) -eq '404' }
 Check 'database port is not reachable from the LAN address' {
@@ -42,12 +45,17 @@ Check 'database port is not reachable from the LAN address' {
     if (-not $ip) { return 'SKIP no LAN address' }
     -not (Test-NetConnection -ComputerName $ip -Port 5432 -WarningAction SilentlyContinue).TcpTestSucceeded
 }
-Check 'a backup can be made' { docker @compose exec -T backup sh /backup/backup-loop.sh once 2>&1 | Out-Null; $LASTEXITCODE -eq 0 }
+Check 'a backup can be made' {
+    $o = docker @compose exec -T backup sh /backup/backup-loop.sh once 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -eq 0) { return $true }
+    'exit ' + $LASTEXITCODE + ': ' + (($o | Select-Object -Last 5) -join ' | ')
+}
 Check 'the newest backup restores into a scratch database' {
     $f = Get-ChildItem (Join-Path $root 'backups') -Filter 'shawaf_2*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $f) { return 'no backup file found' }
-    $o = docker @compose exec -T backup sh /backup/restore.sh verify "/backups/$($f.Name)" 2>&1
-    ($o -join "`n") -match 'verify ok'
+    $o = docker @compose exec -T backup sh /backup/restore.sh verify "/backups/$($f.Name)" 2>&1 | ForEach-Object { "$_" }
+    if (($o -join "`n") -match 'verify ok') { return $true }
+    'exit ' + $LASTEXITCODE + ': ' + (($o | Select-Object -Last 5) -join ' | ')
 }
 Check 'worker restart is recovered automatically' {
     $n = (docker @compose exec -T postgres psql -U postgres -d surveillance -tA -c 'SELECT count(*) FROM cameras WHERE inference_desired' 2>$null)
