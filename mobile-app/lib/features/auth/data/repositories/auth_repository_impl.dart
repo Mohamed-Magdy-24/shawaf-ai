@@ -26,7 +26,16 @@ class AuthRepositoryImpl implements IAuthRepository {
     if ((accessToken == null || accessToken.isEmpty) && refreshToken != null && refreshToken.isNotEmpty) {
       // A remembered browser has only the refresh token: trade it for a fresh access token.
       _apiClient.setRefreshToken(refreshToken);
-      if (await _apiClient.refreshAuthToken()) return _apiClient.authToken;
+      if (await _apiClient.refreshAuthToken()) {
+        final fresh = _apiClient.authToken;
+        if (GetIt.instance.isRegistered<ApiService>()) {
+          final api = GetIt.instance<ApiService>();
+          api.setAuthToken(fresh);
+          api.setRefreshToken(_apiClient.refreshToken ?? refreshToken);
+        }
+        await _tokenStorage?.saveTokens(accessToken: fresh ?? '', refreshToken: _apiClient.refreshToken ?? refreshToken);
+        return fresh;
+      }
       await _tokenStorage?.clearTokens();
       return null;
     }

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../core/di/service_locator.dart';
 import '../core/network/api_client.dart';
+import '../core/storage/token_storage.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/sites/domain/repositories/site_repository.dart';
 import '../features/alerts/domain/repositories/alert_repository.dart';
@@ -84,9 +85,16 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
   @override
   Future<Map<String, dynamic>> login(String username, String password) async {
     final res = await _apiService.login(username, password);
-    final token = res['token'] as String?;
+    final body = res['data'] is Map<String, dynamic> ? res['data'] as Map<String, dynamic> : res;
+    final token = body['token'] as String?;
+    final refresh = body['refresh_token'] as String?;
     if (token != null && sl.isRegistered<IApiClient>()) {
       sl<IApiClient>().setAuthToken(token);
+      sl<IApiClient>().setRefreshToken(refresh);
+    }
+    // Kept only when "Remember me" is ticked: the token storage decides, see RememberedLogin.
+    if (token != null && sl.isRegistered<ITokenStorage>()) {
+      await sl<ITokenStorage>().saveTokens(accessToken: token, refreshToken: refresh);
     }
     return res;
   }
