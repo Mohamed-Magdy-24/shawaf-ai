@@ -122,7 +122,15 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               ),
             ),
           ),
-          if (open) for (final c in cards) ...[const SizedBox(height: 16), c],
+          if (open) ...[
+            const SizedBox(height: 16),
+            // Two equal columns on a wide screen, one on a phone. Same gap everywhere.
+            LayoutBuilder(builder: (context, c) {
+              final two = c.maxWidth >= 1000 && cards.length > 1;
+              final w = two ? (c.maxWidth - 16) / 2 : c.maxWidth;
+              return Wrap(spacing: 16, runSpacing: 16, children: [for (final card in cards) SizedBox(width: w, child: card)]);
+            }),
+          ],
         ]),
       ),
     );
