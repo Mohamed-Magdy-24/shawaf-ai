@@ -153,6 +153,7 @@ func violationFromRecord(rec ports.ViolationRecord) Violation {
 		CreatedAt: rec.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: rec.UpdatedAt.UTC().Format(time.RFC3339),
 		AcknowledgedBy: rec.AcknowledgedBy, AcknowledgedAt: ts(rec.AcknowledgedAt),
 		ResolvedBy: rec.ResolvedBy, ResolvedAt: ts(rec.ResolvedAt),
+		ZoneID: rec.ZoneID, ZoneName: rec.ZoneName, RuleText: rec.RuleText, PersonName: rec.PersonName, Department: rec.Department,
 	}
 }
 

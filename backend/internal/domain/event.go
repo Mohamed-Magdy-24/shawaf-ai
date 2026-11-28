@@ -40,6 +40,8 @@ var (
 	ErrInvalidState     = errors.New("domain: invalid event transition state")
 	ErrDismissReasonReq = errors.New("domain: dismissal requires a valid reason")
 	ErrDuplicateEvent   = errors.New("domain: duplicate event")
+	// ErrEventSuppressed means the zone's rules say this sighting is not a violation, so nothing was stored.
+	ErrEventSuppressed = errors.New("domain: event is allowed by the zone rules")
 )
 
 type Event struct {
@@ -47,6 +49,8 @@ type Event struct {
 	SiteID          string     `json:"site_id"`
 	CameraID        string     `json:"camera_id"`
 	ZoneID          string     `json:"zone_id,omitempty"`
+	ZoneName        string     `json:"zone_name,omitempty"`
+	RuleText        string     `json:"rule_text,omitempty"`
 	EventType       string     `json:"event_type"`
 	Severity        Severity   `json:"severity"`
 	OccurredAt      time.Time  `json:"occurred_at"`

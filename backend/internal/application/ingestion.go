@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/domain"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
 )
 
 // SubmitEventRequest encapsulates incoming detection events from edge AI workers
@@ -90,7 +91,19 @@ func validateEvent(req *SubmitEventRequest) error {
 
 // IngestionService coordinates secure event processing and outbox emission
 type IngestionService struct {
-	repo domain.EventRepository
+	repo  domain.EventRepository
+	rules ZoneRuleSource
+}
+
+// ZoneRuleSource finds the rule of the zone an event came from. Optional: without it every event is stored as before.
+type ZoneRuleSource interface {
+	ZoneRuleByID(ctx context.Context, siteID, zoneID string) (zonerule.Rule, bool, error)
+}
+
+// WithZoneRules makes ingestion apply the operator's zone rules.
+func (s *IngestionService) WithZoneRules(r ZoneRuleSource) *IngestionService {
+	s.rules = r
+	return s
 }
 
 // NewIngestionService initializes the ingestion service
@@ -134,7 +147,24 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 		subjectStatus = "UNKNOWN"
 	}
 
+	zoneName, ruleText := "", ""
+	if s.rules != nil && req.ZoneID != "" {
+		rule, found, err := s.rules.ZoneRuleByID(ctx, req.SiteID, req.ZoneID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			identified := subjectStatus == "IDENTIFIED" && req.EmployeeID != ""
+			if !rule.Violates(identified, req.OccurredAt) {
+				return nil, domain.ErrEventSuppressed
+			}
+			zoneName, ruleText = rule.Name, rule.Describe()
+		}
+	}
+
 	event := &domain.Event{
+		ZoneName:        zoneName,
+		RuleText:        ruleText,
 		EventID:         eventID,
 		SiteID:          req.SiteID,
 		CameraID:        req.CameraID,

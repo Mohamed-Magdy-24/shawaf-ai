@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/lib/pq"
@@ -66,16 +67,22 @@ func (d *DB) ListZones(ctx context.Context, siteID string) ([]ports.ZoneRow, err
 	var out []ports.ZoneRow
 	// zones is protected by row level security: read it inside a site-scoped transaction.
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT zone_id, site_id, camera_id, name, polygon_geojson::text, risk_type FROM zones WHERE site_id = $1 ORDER BY camera_id, name`, siteID)
+		rows, err := tx.QueryContext(ctx, `SELECT z.zone_id, z.site_id, z.camera_id, COALESCE(c.name, z.camera_id), z.name, z.polygon_geojson::text, z.risk_type,
+				z.rule_mode, z.rule_label, z.active_days, z.active_from_min, z.active_to_min
+				FROM zones z LEFT JOIN cameras c ON c.site_id = z.site_id AND c.camera_id = z.camera_id
+				WHERE z.site_id = $1 ORDER BY c.name, z.name`, siteID)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var z ports.ZoneRow
-			if err := rows.Scan(&z.ID, &z.SiteID, &z.CameraID, &z.Name, &z.PolygonJSON, &z.RiskType); err != nil {
+			var mode string
+			if err := rows.Scan(&z.ID, &z.SiteID, &z.CameraID, &z.CameraName, &z.Name, &z.PolygonJSON, &z.RiskType,
+				&mode, &z.Rule.Label, &z.Rule.Days, &z.Rule.FromMin, &z.Rule.ToMin); err != nil {
 				return err
 			}
+			z.Rule.Name, z.Rule.Mode = z.Name, zonerule.Mode(mode)
 			out = append(out, z)
 		}
 		return rows.Err()

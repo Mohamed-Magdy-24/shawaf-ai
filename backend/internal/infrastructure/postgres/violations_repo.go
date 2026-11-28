@@ -37,14 +37,17 @@ func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (por
 		err := tx.QueryRowContext(ctx, `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
-				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at,
+				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,'')
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
+				LEFT JOIN employees emp ON emp.site_id = v.site_id AND emp.employee_id = v.person_id
 				WHERE v.id = $1`, violationID).Scan(
 			&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 			&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
-			&v.CreatedAt, &v.UpdatedAt, &ackBy, &ackAt, &resBy, &resAt)
+			&v.CreatedAt, &v.UpdatedAt, &ackBy, &ackAt, &resBy, &resAt,
+			&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department)
 		if err == nil {
 			found = true
 		}
@@ -147,10 +150,12 @@ func (d *DB) ListViolations(ctx context.Context, siteID string, f ports.Violatio
 		query := `SELECT v.id, v.person_id, v.camera_id, COALESCE(c.name, v.camera_id) as cam_name,
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
-				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text
+				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text,
+				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,'')
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
+				LEFT JOIN employees emp ON emp.site_id = v.site_id AND emp.employee_id = v.person_id
 				WHERE v.site_id = $1`
 		args := []interface{}{siteID}
 		argIdx := 2
@@ -194,7 +199,8 @@ func (d *DB) ListViolations(ctx context.Context, siteID string, f ports.Violatio
 			var ackAt, resAt sql.NullTime
 			if err := rows.Scan(&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes, &v.CreatedAt, &v.UpdatedAt,
-				&ackBy, &ackAt, &resBy, &resAt, &incID); err != nil {
+				&ackBy, &ackAt, &resBy, &resAt, &incID,
+				&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department); err != nil {
 				continue
 			}
 			v.PersonID, v.AcknowledgedBy, v.ResolvedBy, v.IncidentID = nullStr(pID), nullStr(ackBy), nullStr(resBy), nullStr(incID)
@@ -260,10 +266,12 @@ func (d *DB) ExportViolations(ctx context.Context, siteID string, f ports.Violat
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		query := `SELECT v.id, COALESCE(v.person_id, 'unidentified') as pid, v.created_at, v.camera_id,
 					COALESCE(c.name, v.camera_id) as cam_name, v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
-					v.type, v.snapshot_path, v.status, COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by, v.notes
+					v.type, v.snapshot_path, v.status, COALESCE(v.resolved_by, v.acknowledged_by, '') as updated_by, v.notes,
+				COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,'')
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
+				LEFT JOIN employees emp ON emp.site_id = v.site_id AND emp.employee_id = v.person_id
 				WHERE v.site_id = $1`
 		args := []interface{}{siteID}
 		argIdx := 2
@@ -309,7 +317,8 @@ func (d *DB) ExportViolations(ctx context.Context, siteID string, f ports.Violat
 		for rows.Next() {
 			var x ports.ViolationExportRow
 			if err := rows.Scan(&x.ID, &x.PersonID, &x.CreatedAt, &x.CameraID, &x.CameraName, &x.SiteID, &x.SiteName,
-				&x.Type, &x.SnapshotPath, &x.Status, &x.UpdatedBy, &x.Notes); err == nil {
+				&x.Type, &x.SnapshotPath, &x.Status, &x.UpdatedBy, &x.Notes,
+				&x.ZoneName, &x.RuleText, &x.PersonName, &x.Department); err == nil {
 				out = append(out, x)
 			}
 		}

@@ -31,6 +31,8 @@ type ViolationRecord struct {
 	AcknowledgedAt, ResolvedAt                 *time.Time
 	CreatedAt, UpdatedAt                       time.Time
 	IncidentID                                 *string
+	// What the person was doing and where: the zone and rule as they were when it happened, and who was seen.
+	ZoneID, ZoneName, RuleText, PersonName, Department string
 }
 
 // ViolationStore reads and transitions violations inside one site's tenant scope.
@@ -60,6 +62,7 @@ type ViolationExportRow struct {
 	ID, PersonID, CameraID, CameraName, SiteID, SiteName string
 	Type, SnapshotPath, Status, UpdatedBy, Notes         string
 	CreatedAt                                            time.Time
+	ZoneName, RuleText, PersonName, Department           string
 }
 
 // ViolationAggregateQuery names the windows the analytics dashboard needs, so the database

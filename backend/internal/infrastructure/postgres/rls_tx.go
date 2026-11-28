@@ -129,12 +129,14 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 		personIDVal := sql.NullString{String: event.EmployeeID, Valid: event.EmployeeID != ""}
 		violationQuery := `
 			INSERT INTO violations (
-				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at, event_id, event_occurred_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at, event_id, event_occurred_at,
+				zone_id, zone_name, rule_text
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13,''), NULLIF($14,''), NULLIF($15,''))
 			ON CONFLICT (id) DO NOTHING`
 		if _, err := tx.ExecContext(ctx, violationQuery,
 			vID, personIDVal, event.CameraID, event.SiteID, event.EventType, event.SnapshotRelPath,
 			string(event.State), "Ingested via edge AI worker", event.OccurredAt, event.OccurredAt, event.EventID, event.OccurredAt,
+			event.ZoneID, event.ZoneName, event.RuleText,
 		); err != nil {
 			return fmt.Errorf("failed to insert violation record: %w", err)
 		}

@@ -9,6 +9,8 @@ import (
 	"io"
 	"math"
 	"net/http"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
 )
 
 // Restricted zone per camera, drawn by an operator on the live video and stored in the zones
@@ -116,6 +118,49 @@ func (s *Server) workerZoneFieldsCtx(ctx context.Context, site, cameraID string)
 	return map[string]interface{}{"polygon": zonePayload(points), "zone_id": zoneID}
 }
 
+// zoneRuleBody is the rule part of a zone request and response. Days are 0 (Monday) to 6 (Sunday);
+// From and To are "HH:MM" in the site's timezone, both empty for all day.
+type zoneRuleBody struct {
+	Name  string `json:"name"`
+	Mode  string `json:"rule_mode"`
+	Label string `json:"rule_label"`
+	Days  []int  `json:"days"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+}
+
+func (b zoneRuleBody) toRule() (zonerule.Rule, error) {
+	r := zonerule.Rule{Name: b.Name, Mode: zonerule.Mode(b.Mode), Label: b.Label, FromMin: -1, ToMin: -1}
+	for _, d := range b.Days {
+		if d < 0 || d > 6 {
+			return r, zonerule.ErrInvalid
+		}
+		r.Days |= 1 << d
+	}
+	if b.From != "" || b.To != "" {
+		f, ok1 := parseClock(b.From)
+		t, ok2 := parseClock(b.To)
+		if !ok1 || !ok2 {
+			return r, zonerule.ErrInvalid
+		}
+		r.FromMin, r.ToMin = f, t
+	}
+	return r.Normalize()
+}
+
+func ruleToBody(r zonerule.Rule) zoneRuleBody {
+	b := zoneRuleBody{Name: r.Name, Mode: string(r.Mode), Label: r.Label, Days: []int{}}
+	for d := 0; d < 7; d++ {
+		if r.Days&(1<<d) != 0 {
+			b.Days = append(b.Days, d)
+		}
+	}
+	if r.FromMin >= 0 {
+		b.From, b.To = clock(r.FromMin), clock(r.ToMin)
+	}
+	return b
+}
+
 func (s *Server) handleCameraZone(w http.ResponseWriter, r *http.Request, site, cameraID string) {
 	if s.cameraAdmin == nil {
 		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "Camera registry unavailable", nil)
@@ -134,18 +179,38 @@ func (s *Server) handleCameraZone(w http.ResponseWriter, r *http.Request, site, 
 			s.writeError(w, 500, "ZONE_READ_FAILED", "Zone could not be read", nil)
 			return
 		}
-		s.writeJSON(w, 200, map[string]interface{}{"has_zone": len(points) > 0, "polygon": zonePayload(points)})
+		out := map[string]interface{}{"has_zone": len(points) > 0, "polygon": zonePayload(points)}
+		if len(points) > 0 {
+			if rule, found, e := s.cameraAdmin.GetZoneRule(r.Context(), site, cameraID, restrictedRisk); e == nil && found {
+				out["rule"] = ruleToBody(rule)
+			}
+		}
+		s.writeJSON(w, 200, out)
 	case "PUT", "DELETE":
 		if claims == nil || (claims.Role != "admin" && claims.Role != "operator") {
 			s.writeError(w, 403, "FORBIDDEN", "Zone management permission required", nil)
 			return
 		}
 		var points []zonePoint
+		var rule zonerule.Rule
+		rulesOnly := false
 		if r.Method == "PUT" {
 			var in struct {
 				Polygon []zonePoint `json:"polygon"`
+				zoneRuleBody
 			}
-			if json.NewDecoder(io.LimitReader(r.Body, 16384)).Decode(&in) != nil || validateZone(in.Polygon) != nil {
+			if json.NewDecoder(io.LimitReader(r.Body, 16384)).Decode(&in) != nil {
+				s.writeError(w, 400, "INVALID_ZONE", "The zone could not be read", nil)
+				return
+			}
+			var ruleErr error
+			if rule, ruleErr = in.zoneRuleBody.toRule(); ruleErr != nil {
+				s.writeError(w, 400, "INVALID_ZONE_RULE", "Give the zone a name, a valid rule and a valid schedule", nil)
+				return
+			}
+			if len(in.Polygon) == 0 {
+				rulesOnly = true
+			} else if validateZone(in.Polygon) != nil {
 				s.writeError(w, 400, "INVALID_ZONE", "Draw at least 3 points inside the frame that enclose a visible area", nil)
 				return
 			}
@@ -155,10 +220,19 @@ func (s *Server) handleCameraZone(w http.ResponseWriter, r *http.Request, site, 
 		var err error
 		if r.Method == "DELETE" {
 			err = s.cameraAdmin.DeleteZone(r.Context(), site, cameraID, restrictedRisk)
+		} else if rulesOnly {
+			var found bool
+			if found, err = s.cameraAdmin.UpdateZoneRule(r.Context(), site, cameraID, restrictedRisk, rule); err == nil && !found {
+				s.writeError(w, 404, "ZONE_NOT_FOUND", "This camera has no saved zone yet", nil)
+				return
+			}
+			if err == nil {
+				points, _, err = s.loadCameraZone(r, site, cameraID)
+			}
 		} else if geo, e := zoneToGeoJSON(points); e != nil {
 			err = e
 		} else {
-			err = s.cameraAdmin.SaveZone(r.Context(), site, zoneID, cameraID, restrictedRisk, geo)
+			err = s.cameraAdmin.SaveZone(r.Context(), site, zoneID, cameraID, restrictedRisk, geo, rule)
 		}
 		if err != nil {
 			s.writeError(w, 500, "ZONE_SAVE_FAILED", "Zone could not be saved", nil)
@@ -178,7 +252,11 @@ func (s *Server) handleCameraZone(w http.ResponseWriter, r *http.Request, site, 
 				workerState = "applied_to_running_camera"
 			}
 		}
-		s.writeJSON(w, 200, map[string]interface{}{"ok": true, "has_zone": len(points) > 0, "polygon": zonePayload(points), "worker": workerState})
+		out := map[string]interface{}{"ok": true, "has_zone": len(points) > 0, "polygon": zonePayload(points), "worker": workerState}
+		if r.Method == "PUT" {
+			out["rule"] = ruleToBody(rule)
+		}
+		s.writeJSON(w, 200, out)
 	default:
 		s.writeError(w, 405, "METHOD_NOT_ALLOWED", "GET, PUT or DELETE required", nil)
 	}

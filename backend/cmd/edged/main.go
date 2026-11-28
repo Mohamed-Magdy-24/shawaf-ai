@@ -90,7 +90,7 @@ func main() {
 
 	// 3. Domain Repositories & Application Services
 	pgRepo := postgres.NewPostgresRepo(db)
-	ingestionSvc := application.NewIngestionService(pgRepo)
+	ingestionSvc := application.NewIngestionService(pgRepo).WithZoneRules(pgRepo)
 
 	// 4. WebSocket Hub
 	wsHub := ws.NewHub()

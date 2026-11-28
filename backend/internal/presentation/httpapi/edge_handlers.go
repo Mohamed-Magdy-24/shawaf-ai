@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"github.com/industrial-ai/surveillance/backend/internal/domain"
 	"net/http"
 
 	"github.com/industrial-ai/surveillance/backend/internal/application"
@@ -31,6 +32,10 @@ func (s *Server) handleEdgeSubmitEvent(w http.ResponseWriter, r *http.Request) {
 	event, err := s.ingestionSvc.SubmitEvent(r.Context(), &req)
 	if errors.Is(err, application.ErrInvalidEvent) {
 		http.Error(w, `{"error":"invalid event"}`, http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, domain.ErrEventSuppressed) {
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{"accepted": true, "suppressed": true})
 		return
 	}
 	if err != nil {

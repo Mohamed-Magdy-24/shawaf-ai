@@ -130,6 +130,9 @@ func (s *IngestionServer) SubmitEvent(ctx context.Context, req *pb.SubmitEventRe
 				StatusMessage: "Duplicate event suppressed",
 			}, nil
 		}
+		if errors.Is(err, domain.ErrEventSuppressed) {
+			return &pb.SubmitEventResponse{Accepted: true, StatusMessage: "Allowed by the zone rules, not recorded"}, nil
+		}
 		if errors.Is(err, application.ErrInvalidEvent) {
 			log.Printf("[gRPC Server] Event rejected as invalid: %v", err)
 			return &pb.SubmitEventResponse{Accepted: false, StatusMessage: err.Error()}, nil

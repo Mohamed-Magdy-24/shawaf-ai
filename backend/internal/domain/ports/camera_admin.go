@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
 	"time"
 )
 
@@ -39,7 +40,11 @@ type CameraStore interface {
 type ZoneStore interface {
 	// GetZone returns the newest zone of that risk type, or found=false when none is drawn.
 	GetZone(ctx context.Context, siteID, cameraID, riskType string) (geojson []byte, zoneID string, found bool, err error)
-	SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType string, geojson []byte) error
+	SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType string, geojson []byte, rule zonerule.Rule) error
+	// UpdateZoneRule changes the name and rules of the camera's zone without touching its polygon; found=false when none is drawn.
+	UpdateZoneRule(ctx context.Context, siteID, cameraID, riskType string, rule zonerule.Rule) (found bool, err error)
+	// GetZoneRule returns the name and rules of the camera's zone.
+	GetZoneRule(ctx context.Context, siteID, cameraID, riskType string) (zonerule.Rule, bool, error)
 	DeleteZone(ctx context.Context, siteID, cameraID, riskType string) error
 }
 

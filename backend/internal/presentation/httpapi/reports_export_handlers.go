@@ -56,6 +56,10 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		Status      string
 		UpdatedBy   string
 		Notes       string
+		PersonName  string
+		Department  string
+		ZoneName    string
+		Rule        string
 	}
 
 	var rowsData []ExportRow
@@ -73,7 +77,11 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			for _, v := range recs {
 				row := ExportRow{EventID: v.ID, PersonID: v.PersonID, Timestamp: v.CreatedAt.UTC().Format(time.RFC3339), CameraID: v.CameraID,
 					CameraName: v.CameraName, SiteID: v.SiteID, SiteName: v.SiteName, EventType: v.Type, SnapshotURL: v.SnapshotPath,
-					Status: v.Status, UpdatedBy: v.UpdatedBy, Notes: v.Notes}
+					Status: v.Status, UpdatedBy: v.UpdatedBy, Notes: v.Notes,
+					PersonName: orUnknown(v.PersonName), Department: orUnknown(v.Department), ZoneName: orUnknown(v.ZoneName), Rule: v.RuleText}
+				if row.PersonID == "" || row.PersonID == "unidentified" {
+					row.PersonID = unknownLabel
+				}
 				if v.SnapshotPath != "" && !strings.HasPrefix(v.SnapshotPath, "http") && !strings.HasPrefix(v.SnapshotPath, "/") {
 					row.SnapshotURL = fmt.Sprintf("/api/v1/sites/%s/snapshots/%s", v.SiteID, v.SnapshotPath)
 				}
@@ -95,7 +103,7 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		violationsSheet := "Violations"
 		f.SetSheetName("Sheet1", violationsSheet)
 
-		headers := []string{"Person ID", "Timestamp", "Camera ID", "Camera Name", "Site ID", "Site Name", "Violation Type", "Snapshot URL", "Status", "Updated By", "Notes"}
+		headers := []string{"Person Name", "Person ID", "Department", "Zone", "Rule", "Timestamp", "Camera ID", "Camera Name", "Site ID", "Site Name", "Violation Type", "Snapshot URL", "Status", "Updated By", "Notes"}
 		for colIdx, h := range headers {
 			cell, _ := excelize.CoordinatesToCellName(colIdx+1, 1)
 			_ = f.SetCellValue(violationsSheet, cell, h)
@@ -113,7 +121,11 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		for rowIdx, row := range rowsData {
 			rowNum := rowIdx + 2
 			vals := []interface{}{
+				row.PersonName,
 				row.PersonID,
+				row.Department,
+				row.ZoneName,
+				row.Rule,
 				row.Timestamp,
 				row.CameraID,
 				row.CameraName,
@@ -134,13 +146,13 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		_ = f.SetColWidth(violationsSheet, "A", "A", 18)
-		_ = f.SetColWidth(violationsSheet, "B", "B", 24)
-		_ = f.SetColWidth(violationsSheet, "C", "D", 22)
-		_ = f.SetColWidth(violationsSheet, "E", "F", 20)
-		_ = f.SetColWidth(violationsSheet, "G", "G", 22)
-		_ = f.SetColWidth(violationsSheet, "H", "H", 35)
-		_ = f.SetColWidth(violationsSheet, "I", "K", 25)
+		_ = f.SetColWidth(violationsSheet, "A", "E", 24)
+		_ = f.SetColWidth(violationsSheet, "F", "F", 24)
+		_ = f.SetColWidth(violationsSheet, "G", "H", 22)
+		_ = f.SetColWidth(violationsSheet, "I", "J", 20)
+		_ = f.SetColWidth(violationsSheet, "K", "K", 22)
+		_ = f.SetColWidth(violationsSheet, "L", "L", 35)
+		_ = f.SetColWidth(violationsSheet, "M", "O", 25)
 
 		// Sheet 2: Summary & Trends
 		summarySheet := "Summary & Trends"
@@ -195,12 +207,16 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 
 	writer := csv.NewWriter(w)
 	_ = writer.Write([]string{
-		"Person ID", "Timestamp", "Camera ID", "Camera Name", "Site ID", "Site Name", "Violation Type", "Snapshot URL", "Status", "Updated By", "Notes",
+		"Person Name", "Person ID", "Department", "Zone", "Rule", "Timestamp", "Camera ID", "Camera Name", "Site ID", "Site Name", "Violation Type", "Snapshot URL", "Status", "Updated By", "Notes",
 	})
 
 	for _, row := range rowsData {
 		_ = writer.Write(spreadsheetSafeRow([]string{
+			row.PersonName,
 			row.PersonID,
+			row.Department,
+			row.ZoneName,
+			row.Rule,
 			row.Timestamp,
 			row.CameraID,
 			row.CameraName,
@@ -214,4 +230,14 @@ func (s *Server) handleReportsExport(w http.ResponseWriter, r *http.Request) {
 		}))
 	}
 	writer.Flush()
+}
+
+// unknownLabel is what a file says for a person who is not enrolled or a zone that was never named.
+const unknownLabel = "Unknown"
+
+func orUnknown(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return unknownLabel
+	}
+	return v
 }

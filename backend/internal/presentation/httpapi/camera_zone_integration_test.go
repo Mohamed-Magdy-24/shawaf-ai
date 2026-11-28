@@ -64,7 +64,7 @@ func TestCameraZoneStoredPerCameraAndPushedToWorker(t *testing.T) {
 			t.Fatalf("bad zone %s accepted: %d", bad, code)
 		}
 	}
-	code, out := do("PUT", `{"polygon":[[0.1,0.1],[0.9,0.1],[0.9,0.9],[0.1,0.9]]}`, "operator", site)
+	code, out := do("PUT", `{"name":"Press area","rule_mode":"FORBIDDEN","polygon":[[0.1,0.1],[0.9,0.1],[0.9,0.9],[0.1,0.9]]}`, "operator", site)
 	if code != 200 || out["worker"] != "applied_to_running_camera" {
 		t.Fatalf("save failed: %d %v", code, out)
 	}

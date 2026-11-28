@@ -44,6 +44,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00025_camera_inference_desired.sql:/docker-entrypoint-initdb.d/04w-camera-inference-desired.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00026_evidence_clean_grants.sql:/docker-entrypoint-initdb.d/04x-evidence-clean-grants.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00027_site_retention.sql:/docker-entrypoint-initdb.d/04y-site-retention.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00028_zone_rules.sql:/docker-entrypoint-initdb.d/04z-zone-rules.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

@@ -163,8 +163,8 @@ func (s *Server) handleZones(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, z := range zrows {
 		zones = append(zones, map[string]interface{}{
-			"id": z.ID, "site_id": z.SiteID, "camera_id": z.CameraID, "name": z.Name, "zone_type": z.RiskType,
-			"polygon": json.RawMessage(z.PolygonJSON), "is_active": true,
+			"id": z.ID, "site_id": z.SiteID, "camera_id": z.CameraID, "name": z.Name, "zone_type": z.RiskType, "camera_name": z.CameraName,
+			"polygon": json.RawMessage(z.PolygonJSON), "is_active": true, "rule": ruleToBody(z.Rule),
 		})
 	}
 	if err != nil {

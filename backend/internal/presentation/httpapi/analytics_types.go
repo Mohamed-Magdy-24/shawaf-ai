@@ -22,6 +22,12 @@ type Violation struct {
 	AcknowledgedAt *string `json:"acknowledged_at"`
 	ResolvedBy     *string `json:"resolved_by"`
 	ResolvedAt     *string `json:"resolved_at"`
+	// Where it happened and under which rule, as they were at the time; PersonName and Department are empty for someone who is not enrolled.
+	ZoneID     string `json:"zone_id,omitempty"`
+	ZoneName   string `json:"zone_name,omitempty"`
+	RuleText   string `json:"rule_text,omitempty"`
+	PersonName string `json:"person_name,omitempty"`
+	Department string `json:"department,omitempty"`
 }
 
 // ViolationTypeStat holds violation type count and normalized percentage summing strictly to 100.0%

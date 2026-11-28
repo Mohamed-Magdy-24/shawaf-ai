@@ -529,8 +529,8 @@ func TestIntegration_RealPostgres_SeededViolationsAndDashboard(t *testing.T) {
 		t.Fatalf("expected exactly 15 rows in Violations sheet (1 header + 14 data), got %d, err: %v", len(rows), err)
 	}
 	for i := 1; i < len(rows); i++ {
-		if rows[i][0] != p1 {
-			t.Fatalf("expected row %d Person ID to be %s, got %s", i+1, p1, rows[i][0])
+		if rows[i][1] != p1 {
+			t.Fatalf("expected row %d Person ID to be %s, got %s", i+1, p1, rows[i][1])
 		}
 	}
 }

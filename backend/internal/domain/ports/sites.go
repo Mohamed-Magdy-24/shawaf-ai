@@ -3,6 +3,7 @@ package ports
 import (
 	"context"
 	"errors"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
 )
 
 // ErrSiteCodeExists is returned when a site code is already taken.
@@ -32,5 +33,11 @@ type SiteStore interface {
 }
 
 type ZoneRow struct {
-	ID, SiteID, CameraID, Name, PolygonJSON, RiskType string
+	ID, SiteID, CameraID, CameraName, Name, PolygonJSON, RiskType string
+	Rule                                                          zonerule.Rule
+}
+
+// ZoneRuleReader gives ingestion the rule of the zone an event was raised in.
+type ZoneRuleReader interface {
+	ZoneRuleByID(ctx context.Context, siteID, zoneID string) (zonerule.Rule, bool, error)
 }
