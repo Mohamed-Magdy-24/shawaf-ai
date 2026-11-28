@@ -7,6 +7,7 @@ import '../../../../models/models.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
 import '../widgets/camera_admin_actions.dart';
 import '../widgets/zone_editor.dart';
+import '../../../../core/ui/app_dialog.dart';
 
 class CameraDetailPage extends StatefulWidget {
   final Camera? camera;
@@ -23,6 +24,33 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
   GlobalKey _playerKey = GlobalKey(debugLabel: 'camera-player');
   bool _overlayOn = false;
   bool _zoneMode = false;
+  final ValueNotifier<int> _unsavedPoints = ValueNotifier<int>(0);
+
+  /// Runs [go], first asking when a drawn zone has not been saved: leaving would lose it and no alerts would be raised.
+  Future<void> _leave(VoidCallback go) async {
+    if (_unsavedPoints.value == 0) {
+      go();
+      return;
+    }
+    final ok = await showAppDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const Text('Zone not saved'),
+              content: const Text('You drew a zone but did not press SAVE ZONE. If you leave now it is lost and no zone alerts are raised.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay and save')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Leave without saving')),
+              ],
+            ));
+    if (ok == true && mounted) go();
+  }
+
+  @override
+  void dispose() {
+    _unsavedPoints.dispose();
+    super.dispose();
+  }
+
   Future<void> _inference(String action) async {
     final cam = widget.camera;
     if (cam == null) return;
@@ -53,7 +81,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             title: Text(cam?.name ?? 'Camera unavailable'),
             leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => context.go('/cameras'))),
+                onPressed: () => _leave(() => context.go('/cameras')))),
         body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
           if (cam == null)
             const Text(
@@ -80,12 +108,12 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   onPressed: _busy ? null : () => _inference('stop'),
                   child: const Text('STOP INFERENCE')),
               OutlinedButton(
-                  onPressed: () => setState(() => _zoneMode = !_zoneMode),
+                  onPressed: () => _leave(() => setState(() => _zoneMode = !_zoneMode)),
                   child: Text(_zoneMode
                       ? 'BACK TO LIVE VIEW'
                       : 'DRAW RESTRICTED ZONE')),
               OutlinedButton(
-                  onPressed: () => context.go('/zones'),
+                  onPressed: () => _leave(() => context.go('/zones')),
                   child: const Text('ALL SAVED ZONES')),
               CameraAdminActions(
                   camera: cam,
@@ -95,7 +123,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                   }),
             ]),
             const SizedBox(height: 16),
-            if (_zoneMode) ZoneEditor(camera: cam),
+            if (_zoneMode) ZoneEditor(camera: cam, unsavedPoints: _unsavedPoints),
             // The live player stays mounted (hidden) while drawing a zone, so it never reconnects.
             Offstage(
                 offstage: _zoneMode,

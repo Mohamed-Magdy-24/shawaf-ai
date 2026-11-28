@@ -56,7 +56,10 @@ class ZoneEditor extends StatefulWidget {
 
   /// Replaces the live player (tests only). Must report the video size through the notifier.
   final Widget Function(BuildContext, ValueNotifier<Size?>)? playerBuilder;
-  const ZoneEditor({super.key, required this.camera, this.playerBuilder});
+
+  /// Reports how many corners are drawn but not saved yet, so the page can warn before leaving.
+  final ValueNotifier<int>? unsavedPoints;
+  const ZoneEditor({super.key, required this.camera, this.playerBuilder, this.unsavedPoints});
   @override
   State<ZoneEditor> createState() => _ZoneEditorState();
 }
@@ -75,10 +78,12 @@ class _ZoneEditorState extends State<ZoneEditor> {
     super.initState();
     _video.addListener(() => mounted ? setState(() {}) : null);
     _load();
+    widget.unsavedPoints?.value = 0;
   }
 
   @override
   void dispose() {
+    widget.unsavedPoints?.value = 0;
     _video.dispose();
     super.dispose();
   }
@@ -109,6 +114,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
       setState(() {
         _saved = List.of(_draft);
         _draft.clear();
+        widget.unsavedPoints?.value = 0;
         _message = worker == 'applied_to_running_camera'
             ? 'Zone saved and applied to the running camera.'
             : 'Zone saved. It applies when inference is started for this camera.';
@@ -170,7 +176,10 @@ class _ZoneEditorState extends State<ZoneEditor> {
                     final v = _video.value;
                     if (v == null) return;
                     final p = tapToNormalized(d.localPosition, box, v);
-                    if (p != null && _draft.length < 64) setState(() => _draft.add(p));
+                    if (p != null && _draft.length < 64) {
+                      setState(() => _draft.add(p));
+                      widget.unsavedPoints?.value = _draft.length;
+                    }
                   },
                 ),
             ]);
@@ -180,10 +189,10 @@ class _ZoneEditorState extends State<ZoneEditor> {
         if (canEdit)
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(
-                onPressed: _busy || _draft.isEmpty ? null : () => setState(() => _draft.removeLast()),
+                onPressed: _busy || _draft.isEmpty ? null : () { setState(() => _draft.removeLast()); widget.unsavedPoints?.value = _draft.length; },
                 child: const Text('UNDO POINT')),
             OutlinedButton(
-                onPressed: _busy || _draft.isEmpty ? null : () => setState(_draft.clear),
+                onPressed: _busy || _draft.isEmpty ? null : () { setState(_draft.clear); widget.unsavedPoints?.value = 0; },
                 child: const Text('CLEAR DRAWING')),
             ElevatedButton(
                 onPressed: _busy || _draft.length < 3 ? null : _save,
@@ -193,6 +202,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
                 child: const Text('REMOVE SAVED ZONE')),
           ]),
         if (canEdit && video == null) const Text('Waiting for the video before points can be placed.'),
+        if (_draft.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('NOT SAVED YET. No alerts are raised until you press SAVE ZONE.', style: TextStyle(fontWeight: FontWeight.bold))),
         if (_message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_message!)),
       ]);
     });

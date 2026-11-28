@@ -35,7 +35,7 @@ class FakeApi implements IApiClient {
 
 const cam = Camera(id: 'c1', siteId: 's1', name: 'Cam', fpsTarget: 5, isActive: true, healthStatus: 'X', currentFPS: 0);
 
-Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved}) async {
+Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved, ValueNotifier<int>? unsaved}) async {
   final api = FakeApi();
   if (saved != null) api.saved = saved;
   if (sl.isRegistered<IApiClient>()) sl.unregister<IApiClient>();
@@ -48,7 +48,7 @@ Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved}) async {
           body: BlocProvider<AuthCubit>(
               create: (_) => _Auth(role),
               child: SingleChildScrollView(
-                  child: ZoneEditor(camera: cam, playerBuilder: (c, size) {
+                  child: ZoneEditor(camera: cam, unsavedPoints: unsaved, playerBuilder: (c, size) {
                     WidgetsBinding.instance.addPostFrameCallback((_) => size.value = const Size(704, 576));
                     return const ColoredBox(color: Colors.black);
                   }))))));
@@ -58,6 +58,23 @@ Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved}) async {
 }
 
 void main() {
+  testWidgets('drawn but unsaved corners are reported and warned about, then cleared on save', (t) async {
+    final unsaved = ValueNotifier<int>(0);
+    await pump(t, 'admin', unsaved: unsaved);
+    final r = t.getRect(find.byKey(const ValueKey('zone-draw-surface')));
+    for (final f in [const Offset(.4, .2), const Offset(.6, .2), const Offset(.5, .8)]) {
+      await t.tapAt(Offset(r.left + r.width * f.dx, r.top + r.height * f.dy));
+      await t.pump();
+    }
+    expect(unsaved.value, 3);
+    expect(find.textContaining('NOT SAVED YET'), findsOneWidget);
+    await t.tap(find.textContaining('SAVE ZONE ('));
+    await t.pump();
+    await t.pump();
+    expect(unsaved.value, 0);
+    expect(find.textContaining('NOT SAVED YET'), findsNothing);
+  });
+
   test('tap on the letterbox bar is ignored, tap on the video maps to 0..1', () {
     const box = Size(1600, 900), video = Size(704, 576);
     expect(tapToNormalized(const Offset(10, 450), box, video), isNull);
