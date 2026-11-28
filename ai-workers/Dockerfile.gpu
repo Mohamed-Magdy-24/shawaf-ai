@@ -9,8 +9,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 WORKDIR /app
 COPY requirements.txt .
 # requirements.txt pins onnxruntime (CPU). The GPU build swaps it for the same version of onnxruntime-gpu.
-RUN grep -v '^onnxruntime==' requirements.txt > /tmp/req.txt \
-    && pip3 install --no-cache-dir -r /tmp/req.txt onnxruntime-gpu==1.20.1
+RUN --mount=type=cache,target=/root/.cache/pip \
+    grep -v '^onnxruntime==' requirements.txt > /tmp/req.txt \
+    && pip3 install --default-timeout=300 --retries=10 -r /tmp/req.txt onnxruntime-gpu==1.20.1
 COPY worker/ ./worker/
 COPY bench/capacity_probe.py ./bench/capacity_probe.py
 ENV PYTHONUNBUFFERED=1

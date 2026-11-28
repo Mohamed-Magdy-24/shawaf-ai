@@ -10,7 +10,10 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Slow-network hardening: long timeout, retries, and a BuildKit cache mount so a retried build
+# resumes with the wheels it already downloaded. The cache is not part of the image.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --default-timeout=300 --retries=10 -r requirements.txt
 
 COPY worker/ ./worker/
 COPY bench/capacity_probe.py ./bench/capacity_probe.py
