@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../../../core/ui/load_gate.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
 /// Live Video Control Room Page: Light, dense B2B SaaS planner design language.
@@ -47,6 +48,9 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                   builder: (context, camState) {
                     final cameras =
                         camState is CameraStreamLoaded ? camState.cameras : [];
+                    if (camState is CameraStreamInitial || camState is CameraStreamLoading) {
+                      return const SizedBox(height: 280, child: LoadGate(ready: false, child: SizedBox.shrink()));
+                    }
                     if (cameras.isEmpty) {
                       return EmptyStateView(
                         icon: Icons.videocam_off_outlined,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/count_up.dart';
+import '../../../../core/ui/load_gate.dart';
 import '../../../../core/ui/progress_ring.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/ui/soft_card.dart';
@@ -60,7 +61,9 @@ class OverviewPage extends StatelessWidget {
     final name = auth is AuthAuthenticated ? auth.username : '';
     final greeting = now.hour < 12 ? 'Good morning' : now.hour < 18 ? 'Good afternoon' : 'Good evening';
 
-    return LayoutBuilder(builder: (context, box) {
+    // Nothing of the numbers is built until every source has answered, so a refresh never flashes zeros.
+    final pending = alertState is AlertInboxInitial || alertState is AlertInboxLoading || camState is CameraStreamInitial || camState is CameraStreamLoading || empState is EmployeeInitial || empState is EmployeeLoading;
+    return LoadGate(ready: !pending, child: LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= AppBreakpoints.medium;
       final hero = Reveal(index: 1, child: _Hero(total: todayEv.length, yesterday: yEv, hourly: hourly));
       final stats = Reveal(
@@ -121,7 +124,7 @@ class OverviewPage extends StatelessWidget {
           ],
         ],
       );
-    });
+    }));
   }
 }
 
