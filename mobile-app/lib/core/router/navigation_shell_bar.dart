@@ -156,7 +156,7 @@ class _FloatingBar extends StatelessWidget {
       offset: const Offset(0, 48),
       color: AppColors.panel,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
-      onSelected: (p) => context.go(p),
+      onSelected: (p) => goAfterMenu(context, p),
       itemBuilder: (_) => [
         for (final d in more)
           PopupMenuItem(
@@ -264,7 +264,7 @@ class _FloatingBar extends StatelessWidget {
       offset: const Offset(0, 50),
       color: AppColors.panel,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
-      onSelected: (p) => context.go(p),
+      onSelected: (p) => goAfterMenu(context, p),
       itemBuilder: (_) => [
         PopupMenuItem(
             value: '/cameras/add',
@@ -316,7 +316,7 @@ class _FloatingBar extends StatelessWidget {
               preferredSiteCode:
                   st is SiteLoaded ? st.selectedSite.code : null);
         } else {
-          context.go(v);
+          goAfterMenu(context, v);
         }
       },
       itemBuilder: (_) => [
@@ -433,4 +433,12 @@ class _FloatingBar extends StatelessWidget {
       _FocusOutline(child: newMenu),
     ]);
   }
+}
+
+
+/// Opens a page picked from a popup menu once the menu has finished closing.
+/// Navigating in the same frame that pops the menu left the web build with a blank, frozen canvas.
+void goAfterMenu(BuildContext context, String path) {
+  final router = GoRouter.of(context);
+  Future<void>.delayed(const Duration(milliseconds: 250), () => router.go(path));
 }
