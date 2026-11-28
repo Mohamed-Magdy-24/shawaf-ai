@@ -5,8 +5,8 @@ data:
   work_dir: ${WORK_DIR}/dataset_cpu
   max_images_per_source: 1500
 train:
-  epochs: 8
-  batch_size: 8
+  epochs: 4
+  batch_size: 4
   warmup_epochs: 1
   threads: 1
   checkpoint_dir: ${WORK_DIR}/runs/cpu

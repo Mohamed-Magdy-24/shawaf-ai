@@ -33,7 +33,7 @@ var Rules = []Rule{
 	{"near_miss", "Vehicle near a person", "needs_model", "The distance rule is ready. No forklift or vehicle detector is installed, so nothing can trigger it.", false,
 		"Uses the general object model's car, truck, bus and motorcycle classes as a stand-in. It does not recognise forklifts or cranes by name and was never tested on this factory's cameras. Treat every signal as a lead for a person to check."},
 	{"ppe_zone", "Protective gear by zone", "needs_model", "Zone rules are stored. A trained helmet and vest model on real factory images is still needed.", false,
-		"A pretrained open helmet and vest model (Apache-2.0) is installed. It was never tested on this factory's cameras: on its authors' own test it missed about 1 in 7 people without a helmet, and hats or hoods can fool it. Treat every signal as a lead for a person to check."},
+		"A helmet and vest model is installed (the pretrained open one, or the detector trained in this project on public images). Neither was tested on this factory's cameras, and hats or hoods can fool them. On the pretrained model's own test it missed about 1 in 7 people without a helmet. Treat every signal as a lead for a person to check."},
 }
 
 func Find(key string) (Rule, bool) {

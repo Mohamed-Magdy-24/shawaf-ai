@@ -61,6 +61,34 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 - **Weights:** `osnet_x0_25` MSMT17 weights from the Hugging Face repo `kaiyangzhou/osnet`, license metadata MIT. Exported to ONNX without the classifier head.
 - **Caveat for legal review:** the weights were trained on the MSMT17 dataset, whose own terms are research oriented. The weights carry an MIT label, but the employer should confirm before production use. The system falls back to a colour-histogram embedder when the file is absent.
 
+### 2.5 Factory violation detector: `factory/model.onnx` (trained in this repository)
+
+- Architecture and code: YOLOX-nano (Megvii, Apache-2.0), fine-tuned from the COCO nano weights (Apache-2.0) by `training/` (pipeline, configs and the Arabic GPU runbook are in the repository). No Ultralytics code is used.
+- Training data: the sources in `docs/ai/DATASET_REGISTER.md` only (PPE detection CC BY 4.0, Hard Hat CC0, CigDet CC BY 4.0, D-Fire CC0). Attribution is kept in that register. No scraped or private images.
+- This file: 4 epochs at 416 px on a 1-core CPU, at most 1,500 images per source (4,151 training images). It is a CPU-sized model, not the best this data can give: `training/RUNBOOK_AR.md` runs the full config on a GPU.
+- Measured on held-out images of the same public sources (625 images, score >= 0.25, IoU >= 0.5). These are not the factory's cameras. Expect lower numbers there until the factory's own frames are labelled.
+
+| class | train boxes | test boxes | AP50 | precision | recall | status |
+|---|---:|---:|---:|---:|---:|---|
+| person | 3355 | 95 | 0.818 | 0.699 | 0.832 | good |
+| helmet | 7061 | 596 | 0.838 | 0.789 | 0.815 | good |
+| no_helmet | 1924 | 144 | 0.756 | 0.604 | 0.806 | good |
+| head_cover | 0 | 0 | - | - | - | not_trained |
+| no_head_cover | 0 | 0 | - | - | - | not_trained |
+| face_mask | 0 | 0 | - | - | - | not_trained |
+| no_face_mask | 0 | 0 | - | - | - | not_trained |
+| vest | 1388 | 29 | 0.768 | 0.634 | 0.897 | not_enough_test_data |
+| no_vest | 1124 | 30 | 0.719 | 0.526 | 0.667 | good |
+| cigarette | 446 | 111 | 0.684 | 0.619 | 0.703 | good |
+| smoke | 1091 | 309 | 0.521 | 0.650 | 0.498 | weak |
+| fire | 1373 | 382 | 0.462 | 0.481 | 0.510 | weak |
+
+- Status rule (`training/configs/factory_v1.yaml`, `evaluate`): good = AP50 >= 0.60, recall >= 0.60, precision >= 0.50 with at least 30 test boxes; weak = trained but below that; not_trained = no training data; not_enough_test_data = fewer than 30 test boxes. The worker only offers a rule when its classes are good or weak.
+- CPU speed, 1 thread: median 24.6 ms per sample (resize, network, NMS), p95 25.6 ms. The worker samples it at the PPE rate (0.5 per second by default), so it adds roughly 1% of one core per camera.
+- Not trained, no rule offered: hair net (head_cover), face mask (face_mask). Data needs a manual download (see the dataset register) or the factory's own labelled frames.
+- Not built at all: lit versus unlit cigarette, knife or box cutter in a hand, blood or injury, fights by pose or video, falls by pose. No licensed data was found for the first three. Fights and falls keep the existing geometry heuristics (`fight`, `fall` rules), which were never measured on real footage.
+- Held-out images may share scenes with training images (same collection, exact duplicates removed, near duplicates not). The numbers are therefore optimistic.
+
 ## 3. Verbatim Quoted License Texts (Code & Weights)
 
 ### 3.1 Upstream Code License (Megvii YOLOX — Apache License 2.0)
@@ -187,3 +215,4 @@ limitations under the License.
 | Secondary Cleanroom Test Net | `data/models/cleanroom_yolox_nano_fp32.onnx` | `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e` | Apache-2.0 | VERIFIED_CLEANROOM |
 | Procedural Synthetic Fallback | `data/models/synthetic_detector.onnx` | `54ede63921af66394484b9359b65b784baf5414169bfabe423793918fcb45c98` | MIT | VERIFIED_SYNTHETIC |
 | Appearance Re-ID (OSNet x0.25, MSMT17) | `data/models/reid/osnet_x0_25_msmt17.onnx` | `a9e76857a0b1ee16b0adbbfbdfef5841a25a2eca4301d8363a3281174bea88db` | MIT (weights trained on MSMT17, see 2.4) | VERIFIED_MEASURED |
+| Factory violation detector (YOLOX-nano fine-tune) | `data/models/factory/model.onnx` | `a1c8d7dc5d86273475db535722bd461178f36406d405624d568947559afcd29d` | Apache-2.0 code and start weights; training data per docs/ai/DATASET_REGISTER.md | VERIFIED_MEASURED (held-out public data only) |

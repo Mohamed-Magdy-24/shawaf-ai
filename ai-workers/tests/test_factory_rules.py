@@ -45,3 +45,10 @@ def test_vote_needs_consecutive_samples_then_rests():
     assert [v.update(t, {"smoking"}) for t in (3, 4, 5)] == [[], [], []]       # inside the cooldown
     assert v.update(200, {"smoking"}) == ["smoking"]                           # still there after the rest: raised again
     assert v.update(201, set()) == [] and v.update(202, {"smoking"}) == []      # a gap resets the count
+
+
+def test_extra_models_advertise_only_what_the_factory_model_can_run():
+    from worker.extra_models import ExtraModels
+    em = ExtraModels(factory=FakeDetector({"no_helmet", "cigarette", "person"}))
+    assert em.capabilities(coco_vehicles=False) == ["ppe_zone", "smoking"]
+    assert ExtraModels().capabilities(coco_vehicles=False) == []

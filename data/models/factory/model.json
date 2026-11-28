@@ -1,0 +1,42 @@
+{
+  "name": "factory_v1_cpu",
+  "classes": [
+    "person",
+    "helmet",
+    "no_helmet",
+    "head_cover",
+    "no_head_cover",
+    "face_mask",
+    "no_face_mask",
+    "vest",
+    "no_vest",
+    "cigarette",
+    "smoke",
+    "fire"
+  ],
+  "imgsz": 416,
+  "epochs_trained": 4,
+  "input": {
+    "layout": "NCHW",
+    "colour": "BGR",
+    "range": "0-255",
+    "letterbox_pad": 114
+  },
+  "output": "decoded: cx, cy, w, h, objectness, class scores",
+  "onnx_sha256": "a1c8d7dc5d86273475db535722bd461178f36406d405624d568947559afcd29d",
+  "licence_of_code": "YOLOX Apache-2.0",
+  "class_status": {
+    "person": "good",
+    "helmet": "good",
+    "no_helmet": "good",
+    "head_cover": "not_trained",
+    "no_head_cover": "not_trained",
+    "face_mask": "not_trained",
+    "no_face_mask": "not_trained",
+    "vest": "not_enough_test_data",
+    "no_vest": "good",
+    "cigarette": "good",
+    "smoke": "weak",
+    "fire": "weak"
+  }
+}
