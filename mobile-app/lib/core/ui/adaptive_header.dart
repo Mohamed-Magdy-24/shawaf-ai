@@ -20,7 +20,7 @@ class AdaptiveHeader extends StatelessWidget {
           SizedBox(width: c.maxWidth < trailingWidth ? c.maxWidth : trailingWidth, child: trailing),
         ]));
       }
-      return Row(crossAxisAlignment: crossAxisAlignment, children: [Expanded(child: lead), SizedBox(width: trailingWidth, child: trailing)]);
+      return Row(crossAxisAlignment: crossAxisAlignment, children: [Expanded(child: lead), SizedBox(width: trailingWidth, child: Align(alignment: Alignment.centerRight, child: trailing))]);
     });
   }
 }

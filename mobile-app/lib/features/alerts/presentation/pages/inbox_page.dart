@@ -131,8 +131,8 @@ class _InboxPageState extends State<InboxPage> {
                     filteredAlerts.isEmpty
                         ? EmptyStateView(
                             icon: Icons.verified_user_outlined,
-                            title: 'No Active Safety Alerts',
-                            description: 'All zones in ${currentSite.code} are operating within normal safety compliance thresholds.',
+                            title: 'No violations recorded',
+                            description: 'There are no stored violations for ${currentSite.code}. This does not confirm that its cameras are online.',
                             actionLabel: 'Refresh',
                             onAction: () => context.read<AlertInboxCubit>().loadAlerts(currentSite.id),
                           )

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../models/models.dart';
 
-/// Camera rows over a 24 h axis. Each pill is a stored violation; [showNow] draws the now-line.
+/// Camera rows over a 24 h axis. Each pill is a stored violation or a count of nearby violations; [showNow] draws the now-line.
 class TimelineBoard extends StatelessWidget {
   final List<Camera> cameras;
   final List<SurveillanceEvent> events;
@@ -83,36 +83,60 @@ class TimelineBoard extends StatelessWidget {
           child: Stack(alignment: Alignment.centerLeft, children: [
             Container(height: 1, color: AppColors.borderline),
             for (var h = 0; h < 24; h += 3) Positioned(left: h / 24 * trackW, top: 6, bottom: 6, child: Container(width: 1, color: AppColors.borderline.withValues(alpha: 0.55))),
-            for (final e in evs) _pill(context, e, trackW, dayStart),
+            for (final g in _clusters(evs, trackW, dayStart)) _pill(context, g, trackW, dayStart),
           ]),
         ),
       ]),
     );
   }
 
-  Widget _pill(BuildContext context, SurveillanceEvent e, double trackW, DateTime dayStart) {
+  /// Events whose pills would overlap are drawn as one pill with a count, newest open event first.
+  List<List<SurveillanceEvent>> _clusters(List<SurveillanceEvent> evs, double trackW, DateTime dayStart) {
+    double x(SurveillanceEvent e) => (e.occurredAt.toLocal().difference(dayStart).inMinutes.clamp(0, 1439) / 1440 * trackW).clamp(0.0, trackW - 96);
+    final sorted = [...evs]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
+    final out = <List<SurveillanceEvent>>[];
+    for (final e in sorted) {
+      if (out.isNotEmpty && x(e) - x(out.last.first) < 100) {
+        out.last.add(e);
+      } else {
+        out.add([e]);
+      }
+    }
+    for (final g in out) {
+      g.sort((a, b) {
+        final an = a.state.toUpperCase() == 'NEW' ? 0 : 1, bn = b.state.toUpperCase() == 'NEW' ? 0 : 1;
+        return an != bn ? an - bn : b.occurredAt.compareTo(a.occurredAt);
+      });
+    }
+    return out;
+  }
+
+  Widget _pill(BuildContext context, List<SurveillanceEvent> group, double trackW, DateTime dayStart) {
+    final e = group.first;
+    final more = group.length - 1;
     final mins = e.occurredAt.toLocal().difference(dayStart).inMinutes.clamp(0, 1439);
-    const w = 76.0;
+    const w = 96.0;
     final left = (mins / 1440 * trackW).clamp(0.0, trackW - w);
-    final sev = e.severity.toUpperCase();
-    final bg = e.state.toUpperCase() == 'NEW' ? (sev.contains('1') || sev == 'CRITICAL' || sev == 'HIGH' ? AppColors.sev1Red : AppColors.ink) : AppColors.pillInactiveBg;
-    final fg = bg == AppColors.pillInactiveBg ? AppColors.textSecondary : AppColors.onInk;
-    final label = e.label;
+    final isNew = group.any((g) => g.state.toUpperCase() == 'NEW');
+    final bg = isNew ? AppColors.ink : AppColors.pillInactiveBg;
+    final fg = isNew ? AppColors.onInk : AppColors.textSecondary;
+    String hm(SurveillanceEvent v) => '${v.occurredAt.toLocal().hour.toString().padLeft(2, '0')}:${v.occurredAt.toLocal().minute.toString().padLeft(2, '0')}';
     return Positioned(
       left: left,
       child: Tooltip(
-        message: '$label · ${e.state.toLowerCase()} · ${e.occurredAt.toLocal().hour.toString().padLeft(2, '0')}:${e.occurredAt.toLocal().minute.toString().padLeft(2, '0')}',
+        message: more > 0 ? '${group.length} violations. Open all records to review them.' : '${e.label} · ${e.state.toLowerCase()} · ${hm(e)}',
         child: GestureDetector(
-          onTap: () => context.push('/alerts/${e.id}', extra: e),
+          onTap: () => more > 0 ? context.go('/inbox') : context.push('/alerts/${e.id}', extra: e),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Container(
+              key: Key('timeline-pill-${e.id}'),
               width: w,
               height: 30,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg)),
+              decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll, border: isNew ? null : Border.all(color: AppColors.borderline)),
+              child: Row(children: [Expanded(child: Text(e.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg))), if (more > 0) Text(' +$more', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fg))]),
             ),
           ),
         ),

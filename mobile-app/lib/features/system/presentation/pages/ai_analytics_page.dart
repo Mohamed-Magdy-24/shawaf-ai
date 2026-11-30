@@ -320,7 +320,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
           index: 2,
           child: Wrap(spacing: 16, runSpacing: 16, children: [
             SizedBox(width: cardW, child: SoftCard(inverted: true, padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Total · ${_metric.noun.toLowerCase()}', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
+              Text('Total ${_metric.noun.toLowerCase()}', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
               const SizedBox(height: 8),
               CountUp(value: total, style: AppTypography.displayLarge.copyWith(fontSize: 40, color: AppColors.onInk)),
               const SizedBox(height: 10),

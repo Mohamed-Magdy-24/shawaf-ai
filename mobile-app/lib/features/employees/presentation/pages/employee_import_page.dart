@@ -156,7 +156,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                         AppSpacing.vGap16,
                       ],
                       if (_currentStep == 1) ...[
-                        Text('Step 1: Input CSV / Spreadsheet Data',
+                        Text('Paste CSV or spreadsheet rows',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap8,
                         Text(
@@ -180,14 +180,14 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             AppButton(
-                              label: 'PREVIEW INPUT >',
+                              label: 'Preview rows',
                               variant: ButtonVariant.primary,
                               onPressed: _processPreview,
                             ),
                           ],
                         ),
                       ] else if (_currentStep == 2) ...[
-                        Text('Step 2: Input row count, not validation',
+                        Text('Review rows before import',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(
@@ -234,7 +234,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             AppButton(
-                              label: '< BACK',
+                              label: 'Back',
                               variant: ButtonVariant.outlined,
                               onPressed: () => setState(() => _currentStep = 1),
                             ),
@@ -247,7 +247,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           ],
                         ),
                       ] else ...[
-                        Text('Step 3: Import Complete',
+                        Text('Import complete',
                             style: AppTypography.titleSmall),
                         AppSpacing.vGap16,
                         Container(

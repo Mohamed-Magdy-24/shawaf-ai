@@ -347,9 +347,9 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Available Cameras', style: AppTypography.titleSmall),
+              Text('Available cameras', style: AppTypography.titleSmall),
               Text(
-                '${cameras.length} FEEDS',
+                '${cameras.length} ${cameras.length == 1 ? 'camera' : 'cameras'}',
                 style: AppTypography.tabularMonoSmall.copyWith(
                   color: AppColors.textMuted,
                   fontSize: 10,
@@ -393,6 +393,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                               Text(
                                 c.name,
                                 style: AppTypography.bodySmall.copyWith(
+                                  color: AppColors.textPrimary,
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.w500,
@@ -416,7 +417,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                             borderRadius: AppSpacing.roundedFull,
                           ),
                           child: Text(
-                            isSelected ? 'LIVE' : 'STANDBY',
+                            isSelected ? 'Selected' : 'Select',
                             style: AppTypography.tabularMonoSmall.copyWith(
                               color: isSelected
                                   ? AppColors.pillActiveFg
