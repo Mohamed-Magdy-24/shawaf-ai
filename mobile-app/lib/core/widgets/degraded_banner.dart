@@ -51,7 +51,7 @@ class DegradedBanner extends StatelessWidget {
                 minimumSize: const Size(40, 32),
               ),
               child: Text(
-                'RETRY',
+                'Try again',
                 style: AppTypography.labelSmall.copyWith(
                   color: fg,
                   fontWeight: FontWeight.bold,

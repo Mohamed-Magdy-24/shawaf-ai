@@ -242,7 +242,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Row(children: [
                 ElevatedButton(
                     onPressed: busy ? null : () => form(),
-                    child: const Text('CREATE ACCOUNT')),
+                    child: const Text('Create account')),
                 TextButton(onPressed: load, child: const Text('Refresh'))
               ]),
               if (accounts!.isEmpty) const Text('No accounts found.'),

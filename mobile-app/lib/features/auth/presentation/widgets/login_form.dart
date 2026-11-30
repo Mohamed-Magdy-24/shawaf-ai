@@ -102,7 +102,7 @@ class LoginForm extends StatelessWidget {
         ]),
         AppSpacing.vGap16,
         AppButton(
-          label: 'SIGN IN',
+          label: 'Sign in',
           icon: Icons.login,
           isLoading: isLoading,
           onPressed: onSubmit,

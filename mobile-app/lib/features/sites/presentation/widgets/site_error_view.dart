@@ -33,13 +33,13 @@ class SiteErrorView extends StatelessWidget {
       return ErrorStateView(
         errorMessage:
             'No site exists yet. Ask your IT admin to create the first site.',
-        actionLabel: 'REFRESH',
+        actionLabel: 'Refresh',
         onRetry: () => context.read<SiteCubit>().loadSites(),
       );
     }
     return ErrorStateView(
       errorMessage: state.message,
-      actionLabel: _isAuthError ? 'SIGN IN' : 'RETRY',
+      actionLabel: _isAuthError ? 'Sign in' : 'Try again',
       onRetry: () {
         if (_isAuthError) {
           context.go('/login');
@@ -153,7 +153,7 @@ class _CreateSiteFormState extends State<CreateSiteForm> {
                           .copyWith(color: AppColors.sev1RedDark)),
                 ),
               AppButton(
-                label: 'CREATE SITE',
+                label: 'Create site',
                 isLoading: _saving,
                 onPressed: _saving ? null : _submit,
               ),

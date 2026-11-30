@@ -14,7 +14,7 @@ class ErrorStateView extends StatelessWidget {
     super.key,
     required this.errorMessage,
     required this.onRetry,
-    this.actionLabel = 'RETRY CONNECTION',
+    this.actionLabel = 'Try again',
     this.icon = Icons.error_outline_rounded,
   });
 

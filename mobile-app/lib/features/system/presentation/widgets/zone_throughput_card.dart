@@ -148,7 +148,7 @@ class _ZoneThroughputCardState extends State<ZoneThroughputCard> {
             TextButton(
                 key: const ValueKey('zt-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (zones.isEmpty)
           _muted(

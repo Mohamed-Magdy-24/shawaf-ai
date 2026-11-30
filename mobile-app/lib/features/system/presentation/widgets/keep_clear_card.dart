@@ -285,7 +285,7 @@ class _KeepClearCardState extends State<KeepClearCard> {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('SAVE AREA'),
+                  : const Text('Save area'),
             ),
             OutlinedButton(
                 key: const ValueKey('keepclear-undo'),
@@ -293,11 +293,11 @@ class _KeepClearCardState extends State<KeepClearCard> {
                     ? () =>
                         setState(() => _pts = _pts.sublist(0, _pts.length - 1))
                     : null,
-                child: const Text('UNDO CORNER')),
+                child: const Text('Undo corner')),
             TextButton(
                 key: const ValueKey('keepclear-clear'),
                 onPressed: _saving ? null : () => _save(null),
-                child: const Text('CLEAR AREA')),
+                child: const Text('Clear area')),
           ]),
           if (_error != null) ...[
             const SizedBox(height: 6),
@@ -314,7 +314,7 @@ class _KeepClearCardState extends State<KeepClearCard> {
           TextButton(
               key: const ValueKey('keepclear-retry'),
               onPressed: _init,
-              child: const Text('RETRY')),
+              child: const Text('Try again')),
         ],
       ]),
     );

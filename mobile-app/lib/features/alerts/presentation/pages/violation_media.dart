@@ -84,7 +84,7 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
                         _EvidenceButton(
                             key: const Key('snapshot-download'),
                             icon: Icons.download,
-                            label: 'DOWNLOAD',
+                            label: 'Download',
                             onPressed: _download),
                       ])),
                 ]);
@@ -166,7 +166,7 @@ class SnapshotLightbox extends StatelessWidget {
                     _EvidenceButton(
                         key: const Key('lightbox-download'),
                         icon: Icons.download,
-                        label: 'DOWNLOAD',
+                        label: 'Download',
                         onPressed: onDownload),
                     const SizedBox(width: 6),
                     OutlinedButton.icon(
@@ -177,7 +177,7 @@ class SnapshotLightbox extends StatelessWidget {
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white)),
                       icon: const Icon(Icons.close, size: 14),
-                      label: const Text('CLOSE (ESC)'),
+                      label: const Text('Close (Esc)'),
                     ),
                   ])),
             ]),
@@ -230,7 +230,7 @@ class _ViolationClipState extends State<ViolationClip> {
                         OutlinedButton.icon(
                           onPressed: () => setState(_load),
                           icon: const Icon(Icons.refresh, size: 14),
-                          label: const Text('CHECK AGAIN'),
+                          label: const Text('Check again'),
                         ),
                       ]),
                     );
@@ -254,7 +254,7 @@ class _ViolationClipState extends State<ViolationClip> {
                     _EvidenceButton(
                       key: const Key('clip-fullscreen'),
                       icon: Icons.fullscreen,
-                      label: 'FULL SCREEN',
+                      label: 'Full screen',
                       onPressed: () async {
                         if (!enterClipFullscreen(widget.eventId) && mounted) {
                           AppToast.show(
@@ -267,7 +267,7 @@ class _ViolationClipState extends State<ViolationClip> {
                     _EvidenceButton(
                       key: const Key('clip-download'),
                       icon: Icons.download,
-                      label: 'DOWNLOAD',
+                      label: 'Download',
                       onPressed: () async {
                         final api = sl<ApiService>();
                         final bytes = await api.getViolationClip(widget.eventId,

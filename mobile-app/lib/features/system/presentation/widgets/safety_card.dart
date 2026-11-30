@@ -201,7 +201,7 @@ class _SafetyCardState extends State<SafetyCard> {
             TextButton(
                 key: const ValueKey('safety-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else ...[
           Text('Rules', style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary)),

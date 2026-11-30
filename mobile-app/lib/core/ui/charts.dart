@@ -61,8 +61,17 @@ class _ChartGeom {
   static const double left = 56, bottom = 28, top = 12, right = 8;
 }
 
-double _niceMax(double m) {
-  if (m <= 0) return 1;
+/// Axis top for [m]. Whole-number data gets whole-number ticks (four equal
+/// steps), so a count chart never shows 1.3 or 3.8.
+double _niceMax(double m, {bool whole = false}) {
+  if (m <= 0) return whole ? 4 : 1;
+  if (whole) {
+    final raw = (m / 4).ceilToDouble();
+    final p = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+    final n = raw / p;
+    final step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+    return step * 4;
+  }
   final p = math.pow(10, (math.log(m) / math.ln10).floor()).toDouble();
   final n = m / p;
   final nice = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
@@ -103,7 +112,7 @@ class _LinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final max = _niceMax(values.isEmpty ? 0 : values.reduce(math.max));
+    final max = _niceMax(values.isEmpty ? 0 : values.reduce(math.max), whole: values.every((v) => v == v.roundToDouble()));
     final plotW = size.width - _ChartGeom.left - _ChartGeom.right;
     final plotH = size.height - _ChartGeom.top - _ChartGeom.bottom;
     double xOf(int i) => _ChartGeom.left + (values.length <= 1 ? plotW / 2 : plotW * i / (values.length - 1));
@@ -226,7 +235,7 @@ class _BarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final max = _niceMax(values.isEmpty ? 0 : values.reduce(math.max));
+    final max = _niceMax(values.isEmpty ? 0 : values.reduce(math.max), whole: values.every((v) => v == v.roundToDouble()));
     final plotW = size.width - _ChartGeom.left - _ChartGeom.right;
     final plotH = size.height - _ChartGeom.top - _ChartGeom.bottom;
     final slot = values.isEmpty ? plotW : plotW / values.length;

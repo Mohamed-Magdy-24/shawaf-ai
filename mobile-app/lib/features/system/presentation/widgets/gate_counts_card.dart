@@ -349,18 +349,18 @@ class _GateCountsCardState extends State<GateCountsCard> {
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('SAVE LINE'),
+              : const Text('Save line'),
         ),
         OutlinedButton(
             key: const ValueKey('gate-flip'),
             onPressed: ready && !_saving
                 ? () => setState(() => _points = [_points[1], _points[0]])
                 : null,
-            child: const Text('SWAP IN / OUT')),
+            child: const Text('Swap in and out')),
         TextButton(
             key: const ValueKey('gate-clear'),
             onPressed: _saving ? null : () => _save(null),
-            child: const Text('CLEAR LINE')),
+            child: const Text('Clear line')),
       ]),
       if (_lineError != null) ...[
         const SizedBox(height: 6),
@@ -419,7 +419,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
             TextButton(
                 key: const ValueKey('gate-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (cams.isEmpty)
           _muted(
@@ -449,7 +449,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
           OutlinedButton(
               key: const ValueKey('gate-edit'),
               onPressed: _openEditor,
-              child: const Text('SET COUNTING LINE'))
+              child: const Text('Set counting line'))
         else
           _editor(),
       ]),

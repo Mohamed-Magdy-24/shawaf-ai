@@ -212,7 +212,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
           (auth.role == 'admin' || auth.role == 'operator');
       final video = _video.value;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('RESTRICTED ZONE',
+        const Text('Restricted zone',
             style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         Text(_loading
@@ -285,7 +285,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
                         setState(() => _draft.removeLast());
                         widget.unsavedPoints?.value = _draft.length;
                       },
-                child: const Text('UNDO POINT')),
+                child: const Text('Undo point')),
             OutlinedButton(
                 onPressed: _busy || _draft.isEmpty
                     ? null
@@ -293,7 +293,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
                         setState(_draft.clear);
                         widget.unsavedPoints?.value = 0;
                       },
-                child: const Text('CLEAR DRAWING')),
+                child: const Text('Clear drawing')),
             ElevatedButton(
                 onPressed:
                     _busy || _draft.length < 3 || !_rule.isValid ? null : _save,
@@ -302,7 +302,7 @@ class _ZoneEditorState extends State<ZoneEditor> {
                     : 'SAVE ZONE (${_draft.length} points)')),
             OutlinedButton(
                 onPressed: _busy || _saved.isEmpty ? null : _remove,
-                child: const Text('REMOVE SAVED ZONE')),
+                child: const Text('Remove saved zone')),
           ]),
         if (canEdit && _draft.length >= 3 && !_rule.isValid)
           const Text(

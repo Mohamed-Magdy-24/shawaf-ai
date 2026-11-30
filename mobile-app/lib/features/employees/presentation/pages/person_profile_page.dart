@@ -146,7 +146,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
           : _errorMessage != null && _incidents.isEmpty
               ? ErrorStateView(
                   errorMessage: _errorMessage!,
-                  actionLabel: 'RETRY',
+                  actionLabel: 'Try again',
                   onRetry: _loadProfile,
                 )
               : SingleChildScrollView(
@@ -271,7 +271,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             KpiCardWidget(
               title: 'Repeat Offender Risk',
               value: '$_violationsPast7Days in 7d',
-              subtitle: isRepeatOffender ? 'THRESHOLD EXCEEDED' : 'COMPLIANT',
+              subtitle: isRepeatOffender ? 'Threshold exceeded' : 'Compliant',
               subtitleColor: isRepeatOffender
                   ? AppColors.crimsonLight
                   : AppColors.mintOnDark,
@@ -281,21 +281,21 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             KpiCardWidget(
               title: 'Total Violations',
               value: '$_totalViolations',
-              subtitle: 'LIFETIME RECORD',
+              subtitle: 'All time',
               subtitleColor: AppColors.textMuted,
             ),
             // Card 3: Pale white card
             KpiCardWidget(
               title: 'Primary Offense',
               value: _mostCommonViolation.replaceAll('_', ' '),
-              subtitle: 'HIGH FREQUENCY',
+              subtitle: 'High frequency',
               subtitleColor: AppColors.amber,
             ),
             // Card 4: Pale white card
             KpiCardWidget(
               title: 'Sites Logged',
               value: '${_sitesSeen.length}',
-              subtitle: 'CROSS-FACILITY',
+              subtitle: 'Across sites',
               subtitleColor: AppColors.cobalt,
             ),
           ],

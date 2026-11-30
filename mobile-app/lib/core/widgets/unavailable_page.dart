@@ -20,7 +20,7 @@ class UnavailablePage extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Icons.info_outline, size: 32, color: AppColors.textMuted),
               const SizedBox(height: 14),
-              Text('Not available in this build', style: AppTypography.titleLarge),
+              Text('Not available in this version', style: AppTypography.titleLarge),
               const SizedBox(height: 8),
               Text(reason, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 20),

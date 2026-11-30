@@ -177,7 +177,7 @@ class _ResponseDaysCardState extends State<ResponseDaysCard> {
             TextButton(
                 key: const ValueKey('resp-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (alerts == 0)
           _muted(

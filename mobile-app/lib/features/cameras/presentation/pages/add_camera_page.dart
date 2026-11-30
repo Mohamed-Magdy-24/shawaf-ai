@@ -404,7 +404,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                     decoration: const InputDecoration(
                         labelText: 'Camera brand',
                         helperText:
-                            'Pick a brand to build the stream path automatically. Custom / Other: type the path yourself.',
+                            'Pick a brand to fill in the stream path. For Custom or Other, type it yourself.',
                         helperMaxLines: 3),
                     items: [
                       for (final b in kCameraBrands)
@@ -459,11 +459,11 @@ class _AddCameraPageState extends State<AddCameraPage> {
                       decoration: InputDecoration(
                           errorText: _pathError,
                           labelText:
-                              'RTSP stream path * (used for BOTH test and save)',
+                              'RTSP stream path *',
                           hintText:
                               'Built from the brand above, or paste it from the camera or NVR manual',
                           helperText:
-                              'Required. Editable. This exact value is tested and saved.',
+                              'The path you enter here is the one tested and saved.',
                           helperMaxLines: 4)),
                   AppSpacing.vGap16,
                   BlocBuilder<AuthCubit, AuthState>(
@@ -502,7 +502,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                       AppButton(
                         label: _isSaving
                             ? 'SAVING...'
-                            : 'SAVE CAMERA (NO AUTO-START)',
+                            : 'Save camera',
                         variant: ButtonVariant.primary,
                         onPressed: _isSaving ? null : _saveCamera,
                       ),

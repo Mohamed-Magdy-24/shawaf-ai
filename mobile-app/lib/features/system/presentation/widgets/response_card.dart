@@ -152,7 +152,7 @@ class _ResponseCardState extends State<ResponseCard> {
             TextButton(
                 key: const ValueKey('resp-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (total == 0)
           _muted('No alerts in this period.', key: const ValueKey('resp-empty'))

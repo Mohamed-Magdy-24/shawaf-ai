@@ -73,7 +73,7 @@ void main() {
       );
 
       expect(find.textContaining('OFFLINE (ADR-016): Connection dropped'), findsOneWidget);
-      await tester.tap(find.text('RETRY'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(retried, isTrue);
     });

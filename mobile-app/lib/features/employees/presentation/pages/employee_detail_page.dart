@@ -73,7 +73,7 @@ class EmployeeDetailPage extends StatelessWidget {
                   _buildDetailRow(
                       'Enrollment Source', emp?.sourceType ?? 'MANUAL_UPLOAD'),
                   _buildDetailRow('Status',
-                      emp?.isActive == true ? 'ACTIVE (ENROLLED)' : 'INACTIVE'),
+                      emp?.isActive == true ? 'Enrolled' : 'Inactive'),
                   _buildDetailRow('Face Matching',
                       'Not built yet. Only the profile photo is stored.'),
                   AppSpacing.vGap24,
@@ -81,7 +81,7 @@ class EmployeeDetailPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       AppButton(
-                        label: 'RETURN TO DIRECTORY',
+                        label: 'Back to team',
                         variant: ButtonVariant.outlined,
                         onPressed: () => context.go('/employees'),
                       ),

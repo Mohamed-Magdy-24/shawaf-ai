@@ -105,7 +105,7 @@ class EmployeePresencePage extends StatelessWidget {
                             Icon(Icons.radar_outlined,
                                 size: 48, color: AppColors.dim),
                             AppSpacing.vGap12,
-                            Text('No Active Worker Presence Detected',
+                            Text('No one matched yet',
                                 style: AppTypography.titleMedium),
                             AppSpacing.vGap8,
                             Text(
@@ -144,7 +144,7 @@ class EmployeePresencePage extends StatelessWidget {
                                   children: [
                                     Expanded(
                                         flex: 2,
-                                        child: Text('EMPLOYEE ID',
+                                        child: Text('Employee ID',
                                             style: _headerStyle)),
                                     Expanded(
                                         flex: 3,
@@ -152,11 +152,11 @@ class EmployeePresencePage extends StatelessWidget {
                                             Text('NAME', style: _headerStyle)),
                                     Expanded(
                                         flex: 3,
-                                        child: Text('CAMERA / ZONE',
+                                        child: Text('Camera and zone',
                                             style: _headerStyle)),
                                     Expanded(
                                         flex: 2,
-                                        child: Text('CONFIDENCE',
+                                        child: Text('Confidence',
                                             style: _headerStyle)),
                                   ],
                                 ),

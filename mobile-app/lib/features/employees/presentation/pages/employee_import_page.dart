@@ -239,7 +239,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                               onPressed: () => setState(() => _currentStep = 1),
                             ),
                             AppButton(
-                              label: 'CONFIRM & COMMIT IMPORT',
+                              label: 'Confirm import',
                               variant: ButtonVariant.primary,
                               isLoading: _isProcessing,
                               onPressed: () => _commitImport(siteId),
@@ -283,7 +283,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             AppButton(
-                              label: 'RETURN TO EMPLOYEE DIRECTORY',
+                              label: 'Back to team',
                               variant: ButtonVariant.primary,
                               onPressed: () => context.go('/employees'),
                             ),

@@ -113,7 +113,7 @@ void main() {
       expect(p[1], inInclusiveRange(0.0, 1.0));
     }
     expect(find.textContaining('applied to the running camera'), findsOneWidget);
-    await t.tap(find.text('REMOVE SAVED ZONE'));
+    await t.tap(find.text('Remove saved zone'));
     await t.pumpAndSettle();
     expect(api.calls, contains('DELETE /api/v1/sites/s1/cameras/c1/zone'));
     expect(find.textContaining('No intrusion alerts will be raised'), findsOneWidget);

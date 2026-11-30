@@ -93,7 +93,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('PTZ CONTROLLER', style: AppTypography.heading2),
+              Text('PTZ controls', style: AppTypography.heading2),
               TelemetryText('STATE: $_activeCommand', isSmall: true),
             ],
           ),

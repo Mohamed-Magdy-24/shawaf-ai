@@ -153,7 +153,7 @@ class _UptimeCardState extends State<UptimeCard> {
             TextButton(
                 key: const ValueKey('uptime-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (cams.isEmpty)
           _muted(

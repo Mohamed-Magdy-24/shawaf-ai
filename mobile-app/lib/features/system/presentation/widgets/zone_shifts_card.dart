@@ -117,7 +117,7 @@ class _ZoneShiftsCardState extends State<ZoneShiftsCard> {
             TextButton(
                 key: const ValueKey('zone-shifts-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (shifts.isEmpty)
           Text(

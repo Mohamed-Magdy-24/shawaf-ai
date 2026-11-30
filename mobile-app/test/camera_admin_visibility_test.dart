@@ -30,15 +30,15 @@ Future<void> pump(WidgetTester t, String role) => t.pumpWidget(MaterialApp(
 void main() {
   testWidgets('admin sees EDIT and DELETE on a tile', (t) async {
     await pump(t, 'admin');
-    expect(find.text('EDIT'), findsOneWidget);
-    expect(find.text('DELETE'), findsOneWidget);
-    await t.tap(find.text('DELETE'));
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    await t.tap(find.text('Delete'));
     await t.pumpAndSettle();
     expect(find.text('Delete camera?'), findsOneWidget);
   });
   testWidgets('operator does not', (t) async {
     await pump(t, 'operator');
-    expect(find.text('EDIT'), findsNothing);
-    expect(find.text('DELETE'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
   });
 }

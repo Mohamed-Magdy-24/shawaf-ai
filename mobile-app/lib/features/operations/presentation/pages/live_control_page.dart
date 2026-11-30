@@ -57,7 +57,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                         title: 'No Cameras Monitored',
                         description:
                             'No active RTSP feeds attached to $siteCode.',
-                        actionLabel: 'ADD CAMERA',
+                        actionLabel: 'Add camera',
                         onAction: () => context.push('/cameras/add'),
                       );
                     }
@@ -111,7 +111,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                                 ),
                                                 AppSpacing.hGap8,
                                                 Text(
-                                                  'STREAM STATUS: SEE PLAYER CONNECTION STATE',
+                                                  'Stream state shows in the player',
                                                   style: AppTypography
                                                       .tabularMonoSmall
                                                       .copyWith(
@@ -122,7 +122,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                               ],
                                             ),
                                             Text(
-                                              'AUDIO: DISABLED (SAFETY CONSOLE)',
+                                              'Audio off',
                                               style: AppTypography
                                                   .tabularMonoSmall
                                                   .copyWith(
@@ -206,7 +206,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           ),
           AppSpacing.vGap4,
           Text(
-            'Primary live video operations with low-latency WebRTC streaming and worker configuration reported separately.',
+            'Watch a camera live and open its zones and details.',
             style: AppTypography.bodySmall,
           ),
         ],
@@ -216,13 +216,13 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
         runSpacing: 8,
         children: [
           AppButton(
-            label: 'CAMERA WALL (GRID)',
+            label: 'Camera wall',
             variant: ButtonVariant.outlined,
             icon: Icons.grid_view_outlined,
             onPressed: () => context.go('/camera-wall'),
           ),
           AppButton(
-            label: '+ ONBOARD CAMERA',
+            label: 'Add camera',
             variant: ButtonVariant.primary,
             icon: Icons.add,
             onPressed: () => context.push('/cameras/add'),
@@ -252,7 +252,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                   borderRadius: AppSpacing.roundedFull,
                 ),
                 child: Text(
-                  'FOCUS CAMERA · LIVE PLAYER BELOW',
+                  'Selected camera',
                   style: AppTypography.tabularMonoSmall.copyWith(
                     color: AppColors.textOnDark,
                     fontSize: 9,
@@ -264,7 +264,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               Text(
                 camera.id,
                 style: AppTypography.tabularMonoSmall.copyWith(
-                  color: AppColors.cobaltLight,
+                  color: AppColors.textOnDarkSecondary,
                   fontWeight: FontWeight.bold,
                   fontSize: 10,
                 ),
@@ -281,7 +281,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           ),
           AppSpacing.vGap6,
           Text(
-            'WebRTC displays video. Inference is a separate worker pipeline. Check worker runtime zones and event inbox for verified detection evidence.',
+            'Detection runs separately from the video. Open Violations to see what it flagged.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.textOnDarkSecondary,
               height: 1.4,
@@ -295,7 +295,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               ElevatedButton.icon(
                 icon: Icon(Icons.fullscreen,
                     size: 16, color: AppColors.fixedInk),
-                label: const Text('CAMERA DETAILS'),
+                label: const Text('Camera details'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.onInk,
                   foregroundColor: AppColors.fixedInk,
@@ -315,7 +315,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               OutlinedButton.icon(
                 icon: Icon(Icons.emergency_recording,
                     size: 16, color: AppColors.onInk),
-                label: const Text('WORKER ZONES'),
+                label: const Text('Zones'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.onInk,
                   backgroundColor: AppColors.onDarkFaint,
@@ -399,7 +399,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                 ),
                               ),
                               Text(
-                                '${c.id} · ${c.fpsTargetLabel} FPS',
+                                c.fpsSummary.isEmpty ? c.id : '${c.id} · ${c.fpsSummary}',
                                 style: AppTypography.tabularMonoSmall.copyWith(
                                     fontSize: 10, color: AppColors.muted),
                               ),

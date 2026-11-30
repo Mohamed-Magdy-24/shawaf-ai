@@ -242,7 +242,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return ErrorStateView(errorMessage: _error!, actionLabel: 'RETRY', onRetry: _load);
+    if (_error != null) return ErrorStateView(errorMessage: _error!, actionLabel: 'Try again', onRetry: _load);
     final buckets = _buckets;
     final focused = _focus != null;
     final grp = focused ? ReportGroup.day : _group;

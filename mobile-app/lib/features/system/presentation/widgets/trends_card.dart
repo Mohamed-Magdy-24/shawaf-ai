@@ -232,7 +232,7 @@ class _TrendsCardState extends State<TrendsCard> {
             TextButton(
                 key: const ValueKey('trend-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (weeks.length < 2 || !hasAny)
           _muted(

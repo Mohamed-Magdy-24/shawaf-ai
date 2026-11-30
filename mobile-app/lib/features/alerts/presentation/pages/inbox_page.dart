@@ -133,7 +133,7 @@ class _InboxPageState extends State<InboxPage> {
                             icon: Icons.verified_user_outlined,
                             title: 'No Active Safety Alerts',
                             description: 'All zones in ${currentSite.code} are operating within normal safety compliance thresholds.',
-                            actionLabel: 'REFRESH INCIDENTS',
+                            actionLabel: 'Refresh',
                             onAction: () => context.read<AlertInboxCubit>().loadAlerts(currentSite.id),
                           )
                         : _buildTable(context, filteredAlerts),
@@ -177,7 +177,7 @@ class _InboxPageState extends State<InboxPage> {
               ),
               AppSpacing.vGap4,
               Text(
-                'Transactional outbox events with mandatory FR-ALT-008 audit transitions & Power BI export.',
+                'Every violation with its review state. Export the list as CSV or Excel.',
                 style: AppTypography.bodySmall,
               ),
             ],
@@ -188,7 +188,7 @@ class _InboxPageState extends State<InboxPage> {
           children: [
             OutlinedButton.icon(
               icon: Icon(Icons.download, size: 14, color: AppColors.textPrimary),
-              label: Text('EXPORT CSV', style: AppTypography.tabularMonoSmall),
+              label: Text('Export CSV', style: AppTypography.tabularMonoSmall),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.textPrimary,
                 backgroundColor: AppColors.surface,
@@ -201,7 +201,7 @@ class _InboxPageState extends State<InboxPage> {
             AppSpacing.hGap8,
             ElevatedButton.icon(
               icon: Icon(Icons.table_view, size: 14, color: AppColors.primaryTextOn),
-              label: Text('EXPORT EXCEL', style: AppTypography.tabularMonoSmall),
+              label: Text('Export Excel', style: AppTypography.tabularMonoSmall),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.primaryTextOn,
@@ -277,12 +277,12 @@ class _InboxPageState extends State<InboxPage> {
             ),
             child: Row(
               children: [
-                Expanded(flex: 2, child: Text('SEVERITY', style: _headerStyle)),
-                Expanded(flex: 3, child: Text('EVENT / ZONE', style: _headerStyle)),
-                Expanded(flex: 2, child: Text('PERSON ID', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('Severity', style: _headerStyle)),
+                Expanded(flex: 3, child: Text('Event and zone', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('Person ID', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('CAMERA', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('STATUS', style: _headerStyle)),
-                Expanded(flex: 2, child: Text('TIME (UTC)', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('Time (UTC)', style: _headerStyle)),
                 SizedBox(width: 70, child: Text('ACTION', style: _headerStyle, textAlign: TextAlign.right)),
               ],
             ),

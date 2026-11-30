@@ -130,7 +130,7 @@ class _ZoneHoursCardState extends State<ZoneHoursCard> {
             TextButton(
                 key: const ValueKey('zone-hours-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (total <= 0)
           Text('No zone activity recorded in this period yet.',

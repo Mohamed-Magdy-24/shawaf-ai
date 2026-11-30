@@ -37,7 +37,7 @@ class AlertDetailPage extends StatelessWidget {
   void _execute(BuildContext context, String action) async {
     final note = noteController.text.trim();
     if ((action == 'DISMISS' || action == 'DISMISSED') && note.length < 10) {
-      AppToast.show(context, 'FR-ALT-008: Mandatory audit note required (min 10 characters).', icon: Icons.error_outline);
+      AppToast.show(context, 'Add a note of at least 10 characters to dismiss.', icon: Icons.error_outline);
       return;
     }
 
@@ -129,7 +129,7 @@ class AlertDetailPage extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              'STATE: ${event.state.toUpperCase()}',
+                              _title(event.state),
                               style: AppTypography.tabularMonoSmall.copyWith(
                                 color: isNew ? AppColors.pillActiveFg : AppColors.pillInactiveFg,
                                 fontWeight: FontWeight.bold,
@@ -286,7 +286,7 @@ class AlertDetailPage extends StatelessWidget {
                   ),
                   AppSpacing.vGap16,
                   _buildWorkflowStep(
-                    stage: 'CURRENT STATE: ${event.state.toUpperCase()}',
+                    stage: 'Current state: ${_title(event.state)}',
                     isComplete: true,
                     isCurrent: true,
                     actor: event.state.toUpperCase() == 'RESOLVED'
@@ -317,7 +317,7 @@ class AlertDetailPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'AUDIT & RESOLUTION DECISION PANEL (FR-ALT-008)',
+                        'Review decision',
                         style: AppTypography.tabularMonoSmall.copyWith(
                           color: AppColors.textSecondary,
                           fontSize: 10.5,
@@ -333,7 +333,7 @@ class AlertDetailPage extends StatelessWidget {
                           border: Border.all(color: AppColors.borderline),
                         ),
                         child: Text(
-                          'AUDIT SIGNATURE',
+                          'Recorded',
                           style: AppTypography.tabularMonoSmall.copyWith(
                             color: AppColors.textSecondary,
                             fontSize: 9,
@@ -387,7 +387,7 @@ class AlertDetailPage extends StatelessWidget {
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
                           ),
                           onPressed: () => _execute(context, 'ACKNOWLEDGED'),
-                          child: const Text('ACKNOWLEDGE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                          child: const Text('Acknowledge', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
                         ),
                       ),
                       AppSpacing.hGap8,
@@ -483,3 +483,8 @@ class AlertDetailPage extends StatelessWidget {
     );
   }
 }
+
+/// Display form of a workflow state such as NEW or ACKNOWLEDGED.
+String _title(String state) => state.isEmpty
+    ? state
+    : state[0].toUpperCase() + state.substring(1).toLowerCase();

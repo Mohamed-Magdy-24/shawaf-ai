@@ -95,7 +95,7 @@ void main() {
     // Initial connecting state & HUD text verified
     expect(find.textContaining('BNF LOADING BAY'), findsOneWidget);
     expect(find.textContaining('SUB REQUEST'), findsOneWidget);
-    expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
+    expect(find.textContaining('Connecting to the live stream...'), findsOneWidget);
   });
 
   testWidgets('BoundingBoxPainter renders without exceptions', (tester) async {
@@ -165,9 +165,9 @@ void main() {
 
     await tester.pump();
 
-    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
-    expect(find.textContaining('Heartbeat missed'), findsOneWidget);
-    expect(find.text('RECONNECT NOW'), findsOneWidget);
+    expect(find.text('Stream offline'), findsOneWidget);
+    expect(find.textContaining('stopped sending frames'), findsOneWidget);
+    expect(find.text('Reconnect'), findsOneWidget);
   });
 
   testWidgets('WebRtcViewport displays MAIN REQUEST in inspection view profile', (tester) async {
@@ -222,7 +222,7 @@ void main() {
     );
 
     await tester.pump();
-    final reconnectBtn = find.text('RECONNECT NOW');
+    final reconnectBtn = find.text('Reconnect');
     expect(reconnectBtn, findsOneWidget);
 
     await tester.tap(reconnectBtn);
@@ -268,7 +268,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
+    expect(find.textContaining('Connecting to the live stream...'), findsOneWidget);
 
     // Dynamic widget update to STALE / coverage lost
     await tester.pumpWidget(
@@ -286,8 +286,8 @@ void main() {
     );
 
     await tester.pump();
-    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
-    expect(find.textContaining('Heartbeat missed'), findsOneWidget);
+    expect(find.text('Stream offline'), findsOneWidget);
+    expect(find.textContaining('stopped sending frames'), findsOneWidget);
   });
 
   testWidgets('WebRtcViewport dynamically recovers when coverage is restored', (tester) async {
@@ -329,7 +329,7 @@ void main() {
     );
 
     await tester.pump();
-    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsOneWidget);
+    expect(find.text('Stream offline'), findsOneWidget);
 
     // Dynamic recovery update
     await tester.pumpWidget(
@@ -347,8 +347,8 @@ void main() {
     );
 
     await tester.pump();
-    expect(find.textContaining('CONNECTING LIVE WEBRTC STREAM...'), findsOneWidget);
-    expect(find.text('STREAM OFFLINE · COVERAGE LOST'), findsNothing);
+    expect(find.textContaining('Connecting to the live stream...'), findsOneWidget);
+    expect(find.text('Stream offline'), findsNothing);
   });
 
   test('CameraStreamCubit negotiateWebRTCSdp forwards streamProfile correctly', () async {

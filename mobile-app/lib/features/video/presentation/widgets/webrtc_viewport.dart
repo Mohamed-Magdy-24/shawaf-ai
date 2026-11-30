@@ -97,7 +97,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       _manualReconnect();
     } else if (isNowCoverageLost && !wasCoverageLost) {
       _handleStreamInterruption(
-          'STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+          'Stream offline: the camera stopped sending frames.');
     } else if (!isNowCoverageLost && wasCoverageLost) {
       _manualReconnect();
     }
@@ -117,7 +117,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
     if (_isCoverageLost(widget.camera)) {
       _handleStreamInterruption(
-          'STREAM OFFLINE · COVERAGE LOST: Heartbeat missed (NFR-OBS-002)');
+          'Stream offline: the camera stopped sending frames.');
       return;
     }
 
@@ -509,6 +509,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    if (camera.fpsSummary.isEmpty)
+                      const SizedBox.shrink()
+                    else
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
@@ -517,7 +520,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                         borderRadius: AppSpacing.roundedXs,
                       ),
                       child: Text(
-                        'FPS: ${camera.currentFPS > 0 ? camera.currentFPS.toStringAsFixed(1) : camera.fpsTargetLabel} / ${camera.fpsTargetLabel}',
+                        camera.fpsSummary,
                         style: AppTypography.tabularMonoSmall.copyWith(
                           color: AppColors.muted,
                           fontSize: 8,

@@ -48,6 +48,15 @@ class Camera extends Equatable {
   /// 0 means the camera has no stored target ('not set').
   final int fpsTarget;
   String get fpsTargetLabel => fpsTarget > 0 ? '$fpsTarget' : 'not set';
+
+  /// One readable frame-rate line, or empty when nothing is known.
+  String get fpsSummary {
+    final live = currentFPS > 0 ? currentFPS.toStringAsFixed(1) : null;
+    if (live != null && fpsTarget > 0) return '$live of $fpsTarget FPS';
+    if (live != null) return '$live FPS';
+    if (fpsTarget > 0) return 'Target $fpsTarget FPS';
+    return '';
+  }
   final bool isActive;
   final String healthStatus;
 

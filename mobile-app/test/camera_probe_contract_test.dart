@@ -84,26 +84,26 @@ void main() {
     await tester.enterText(
         find.widgetWithText(TextField, 'Device IP / Host *'), '127.0.0.1');
     // No prefilled stream path: probing without one is refused with a clear message.
-    await tester.ensureVisible(find.text('TEST CONNECTION'));
-    await tester.tap(find.text('TEST CONNECTION'));
+    await tester.ensureVisible(find.text('Test connection'));
+    await tester.tap(find.text('Test connection'));
     await tester.pumpAndSettle();
     expect(find.text('Enter the RTSP stream path first.'), findsOneWidget);
-    expect(find.text('NOT VERIFIED'), findsNothing);
+    expect(find.text('Not verified'), findsNothing);
     await tester.enterText(
         find.widgetWithText(
-            TextField, 'RTSP stream path * (used for BOTH test and save)'),
+            TextField, 'RTSP stream path *'),
         '/live/test');
-    await tester.tap(find.text('TEST CONNECTION'));
+    await tester.tap(find.text('Test connection'));
     await tester.pumpAndSettle();
     expect(find.text('ALL STAGES VERIFIED'), findsNothing);
-    expect(find.text('NOT VERIFIED'), findsOneWidget);
+    expect(find.text('Not verified'), findsOneWidget);
     expect(find.textContaining('backend unavailable'), findsOneWidget);
     final dir = Platform.environment['CAMERA_EVIDENCE_DIR'];
     if (dir != null) {
       final actual = jsonDecode(File('$dir/probe.json').readAsStringSync())
           as Map<String, dynamic>;
       repo.response = actual['data'] as Map<String, dynamic>;
-      await tester.tap(find.text('TEST CONNECTION'));
+      await tester.tap(find.text('Test connection'));
       await tester.pumpAndSettle();
       expect(find.text('ALL STAGES VERIFIED'), findsOneWidget);
       await tester.runAsync(() async {
@@ -140,9 +140,9 @@ void main() {
         child: MaterialApp(
             theme: AppTheme.darkTheme, home: const AddCameraPage())));
     await tester.pumpAndSettle();
-    expect(find.text('TEST CONNECTION'), findsNothing);
+    expect(find.text('Test connection'), findsNothing);
     expect(find.textContaining('Only an administrator can test'), findsOneWidget);
-    expect(find.text('SAVE CAMERA (NO AUTO-START)'), findsOneWidget);
+    expect(find.text('Save camera'), findsOneWidget);
   });
   testWidgets('actual runtime zone response renders without invented geometry',
       (tester) async {

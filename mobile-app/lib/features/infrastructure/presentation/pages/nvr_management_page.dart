@@ -172,7 +172,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
         if (_site != site) _load(site);
         return Scaffold(
             appBar: AppBar(
-                title: const Text('NVR inventory and channels'),
+                title: const Text('NVRs and channels'),
                 actions: [
                   IconButton(
                       tooltip: 'Refresh inventory',
@@ -181,13 +181,13 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                 ]),
             body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
               const Text(
-                  'Manual channel inventory, not automatic ONVIF discovery. Enter only channels you want to register. Saving never starts inference. Camera RTSP URLs are encrypted in the database. Back up the local encryption key separately. Each selected channel is independently saved/probed; failures are listed and may leave partial inventory.'),
+                  'Add the channels you want to register. Nothing is discovered automatically, and saving never starts detection. Camera addresses are stored encrypted, so back up the encryption key separately. Each channel is saved on its own; any that fail are listed below.'),
               FutureBuilder<dynamic>(
                   future: _inventory,
                   builder: (context, s) {
                     if (s.hasError) {
                       return const Text(
-                          'NVR inventory unavailable. No appliances are assumed.');
+                          'NVR list unavailable.');
                     }
                     if (!s.hasData) return const LinearProgressIndicator();
                     final list = s.data as List? ?? [];
@@ -252,16 +252,16 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
               Wrap(spacing: 12, runSpacing: 12, children: [
                 OutlinedButton(
                     onPressed: _busy ? null : () => _run(site, false),
-                    child: const Text('PROBE SELECTED CHANNELS')),
+                    child: const Text('Probe selected channels')),
                 ElevatedButton(
                     onPressed: _busy ? null : () => _run(site, true),
-                    child: const Text('SAVE NVR + SELECTED CAMERAS')),
+                    child: const Text('Save NVR and selected cameras')),
                 OutlinedButton(
                     onPressed: () => context.go('/cameras'),
-                    child: const Text('CHOOSE INFERENCE CAMERAS'))
+                    child: const Text('Choose cameras for detection'))
               ]),
               const Text(
-                  'Capacity is not measured. Start one camera from its detail page, verify real frames/events, then increase only after measuring load. Dahua uses channel/subtype=0, Hikvision main channel path. Use single-camera registration for alternate custom paths.'),
+                  'Start one camera first and check that frames and events arrive before adding more. Dahua uses channel and subtype 0, Hikvision its main channel path. For a custom path, add the camera on its own.'),
               if (_busy) const LinearProgressIndicator(),
               for (final result in _results)
                 Padding(

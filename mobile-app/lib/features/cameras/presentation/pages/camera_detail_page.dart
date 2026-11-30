@@ -85,11 +85,11 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
         body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
           if (cam == null)
             const Text(
-                'No camera selected. Open a real camera record from Cameras.')
+                'No camera selected. Open one from Cameras.')
           else ...[
-            Text('Camera ID: ${cam.id} | Site: ${cam.siteId}'),
+            Text('Camera ${cam.id}'),
             Text(
-                'Target FPS: ${cam.fpsTargetLabel}. Last stored health: ${cam.healthStatus}, measured decode FPS: ${cam.currentFPS}. This record may be stale; player and worker runtime provide separate current states.'),
+                'Target FPS: ${cam.fpsTargetLabel}. Last recorded state: ${cam.healthStatus}, decoding at ${cam.currentFPS} FPS. This is the last stored reading and can be out of date.'),
             const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
               FilterChip(
@@ -100,21 +100,21 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                       })),
               OutlinedButton(
                   onPressed: () => setState(() => _playerKey = GlobalKey(debugLabel: 'camera-player')),
-                  child: const Text('RECONNECT PLAYER')),
+                  child: const Text('Reconnect player')),
               ElevatedButton(
                   onPressed: _busy ? null : () => _inference('start'),
-                  child: const Text('START INFERENCE')),
+                  child: const Text('Start detection')),
               OutlinedButton(
                   onPressed: _busy ? null : () => _inference('stop'),
-                  child: const Text('STOP INFERENCE')),
+                  child: const Text('Stop detection')),
               OutlinedButton(
                   onPressed: () => _leave(() => setState(() => _zoneMode = !_zoneMode)),
                   child: Text(_zoneMode
-                      ? 'BACK TO LIVE VIEW'
-                      : 'DRAW RESTRICTED ZONE')),
+                      ? 'Back to live view'
+                      : 'Draw restricted zone')),
               OutlinedButton(
                   onPressed: () => _leave(() => context.go('/zones')),
-                  child: const Text('ALL SAVED ZONES')),
+                  child: const Text('All saved zones')),
               CameraAdminActions(
                   camera: cam,
                   compact: true,

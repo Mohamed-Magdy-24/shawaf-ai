@@ -131,7 +131,7 @@ class _ZoneOccupancyCardState extends State<ZoneOccupancyCard> {
             TextButton(
                 key: const ValueKey('zone-retry'),
                 onPressed: _load,
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (zones.isEmpty)
           Padding(

@@ -47,7 +47,7 @@ class CameraAdminActions extends StatelessWidget {
               onPressed: () => showAppDialog<void>(
                   context: context,
                   builder: (_) => _EditCameraDialog(camera: camera)),
-              child: const Text('EDIT')),
+              child: const Text('Edit')),
           const SizedBox(width: 8),
           OutlinedButton(
               key: const Key('camera-delete'),
@@ -58,13 +58,13 @@ class CameraAdminActions extends StatelessWidget {
                   context: context,
                   builder: (_) => _DeleteCameraDialog(
                       camera: camera, onDeleted: onDeleted)),
-              child: const Text('DELETE')),
+              child: const Text('Delete')),
         ]);
       }
       return Row(children: [
         Expanded(
             child: AppButton(
-                label: 'EDIT',
+                label: 'Edit',
                 variant: ButtonVariant.outlined,
                 onPressed: () => showAppDialog<void>(
                     context: context,
@@ -72,7 +72,7 @@ class CameraAdminActions extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
             child: AppButton(
-                label: 'DELETE',
+                label: 'Delete',
                 variant: ButtonVariant.outlined,
                 onPressed: () => showAppDialog<void>(
                     context: context,

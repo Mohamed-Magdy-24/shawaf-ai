@@ -42,7 +42,7 @@ void main() {
     await tester.enterText(fields.at(0), 'Second factory');
     await tester.enterText(fields.at(1), 'BBB');
     await tester.enterText(fields.at(2), 'Africa/Cairo');
-    await tester.tap(find.text('CREATE SITE'));
+    await tester.tap(find.text('Create site'));
     await tester.pumpAndSettle();
     expect(done, isTrue);
     final st = cubit.state as SiteLoaded;

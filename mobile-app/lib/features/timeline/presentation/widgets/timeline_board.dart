@@ -56,8 +56,8 @@ class TimelineBoard extends StatelessWidget {
               left: _labelW + nowX,
               top: 0,
               bottom: 0,
-              child: Column(children: [
-                Container(key: const Key('now-line-head'), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadius.pillAll), child: Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: TextStyle(color: AppColors.canvas, fontSize: 9.5, fontWeight: FontWeight.w700))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FractionalTranslation(translation: Offset(nowX > trackW - 48 ? -1 : 0, 0), child: Container(key: const Key('now-line-head'), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadius.pillAll), child: Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: TextStyle(color: AppColors.canvas, fontSize: 9.5, fontWeight: FontWeight.w700)))),
                 Expanded(child: Container(key: const Key('now-line'), width: 1.5, color: AppColors.ink)),
               ]),
             ),

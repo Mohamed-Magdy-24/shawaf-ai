@@ -221,11 +221,11 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
                               _rows.add(_Row('', '', ''));
                               _note = null;
                             }),
-                    child: const Text('ADD SHIFT')),
+                    child: const Text('Add shift')),
                 FilledButton(
                     key: const ValueKey('shift-save'),
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'SAVING' : 'SAVE SHIFTS')),
+                    child: Text(_saving ? 'Saving' : 'Save shifts')),
                 if (_note != null)
                   Text(_note!,
                       key: const ValueKey('shift-note'),

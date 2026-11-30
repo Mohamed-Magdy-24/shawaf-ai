@@ -59,7 +59,7 @@ class CameraWallPage extends StatelessWidget {
                           ),
                           AppSpacing.vGap4,
                           Text(
-                            'Multi-camera concurrent operational matrix. Monitored in real-time with automatic stream watchdog.',
+                            'All cameras at once. A stream that drops reconnects on its own.',
                             style: AppTypography.bodySmall,
                           ),
                         ],
@@ -98,7 +98,7 @@ class CameraWallPage extends StatelessWidget {
                         icon: Icons.grid_view_rounded,
                         title: 'No Cameras Available',
                         description: 'Attach cameras to populate the camera wall grid.',
-                        actionLabel: 'REFRESH',
+                        actionLabel: 'Refresh',
                         onAction: () {
                           if (siteState is SiteLoaded) {
                             context.read<CameraStreamCubit>().loadCameras(siteState.selectedSite.id);
@@ -146,7 +146,7 @@ class CameraWallPage extends StatelessWidget {
                                         AppSpacing.hGap8,
                                         Flexible(
                                           child: Text(
-                                            'CH ${index + 1} · ${cam.fpsTargetLabel} FPS target',
+                                            cam.fpsSummary.isEmpty ? 'Channel ${index + 1}' : 'Channel ${index + 1} · ${cam.fpsSummary}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.emerald),

@@ -204,7 +204,7 @@ class _HeatmapCardState extends State<HeatmapCard> {
             TextButton(
                 key: const ValueKey('heat-retry'),
                 onPressed: () => _load(reloadCameras: true),
-                child: const Text('RETRY')),
+                child: const Text('Try again')),
           ])
         else if (_camera == null)
           Text(

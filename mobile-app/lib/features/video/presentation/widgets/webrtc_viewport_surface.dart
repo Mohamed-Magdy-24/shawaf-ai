@@ -26,8 +26,8 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
               AppSpacing.vGap12,
               Text(
                 _reconnectAttempts > 0
-                    ? 'RECONNECTING VIDEO · CHECKING YOUR SESSION...'
-                    : 'CONNECTING LIVE WEBRTC STREAM...',
+                    ? 'Reconnecting video, checking your session...'
+                    : 'Connecting to the live stream...',
                 style: AppTypography.tabularMonoSmall.copyWith(
                   color: AppColors.muted,
                   fontSize: 10,
@@ -42,7 +42,7 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
           const SizedBox(height: 8),
-          const Text('ACCESS DENIED'),
+          const Text('Access denied'),
           const Text('Your account cannot view this video. Contact your IT admin.',
               textAlign: TextAlign.center),
         ]));
@@ -59,8 +59,8 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
                 AppSpacing.vGap8,
                 Text(
                   _isCoverageLost(widget.camera)
-                      ? 'STREAM OFFLINE · COVERAGE LOST'
-                      : 'LIVE VIEW UNAVAILABLE',
+                      ? 'Stream offline'
+                      : 'Live view unavailable',
                   style: AppTypography.tabularMonoSmall.copyWith(
                     color: AppColors.crimson,
                     fontWeight: FontWeight.bold,
@@ -80,7 +80,7 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
                 AppSpacing.vGap12,
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh, size: 12),
-                  label: const Text('RECONNECT NOW',
+                  label: const Text('Reconnect',
                       style: TextStyle(fontSize: 10)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.cobalt,

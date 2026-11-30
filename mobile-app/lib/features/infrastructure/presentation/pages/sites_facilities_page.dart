@@ -23,11 +23,11 @@ class SitesFacilitiesPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: Reveal.stagger([
-                Text('Sites & Facilities',
+                Text('Sites',
                     style: AppTypography.displayLarge.copyWith(fontSize: 34)),
                 AppSpacing.vGap4,
                 Text(
-                  'Site records returned by the authenticated backend. This page does not edit site configuration.',
+                  'The sites on this server.',
                   style: AppTypography.bodySmall,
                 ),
                 AppSpacing.vGap20,
@@ -59,9 +59,9 @@ class SitesFacilitiesPage extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text('Site Code: ${s.code}',
+                                        Text(s.name.isEmpty ? s.code : s.name,
                                             style: AppTypography.titleMedium),
-                                        Text(s.name,
+                                        Text('Code ${s.code}',
                                             style: AppTypography.bodySmall
                                                 .copyWith(
                                                     color: AppColors.muted)),
@@ -81,8 +81,8 @@ class SitesFacilitiesPage extends StatelessWidget {
                                   ),
                                   child: Text(
                                       s.isActive
-                                          ? 'ACTIVE SITE RECORD'
-                                          : 'INACTIVE SITE RECORD',
+                                          ? 'Active'
+                                          : 'Inactive',
                                       style: TextStyle(
                                           color: AppColors.emerald,
                                           fontSize: 10,
@@ -94,11 +94,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                             AppSpacing.vGap16,
                             Divider(color: AppColors.borderline),
                             AppSpacing.vGap12,
-                            Text('UUID: ${s.id}',
-                                style: AppTypography.tabularMonoSmall.copyWith(
-                                    color: AppColors.dim, fontSize: 11)),
-                            AppSpacing.vGap4,
-                            Text('Timezone: ${s.timezone.isEmpty ? 'not reported' : s.timezone}',
+                            Text('Timezone ${s.timezone.isEmpty ? 'not reported' : s.timezone}',
                                 style: AppTypography.tabularMonoSmall.copyWith(
                                     color: AppColors.dim, fontSize: 11)),
                           ],

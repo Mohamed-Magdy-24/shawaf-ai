@@ -20,10 +20,10 @@ extension _AddCameraProbeView on _AddCameraPageState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Multi-Stage Diagnostic Probe',
+                    Text('Connection test',
                         style: AppTypography.titleSmall),
                     Text(
-                        'Verifies DNS, TCP 554, RTSP handshake, SDP and frame decoding.',
+                        'Checks the address, port, stream handshake and that frames decode.',
                         style: AppTypography.tabularMonoSmall
                             .copyWith(fontSize: 10, color: AppColors.muted)),
                   ],
@@ -31,7 +31,7 @@ extension _AddCameraProbeView on _AddCameraPageState {
               ),
               AppSpacing.hGap12,
               AppButton(
-                label: _isProbing ? 'PROBING...' : 'TEST CONNECTION',
+                label: _isProbing ? 'Testing...' : 'Test connection',
                 isLoading: _isProbing,
                 variant: ButtonVariant.outlined,
                 onPressed: _isProbing ? null : _probeConnection,
@@ -81,9 +81,9 @@ extension _AddCameraProbeView on _AddCameraPageState {
                     .copyWith(color: AppColors.cobalt)),
             Text(
               allPassed
-                  ? 'ALL STAGES VERIFIED'
+                  ? 'All stages verified'
                   : failedStage == null
-                      ? 'NOT VERIFIED'
+                      ? 'Not verified'
                       : 'FAILED AT: $failedStage',
               style: AppTypography.tabularMonoSmall.copyWith(
                 color: allPassed ? AppColors.emerald : AppColors.crimson,

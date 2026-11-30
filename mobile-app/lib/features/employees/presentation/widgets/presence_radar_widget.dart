@@ -90,7 +90,7 @@ class PresenceRadarWidget extends StatelessWidget {
                         borderRadius: AppSpacing.roundedXs,
                       ),
                       child: Text(
-                        'STORED RECORD',
+                        'Stored record',
                         style: AppTypography.labelSmall
                             .copyWith(color: AppColors.successGreen),
                       ),
