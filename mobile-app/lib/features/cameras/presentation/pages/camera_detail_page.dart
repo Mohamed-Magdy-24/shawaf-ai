@@ -87,9 +87,8 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             const Text(
                 'No camera selected. Open one from Cameras.')
           else ...[
-            Text('Camera ${cam.id}'),
-            Text(
-                'Target FPS: ${cam.fpsTargetLabel}. Last recorded state: ${cam.healthStatus}, decoding at ${cam.currentFPS} FPS. This is the last stored reading and can be out of date.'),
+            Text('Camera ${cam.id} · ${cam.healthLabel}${cam.fpsSummary.isEmpty ? '' : ' · ${cam.fpsSummary}'}'),
+            const Text('Status is the last stored reading and can be out of date.'),
             const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
               FilterChip(

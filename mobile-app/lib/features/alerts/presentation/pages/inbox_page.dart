@@ -157,7 +157,7 @@ class _InboxPageState extends State<InboxPage> {
             children: [
               Row(
                 children: [
-                  Text('Alert & Violation Records', style: AppTypography.titleLarge),
+                  Text('All records', style: AppTypography.titleLarge),
                   AppSpacing.hGap8,
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -416,7 +416,7 @@ class _InboxPageState extends State<InboxPage> {
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: Text(
-                            'AUDIT >',
+                            'Open',
                             style: AppTypography.tabularMonoSmall.copyWith(
                               color: AppColors.cobalt,
                               fontWeight: FontWeight.bold,

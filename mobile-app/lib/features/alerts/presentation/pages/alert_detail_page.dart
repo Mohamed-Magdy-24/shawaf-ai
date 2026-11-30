@@ -233,7 +233,7 @@ class AlertDetailPage extends StatelessWidget {
                         children: [
                           Icon(Icons.camera_alt_outlined, color: AppColors.cobalt, size: 16),
                           AppSpacing.hGap8,
-                          Text('Surveillance Snapshot', style: AppTypography.titleSmall),
+                          Text('Snapshot', style: AppTypography.titleSmall),
                         ],
                       ),
                       Container(
@@ -244,7 +244,7 @@ class AlertDetailPage extends StatelessWidget {
                           border: Border.all(color: AppColors.borderline),
                         ),
                         child: Text(
-                          event.metadata['confidence_known'] == true ? 'CONFIDENCE: ${(event.confidence * 100).toStringAsFixed(1)}%' : 'CONFIDENCE: UNKNOWN',
+                          event.metadata['confidence_known'] == true ? 'Confidence: ${(event.confidence * 100).toStringAsFixed(1)}%' : 'Confidence not known',
                           style: AppTypography.tabularMonoSmall.copyWith(
                             fontSize: 9.5,
                             color: AppColors.emerald,
@@ -281,7 +281,7 @@ class AlertDetailPage extends StatelessWidget {
                     children: [
                       Icon(Icons.timeline, color: AppColors.emerald, size: 16),
                       AppSpacing.hGap8,
-                      Text('Persisted Workflow State', style: AppTypography.titleSmall),
+                      Text('History', style: AppTypography.titleSmall),
                     ],
                   ),
                   AppSpacing.vGap16,
