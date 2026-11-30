@@ -176,7 +176,7 @@ class _IncidentPageState extends State<IncidentPage> {
                   ]),
                 );
               }
-              return buildClipPlayer(Uint8List.fromList(data), 'incident-${widget.incidentId}');
+              return buildClipPlayer(Uint8List.fromList(data), 'incident-${widget.incidentId}', background: AppColors.surface);
             },
           ),
         ),

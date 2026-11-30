@@ -17,8 +17,12 @@ bool enterClipFullscreen(String id) {
 
 /// Plays the clip bytes (already fetched with the operator's auth header) in a native
 /// browser video element through a blob URL, so seeking and fullscreen work.
-Widget buildClipPlayer(Uint8List bytes, String id) {
-  final viewType = 'violation-clip-$id-${bytes.length}';
+Widget buildClipPlayer(Uint8List bytes, String id, {Color? background}) {
+  // The area around the picture (when its shape differs from the box) takes the page theme, never black.
+  final bg = background == null
+      ? 'transparent'
+      : 'rgb(${(background.r * 255).round()},${(background.g * 255).round()},${(background.b * 255).round()})';
+  final viewType = 'violation-clip-$id-${bytes.length}-$bg';
   if (_registered.add(viewType)) {
     final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'video/mp4'));
     final url = web.URL.createObjectURL(blob);
@@ -33,7 +37,7 @@ Widget buildClipPlayer(Uint8List bytes, String id) {
       v.setAttribute('playsinline', 'true');
       v.style.width = '100%';
       v.style.height = '100%';
-      v.style.backgroundColor = 'black';
+      v.style.backgroundColor = bg;
       return v;
     });
   }

@@ -247,7 +247,8 @@ class _ViolationClipState extends State<ViolationClip> {
                 return Column(children: [
                   Expanded(
                       child: buildClipPlayer(
-                          Uint8List.fromList(data), widget.eventId)),
+                          Uint8List.fromList(data), widget.eventId,
+                          background: AppColors.surface)),
                   const SizedBox(height: 8),
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     _EvidenceButton(

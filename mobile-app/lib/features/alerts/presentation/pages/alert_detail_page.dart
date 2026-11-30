@@ -24,7 +24,7 @@ part 'violation_media.dart';
 
 /// Alert / Violation Detail Page: Light B2B SaaS Planner dossier.
 /// - Clean white cards for incident telemetry and surveillance snapshot.
-/// - One dark charcoal filled card for the mandatory FR-ALT-008 Audit Decision Panel.
+/// - The mandatory FR-ALT-008 Audit Decision Panel uses the same card and theme colours as the rest.
 class AlertDetailPage extends StatelessWidget {
   final SurveillanceEvent event;
   final TextEditingController noteController;
@@ -309,7 +309,6 @@ class AlertDetailPage extends StatelessWidget {
 
             // Section 4: Mandatory FR-ALT-008 Audit Decision Panel (One Dark Charcoal Card)
             AppCard(
-              isDark: true,
               padding: AppSpacing.p20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +319,7 @@ class AlertDetailPage extends StatelessWidget {
                       Text(
                         'AUDIT & RESOLUTION DECISION PANEL (FR-ALT-008)',
                         style: AppTypography.tabularMonoSmall.copyWith(
-                          color: AppColors.textOnDarkMuted,
+                          color: AppColors.textSecondary,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
@@ -329,14 +328,14 @@ class AlertDetailPage extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.darkSurfaceRaised,
+                          color: AppColors.canvas,
                           borderRadius: AppSpacing.roundedFull,
-                          border: Border.all(color: AppColors.darkBorder),
+                          border: Border.all(color: AppColors.borderline),
                         ),
                         child: Text(
                           'AUDIT SIGNATURE',
                           style: AppTypography.tabularMonoSmall.copyWith(
-                            color: AppColors.mintOnDark,
+                            color: AppColors.textSecondary,
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -347,14 +346,14 @@ class AlertDetailPage extends StatelessWidget {
                   AppSpacing.vGap12,
                   Text(
                     'Enter mandatory action justification details. Min 10 characters required for dismissal transition.',
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textOnDarkMuted),
+                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
                   ),
                   AppSpacing.vGap12,
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.darkSurfaceDeep,
+                      color: AppColors.canvas,
                       borderRadius: AppSpacing.roundedMd,
-                      border: Border.all(color: AppColors.darkBorder),
+                      border: Border.all(color: AppColors.borderline),
                     ),
                     child: TextField(
                       controller: noteController,
@@ -362,11 +361,11 @@ class AlertDetailPage extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: AppTypography.fontFamily,
                         fontSize: 13,
-                        color: AppColors.onInk,
+                        color: AppColors.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Enter reason or action details...',
-                        hintStyle: TextStyle(color: AppColors.textOnDarkDim, fontSize: 13),
+                        hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 13),
                         contentPadding: const EdgeInsets.all(12),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -381,9 +380,9 @@ class AlertDetailPage extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.onInk,
-                            backgroundColor: AppColors.darkSurfaceRaised,
-                            side: BorderSide(color: AppColors.darkBorder),
+                            foregroundColor: AppColors.textPrimary,
+                            backgroundColor: AppColors.canvas,
+                            side: BorderSide(color: AppColors.borderline),
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
                           ),
@@ -395,8 +394,8 @@ class AlertDetailPage extends StatelessWidget {
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.sev1Red,
-                            foregroundColor: AppColors.onInk,
+                            backgroundColor: AppColors.canvas,
+                            foregroundColor: AppColors.textPrimary,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
@@ -409,8 +408,8 @@ class AlertDetailPage extends StatelessWidget {
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.onInk,
-                            foregroundColor: AppColors.surfaceDark,
+                            backgroundColor: AppColors.ink,
+                            foregroundColor: AppColors.onInk,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             elevation: 0,
                             shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
