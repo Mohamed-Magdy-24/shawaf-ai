@@ -110,7 +110,7 @@ class _Col {
 }
 
 const _cols = <_Col>[
-  _Col('NEW', 'New', '', Icons.fiber_new_outlined),
+  _Col('NEW', 'New', '', Icons.inbox_outlined),
   _Col('ACKNOWLEDGED', 'Acknowledged', 'ACKNOWLEDGE', Icons.visibility_outlined),
   _Col('RESOLVED', 'Resolved', 'RESOLVE', Icons.check_circle_outline),
   _Col('DISMISSED', 'Dismissed', 'DISMISS', Icons.block_outlined),
@@ -266,7 +266,7 @@ class _BoardState extends State<_Board> {
           duration: AppMotion.base,
           curve: AppMotion.emphasized,
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: hot ? AppColors.pillInactiveBg : AppColors.panel.withValues(alpha: 0.6), borderRadius: AppRadius.cardAll, border: Border.all(color: hot ? AppColors.ink : AppColors.borderline, width: hot ? 1.5 : 1)),
+          decoration: BoxDecoration(color: hot ? AppColors.pillInactiveBg : AppColors.panel.withValues(alpha: 0.6), borderRadius: AppRadius.cardAll, border: Border.all(color: hot ? AppColors.ink : AppColors.borderStrong, width: hot ? 1.5 : 1)),
           child: Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 4, 6, 12),
@@ -274,7 +274,7 @@ class _BoardState extends State<_Board> {
                 Icon(col.icon, size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 8),
                 Expanded(child: Text(col.title, style: AppTypography.titleSmall)),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: AppColors.pillInactiveBg, borderRadius: AppRadius.pillAll), child: CountUp(value: items.length, style: AppTypography.labelLarge.copyWith(fontSize: 12))),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadius.pillAll), child: CountUp(value: items.length, style: AppTypography.labelLarge.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.onInk))),
               ]),
             ),
             Expanded(

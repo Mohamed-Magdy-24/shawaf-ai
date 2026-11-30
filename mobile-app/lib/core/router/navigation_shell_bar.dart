@@ -1,5 +1,16 @@
 part of 'navigation_shell.dart';
 
+/// Width of the header dropdowns: wide enough that a label never sits in a sliver, narrow enough to stay a menu.
+const BoxConstraints _menuWidth = BoxConstraints(minWidth: 240, maxWidth: 360);
+
+/// Dropdown outline: a visible edge so the menu never melts into the page behind it.
+RoundedRectangleBorder _menuShape() => RoundedRectangleBorder(
+    borderRadius: AppRadius.innerAll,
+    side: BorderSide(color: AppColors.borderStrong));
+
+/// Notifications read as one line each, so this menu is wider than the others.
+const BoxConstraints _notificationMenuWidth = BoxConstraints(minWidth: 380, maxWidth: 520);
+
 class _Dest {
   final String label;
   final IconData icon;
@@ -91,7 +102,7 @@ class _FloatingBar extends StatelessWidget {
             key: const Key('site-switcher'),
             tooltip: 'Switch site',
             offset: const Offset(0, 48),
-            shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+            shape: _menuShape(),
             color: AppColors.panel,
             onSelected: (v) {
               if (v == '__add') {
@@ -153,9 +164,10 @@ class _FloatingBar extends StatelessWidget {
     final moreMenu = PopupMenuButton<String>(
       key: const Key('nav-more'),
       tooltip: 'More pages',
+      constraints: _menuWidth,
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: _menuShape(),
       onSelected: (p) => goAfterMenu(context, p),
       itemBuilder: (_) => [
         for (final d in more)
@@ -164,13 +176,14 @@ class _FloatingBar extends StatelessWidget {
               child: Row(children: [
                 Icon(d.icon, size: 17, color: AppColors.textSecondary),
                 const SizedBox(width: 12),
-                Text(d.label, style: AppTypography.bodyMedium)
+                Flexible(child: Text(d.label, style: AppTypography.bodyMedium))
               ])),
         PopupMenuItem<String>(
             enabled: false,
             key: const Key('app-version-desktop'),
             height: 32,
             child: Text('Shawaf AI  v$appVersion',
+                softWrap: true,
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12))),
       ],
       child: AnimatedContainer(
@@ -203,9 +216,10 @@ class _FloatingBar extends StatelessWidget {
     final bell = PopupMenuButton<SurveillanceEvent>(
       key: const Key('bell'),
       tooltip: 'New violations',
+      constraints: _notificationMenuWidth,
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: _menuShape(),
       onSelected: onOpenViolation,
       itemBuilder: (menuContext) {
         // Read the inbox at open time so the list is never older than the badge.
@@ -230,14 +244,13 @@ class _FloatingBar extends StatelessWidget {
           for (final e in fresh)
             PopupMenuItem(
                 value: e,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.label, style: AppTypography.titleSmall),
-                      Text(e.cameraName ?? e.cameraId,
-                          style: AppTypography.bodySmall
-                              .copyWith(color: AppColors.textMuted)),
-                    ])),
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: e.label, style: AppTypography.titleSmall),
+                  TextSpan(
+                      text: '   ${e.cameraName ?? e.cameraId}',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.textMuted)),
+                ]))),
         ];
       },
       child: IgnorePointer(
@@ -261,9 +274,10 @@ class _FloatingBar extends StatelessWidget {
     final newMenu = PopupMenuButton<String>(
       key: const Key('new-button'),
       tooltip: 'Create',
+      constraints: _menuWidth,
       offset: const Offset(0, 50),
       color: AppColors.panel,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: _menuShape(),
       onSelected: (p) => goAfterMenu(context, p),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -271,14 +285,14 @@ class _FloatingBar extends StatelessWidget {
             child: Row(children: [
               const Icon(Icons.add_a_photo_outlined, size: 17),
               const SizedBox(width: 12),
-              Text('Add camera', style: AppTypography.bodyMedium)
+              Flexible(child: Text('Add camera', style: AppTypography.bodyMedium))
             ])),
         PopupMenuItem(
             value: '/employees/import',
             child: Row(children: [
               const Icon(Icons.upload_file_outlined, size: 17),
               const SizedBox(width: 12),
-              Text('Import employees', style: AppTypography.bodyMedium)
+              Flexible(child: Text('Import employees', style: AppTypography.bodyMedium))
             ])),
         if (isAdminUser(context))
           PopupMenuItem(
@@ -286,7 +300,7 @@ class _FloatingBar extends StatelessWidget {
               child: Row(children: [
                 const Icon(Icons.person_add_alt_outlined, size: 17),
                 const SizedBox(width: 12),
-                Text('Create account', style: AppTypography.bodyMedium)
+                Flexible(child: Text('Create account', style: AppTypography.bodyMedium))
               ])),
       ],
       child: Container(
@@ -311,9 +325,10 @@ class _FloatingBar extends StatelessWidget {
     final avatar = PopupMenuButton<String>(
       key: const Key('account-menu'),
       tooltip: 'Account',
+      constraints: _menuWidth,
       offset: const Offset(0, 48),
       color: AppColors.panel,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.innerAll),
+      shape: _menuShape(),
       onSelected: (v) {
         if (v == 'out') {
           context.read<AuthCubit>().logout();

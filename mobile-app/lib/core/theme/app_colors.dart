@@ -26,10 +26,10 @@ class AppColors {
 
   // Canvas & Surfaces (Warm off-white B2B SaaS Planner)
   static Color get canvas => dark ? const Color(0xFF0A0C0C) : const Color(0xFFE6E8E1); // warm off-white with faint sage cast
-  static Color get panel => dark ? const Color(0xFF121414) : const Color(0xFFF4F5F2); // clean white card surfaces
-  static Color get elevated => dark ? const Color(0xFF171919) : const Color(0xFFFBFBFA); // pale gray card sub-surface
-  static Color get borderline => dark ? const Color(0xFF222424) : const Color(0xFFDCDED7); // subtle 1px divider
-  static Color get borderSubtle => dark ? const Color(0xFF1B1D1D) : const Color(0xFFE3E5DE);
+  static Color get panel => dark ? const Color(0xFF181B1B) : const Color(0xFFF4F5F2); // clean white card surfaces
+  static Color get elevated => dark ? const Color(0xFF202323) : const Color(0xFFFBFBFA); // pale gray card sub-surface
+  static Color get borderline => dark ? const Color(0xFF2F3232) : const Color(0xFFC6C8C0); // subtle 1px divider
+  static Color get borderSubtle => dark ? const Color(0xFF282B2B) : const Color(0xFFD2D4CC);
 
   // Surface Aliases for backward compatibility
   static Color get background => canvas;
@@ -51,7 +51,7 @@ class AppColors {
   static Color get textSecondary => dark ? const Color(0xFFCDCFCA) : const Color(0xFF4A4B47); // medium charcoal / readable secondary
   static Color get textMuted => dark ? const Color(0xFFAEB0AB) : const Color(0xFF6F706B); // muted metadata
   static Color get muted => textMuted; // alias for backward compatibility
-  static Color get dim => dark ? const Color(0xFF93958F) : const Color(0xFF8E8F89); // tiny muted metadata
+  static Color get dim => dark ? const Color(0xFF93958F) : const Color(0xFF787973); // tiny muted metadata
   static Color get textDisabled => dark ? const Color(0xFF6B6D69) : const Color(0xFFBDBCAF);
   static Color get textOnDark => onInk;
   static Color get textOnDarkMuted => dark ? const Color(0xFF4A4B47) : const Color(0xFFA1A1AA);
@@ -104,7 +104,7 @@ class AppColors {
   static Color get darkSurfaceRaised => dark ? const Color(0xFFD4D6D0) : const Color(0xFF27272A);
   static Color get sev2AmberSoft => borderStrong;
   static Color get textOnDarkSecondary => dark ? const Color(0xFF2E2F2C) : const Color(0xFFD4D4D8);
-  static Color get borderStrong => dark ? const Color(0xFF2E3030) : const Color(0xFFD4D3CB);
+  static Color get borderStrong => dark ? const Color(0xFF3C4040) : const Color(0xFFB4B6AE);
   static Color get cobaltLight => const Color(0xFFB9B8B0);
   static Color get crimsonLight => const Color(0xFFEAECE7); // neutral light ink, no red
   static Color get surfaceSunken => dark ? const Color(0xFF0E1010) : const Color(0xFFE0E2DB);
