@@ -25,7 +25,7 @@ class CameraWallPage extends StatelessWidget {
         return Scaffold(
           backgroundColor: AppColors.canvas,
           body: SingleChildScrollView(
-            padding: AppSpacing.p20,
+            padding: AppSpacing.p24,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: Reveal.stagger([

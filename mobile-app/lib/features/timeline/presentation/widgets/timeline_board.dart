@@ -80,6 +80,7 @@ class TimelineBoard extends StatelessWidget {
         ),
         SizedBox(
           width: trackW,
+          height: rowHeight,
           child: Stack(alignment: Alignment.centerLeft, children: [
             Container(height: 1, color: AppColors.borderline),
             for (var h = 0; h < 24; h += 3) Positioned(left: h / 24 * trackW, top: 6, bottom: 6, child: Container(width: 1, color: AppColors.borderline.withValues(alpha: 0.55))),

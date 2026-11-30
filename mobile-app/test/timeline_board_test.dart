@@ -23,6 +23,9 @@ void main() {
       expect(find.text(' +2'), findsOneWidget);
       final pill = t.getRect(find.byKey(const Key('timeline-pill-v2')));
       expect(pill.right, lessThanOrEqualTo(700));
+      // The track must be tall enough to show the whole pill. A collapsed track clips it to a hairline.
+      final track = find.ancestor(of: find.byKey(const Key('timeline-pill-v2')), matching: find.byType(Stack)).first;
+      expect(t.getSize(track).height, greaterThanOrEqualTo(30));
       expect(t.takeException(), isNull);
     });
   }

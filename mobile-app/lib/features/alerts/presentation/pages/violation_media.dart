@@ -44,7 +44,7 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-      height: 220,
+      height: _image == null ? 96 : 220,
       width: double.infinity,
       child: _image == null
           ? const Center(

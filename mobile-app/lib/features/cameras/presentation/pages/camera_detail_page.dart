@@ -87,7 +87,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             const Text(
                 'No camera selected. Open one from Cameras.')
           else ...[
-            Text('Camera ${cam.id} · ${cam.healthLabel}${cam.fpsSummary.isEmpty ? '' : ' · ${cam.fpsSummary}'}'),
+            Text('Camera ${cam.id} · ${_sentence(cam.healthLabel)}${cam.fpsSummary.isEmpty ? '' : ' · ${cam.fpsSummary}'}'),
             const Text('Status is the last stored reading and can be out of date.'),
             const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
@@ -126,12 +126,17 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             // The live player stays mounted (hidden) while drawing a zone, so it never reconnects.
             Offstage(
                 offstage: _zoneMode,
-                child: WebRtcViewport(
-                    key: _playerKey,
-                    camera: cam,
-                    streamProfile: _overlayOn ? 'sub' : 'main',
-                    showBoundingBoxes: _overlayOn,
-                    showTelemetryHud: true)),
+                // Capped width keeps a 16:9 picture from filling the whole screen height.
+                child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 960),
+                        child: WebRtcViewport(
+                            key: _playerKey,
+                            camera: cam,
+                            streamProfile: _overlayOn ? 'sub' : 'main',
+                            showBoundingBoxes: _overlayOn,
+                            showTelemetryHud: true)))),
             const SizedBox(height: 16),
             const SizedBox(height: 12),
             const Text(
@@ -141,3 +146,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
         ])));
   }
 }
+
+/// "NO WORKER SIGNAL" -> "No worker signal" for running text.
+String _sentence(String label) =>
+    label.isEmpty ? label : label[0].toUpperCase() + label.substring(1).toLowerCase();
