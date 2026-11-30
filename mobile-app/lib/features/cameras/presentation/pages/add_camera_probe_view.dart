@@ -68,6 +68,10 @@ extension _AddCameraProbeView on _AddCameraPageState {
       {'key': 'stream_described', 'label': 'Stage 4: SDP Stream Description'},
       {'key': 'frame_decoded', 'label': 'Stage 5: First Video Frame Decoded'},
     ];
+    final failedLabel = stageList.firstWhere(
+      (s) => s['key'] == failedStage,
+      orElse: () => {'label': failedStage?.toString() ?? ''},
+    )['label'];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +88,7 @@ extension _AddCameraProbeView on _AddCameraPageState {
                   ? 'All stages verified'
                   : failedStage == null
                       ? 'Not verified'
-                      : 'FAILED AT: $failedStage',
+                      : 'Failed at: $failedLabel',
               style: AppTypography.tabularMonoSmall.copyWith(
                 color: allPassed ? AppColors.emerald : AppColors.crimson,
                 fontWeight: FontWeight.bold,

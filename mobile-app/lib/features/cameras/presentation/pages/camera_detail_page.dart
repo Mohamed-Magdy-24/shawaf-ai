@@ -92,7 +92,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
             const SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 12, children: [
               FilterChip(
-                  label: const Text('AI OVERLAY (sub stream)'),
+                  label: const Text('AI overlay (sub stream)'),
                   selected: _overlayOn,
                   onSelected: (v) => setState(() {
                         _overlayOn = v;

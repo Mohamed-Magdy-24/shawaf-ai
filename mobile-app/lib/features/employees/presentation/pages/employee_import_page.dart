@@ -214,7 +214,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                               ],
                               AppSpacing.vGap8,
                               Text(
-                                  'Conflict Strategy: ON CONFLICT (site_id, employee_id) DO NOTHING',
+                                  'Employees already in the system with the same ID are left unchanged.',
                                   style: AppTypography.tabularMonoSmall
                                       .copyWith(
                                           color: AppColors.muted,
@@ -273,7 +273,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                               ),
                               AppSpacing.vGap8,
                               Text(
-                                  'All records persisted to PostgreSQL 16 database under active site isolation.',
+                                  'All records are saved and now appear in the team list.',
                                   style: AppTypography.bodySmall),
                             ],
                           ),

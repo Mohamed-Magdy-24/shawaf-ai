@@ -93,8 +93,8 @@ void main() {
     );
 
     // Initial connecting state & HUD text verified
-    expect(find.textContaining('BNF LOADING BAY'), findsOneWidget);
-    expect(find.textContaining('SUB REQUEST'), findsOneWidget);
+    expect(find.textContaining('BNF Loading Bay'), findsOneWidget);
+    expect(find.textContaining('sub stream'), findsOneWidget);
     expect(find.textContaining('Connecting to the live stream...'), findsOneWidget);
   });
 
@@ -189,7 +189,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('MAIN REQUEST'), findsOneWidget);
+    expect(find.textContaining('main stream'), findsOneWidget);
   });
 
   testWidgets('WebRtcViewport manual reconnect button triggers re-init attempt', (tester) async {

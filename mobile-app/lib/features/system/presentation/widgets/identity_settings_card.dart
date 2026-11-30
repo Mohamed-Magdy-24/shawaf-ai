@@ -87,7 +87,7 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
           controller: c,
           enabled: !busy,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: label, helperText: hint, counterText: ''),
+          decoration: InputDecoration(labelText: label, helperText: hint, helperMaxLines: 3, counterText: ''),
         ),
       );
   IApiClient get api => sl<IApiClient>();

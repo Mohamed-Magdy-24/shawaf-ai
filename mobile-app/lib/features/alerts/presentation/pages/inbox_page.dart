@@ -226,6 +226,9 @@ class _InboxPageState extends State<InboxPage> {
     // Filter chips come from the severities present in the loaded alerts, not a fixed list.
     final present = loaded.map((a) => a.severity.toUpperCase()).where((s) => s.isNotEmpty).toSet().toList()..sort();
     final severities = ['ALL', ...present];
+    String label(String s) => s.isEmpty
+        ? s
+        : s[0].toUpperCase() + s.substring(1).toLowerCase();
     return Row(
       children: severities.map((sev) {
         final isSelected = _selectedSeverity == sev;
@@ -246,7 +249,7 @@ class _InboxPageState extends State<InboxPage> {
                   ),
                 ),
                 child: Text(
-                  sev,
+                  label(sev),
                   style: AppTypography.tabularMonoSmall.copyWith(
                     color: isSelected ? AppColors.pillActiveFg : AppColors.pillInactiveFg,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -280,10 +283,10 @@ class _InboxPageState extends State<InboxPage> {
                 Expanded(flex: 2, child: Text('Severity', style: _headerStyle)),
                 Expanded(flex: 3, child: Text('Event and zone', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('Person ID', style: _headerStyle)),
-                Expanded(flex: 2, child: Text('CAMERA', style: _headerStyle)),
-                Expanded(flex: 2, child: Text('STATUS', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('Camera', style: _headerStyle)),
+                Expanded(flex: 2, child: Text('Status', style: _headerStyle)),
                 Expanded(flex: 2, child: Text('Time (UTC)', style: _headerStyle)),
-                SizedBox(width: 70, child: Text('ACTION', style: _headerStyle, textAlign: TextAlign.right)),
+                SizedBox(width: 70, child: Text('Action', style: _headerStyle, textAlign: TextAlign.right)),
               ],
             ),
           ),
@@ -392,7 +395,10 @@ class _InboxPageState extends State<InboxPage> {
                               ),
                             ),
                             child: Text(
-                              a.state.toUpperCase(),
+                              a.state.isEmpty
+                                  ? a.state
+                                  : a.state[0].toUpperCase() +
+                                      a.state.substring(1).toLowerCase(),
                               style: AppTypography.tabularMonoSmall.copyWith(
                                 fontSize: 9.5,
                                 color: isNew

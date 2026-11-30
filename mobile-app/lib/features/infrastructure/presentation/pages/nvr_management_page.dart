@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/password_field.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/reveal.dart';
@@ -171,102 +173,202 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
         final site = state.selectedSite.id;
         if (_site != site) _load(site);
         return Scaffold(
-            appBar: AppBar(
-                title: const Text('NVRs and channels'),
-                actions: [
-                  IconButton(
-                      tooltip: 'Refresh inventory',
-                      onPressed: () => setState(() => _load(site)),
-                      icon: const Icon(Icons.refresh))
-                ]),
-            body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
-              const Text(
-                  'Add the channels you want to register. Nothing is discovered automatically, and saving never starts detection. Camera addresses are stored encrypted, so back up the encryption key separately. Each channel is saved on its own; any that fail are listed below.'),
-              FutureBuilder<dynamic>(
-                  future: _inventory,
-                  builder: (context, s) {
-                    if (s.hasError) {
-                      return const Text(
-                          'NVR list unavailable.');
-                    }
-                    if (!s.hasData) return const LinearProgressIndicator();
-                    final list = s.data as List? ?? [];
-                    return Column(children: [
-                      if (list.isEmpty)
-                        const Text('No NVR records for this site.'),
-                      for (final raw in list)
-                        ListTile(
-                            title: Text(
-                                (raw as Map)['name']?.toString() ?? 'Unnamed'),
-                            subtitle: Text(
-                                '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}'),
-                            trailing: IconButton(
-                                key: Key('delete-nvr-${raw['nvr_id']}'),
-                                tooltip: 'Delete this NVR',
-                                onPressed: _busy ? null : () => _delete(site, raw['nvr_id'].toString(), raw['name']?.toString() ?? 'this NVR'),
-                                icon: const Icon(Icons.delete_outline)))
-                    ]);
-                  }),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: _name,
-                  decoration: const InputDecoration(labelText: 'NVR name')),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                  initialValue: _vendor,
-                  items: const [
-                    DropdownMenuItem(value: 'DAHUA', child: Text('Dahua')),
-                    DropdownMenuItem(
-                        value: 'HIKVISION', child: Text('Hikvision'))
-                  ],
-                  onChanged:
-                      _busy ? null : (v) => setState(() => _vendor = v!)),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: _host,
-                  decoration:
-                      const InputDecoration(labelText: 'NVR host / IP')),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: _port,
-                  decoration:
-                      const InputDecoration(labelText: 'RTSP TCP port')),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: _user,
-                  decoration: const InputDecoration(
-                      labelText: 'Username entered locally')),
-              const SizedBox(height: 16),
-              PasswordField(
-                  controller: _pass,
-                  decoration: const InputDecoration(
-                      labelText: 'Password entered locally')),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: _channels,
-                  decoration: const InputDecoration(
-                      labelText: 'Channel numbers, comma separated',
-                      helperText:
-                          'For example 1,2,3. No channel is selected by default.')),
-              const SizedBox(height: 16),
-              Wrap(spacing: 12, runSpacing: 12, children: [
-                OutlinedButton(
-                    onPressed: _busy ? null : () => _run(site, false),
-                    child: const Text('Probe selected channels')),
-                ElevatedButton(
-                    onPressed: _busy ? null : () => _run(site, true),
-                    child: const Text('Save NVR and selected cameras')),
-                OutlinedButton(
-                    onPressed: () => context.go('/cameras'),
-                    child: const Text('Choose cameras for detection'))
-              ]),
-              const Text(
-                  'Start one camera first and check that frames and events arrive before adding more. Dahua uses channel and subtype 0, Hikvision its main channel path. For a custom path, add the camera on its own.'),
-              if (_busy) const LinearProgressIndicator(),
-              for (final result in _results)
-                Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(result)),
-            ])));
+            backgroundColor: AppColors.canvas,
+            body: SingleChildScrollView(
+                padding: AppSpacing.p20,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: Reveal.stagger([
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text('NVRs and channels',
+                                      style: AppTypography.displayLarge
+                                          .copyWith(fontSize: 34)),
+                                  AppSpacing.vGap4,
+                                  Text(
+                                    'Register the recorder channels this site uses.',
+                                    style: AppTypography.bodySmall,
+                                  ),
+                                ])),
+                            IconButton(
+                                tooltip: 'Refresh inventory',
+                                onPressed: () => setState(() => _load(site)),
+                                icon: const Icon(Icons.refresh))
+                          ]),
+                      AppSpacing.vGap20,
+                      AppCard(
+                          padding: AppSpacing.p20,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Registered recorders',
+                                    style: AppTypography.titleMedium),
+                                AppSpacing.vGap8,
+                                FutureBuilder<dynamic>(
+                                    future: _inventory,
+                                    builder: (context, s) {
+                                      if (s.hasError) {
+                                        return Text('NVR list unavailable.',
+                                            style: AppTypography.bodySmall);
+                                      }
+                                      if (!s.hasData) {
+                                        return const LinearProgressIndicator();
+                                      }
+                                      final list = s.data as List? ?? [];
+                                      return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (list.isEmpty)
+                                              Text(
+                                                  'No NVR records for this site.',
+                                                  style: AppTypography.bodySmall
+                                                      .copyWith(
+                                                          color: AppColors
+                                                              .muted)),
+                                            for (final raw in list)
+                                              ListTile(
+                                                  contentPadding:
+                                                      EdgeInsets.zero,
+                                                  title: Text(
+                                                      (raw as Map)['name']
+                                                              ?.toString() ??
+                                                          'Unnamed',
+                                                      style: AppTypography
+                                                          .titleSmall),
+                                                  subtitle: Text(
+                                                      '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}',
+                                                      style: AppTypography
+                                                          .bodySmall),
+                                                  trailing: IconButton(
+                                                      key: Key(
+                                                          'delete-nvr-${raw['nvr_id']}'),
+                                                      tooltip:
+                                                          'Delete this NVR',
+                                                      onPressed: _busy
+                                                          ? null
+                                                          : () => _delete(
+                                                              site,
+                                                              raw['nvr_id']
+                                                                  .toString(),
+                                                              raw['name']?.
+                                                                      toString() ??
+                                                                  'this NVR'),
+                                                      icon: const Icon(Icons
+                                                          .delete_outline)))
+                                          ]);
+                                    }),
+                              ])),
+                      AppSpacing.vGap20,
+                      AppCard(
+                          padding: AppSpacing.p20,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Add a recorder',
+                                    style: AppTypography.titleMedium),
+                                AppSpacing.vGap4,
+                                Text(
+                                    'Add the channels you want to register. Nothing is discovered automatically, and saving never starts detection. Camera addresses are stored encrypted, so back up the encryption key separately. Each channel is saved on its own; any that fail are listed below.',
+                                    style: AppTypography.bodySmall),
+                                AppSpacing.vGap16,
+                                TextField(
+                                    controller: _name,
+                                    decoration: const InputDecoration(
+                                        labelText: 'NVR name')),
+                                AppSpacing.vGap16,
+                                DropdownButtonFormField<String>(
+                                    initialValue: _vendor,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Vendor'),
+                                    items: const [
+                                      DropdownMenuItem(
+                                          value: 'DAHUA',
+                                          child: Text('Dahua')),
+                                      DropdownMenuItem(
+                                          value: 'HIKVISION',
+                                          child: Text('Hikvision'))
+                                    ],
+                                    onChanged: _busy
+                                        ? null
+                                        : (v) =>
+                                            setState(() => _vendor = v!)),
+                                AppSpacing.vGap16,
+                                TextField(
+                                    controller: _host,
+                                    decoration: const InputDecoration(
+                                        labelText: 'NVR host / IP')),
+                                AppSpacing.vGap16,
+                                TextField(
+                                    controller: _port,
+                                    decoration: const InputDecoration(
+                                        labelText: 'RTSP TCP port')),
+                                AppSpacing.vGap16,
+                                TextField(
+                                    controller: _user,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Username entered locally')),
+                                AppSpacing.vGap16,
+                                PasswordField(
+                                    controller: _pass,
+                                    decoration: const InputDecoration(
+                                        labelText:
+                                            'Password entered locally')),
+                                AppSpacing.vGap16,
+                                TextField(
+                                    controller: _channels,
+                                    decoration: const InputDecoration(
+                                        labelText:
+                                            'Channel numbers, comma separated',
+                                        helperText:
+                                            'For example 1,2,3. No channel is selected by default.')),
+                                AppSpacing.vGap20,
+                                Wrap(spacing: 12, runSpacing: 12, children: [
+                                  AppButton(
+                                      label: 'Probe selected channels',
+                                      variant: ButtonVariant.outlined,
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _run(site, false)),
+                                  AppButton(
+                                      label: 'Save NVR and selected cameras',
+                                      variant: ButtonVariant.primary,
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _run(site, true)),
+                                  AppButton(
+                                      label: 'Choose cameras for detection',
+                                      variant: ButtonVariant.outlined,
+                                      onPressed: () => context.go('/cameras'))
+                                ]),
+                                AppSpacing.vGap12,
+                                Text(
+                                    'Start one camera first and check that frames and events arrive before adding more. Dahua uses channel and subtype 0, Hikvision its main channel path. For a custom path, add the camera on its own.',
+                                    style: AppTypography.bodySmall
+                                        .copyWith(color: AppColors.muted)),
+                                if (_busy) ...[
+                                  AppSpacing.vGap12,
+                                  const LinearProgressIndicator(),
+                                ],
+                                if (_results.isNotEmpty) ...[
+                                  AppSpacing.vGap16,
+                                  Text('Results',
+                                      style: AppTypography.titleSmall),
+                                  AppSpacing.vGap8,
+                                  for (final result in _results)
+                                    Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 4),
+                                        child: Text(result,
+                                            style: AppTypography.bodySmall)),
+                                ],
+                              ])),
+                    ]))));
       });
 }

@@ -52,7 +52,7 @@ void main() {
         ),
       );
 
-      expect(find.text('SEV1'), findsOneWidget);
+      expect(find.text('Sev1'), findsOneWidget);
     });
 
     testWidgets('DegradedBanner displays error message and handles retry', (WidgetTester tester) async {

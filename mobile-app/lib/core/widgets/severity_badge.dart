@@ -59,7 +59,10 @@ class SeverityBadge extends StatelessWidget {
           Icon(icon, size: 13, color: fg),
           AppSpacing.hGap4,
           Text(
-            severity.toUpperCase(),
+            severity.isEmpty
+                ? severity
+                : severity[0].toUpperCase() +
+                    severity.substring(1).toLowerCase(),
             style: AppTypography.labelSmall.copyWith(
               color: fg,
               fontWeight: FontWeight.bold,
