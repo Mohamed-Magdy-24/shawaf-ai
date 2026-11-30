@@ -22,6 +22,15 @@ Without a usable GPU the same code runs on the CPU. Run the probe again after sw
 - Live video: at most 32 sessions in total, 4 per user, 8 per camera.
 - Database connections: `EDGED_DB_MAX_OPEN_CONNS` (default 25, range 2 to 200).
 
+## Camera stability settings (all optional, defaults shown)
+- `WORKER_MAX_PIPELINES` (1): cameras analysed at once. A second camera is refused while this is 1. Set 2 or `auto`.
+- `RTSP_GUARD_DISCONNECT_GRACE_SECONDS` (25, range 1 to 300): how long the camera connection guard keeps a camera's slot after the last viewer or worker disconnects, so a quick reconnect does not open a new camera session.
+- `DECODER_STALL_SEC` (10): a camera that sends no frame for this long is treated as stalled and reconnected.
+- `DECODER_FIRST_FRAME_TIMEOUT_SEC` (20): the same, while waiting for the first frame after a connect.
+- `DECODER_RECONNECT_MIN_SEC` (1) and `DECODER_RECONNECT_MAX_SEC` (30): retry delay grows between these and resets only after a real frame arrives.
+- `SHAWAF_INTRUSION_MIN_GAP_SEC` (10, capped by the zone cooldown): minimum gap between two intrusion alerts in one zone. A person held back by the gap still alerts later if they are still inside.
+- If a camera keeps failing, the backend asks the worker for a fresh relay lease about every 30 to 45 seconds.
+
 ## What was measured in the build sandbox (1 CPU, not your PC)
 - Probe at 3 fps, 1280x720, CPU: 1 to 4 cameras all held 3.0 fps (p95 67 to 113 ms). Numbers on your PC will differ. This only proves the tool works.
 - Database: 600,000 violations for one site. Latest-50 list 0.04 ms (index). 14-day daily counts 180 ms, status count 50 ms.
