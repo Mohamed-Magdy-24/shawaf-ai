@@ -44,3 +44,11 @@ class TestIntrusionSpacing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAlertedTracks(unittest.TestCase):
+    def test_only_people_who_raised_an_alert_are_listed(self):
+        ev = IntrusionRuleEvaluator("s", "c", "z", ZONE, cooldown_sec=60.0, episode_gap_sec=8.0, min_gap_sec=10.0)
+        self.assertEqual(ev.alerted_tracks(), set())
+        ev.evaluate([person(1), person(7, x=300.0)], 100.0)  # 7 stands outside the zone
+        self.assertEqual(ev.alerted_tracks(), {1})

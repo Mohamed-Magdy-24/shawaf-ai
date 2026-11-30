@@ -271,6 +271,7 @@ class CameraPipeline:
                     for _ in self._keep_clear.update(now, feet):
                         self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "blocked_exit",
                                                              "occurred_at_ms": int(time.time() * 1000)})
+        alerted = self.intrusion_evaluator.alerted_tracks()
         items = []
         for d in people:
             tid = int(d.track_id)
@@ -281,6 +282,7 @@ class CameraPipeline:
                 "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
                 "label": "person", "confidence": round(float(d.confidence), 3),
                 "track_id": int(d.track_id),
+                "violating": self._is_violating(int(d.track_id), alerted),
                 **self._identity_fields(int(d.track_id)),
                 "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly) if len(px_poly) >= 3 else False,
             })
@@ -309,6 +311,13 @@ class CameraPipeline:
             if inc:
                 self.incident_clips.add(inc.uid, self.camera_id, clip_rel)
                 self._incident_open_until = time.monotonic() + 2.0
+
+    def _is_violating(self, track_id: int, alerted: set) -> bool:
+        """True while this person raised an alert here, or their journey has an open incident on any camera."""
+        if track_id in alerted:
+            return True
+        who = self._who.get(track_id)
+        return bool(who is not None and self.identity is not None and self.identity.open_incident(who.journey_id) is not None)
 
     def _identity_fields(self, track_id: int) -> dict:
         """Only present while an admin switch is on. A face match is a lead for a person to confirm."""

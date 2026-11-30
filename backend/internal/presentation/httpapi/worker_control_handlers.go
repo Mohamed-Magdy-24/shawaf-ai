@@ -258,6 +258,7 @@ func (s *Server) handleCameraDetections(w http.ResponseWriter, r *http.Request, 
 	}
 	delete(result, "site_id")
 	s.addOverlayNames(r.Context(), site, result)
+	s.settleViolatingFlags(r.Context(), site, result)
 	if result["overlay"] == nil {
 		if result["running"] == true {
 			result["reason"] = "no_frame_inferred_yet"
@@ -286,5 +287,33 @@ func (s *Server) addOverlayNames(ctx context.Context, site string, result map[st
 		if name != "" {
 			m["employee_name"] = name
 		}
+	}
+}
+
+// settleViolatingFlags decides which people the live overlay draws as violating. A person the face match
+// identified is violating exactly while that employee has a violation no supervisor has closed, on any
+// camera, so closing it clears the mark everywhere. Anyone else keeps the worker's own flag: an alert raised
+// for their track, or an open incident on their journey. If the lookup fails, identified people are not marked.
+func (s *Server) settleViolatingFlags(ctx context.Context, site string, result map[string]interface{}) {
+	ov, _ := result["overlay"].(map[string]interface{})
+	dets, _ := ov["detections"].([]interface{})
+	var open map[string]bool
+	loaded := false
+	for _, d := range dets {
+		m, _ := d.(map[string]interface{})
+		if m == nil {
+			continue
+		}
+		id, _ := m["employee_id"].(string)
+		if id == "" {
+			continue
+		}
+		if !loaded {
+			loaded = true
+			if s.violations != nil {
+				open, _ = s.violations.OpenViolationPersonIDs(ctx, site)
+			}
+		}
+		m["violating"] = open[id]
 	}
 }

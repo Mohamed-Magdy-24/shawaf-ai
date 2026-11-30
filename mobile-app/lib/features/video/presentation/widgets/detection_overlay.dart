@@ -23,6 +23,9 @@ class OverlayPerson {
 
   /// Seconds this person has been inside the zone; null when outside it.
   final double? dwellSec;
+
+  /// True while this person has a violation no supervisor has closed. The server decides; the video only draws it.
+  final bool violating;
   const OverlayPerson(this.x1, this.y1, this.x2, this.y2, this.confidence,
       this.trackId, this.inZone,
       {this.employeeId,
@@ -30,7 +33,8 @@ class OverlayPerson {
       this.department,
       this.identityConfidence,
       this.role = 'person',
-      this.dwellSec});
+      this.dwellSec,
+      this.violating = false});
 }
 
 /// How long the zone has been occupied or empty, measured by the worker from real tracks.
@@ -117,7 +121,8 @@ class LiveOverlay {
               identityConfidence:
                   (b['identity_confidence'] as num?)?.toDouble(),
               role: (b['role'] as String?) ?? 'person',
-              dwellSec: (b['dwell_sec'] as num?)?.toDouble())
+              dwellSec: (b['dwell_sec'] as num?)?.toDouble(),
+              violating: b['violating'] == true)
     ];
     return LiveOverlay(
         (o['frame_width'] as num?)?.toInt() ?? 0,
@@ -174,8 +179,11 @@ class DetectionOverlayPainter extends CustomPainter {
             ..strokeWidth = 2);
     }
     for (final p in overlay.people) {
-      final color =
-          p.inZone ? Colors.white : Colors.white.withValues(alpha: 0.6);
+      final color = p.violating
+          ? AppColors.violationMark
+          : p.inZone
+              ? Colors.white
+              : Colors.white.withValues(alpha: 0.6);
       final a = map(p.x1, p.y1), b = map(p.x2, p.y2);
       final rect = Rect.fromPoints(a, b);
       canvas.drawRect(
@@ -183,9 +191,13 @@ class DetectionOverlayPainter extends CustomPainter {
           Paint()
             ..color = color
             ..style = PaintingStyle.stroke
-            ..strokeWidth = p.inZone ? 3 : 1.5);
+            ..strokeWidth = p.inZone || p.violating ? 3 : 1.5);
       final tp = TextPainter(
-        text: TextSpan(text: overlayLabel(p), style: AppTypography.overlayTag),
+        text: TextSpan(
+            text: overlayLabel(p),
+            style: p.violating
+                ? AppTypography.overlayTag.copyWith(color: Colors.white)
+                : AppTypography.overlayTag),
         textDirection: TextDirection.ltr,
         maxLines: 1,
         ellipsis: '…',
@@ -197,7 +209,7 @@ class DetectionOverlayPainter extends CustomPainter {
       final top =
           (rect.top - tagH).clamp(r.top, math.max(r.top, r.bottom - tagH)).toDouble();
       canvas.drawRect(Rect.fromLTWH(left, top, tagW, tagH),
-          Paint()..color = AppColors.mediaScrim);
+          Paint()..color = p.violating ? AppColors.violationMark : AppColors.mediaScrim);
       tp.paint(canvas, Offset(left + padX, top + padY));
     }
   }

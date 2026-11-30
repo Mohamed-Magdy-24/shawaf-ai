@@ -236,6 +236,27 @@ func (d *DB) ViolationSnapshotPath(ctx context.Context, siteID, violationID stri
 	return path, notFound(err)
 }
 
+func (d *DB) OpenViolationPersonIDs(ctx context.Context, siteID string) (map[string]bool, error) {
+	out := map[string]bool{}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT DISTINCT person_id FROM violations
+				WHERE site_id = $1 AND person_id IS NOT NULL AND person_id <> '' AND UPPER(status) IN ('NEW','ACKNOWLEDGED')`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			out[id] = true
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 func (d *DB) ScanViolations(ctx context.Context, siteID string, fn func(ports.ViolationRecord)) error {
 	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, person_id, camera_id, site_id, type, snapshot_path, status, notes,

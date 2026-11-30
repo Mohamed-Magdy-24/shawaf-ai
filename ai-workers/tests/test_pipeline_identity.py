@@ -54,3 +54,13 @@ def test_face_on_but_nobody_enrolled_stays_person():
     p, eng = setup(True, False, enrolled=False)
     p._detect(FRAME)
     assert "employee_id" not in p.get_overlay()["detections"][0] and eng.calls == 0
+
+
+def test_person_with_an_open_incident_is_flagged_violating_and_others_are_not():
+    p, _ = setup(False, True)
+    p._detect(FRAME)
+    d = p.get_overlay()["detections"][0]
+    assert d["violating"] is False
+    p.identity.violation(p.camera_id, d["track_id"], 1.0)  # the same journey now has an open incident
+    p._detect(FRAME)
+    assert p.get_overlay()["detections"][0]["violating"] is True

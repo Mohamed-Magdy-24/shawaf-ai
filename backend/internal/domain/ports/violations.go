@@ -47,6 +47,9 @@ type ViolationStore interface {
 	TransitionViolation(ctx context.Context, siteID, violationID, newStatus, notes, actor string, now time.Time) (ViolationRecord, error)
 	// ViolationSnapshotPath returns the stored evidence path, or ErrNotFound when the violation is not in the site.
 	ViolationSnapshotPath(ctx context.Context, siteID, violationID string) (string, error)
+	// OpenViolationPersonIDs returns the employee ids that have at least one violation a supervisor has not closed
+	// (status NEW or ACKNOWLEDGED) in the site.
+	OpenViolationPersonIDs(ctx context.Context, siteID string) (map[string]bool, error)
 	// ScanViolations streams every violation of the site, newest first, to fn.
 	ScanViolations(ctx context.Context, siteID string, fn func(ViolationRecord)) error
 	// ExportViolations returns up to 5000 newest violations matching the filter, with names resolved.

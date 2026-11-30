@@ -13,6 +13,8 @@ class AppColors {
   static const Color scrim = Color(0x66000000);
   static const Color scrimLight = Color(0x4D000000);
   static const Color mediaScrim = Color(0xCC000000);
+  /// The only red in the app: marks a person with an open violation on live video. The rest stays black, white and grey.
+  static const Color violationMark = Color(0xFFD92D20);
   static Color get onDarkFaint => dark ? const Color(0x260A0C0C) : const Color(0x26FFFFFF);
   static Color get onDarkLine => dark ? const Color(0x220A0C0C) : const Color(0x22FFFFFF);
   static const Color cardEdgeLight = Color(0x80FFFFFF);

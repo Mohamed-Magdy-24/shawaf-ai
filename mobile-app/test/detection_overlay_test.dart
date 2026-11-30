@@ -32,6 +32,7 @@ Map<String, dynamic> body(List people, {int age = 100}) => {
 
 void main() {
   tagTests();
+  violatingTests();
   late _Api api;
   setUp(() {
     api = _Api();
@@ -106,6 +107,43 @@ void main() {
     final y = (vr.top + (p0.y1 + p0.y2) / 2 * vr.height).round();
     final a = data.getUint8((y * 1600 + x) * 4 + 3);
     expect(a, greaterThan(0), reason: 'left edge of the box sits on the source image, not the 16:9 stretch');
+  });
+}
+
+void violatingTests() {
+  Future<List<int>> draw(WidgetTester t, bool violating) async {
+    const size = Size(400, 300);
+    final overlay = LiveOverlay.parse(body([
+      {...person(4, inZone: true), if (violating) 'violating': true}
+    ]))!;
+    final rec = ui.PictureRecorder();
+    DetectionOverlayPainter(overlay, videoSize: size).paint(Canvas(rec), size);
+    return (await t.runAsync(() async {
+      final img = await rec.endRecording().toImage(400, 300);
+      return (await img.toByteData())!.buffer.asUint8List();
+    }))!;
+  }
+
+  /// Counts pixels that are clearly red (red channel far above green and blue).
+  int redPixels(List<int> rgba) {
+    var n = 0;
+    for (var i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3] > 200 && rgba[i] > 180 && rgba[i + 1] < 90 && rgba[i + 2] < 90) n++;
+    }
+    return n;
+  }
+
+  testWidgets('a violating person is drawn red, everyone else stays white', (t) async {
+    expect(redPixels(await draw(t, true)), greaterThan(300), reason: 'box and tag are red');
+    expect(redPixels(await draw(t, false)), 0, reason: 'a person without an open violation has no red at all');
+  });
+
+  test('the violating flag comes from the server data and defaults to off', () {
+    final o = LiveOverlay.parse(body([
+      {...person(1), 'violating': true},
+      person(2)
+    ]))!;
+    expect(o.people.map((p) => p.violating), [true, false]);
   });
 }
 

@@ -166,6 +166,10 @@ class IntrusionRuleEvaluator:
             self._last_alerted.pop(tid, None)
         return starting
 
+    def alerted_tracks(self) -> set:
+        """Track ids that raised an alert and are still remembered (they have not been gone for long)."""
+        return set(self._last_alerted)
+
     def occupied(self, now_mono: float) -> bool:
         """True while someone was inside the zone within the last `episode_gap_sec`."""
         return self.last_occupied_time is not None and (now_mono - self.last_occupied_time) < self.episode_gap_sec
