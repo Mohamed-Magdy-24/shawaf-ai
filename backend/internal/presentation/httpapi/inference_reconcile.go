@@ -53,7 +53,8 @@ func (s *Server) reconcileInferenceOnce(ctx context.Context) int {
 			}
 		}
 		for _, id := range wanted {
-			if running[id] {
+			// A camera counts as healthy only if it runs AND its relay address is still valid.
+			if running[id] && workerLeaseAlive(site, id) {
 				continue
 			}
 			startCtx, stop := context.WithTimeout(ctx, 20*time.Second)
@@ -61,7 +62,7 @@ func (s *Server) reconcileInferenceOnce(ctx context.Context) int {
 			stop()
 			if code == "" && st < 300 {
 				restarted++
-				log.Printf("[Reconcile] restarted inference for camera %s", id)
+				log.Printf("[Reconcile] restarted inference for camera %s (worker had it running: %v)", id, running[id])
 			} else {
 				log.Printf("[Reconcile] could not restart camera %s (status %d %s)", id, st, code)
 			}

@@ -70,14 +70,36 @@ func TestDisconnectReleasesMapping(t *testing.T) {
 	}()
 	g, _ := New("127.0.0.1:0", "")
 	defer g.Close()
+	g.grace = 2 * time.Second
 	l, _ := g.Lease("rtsp://"+cam.Addr().String()+"/live", nil, 30*time.Second)
 	c, _ := net.Dial("tcp", g.ln.Addr().String())
 	fmt.Fprintf(c, "OPTIONS %s RTSP/1.0\r\nCSeq: 1\r\n\r\n", l.URL)
 	c.Close()
+	// The mapping survives the grace period so a decoder can reconnect, then it is released.
 	select {
 	case <-l.Done():
-	case <-time.After(6 * time.Second):
-		t.Fatal("disconnect retained mapping")
+		t.Fatal("mapping released before the reconnect grace ended")
+	case <-time.After(1 * time.Second):
+	}
+	select {
+	case <-l.Done():
+	case <-time.After(8 * time.Second):
+		t.Fatal("disconnect retained mapping past the grace period")
+	}
+}
+
+func TestDisconnectGraceIsConfigurable(t *testing.T) {
+	t.Setenv("RTSP_GUARD_DISCONNECT_GRACE_SECONDS", "7")
+	g, _ := New("127.0.0.1:0", "")
+	defer g.Close()
+	if g.grace != 7*time.Second {
+		t.Fatalf("grace %v", g.grace)
+	}
+	t.Setenv("RTSP_GUARD_DISCONNECT_GRACE_SECONDS", "0")
+	h, _ := New("127.0.0.1:0", "")
+	defer h.Close()
+	if h.grace != 25*time.Second {
+		t.Fatalf("default grace %v", h.grace)
 	}
 }
 func TestOpaqueCapabilityHasNoCameraPathOrQuery(t *testing.T) {

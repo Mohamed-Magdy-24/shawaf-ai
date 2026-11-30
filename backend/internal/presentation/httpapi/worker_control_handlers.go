@@ -65,6 +65,24 @@ func (s *Server) InferenceRunning(site, cameraID string) bool {
 	}
 	return false
 }
+
+// workerLeaseAlive reports whether the relay mapping the worker was given for this camera still
+// exists. When it does not (the guard dropped it, or edged restarted), the worker keeps retrying an
+// address that can never work again until it is started once more with a fresh one.
+func workerLeaseAlive(site, cameraID string) bool {
+	workerLeases.Lock()
+	defer workerLeases.Unlock()
+	l := workerLeases.m[site+"/"+cameraID]
+	if l == nil {
+		return false
+	}
+	select {
+	case <-l.Done():
+		return false
+	default:
+		return true
+	}
+}
 func (s *Server) startWorkerCamera(ctx context.Context, camera *ports.Camera) map[string]interface{} {
 	result, status := s.workerRequest(ctx, "POST", "/cameras/start", map[string]interface{}{"site_id": camera.SiteID, "camera_id": camera.CameraID, "rtsp_url": camera.RTSPURL})
 	if status >= 300 {

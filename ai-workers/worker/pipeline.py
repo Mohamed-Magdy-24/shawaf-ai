@@ -9,6 +9,7 @@ from typing import List, Dict, Optional, Tuple
 import numpy as np
 
 from worker.config import WorkerConfig
+from worker.tuning import tunable
 from worker.decoder import RTSPStreamDecoder, CameraStreamHealthData
 from worker.iou_tracker import IoUTracker
 from worker.appearance import create_embedder
@@ -102,7 +103,7 @@ class CameraPipeline:
             zone_id=zone_id,
             polygon=[],
             cooldown_sec=config.cooldown_sec,
-            min_gap_sec=min(10.0, config.cooldown_sec),
+            min_gap_sec=min(tunable("INTRUSION_MIN_GAP_SEC", 10.0), config.cooldown_sec),
         )
         self.clips = ClipRecorder(
             base_dir=config.snapshot_base_dir,

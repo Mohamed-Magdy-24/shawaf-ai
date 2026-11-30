@@ -131,10 +131,12 @@ class IntrusionRuleEvaluator:
         self.last_occupied_time = now_mono
 
         starting = []
+        previous_seen = {}
         for d in inside:
             tid = d.track_id
             seen = self._last_inside.get(tid)
             in_episode = seen is not None and (now_mono - seen) < self.episode_gap_sec
+            previous_seen[tid] = seen
             self._last_inside[tid] = now_mono
             if in_episode:
                 continue
@@ -146,6 +148,14 @@ class IntrusionRuleEvaluator:
         if not starting:
             return []
         if self.last_alert_time is not None and (now_mono - self.last_alert_time) < self.min_gap_sec:
+            # Held back by the zone-wide spacing, not dismissed: forget that these people were seen so the
+            # next sample, once the spacing is over, still counts them as new if they are still inside.
+            for d in starting:
+                before = previous_seen.get(d.track_id)
+                if before is None:
+                    self._last_inside.pop(d.track_id, None)
+                else:
+                    self._last_inside[d.track_id] = before
             return []
         self.last_alert_time = now_mono
         for d in starting:

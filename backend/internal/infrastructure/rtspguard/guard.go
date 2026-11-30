@@ -52,6 +52,8 @@ type Guard struct {
 	done      chan struct{}
 	slots     chan struct{}
 	period    time.Duration
+	// grace keeps a mapping alive after its last connection drops, so a decoder can reconnect.
+	grace time.Duration
 }
 
 func New(bind, advertise string) (*Guard, error) {
@@ -64,6 +66,10 @@ func New(bind, advertise string) (*Guard, error) {
 		g.advertise = ln.Addr().String()
 	}
 	g.period = 15 * time.Minute
+	g.grace = 25 * time.Second
+	if n, e := strconv.Atoi(os.Getenv("RTSP_GUARD_DISCONNECT_GRACE_SECONDS")); e == nil && n >= 1 && n <= 300 {
+		g.grace = time.Duration(n) * time.Second
+	}
 	if n, e := strconv.Atoi(os.Getenv("RTSP_GUARD_LEASE_SECONDS")); e == nil && n >= 5 && n <= 900 {
 		g.period = time.Duration(n) * time.Second
 	}
@@ -287,7 +293,7 @@ func (g *Guard) handle(down net.Conn) {
 		if current := g.targets[key]; current != nil {
 			delete(current.conns, down)
 			if len(current.conns) == 0 {
-				current.expires = time.Now().Add(3 * time.Second)
+				current.expires = time.Now().Add(g.grace)
 			}
 		}
 		g.mu.Unlock()

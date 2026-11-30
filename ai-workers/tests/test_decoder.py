@@ -96,3 +96,58 @@ class TestRTSPDecoderAndSanitization(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestDecoderReconnectAndStall(unittest.TestCase):
+    """Reconnect backoff and the stall watchdog, driven by a fake ffmpeg program."""
+
+    def _fake(self, tmp, body):
+        import os, stat
+        script = os.path.join(tmp, "fake_ffmpeg.sh")
+        log = os.path.join(tmp, "spawns.log")
+        with open(script, "w") as f:
+            f.write("#!/bin/sh\necho x >> '%s'\n%s\n" % (log, body))
+        os.chmod(script, os.stat(script).st_mode | stat.S_IEXEC)
+        return script, log
+
+    def _spawns(self, log):
+        import os
+        return len(open(log).read().split()) if os.path.exists(log) else 0
+
+    def _run(self, body, seconds, **kw):
+        import tempfile, time
+        with tempfile.TemporaryDirectory() as tmp:
+            script, log = self._fake(tmp, body)
+            d = RTSPStreamDecoder("cam-t", "rtsp://127.0.0.1:58556/k", width=4, height=2, ffmpeg_bin=script, **kw)
+            d.start()
+            time.sleep(seconds)
+            d.stop()
+            return self._spawns(log), d
+
+    def test_backoff_grows_while_no_frame_arrives(self):
+        spawns, _ = self._run("exit 1", 1.5, reconnect_min_sec=0.05, reconnect_max_sec=2.0, stall_sec=30, first_frame_timeout_sec=30)
+        # Doubling 0.05, 0.1, 0.2, 0.4, 0.8: about 5-6 starts. A flat 0.05s delay would give 20 or more.
+        self.assertLessEqual(spawns, 8)
+        self.assertGreaterEqual(spawns, 3)
+
+    def test_backoff_resets_after_a_real_frame(self):
+        spawns, d = self._run("head -c 24 /dev/zero", 1.5, reconnect_min_sec=0.05, reconnect_max_sec=2.0, stall_sec=30, first_frame_timeout_sec=30)
+        self.assertGreaterEqual(spawns, 8)
+
+    def test_stall_watchdog_restarts_a_silent_connection(self):
+        spawns, d = self._run("exec sleep 30", 4.5, reconnect_min_sec=0.05, reconnect_max_sec=0.2, stall_sec=0.5, first_frame_timeout_sec=1.0)
+        self.assertGreaterEqual(d.stall_kills, 2)
+        self.assertGreaterEqual(spawns, 3)
+
+    def test_timings_come_from_settings(self):
+        import os
+        os.environ["DECODER_STALL_SEC"] = "7"
+        os.environ["DECODER_RECONNECT_MAX_SEC"] = "11"
+        try:
+            d = RTSPStreamDecoder("cam-t", "rtsp://127.0.0.1:58556/k")
+            self.assertEqual(d.stall_sec, 7.0)
+            self.assertEqual(d.reconnect_max_sec, 11.0)
+            self.assertEqual(d.first_frame_timeout_sec, 20.0)
+        finally:
+            del os.environ["DECODER_STALL_SEC"]
+            del os.environ["DECODER_RECONNECT_MAX_SEC"]

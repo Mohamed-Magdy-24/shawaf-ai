@@ -4,6 +4,7 @@ import time
 import logging
 import queue
 import shutil
+import os
 from typing import List, Optional, Tuple
 import numpy as np
 
@@ -11,6 +12,14 @@ from worker.target_policy import validate_camera_target
 from worker.config import scrub_credentials, validate_rtsp_url
 
 logger = logging.getLogger(__name__)
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        value = float(os.getenv(name, ""))
+        return value if value > 0 else default
+    except ValueError:
+        return default
+
 
 class CameraStreamHealthData:
     def __init__(
@@ -40,7 +49,11 @@ class RTSPStreamDecoder:
         width: int = 640,
         height: int = 360,
         ffmpeg_bin: str = "ffmpeg",
-        max_queue_size: int = 2
+        max_queue_size: int = 2,
+        stall_sec: Optional[float] = None,
+        first_frame_timeout_sec: Optional[float] = None,
+        reconnect_min_sec: Optional[float] = None,
+        reconnect_max_sec: Optional[float] = None,
     ):
         validate_camera_target(rtsp_url)
         if not validate_rtsp_url(rtsp_url):
@@ -52,6 +65,14 @@ class RTSPStreamDecoder:
         self.frame_size = width * height * 3
         self.ffmpeg_bin = ffmpeg_bin
         self.max_queue_size = max_queue_size
+        # All timings are settings (env), never fixed in code paths.
+        self.stall_sec = _env_float("DECODER_STALL_SEC", 10.0) if stall_sec is None else float(stall_sec)
+        self.first_frame_timeout_sec = _env_float("DECODER_FIRST_FRAME_TIMEOUT_SEC", 20.0) if first_frame_timeout_sec is None else float(first_frame_timeout_sec)
+        self.reconnect_min_sec = _env_float("DECODER_RECONNECT_MIN_SEC", 1.0) if reconnect_min_sec is None else float(reconnect_min_sec)
+        self.reconnect_max_sec = _env_float("DECODER_RECONNECT_MAX_SEC", 30.0) if reconnect_max_sec is None else float(reconnect_max_sec)
+        self._progress_mono = time.monotonic()
+        self._watchdog: Optional[threading.Thread] = None
+        self.stall_kills = 0
 
         self.process: Optional[subprocess.Popen] = None
         self._frame_queue: queue.Queue = queue.Queue(maxsize=max_queue_size)
@@ -87,6 +108,8 @@ class RTSPStreamDecoder:
         self._running = True
         self._thread = threading.Thread(target=self._reader_loop, daemon=True, name=f"decoder-{self.camera_id}")
         self._thread.start()
+        self._watchdog = threading.Thread(target=self._watchdog_loop, daemon=True, name=f"decoder-watchdog-{self.camera_id}")
+        self._watchdog.start()
         logger.info("Decoder started for camera %s (RTSP: %s)", self.camera_id, scrub_credentials(self.rtsp_url))
 
     def _spawn_process(self) -> subprocess.Popen:
@@ -126,14 +149,33 @@ class RTSPStreamDecoder:
         while self._running and time.monotonic() < deadline:
             time.sleep(min(0.05, max(0.005, deadline - time.monotonic())))
 
+    def _watchdog_loop(self):
+        """Kills an ffmpeg that is connected but delivers no frames, so the blocked read returns and the reader reconnects."""
+        while self._running:
+            self._sleep_with_cancel(1.0)
+            proc = self.process
+            if not self._running or proc is None or proc.poll() is not None:
+                continue
+            with self._lock:
+                had_frame = self.health.online
+            limit = self.stall_sec if had_frame else self.first_frame_timeout_sec
+            if time.monotonic() - self._progress_mono > limit:
+                self.stall_kills += 1
+                logger.warning("No frames for %.0fs on camera %s, restarting the stream reader", limit, self.camera_id)
+                self._progress_mono = time.monotonic()
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
     def _reader_loop(self):
-        reconnect_delay = 1.0
+        reconnect_delay = self.reconnect_min_sec
         while self._running:
             try:
                 self.process = self._spawn_process()
+                self._progress_mono = time.monotonic()
                 with self._lock:
                     self.health.online = False
-                reconnect_delay = 1.0
 
                 while self._running and self.process and self.process.poll() is None:
                     raw_frame = self.process.stdout.read(self.frame_size)
@@ -143,6 +185,9 @@ class RTSPStreamDecoder:
 
                     frame = np.frombuffer(raw_frame, dtype=np.uint8).reshape((self.height, self.width, 3))
                     now_ms = int(time.time() * 1000)
+                    self._progress_mono = time.monotonic()
+                    # A real frame arrived: the next failure starts again from the short delay.
+                    reconnect_delay = self.reconnect_min_sec
 
                     # Bounded latest-frame queue: drop older frame if full
                     try:
@@ -186,7 +231,7 @@ class RTSPStreamDecoder:
             if self._running:
                 logger.info("Attempting reconnection for camera %s in %.1fs...", self.camera_id, reconnect_delay)
                 self._sleep_with_cancel(reconnect_delay)
-                reconnect_delay = min(reconnect_delay * 2, 30.0)
+                reconnect_delay = min(reconnect_delay * 2, self.reconnect_max_sec)
 
     def get_latest_frame(self, timeout: float = 0.5) -> Optional[Tuple[np.ndarray, int]]:
         """Retrieves the latest available frame and timestamp (ms) from the queue."""
@@ -242,6 +287,8 @@ class RTSPStreamDecoder:
         self._terminate_process()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=3)
+        if self._watchdog and self._watchdog.is_alive():
+            self._watchdog.join(timeout=2)
         with self._lock:
             self.health.online = False
         logger.info("Decoder stopped for camera %s", self.camera_id)
