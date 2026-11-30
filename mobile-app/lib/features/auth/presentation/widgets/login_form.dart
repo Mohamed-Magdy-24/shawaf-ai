@@ -27,7 +27,9 @@ class LoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    // One autofill group = one real form for the browser, so Chrome offers to save and fill the sign-in.
+    return AutofillGroup(
+        child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -59,6 +61,11 @@ class LoginForm extends StatelessWidget {
         TextField(
           controller: usernameController,
           enabled: !isLoading,
+          autofillHints: const [AutofillHints.username],
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: InputDecoration(
             labelText: 'Username',
             prefixIcon:
@@ -70,6 +77,8 @@ class LoginForm extends StatelessWidget {
           controller: passwordController,
           enabled: !isLoading,
           onSubmitted: (_) => onSubmit(),
+          autofillHints: const [AutofillHints.password],
+          textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon:
@@ -99,6 +108,6 @@ class LoginForm extends StatelessWidget {
           onPressed: onSubmit,
         ),
       ],
-    );
+    ));
   }
 }

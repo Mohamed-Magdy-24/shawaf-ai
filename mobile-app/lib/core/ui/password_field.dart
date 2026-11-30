@@ -13,6 +13,8 @@ class PasswordField extends StatefulWidget {
     this.onSubmitted,
     this.style,
     this.enableSuggestions = false,
+    this.autofillHints,
+    this.textInputAction,
   });
 
   final TextEditingController controller;
@@ -21,6 +23,10 @@ class PasswordField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final TextStyle? style;
   final bool enableSuggestions;
+
+  /// Tells the browser or phone what this field is (AutofillHints.password) so its password manager can save and fill it.
+  final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -39,6 +45,8 @@ class _PasswordFieldState extends State<PasswordField> {
       style: widget.style,
       enableSuggestions: widget.enableSuggestions,
       autocorrect: false,
+      autofillHints: widget.autofillHints,
+      textInputAction: widget.textInputAction,
       decoration: widget.decoration.copyWith(
         suffixIcon: IconButton(
           key: const Key('password-visibility'),

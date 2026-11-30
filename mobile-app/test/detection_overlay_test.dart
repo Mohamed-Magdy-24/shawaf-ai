@@ -31,6 +31,7 @@ Map<String, dynamic> body(List people, {int age = 100}) => {
     };
 
 void main() {
+  tagTests();
   late _Api api;
   setUp(() {
     api = _Api();
@@ -39,18 +40,19 @@ void main() {
   });
   tearDown(() => sl.unregister<IApiClient>());
 
+  /// The status line is on screen only when analysis is not delivering; '' while it works.
   Future<String> status(WidgetTester t) async {
     await t.pumpWidget(const MaterialApp(
         home: SizedBox(width: 400, height: 300, child: DetectionOverlay(siteId: 's1', cameraId: 'c1'))));
     await t.pump(const Duration(milliseconds: 50));
-    return (t.widget(find.byKey(const ValueKey('ai-overlay-status'))) as Container).child is Text
-        ? ((t.widget(find.byKey(const ValueKey('ai-overlay-status'))) as Container).child as Text).data!
-        : '';
+    final f = find.byKey(const ValueKey('ai-overlay-status'));
+    if (f.evaluate().isEmpty) return '';
+    return ((t.widget(f) as Container).child as Text).data!;
   }
 
   testWidgets('calls the real per-camera detections endpoint and shows people', (t) async {
     api.response = body([person(4, inZone: true), person(5)]);
-    expect(await status(t), 'AI overlay: 2 person(s)');
+    expect(await status(t), '', reason: 'nothing but ID tags on the video while analysis works');
     expect(api.lastPath, '/api/v1/sites/s1/cameras/c1/detections');
     expect(find.byType(CustomPaint), findsWidgets);
     await t.pumpWidget(const SizedBox());
@@ -58,7 +60,7 @@ void main() {
 
   testWidgets('no person: says so and draws no boxes', (t) async {
     api.response = body([]);
-    expect(await status(t), 'AI overlay: no person detected');
+    expect(await status(t), '');
     await t.pumpWidget(const SizedBox());
   });
 
@@ -104,5 +106,17 @@ void main() {
     final y = (vr.top + (p0.y1 + p0.y2) / 2 * vr.height).round();
     final a = data.getUint8((y * 1600 + x) * 4 + 3);
     expect(a, greaterThan(0), reason: 'left edge of the box sits on the source image, not the 16:9 stretch');
+  });
+}
+
+void tagTests() {
+  test('the tag text is only the ID; names and departments never reach the video', () {
+    const named = OverlayPerson(0, 0, 1, 1, .9, 4, true,
+        employeeId: 'EMP501', employeeName: 'Sara Ali', department: 'Packing', dwellSec: 90);
+    expect(overlayLabel(named), 'ID: EMP501');
+    expect(overlayLabel(named), isNot(contains('Sara')));
+    expect(overlayLabel(named), isNot(contains('Packing')));
+    const unknown = OverlayPerson(0, 0, 1, 1, .9, 4, false);
+    expect(overlayLabel(unknown), 'ID: Unknown');
   });
 }

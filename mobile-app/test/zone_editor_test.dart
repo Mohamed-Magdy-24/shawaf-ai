@@ -35,7 +35,7 @@ class FakeApi implements IApiClient {
 
 const cam = Camera(id: 'c1', siteId: 's1', name: 'Cam', fpsTarget: 5, isActive: true, healthStatus: 'X', currentFPS: 0);
 
-Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved, ValueNotifier<int>? unsaved}) async {
+Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved, ValueNotifier<int>? unsaved, ValueNotifier<bool>? live}) async {
   final api = FakeApi();
   if (saved != null) api.saved = saved;
   if (sl.isRegistered<IApiClient>()) sl.unregister<IApiClient>();
@@ -48,7 +48,7 @@ Future<FakeApi> pump(WidgetTester t, String role, {dynamic saved, ValueNotifier<
           body: BlocProvider<AuthCubit>(
               create: (_) => _Auth(role),
               child: SingleChildScrollView(
-                  child: ZoneEditor(camera: cam, unsavedPoints: unsaved, playerBuilder: (c, size) {
+                  child: ZoneEditor(camera: cam, unsavedPoints: unsaved, liveState: live, playerBuilder: (c, size) {
                     WidgetsBinding.instance.addPostFrameCallback((_) => size.value = const Size(704, 576));
                     return const ColoredBox(color: Colors.black);
                   }))))));
@@ -128,5 +128,21 @@ void main() {
   testWidgets('saved zone from the backend is shown as saved', (t) async {
     await pump(t, 'admin', saved: {'has_zone': true, 'polygon': [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9]]});
     expect(find.textContaining('A zone is saved'), findsOneWidget);
+  });
+
+  testWidgets('drawing is paused while the video is down and works again when it is back', (t) async {
+    final live = ValueNotifier<bool>(false);
+    await pump(t, 'admin', live: live);
+    expect(find.byKey(const ValueKey('zone-draw-surface')), findsNothing);
+    expect(find.byKey(const ValueKey('zone-draw-paused')), findsOneWidget);
+    live.value = true;
+    await t.pump();
+    expect(find.byKey(const ValueKey('zone-draw-surface')), findsOneWidget);
+    expect(find.byKey(const ValueKey('zone-draw-paused')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('zone-draw-surface')));
+    await t.pump();
+    live.value = false;
+    await t.pump();
+    expect(find.byKey(const ValueKey('zone-draw-surface')), findsNothing);
   });
 }

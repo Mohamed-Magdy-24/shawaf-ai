@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../models/models.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../video/presentation/widgets/detection_overlay.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
@@ -76,17 +78,22 @@ class ZoneEditor extends StatefulWidget {
 
   /// Reports how many corners are drawn but not saved yet, so the page can warn before leaving.
   final ValueNotifier<int>? unsavedPoints;
+  /// Whether video really plays. Created by the editor when null (tests pass their own).
+  final ValueNotifier<bool>? liveState;
   const ZoneEditor(
       {super.key,
       required this.camera,
       this.playerBuilder,
-      this.unsavedPoints});
+      this.unsavedPoints,
+      this.liveState});
   @override
   State<ZoneEditor> createState() => _ZoneEditorState();
 }
 
 class _ZoneEditorState extends State<ZoneEditor> {
   final ValueNotifier<Size?> _video = ValueNotifier<Size?>(null);
+  /// Drawing needs a live picture: false while the video is connecting or down.
+  late final ValueNotifier<bool> _live = widget.liveState ?? ValueNotifier<bool>(widget.playerBuilder != null);
   List<Offset> _saved = [];
   final List<Offset> _draft = [];
   ZoneRule _rule = const ZoneRule();
@@ -101,14 +108,21 @@ class _ZoneEditorState extends State<ZoneEditor> {
   void initState() {
     super.initState();
     _video.addListener(() => mounted ? setState(() {}) : null);
+    _live.addListener(_onLive);
     _load();
     widget.unsavedPoints?.value = 0;
   }
 
+  void _onLive() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _live.removeListener(_onLive);
     widget.unsavedPoints?.value = 0;
     _video.dispose();
+    if (widget.liveState == null) _live.dispose();
     super.dispose();
   }
 
@@ -220,12 +234,24 @@ class _ZoneEditorState extends State<ZoneEditor> {
                       streamProfile: 'sub',
                       showBoundingBoxes: false,
                       showTelemetryHud: false,
-                      videoSize: _video),
+                      videoSize: _video,
+                      liveState: _live),
               if (video != null)
                 IgnorePointer(
                     child: CustomPaint(
                         painter: _ZonePainter(_saved, _draft, video))),
-              if (canEdit)
+              if (canEdit && !_live.value)
+                IgnorePointer(
+                    child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Container(
+                            key: const ValueKey('zone-draw-paused'),
+                            margin: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            color: AppColors.mediaScrim,
+                            child: Text('Video is not playing. Drawing is paused until it is back.',
+                                style: AppTypography.overlayTag)))),
+              if (canEdit && _live.value)
                 GestureDetector(
                   key: const ValueKey('zone-draw-surface'),
                   behavior: HitTestBehavior.translucent,

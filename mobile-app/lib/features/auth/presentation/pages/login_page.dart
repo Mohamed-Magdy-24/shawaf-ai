@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show TextInput;
 import 'package:material_ui/material_ui.dart';
 import '../widgets/server_address_button.dart';
 import '../../../../core/ui/reveal.dart';
@@ -52,6 +53,8 @@ class _LoginPageState extends State<LoginPage> {
             child: BlocConsumer<AuthCubit, AuthState>(
               listener: (context, state) {
                 if (state is AuthAuthenticated) {
+                  // Tell the browser the sign-in worked: this is what makes Chrome offer to save the password.
+                  TextInput.finishAutofillContext(shouldSave: true);
                   context.read<SiteCubit>().loadSites();
                   context.go('/overview');
                 }

@@ -31,6 +31,9 @@ class WebRtcViewport extends StatefulWidget {
   /// Receives the real decoded video size once the stream reports it (used to map clicks).
   final ValueNotifier<Size?>? videoSize;
 
+  /// True only while video really plays. Lets a screen (the zone editor) pause actions that need a live picture.
+  final ValueNotifier<bool>? liveState;
+
   const WebRtcViewport({
     super.key,
     required this.camera,
@@ -41,6 +44,7 @@ class WebRtcViewport extends StatefulWidget {
     this.onSnapshot,
     this.onToggleFullscreen,
     this.videoSize,
+    this.liveState,
   });
 
   @override
@@ -63,6 +67,10 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   final ValueNotifier<DateTime> _currentUtc =
       ValueNotifier<DateTime>(DateTime.now().toUtc());
   int _reconnectAttempts = 0;
+  // Time to wait for the FIRST video bytes (camera connect, relay, ICE on a slow PC), then for a stall of a running stream.
+  static const Duration _firstMediaGrace = Duration(seconds: 30);
+  static const Duration _stallGrace = Duration(seconds: 12);
+  bool _gotMedia = false;
   int _connectionSessionId = 0;
   static const int _maxBackoffSeconds = 60;
   // After this many failed automatic retries the player stops and waits for the person to press Reconnect.
@@ -152,6 +160,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
       }
       _peerConnection = created;
       _receivedBytes = -1;
+      _gotMedia = false;
       _lastMediaProgress = DateTime.now();
       _mediaHealthTimer?.cancel();
       _mediaHealthTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
@@ -169,13 +178,14 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
           if (!mounted || sessionId != _connectionSessionId) return;
           if (bytes > _receivedBytes) {
             _receivedBytes = bytes;
+            if (bytes > 0) _gotMedia = true;
             _lastMediaProgress = DateTime.now();
           } else if (DateTime.now().difference(_lastMediaProgress) >
-              const Duration(seconds: 12)) {
+              (_gotMedia ? _stallGrace : _firstMediaGrace)) {
             _mediaHealthTimer?.cancel();
             await _cleanUpConnection();
             _handleStreamInterruption(
-                'Video paused. Reconnecting and checking your session...');
+                'Video paused. Reconnecting automatically...');
           }
         } catch (_) {}
       });
@@ -392,6 +402,12 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   @override
   Widget build(BuildContext context) {
     final camera = widget.camera;
+    final live = _viewState == StreamViewState.streaming;
+    if (widget.liveState != null && widget.liveState!.value != live) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.liveState?.value = live;
+      });
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -427,7 +443,6 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
               // 2b. Real worker detections (people, track ids, restricted zone). Only for the
               // sub stream: that is the stream the worker analyses, so coordinates line up.
               if (widget.showBoundingBoxes &&
-                  widget.streamProfile == 'sub' &&
                   _viewState == StreamViewState.streaming)
                 DetectionOverlay(
                     siteId: camera.siteId,

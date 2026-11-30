@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 
 /// One person the AI worker really detected in the latest inferred frame (0..1 coordinates).
 class OverlayPerson {
@@ -63,24 +65,11 @@ String formatDwell(double seconds) {
   return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
 }
 
-/// Text above a person's box. Unknown person: "Person ID: Unknown · Dept: Unknown". A face-match lead on
-/// enrolled data shows the real name (and department when the worker sends it). Then time in the zone.
+/// The only text drawn on live video, above each person: "ID: Unknown" until the face match gives an
+/// enrolled employee ID. Names, departments, zones and timers stay in violations, incidents and exports.
 String overlayLabel(OverlayPerson p) {
-  final parts = <String>[];
-  if (p.employeeId != null) {
-    parts.add('Worker');
-    parts.add(p.employeeName ?? p.employeeId!);
-    if (p.department != null && p.department!.isNotEmpty) parts.add('Dept: ${p.department}');
-    parts.add('lead to confirm');
-  } else if (p.role == 'visitor') {
-    parts.add('Visitor');
-  } else {
-    // Nobody enrolled matches: say so, never show the tracker's internal number as if it were an identity.
-    parts.add('Person ID: Unknown');
-    parts.add('Dept: Unknown');
-  }
-  if (p.dwellSec != null) parts.add(formatDwell(p.dwellSec!));
-  return ' ${parts.join(' · ')} ';
+  final id = p.employeeId;
+  return 'ID: ${id != null && id.isNotEmpty ? id : 'Unknown'}';
 }
 
 /// The zone chip: what the zone is doing and for how long.
@@ -196,17 +185,20 @@ class DetectionOverlayPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = p.inZone ? 3 : 1.5);
       final tp = TextPainter(
-        text: TextSpan(
-            text: overlayLabel(p),
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                backgroundColor: Color(0xCC000000))),
+        text: TextSpan(text: overlayLabel(p), style: AppTypography.overlayTag),
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 220);
-      tp.paint(canvas,
-          Offset(rect.left, (rect.top - tp.height).clamp(0.0, size.height)));
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: math.max(r.width * 0.5, 40));
+      const padX = 4.0, padY = 2.0;
+      final tagW = tp.width + padX * 2, tagH = tp.height + padY * 2;
+      // Sits on the top edge of the box; kept inside the video when the person is at the top or side.
+      final left = rect.left.clamp(r.left, math.max(r.left, r.right - tagW)).toDouble();
+      final top =
+          (rect.top - tagH).clamp(r.top, math.max(r.top, r.bottom - tagH)).toDouble();
+      canvas.drawRect(Rect.fromLTWH(left, top, tagW, tagH),
+          Paint()..color = AppColors.mediaScrim);
+      tp.paint(canvas, Offset(left + padX, top + padY));
     }
   }
 
@@ -305,34 +297,19 @@ class _DetectionOverlayState extends State<DetectionOverlay> {
                 painter: DetectionOverlayPainter(_overlay!, videoSize: size)),
           ),
         ),
-      if (_overlay?.zoneTimer != null)
+      // Nothing but the ID tags while analysis works. A status line appears only when it does not.
+      if (_overlay == null)
         Positioned(
           left: 8,
-          top: 8,
+          bottom: 8,
           child: Container(
-            key: const ValueKey('zone-timer-chip'),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-                color: AppColors.mediaScrim,
-                border: Border.all(color: Colors.white54)),
-            child: Text(zoneChipText(_overlay!.zoneTimer!),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold)),
+            key: const ValueKey('ai-overlay-status'),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            color: AppColors.mediaScrim,
+            child: Text(_status,
+                style: AppTypography.overlayTag),
           ),
         ),
-      Positioned(
-        left: 8,
-        bottom: 8,
-        child: Container(
-          key: const ValueKey('ai-overlay-status'),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          color: AppColors.mediaScrim,
-          child: Text(_status,
-              style: const TextStyle(color: Colors.white, fontSize: 10)),
-        ),
-      ),
     ]);
   }
 }

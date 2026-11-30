@@ -127,4 +127,15 @@ class AppTypography {
     letterSpacing: 0.2,
     color: AppColors.textSecondary,
   );
+
+  /// Small ID tag drawn above a person on live video. Always uses the bundled font: a style without
+  /// a bundled family renders blank text on the web build (no font download there).
+  static const TextStyle overlayTag = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 9.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.2,
+    height: 1.1,
+    color: Color(0xFFFFFFFF),
+  );
 }
