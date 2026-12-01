@@ -186,3 +186,21 @@ def test_incident_dict_carries_photo_only_when_there_is_one():
     assert inc.to_dict()["identity_photo"] == ""
     inc.identity_photo = b"\xff\xd8abc"
     assert inc.to_dict()["identity_photo"] == "/9hhYmM="
+
+
+def test_unregistered_person_is_followed_across_three_cameras_into_one_incident():
+    """Nobody is enrolled and face matching is off: the violator is still followed by appearance until they leave."""
+    c = IdentityCoordinator(IdentityFlags(False, True), Gallery(), None, CFG)
+    c.observe("cam1", 1, person(RED_BLUE), 0)
+    inc, created = c.violation("cam1", 1, 1)
+    assert created
+    c.observe("cam1", 1, person(RED_BLUE), 5)
+    c.observe("cam2", 7, person(RED_BLUE), 20)           # same clothes on the next camera
+    bystander = c.observe("cam2", 8, person(GREEN_YEL), 21)
+    c.observe("cam3", 3, person(RED_BLUE), 40)
+    assert c.open_incident(bystander.journey_id) is None  # a different person never joins the incident
+    assert inc.cameras == ["cam1", "cam2", "cam3"] and inc.employee_id is None
+    assert c.tick(100) == []                              # still inside the match window: keep following
+    done = c.tick(40 + CFG.journey_gap_sec + 1)
+    assert [i.end_reason for i in done] == ["left"] and done[0].cameras == ["cam1", "cam2", "cam3"]
+    assert done[0].uid == inc.uid
