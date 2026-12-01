@@ -242,6 +242,12 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraInference(w, r, siteID, subSubResource) })(w, r)
 				return
 			}
+			if subSubResource == "onvif-discover" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleCameraONVIFDiscover(w, r, siteID)
+				})(w, r)
+				return
+			}
 			if subSubResource == "test-connection" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 					s.handleCameraTestConnection(w, r, siteID)

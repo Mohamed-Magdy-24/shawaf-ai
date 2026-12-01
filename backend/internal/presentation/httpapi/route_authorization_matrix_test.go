@@ -29,7 +29,7 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/identity-settings"}, {"PUT", p + "/identity-settings"},
 		{"GET", p + "/cameras"}, {"POST", p + "/cameras"}, {"PUT", p + "/cameras/cam1"}, {"DELETE", p + "/cameras/cam1"},
 		{"POST", p + "/cameras/cam1/inference"}, {"GET", p + "/cameras/cam1/zone"}, {"PUT", p + "/cameras/cam1/zone"},
-		{"GET", p + "/cameras/cam1/detections"}, {"POST", p + "/cameras/test-connection"},
+		{"GET", p + "/cameras/cam1/detections"}, {"POST", p + "/cameras/test-connection"}, {"POST", p + "/cameras/onvif-discover"},
 		{"POST", p + "/cameras/cam1/webrtc/offer"},
 		{"GET", p + "/worker-runtime"}, {"GET", p + "/active-streams"},
 		{"GET", p + "/nvrs"}, {"POST", p + "/nvrs"}, {"DELETE", p + "/nvrs/nvr1"},

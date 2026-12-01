@@ -15,8 +15,12 @@ import (
 
 // Proxy handles Zero-Trust SDP exchange between authorized clients and internal go2rtc sidecar
 type Proxy struct {
-	go2rtcURL  string
-	httpClient *http.Client
+	// h264Fallback also registers an ffmpeg H.264 converter next to the camera stream, so a camera that
+	// sends H.265 (Hikvision and others) still plays in browsers that cannot decode it. go2rtc only starts
+	// the converter when the viewer's browser asks for H.264 and the camera does not send it.
+	h264Fallback bool
+	go2rtcURL    string
+	httpClient   *http.Client
 }
 
 // NewProxy initializes the go2rtc SDP proxy
@@ -25,7 +29,8 @@ func NewProxy(go2rtcURL string) *Proxy {
 		go2rtcURL = os.Getenv("GO2RTC_INTERNAL_URL")
 	}
 	return &Proxy{
-		go2rtcURL: go2rtcURL,
+		h264Fallback: os.Getenv("GO2RTC_H264_FALLBACK") != "off",
+		go2rtcURL:    go2rtcURL,
 		httpClient: &http.Client{
 			Timeout:       10 * time.Second,
 			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
@@ -105,6 +110,9 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 		log.Printf("[Video] relay refused session stream registration: HTTP %d", res.StatusCode)
 		return "", fmt.Errorf("live stream registration unavailable")
 	}
+	if p.h264Fallback {
+		p.addH264Fallback(ctx, name)
+	}
 	req, e = http.NewRequestWithContext(ctx, http.MethodPost, p.go2rtcURL+"/api/webrtc?src="+url.QueryEscape(name), bytes.NewBufferString(offer))
 	if e != nil {
 		return "", e
@@ -176,4 +184,20 @@ func (p *Proxy) HasConsumers(name string) bool {
 		return false
 	}
 	return len(data.Consumers) > 0
+}
+
+// addH264Fallback adds the converter as a second source of the stream. It is best effort: a camera that
+// already sends H.264 never uses it, and a go2rtc without ffmpeg only loses the H.265 convenience.
+func (p *Proxy) addH264Fallback(ctx context.Context, name string) {
+	target := p.go2rtcURL + "/api/streams?name=" + url.QueryEscape(name) + "&src=" + url.QueryEscape("ffmpeg:"+name+"#video=h264")
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target, nil)
+	if err != nil {
+		return
+	}
+	res, err := p.httpClient.Do(req)
+	if err != nil {
+		log.Printf("[Video] H.264 fallback not registered: %v", err)
+		return
+	}
+	res.Body.Close()
 }
