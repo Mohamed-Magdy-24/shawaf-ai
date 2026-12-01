@@ -77,4 +77,5 @@ def evaluate_class(per_image: List[Tuple[List[Tuple[float, Box]], List[Box]]], c
         "n_gt": n_gt, "ap50": ap50, "ap50_95": float(np.mean(aps)) if n_gt else float("nan"),
         "precision": tp_n / (tp_n + fp_n) if tp_n + fp_n else float("nan"),
         "recall": tp_n / n_gt if n_gt else float("nan"),
+        "false_alarms": fp_n, "images": len(per_image),
     }

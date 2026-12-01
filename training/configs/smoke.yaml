@@ -16,5 +16,7 @@ evaluate:
   min_test_boxes: 10
 registry:
   min_test_boxes: 10
+  critical_classes: [person]
+  critical_min_boxes: 10
 export:
   out_dir: ${WORK_DIR}/export/smoke

@@ -6,7 +6,8 @@
 
 Both models are scored on the same frozen test split by the same code the worker runs. The candidate replaces the
 active model only if no compared class loses more than registry.max_class_drop of AP50, the mean AP50 of the compared
-classes rises by at least registry.min_mean_gain, and it is not slower than registry.max_speed_ratio. The replaced
+classes rises by at least registry.min_mean_gain, it is not slower than registry.max_speed_ratio, and every critical class
+passes the recall and false-alarm limits on the site holdout (too few holdout boxes blocks). The replaced
 model is kept under versions_dir with its report, and `rollback` puts the previous one back. The worker loads the model
 at start, so restart it after a swap.
 """
@@ -24,8 +25,28 @@ MODEL_FILES = ("model.onnx", "model.json", "eval_report.json", "eval_report.md",
 HISTORY = "history.json"
 
 
+def critical_check(candidate: Dict, rules: Dict) -> str:
+    """Empty when every critical class passes on the site holdout, otherwise the first reason it does not. A class with
+    too few holdout boxes, or a missing holdout, blocks: absence of evidence is not a pass."""
+    hold = candidate.get("holdout") or {}
+    for c in rules.get("critical_classes", []):
+        h = hold.get(c)
+        if h is None:
+            return f"critical class {c} has no site holdout data: add a holdout folder before promoting"
+        if h["n_gt"] < rules["critical_min_boxes"]:
+            return f"critical class {c} has {h['n_gt']} holdout boxes, {rules['critical_min_boxes']} needed"
+        if not h["recall"] >= rules["critical_min_recall"]:
+            return f"critical class {c} recall {h['recall']:.3f} on the holdout is below {rules['critical_min_recall']}"
+        if not h["false_alarms_per_image"] <= rules["critical_max_false_alarms_per_image"]:
+            return f"critical class {c} makes {h['false_alarms_per_image']:.3f} false alarms per holdout image (limit {rules['critical_max_false_alarms_per_image']})"
+    return ""
+
+
 def compare(active: Dict, candidate: Dict, rules: Dict) -> Tuple[bool, str, Dict]:
     """Pure decision. Reports are evaluate() results. Returns (better, reason, numbers)."""
+    blocked = critical_check(candidate, rules)
+    if blocked:
+        return False, blocked, {}
     compared = []
     for c, cand in candidate["classes"].items():
         old = active["classes"].get(c)
@@ -117,6 +138,9 @@ def promote(cfg: Dict, evaluator: Callable[[str], Dict], candidate_dir: str = ""
         raise SystemExit(f"no candidate model in {candidate_dir}: run train and export first")
     cand_rep = evaluator(candidate_dir)
     if not _has_model(active):
+        blocked = critical_check(cand_rep, r)
+        if blocked:
+            return {"promoted": False, "reason": blocked}
         _install(candidate_dir, active)
         return {"promoted": True, "reason": "no active model yet, candidate installed", "candidate_classes": len(cand_rep.get("classes", {}))}
     act_rep = evaluator(active)

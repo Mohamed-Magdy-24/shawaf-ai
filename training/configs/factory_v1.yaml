@@ -67,11 +67,11 @@ sources:
     splits: {train: train, val: val, test: test}
     licence: own footage
 
-  # Operator verdicts from the dashboard (see shawaf_train.feedback). Wrong alarms become hard examples; they
-  # go into train and val only, so the test split stays frozen and old and new models are always compared on it.
+  # Operator verdicts from the dashboard, after a person has checked the boxes (see shawaf_train.feedback). Only the
+  # reviewed folder is read. These go into train and val only, so the test split stays frozen.
   feedback:
     format: yolo
-    path: ${DATA_ROOT}/feedback/hard
+    path: ${DATA_ROOT}/feedback/reviewed
     splits: {train: .}
     names_from: classes.txt
     class_map: {person: person, helmet: helmet, no_helmet: no_helmet, head_cover: head_cover, no_head_cover: no_head_cover, face_mask: face_mask, no_face_mask: no_face_mask, vest: vest, no_vest: no_vest, cigarette: cigarette, smoke: smoke, fire: fire}
@@ -114,22 +114,16 @@ evaluate:
   speed_threads: 1
   speed_runs: 50
   min_test_boxes: 30          # fewer held-out boxes than this: the class is reported "not enough test data"
+  holdout_dir: ${DATA_ROOT}/holdout   # YOLO images/ + labels/ from a site that is never trained on; scored for the critical classes
   good: {ap50: 0.60, recall: 0.60, precision: 0.50}
 
-# Operator feedback loop. A "wrong" alarm is turned into training data like this: the current model labels the frame,
-# the classes the alarm was about are dropped from those labels (the operator said they are wrong), the rest stay.
+# Operator feedback loop. Every exported frame waits in to_label with the model's boxes as a starting point; a person
+# checks it and approves it into reviewed. No verdict is turned into a label automatically.
 feedback:
   inbox: ${DATA_ROOT}/feedback
   uncertain_below: 0.5      # alarms the model was less sure about than this are also exported, for the operator to review
   export_limit: 2000
-  label_conf: 0.5           # score a detection needs to stay in the labels of a wrong-alarm frame
-  type_classes:             # first entry whose "match" is a prefix of the violation type (lower case) wins
-    - {match: ppe, drop: [helmet, no_helmet, vest, no_vest]}
-    - {match: safety.ppe, drop: [helmet, no_helmet, vest, no_vest]}
-    - {match: head_cover, drop: [head_cover, no_head_cover]}
-    - {match: face_mask, drop: [face_mask, no_face_mask]}
-    - {match: smoking, drop: [cigarette]}
-    - {match: fire_smoke, drop: [fire, smoke]}
+  label_conf: 0.5           # score a detection needs to appear as a starting box for the reviewer
 
 # A retrained model replaces the active one only when this says it is better on the frozen test split.
 registry:
@@ -140,6 +134,12 @@ registry:
   min_mean_gain: 0.005        # mean AP50 over compared classes must rise by at least this
   max_speed_ratio: 1.25       # median CPU ms may not grow beyond this factor
   keep_versions: 10
+  # Critical classes are checked on the site holdout. A class with too few holdout boxes, or no holdout at all, blocks the
+  # swap. It is never skipped.
+  critical_classes: [person, fire, smoke]
+  critical_min_boxes: 30
+  critical_min_recall: 0.60
+  critical_max_false_alarms_per_image: 0.20
 
 export:
   opset: 13

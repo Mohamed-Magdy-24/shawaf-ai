@@ -8,12 +8,11 @@ import numpy as np
 import pytest
 
 from shawaf_train import registry
-from shawaf_train.feedback import dropped_classes, ingest
+from shawaf_train.feedback import approve, ingest
 from shawaf_train.prepare import prepare, split_for
 from shawaf_train.retrain import cycle
 
 CLASSES = ["person", "helmet", "no_helmet"]
-RULES = [{"match": "ppe", "drop": ["helmet", "no_helmet"]}, {"match": "safety.ppe", "drop": ["helmet", "no_helmet"]}]
 
 
 def jpeg(value=100):
@@ -32,36 +31,38 @@ def export_zip(items):
 
 
 def feedback_cfg(tmp_path):
-    return {"classes": CLASSES, "feedback": {"inbox": str(tmp_path / "inbox"), "label_conf": 0.5, "type_classes": RULES}}
+    return {"classes": CLASSES, "feedback": {"inbox": str(tmp_path / "inbox"), "label_conf": 0.5}}
 
 
-def test_type_rules_match_by_prefix():
-    assert dropped_classes("PPE_VIOLATION", RULES) == ["helmet", "no_helmet"]
-    assert dropped_classes("ZONE_INTRUSION", RULES) is None
-
-
-def test_wrong_alarm_keeps_other_classes_and_drops_the_alarm_classes(tmp_path):
+def test_no_verdict_becomes_a_label_by_itself(tmp_path):
     cfg = feedback_cfg(tmp_path)
     dets = [{"label": "person", "box": [10, 10, 20, 40], "score": 0.9},
             {"label": "no_helmet", "box": [12, 10, 10, 10], "score": 0.9},
             {"label": "person", "box": [50, 10, 10, 10], "score": 0.2}]     # below label_conf
-    counts = ingest(cfg, export_zip([("v1", "ppe.missing.helmet", "wrong")]), lambda jpg: dets)
-    assert counts["hard"] == 1 and counts["skipped_no_clean_frame"] == 4
-    lines = open(tmp_path / "inbox" / "hard" / "labels" / "fb_v1.txt").read().split("\n")
-    assert len(lines) == 1 and lines[0].startswith("0 ")          # only the person survives
-    assert (tmp_path / "inbox" / "hard" / "classes.txt").read_text().split() == CLASSES
+    counts = ingest(cfg, export_zip([("v1", "ppe.missing.helmet", "wrong"), ("v2", "ppe.missing.helmet", "correct"), ("v3", "zone", "unsure")]), lambda jpg: dets)
+    assert counts["wrong"] == 1 and counts["to_label"] == 2 and counts["skipped_no_clean_frame"] == 4
+    inbox = tmp_path / "inbox"
+    lines = open(inbox / "to_label" / "labels" / "fb_v1.txt").read().split("\n")
+    assert len(lines) == 2                         # the wrong alarm's boxes are all kept as a starting point, nothing is dropped
+    assert os.listdir(inbox / "reviewed" / "images") == []           # nothing is training data until a person approves it
+    v = json.load(open(inbox / "to_label" / "verdicts.json"))
+    assert v["fb_v1"]["verdict"] == "wrong" and v["fb_v3"]["verdict"] == "unsure"
+    assert (inbox / "to_label" / "classes.txt").read_text().split() == CLASSES
 
 
-def test_wrong_alarm_without_a_model_is_an_empty_negative(tmp_path):
+def test_wrong_alarm_without_a_model_waits_for_review_with_no_boxes(tmp_path):
     ingest(feedback_cfg(tmp_path), export_zip([("v1", "ppe.missing.helmet", "wrong")]), None)
-    assert (tmp_path / "inbox" / "hard" / "labels" / "fb_v1.txt").read_text() == ""
+    assert (tmp_path / "inbox" / "to_label" / "labels" / "fb_v1.txt").read_text() == ""
 
 
-def test_correct_and_unknown_types_never_reach_training(tmp_path):
+def test_only_approved_frames_move_into_reviewed(tmp_path):
     cfg = feedback_cfg(tmp_path)
-    counts = ingest(cfg, export_zip([("v1", "ppe.missing.helmet", "correct"), ("v2", "ZONE_INTRUSION", "wrong"), ("v3", "ppe.x", "")]), lambda j: [])
-    assert counts["to_label"] == 2 and counts["hard"] == 0 and counts["skipped_unknown_type"] == 1
-    assert os.listdir(tmp_path / "inbox" / "hard" / "images") == []
+    ingest(cfg, export_zip([("v1", "ppe", "wrong"), ("v2", "ppe", "correct")]), None)
+    out = approve(cfg, ["fb_v1", "fb_nope"])
+    assert out == {"approved": ["fb_v1"], "not_found": ["fb_nope"]}
+    reviewed = tmp_path / "inbox" / "reviewed"
+    assert os.listdir(reviewed / "images") == ["fb_v1.jpg"] and os.listdir(reviewed / "labels") == ["fb_v1.txt"]
+    assert os.listdir(tmp_path / "inbox" / "to_label" / "images") == ["fb_v2.jpg"]
 
 
 def test_feedback_images_never_enter_the_frozen_test_split(tmp_path):
@@ -69,9 +70,10 @@ def test_feedback_images_never_enter_the_frozen_test_split(tmp_path):
     picks = {split_for(f"k{i}", fractions, 7, ["train", "val"]) for i in range(500)}
     assert picks == {"train", "val"}
     inbox = tmp_path / "fb"
-    ingest({"classes": CLASSES, "feedback": {"inbox": str(inbox), "label_conf": 0.5, "type_classes": RULES}},
+    ingest({"classes": CLASSES, "feedback": {"inbox": str(inbox), "label_conf": 0.5}},
            export_zip([(f"v{i}", "ppe.a", "wrong") for i in range(30)]), None)
-    cfg = {"classes": CLASSES, "sources": {"feedback": {"format": "yolo", "path": str(inbox / "hard"), "splits": {"train": "."}, "names_from": "classes.txt",
+    approve({"classes": CLASSES, "feedback": {"inbox": str(inbox)}}, [f"fb_v{i}" for i in range(30)])
+    cfg = {"classes": CLASSES, "sources": {"feedback": {"format": "yolo", "path": str(inbox / "reviewed"), "splits": {"train": "."}, "names_from": "classes.txt",
                                                          "class_map": {c: c for c in CLASSES}, "keep_empty": True, "assign_splits": ["train", "val"]}},
            "data": {"work_dir": str(tmp_path / "out"), "seed": 3, "split_fractions": fractions, "min_box_px": 4, "max_images_per_source": 0}}
     m = prepare(cfg)
@@ -184,20 +186,23 @@ def test_cycle_runs_the_steps_in_order_and_warm_starts_from_the_live_checkpoint(
     scores = {cfg["registry"]["active_dir"]: report(a=0.5), cfg["export"]["out_dir"]: report(a=0.7)}
     steps = {"ingest": lambda: calls.append("ingest") or {"hard": 3}, "prepare": lambda: calls.append("prepare") or {"train": 9},
              "train": train, "export": export, "evaluate": lambda d: scores[d]}
-    out = cycle(cfg, steps)
+    out = cycle(cfg, steps, promote_it=True)
     assert calls[0] == "ingest" and calls[1] == "prepare" and calls[2] == ("train", str(tmp_path / "active" / "checkpoint.pt")) and calls[3] == "export"
     assert out["decision"]["promoted"] and out["warm_start"]
     assert (tmp_path / "active" / "checkpoint.pt").read_text() == "w"       # the live checkpoint is now the new one
 
 
-def test_dry_run_never_swaps(tmp_path):
+def test_default_cycle_never_swaps_and_promote_needs_the_flag(tmp_path):
     cfg = reg_cfg(tmp_path)
     make_model(cfg["registry"]["active_dir"], "old")
     steps = {"prepare": lambda: {}, "train": lambda w: str(tmp_path / "x.pt"), "evaluate": lambda d: report(a=0.9 if "cand" in d else 0.2),
              "export": lambda ck: make_model(cfg["export"]["out_dir"], "new")}
     (tmp_path / "x.pt").write_text("w")
-    out = cycle(cfg, steps, dry_run=True)
+    out = cycle(cfg, steps)
     assert out["decision"]["would_promote"] and (tmp_path / "active" / "model.onnx").read_text() == "old"
+    assert "promoted" not in out["decision"]
+    out = cycle(cfg, steps, promote_it=True)
+    assert out["decision"]["promoted"] and (tmp_path / "active" / "model.onnx").read_text() == "new"
 
 
 def test_test_split_does_not_change_when_the_image_cap_changes(tmp_path):
@@ -214,3 +219,56 @@ def test_test_split_does_not_change_when_the_image_cap_changes(tmp_path):
     small, n_small = test_files(3)
     large, n_large = test_files(0)
     assert small == large and n_small == 3 and n_large == 12
+
+
+CRIT = {**RULES_REG, "critical_classes": ["person"], "critical_min_boxes": 30, "critical_min_recall": 0.6, "critical_max_false_alarms_per_image": 0.2}
+
+
+def with_holdout(rep, n_gt=50, recall=0.8, fa=0.05):
+    rep["holdout"] = {"person": {"n_gt": n_gt, "recall": recall, "precision": 0.9, "false_alarms_per_image": fa}}
+    return rep
+
+
+def test_a_better_model_still_needs_the_critical_holdout():
+    new = report(a=0.7)
+    ok, why, _ = registry.compare(report(a=0.5), new, CRIT)
+    assert not ok and "no site holdout" in why
+    assert registry.compare(report(a=0.5), with_holdout(new), CRIT)[0]
+
+
+def test_underrepresented_critical_class_blocks_instead_of_being_skipped():
+    ok, why, _ = registry.compare(report(a=0.5), with_holdout(report(a=0.9), n_gt=5), CRIT)
+    assert not ok and "5 holdout boxes" in why
+
+
+def test_low_recall_or_many_false_alarms_on_the_holdout_block_the_swap():
+    assert "recall" in registry.compare(report(a=0.5), with_holdout(report(a=0.9), recall=0.4), CRIT)[1]
+    assert "false alarms" in registry.compare(report(a=0.5), with_holdout(report(a=0.9), fa=0.5), CRIT)[1]
+
+
+def test_first_model_is_not_installed_without_the_critical_holdout(tmp_path):
+    cfg = reg_cfg(tmp_path)
+    cfg["registry"].update(CRIT)
+    make_model(cfg["export"]["out_dir"], "new")
+    out = registry.promote(cfg, lambda d: report(a=0.9))
+    assert not out["promoted"] and not os.path.exists(tmp_path / "active" / "model.onnx")
+
+
+class FakeDetector:
+    def detect(self, img, conf=0.0):
+        return [{"label": "person", "box": [5, 5, 20, 30], "score": 0.9}]
+
+
+def test_holdout_report_counts_recall_and_false_alarms_per_image(tmp_path):
+    from shawaf_train.evaluate import holdout_report
+    root = tmp_path / "hold"
+    (root / "images").mkdir(parents=True)
+    (root / "labels").mkdir()
+    for i in range(4):
+        cv2.imwrite(str(root / "images" / f"{i}.jpg"), np.full((60, 80, 3), 50, np.uint8))
+        # images 0 and 1 hold the person the detector finds, images 2 and 3 are empty: two false alarms
+        (root / "labels" / f"{i}.txt").write_text("0 0.1875 0.333333 0.25 0.5" if i < 2 else "")
+    cfg = {"classes": ["person"], "evaluate": {"holdout_dir": str(root), "conf": 0.25, "match_iou": 0.5}}
+    h = holdout_report(FakeDetector(), cfg)["person"]
+    assert h["n_gt"] == 2 and h["recall"] == 1.0 and h["false_alarms_per_image"] == 0.5
+    assert holdout_report(FakeDetector(), {**cfg, "evaluate": {**cfg["evaluate"], "holdout_dir": str(tmp_path / "none")}}) == {}

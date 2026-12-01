@@ -1,11 +1,13 @@
 """One full improvement cycle: feedback in, candidate trained, candidate compared with the live model, swap or keep.
 
     python -m shawaf_train.retrain --config configs/factory_v1.yaml [--zip export.zip | --base-url URL --site ID]
-                                   [--skip-ingest] [--dry-run] [--resume]
+                                   [--skip-ingest] [--promote] [--resume]
 
 Steps: ingest operator feedback -> prepare the merged dataset (the test split never changes) -> train (continuing from
-the live model's checkpoint when there is one) -> export -> evaluate -> promote only if better. --dry-run stops before the
-swap and only reports. Run it from cron or a scheduled task for a periodic retrain; nothing here runs by itself.
+the live model's checkpoint when there is one) -> export -> evaluate. By default it stops there: the candidate is
+trained and scored and the report says whether it WOULD be promoted. The live model changes only when a person runs it
+with --promote. Never put --promote in a scheduled job. Ingest only fills to_label, so a scheduled run trains on
+frames a person has already approved into reviewed.
 Prints one JSON report and exits 0 whether or not the candidate won; the report says what happened.
 """
 import argparse
@@ -15,10 +17,10 @@ import shutil
 from typing import Callable, Dict, Optional
 
 from shawaf_train.config import load_config
-from shawaf_train.registry import CHECKPOINT, compare, promote
+from shawaf_train.registry import CHECKPOINT, compare, critical_check, promote
 
 
-def cycle(cfg: Dict, steps: Dict[str, Callable], dry_run: bool = False) -> Dict:
+def cycle(cfg: Dict, steps: Dict[str, Callable], promote_it: bool = False) -> Dict:
     """`steps` holds ingest/prepare/train/export/evaluate callables, so the order and the decision are testable without torch."""
     report: Dict = {}
     active = cfg["registry"]["active_dir"]
@@ -37,10 +39,14 @@ def cycle(cfg: Dict, steps: Dict[str, Callable], dry_run: bool = False) -> Dict:
         if d not in cache:
             cache[d] = steps["evaluate"](d)
         return cache[d]
-    if dry_run:
+    if not promote_it:
         cand = score(out_dir)
         has_active = os.path.isfile(os.path.join(active, "model.onnx"))
-        better, reason, nums = compare(score(active), cand, cfg["registry"]) if has_active else (True, "no active model yet", {})
+        if has_active:
+            better, reason, nums = compare(score(active), cand, cfg["registry"])
+        else:
+            reason = critical_check(cand, cfg["registry"])
+            better, reason, nums = not reason, reason or "no active model yet", {}
         report["decision"] = {"would_promote": better, "reason": reason, **nums}
         return report
     report["decision"] = promote(cfg, score)
@@ -55,7 +61,7 @@ def main() -> None:
     ap.add_argument("--site")
     ap.add_argument("--token-env", default="SHAWAF_TOKEN")
     ap.add_argument("--skip-ingest", action="store_true")
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--promote", action="store_true", help="swap in the candidate if it passes the gate; without it nothing live changes")
     ap.add_argument("--resume", action="store_true", help="continue a training run that was stopped part-way")
     a = ap.parse_args()
     cfg = load_config(a.config)
@@ -81,7 +87,7 @@ def main() -> None:
         "export": lambda ck: export.export(cfg, ck),
         "evaluate": lambda d: evaluate(cfg, d, write=d == cfg["export"]["out_dir"]),
     }
-    print(json.dumps(cycle(cfg, steps, a.dry_run), indent=2))
+    print(json.dumps(cycle(cfg, steps, a.promote), indent=2))
 
 
 if __name__ == "__main__":
