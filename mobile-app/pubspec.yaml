@@ -1,7 +1,7 @@
 name: shawaf_ai_mobile
 description: "Shawaf AI — Industrial Safety & Video Surveillance Mobile/Web Client"
 publish_to: 'none'
-version: 0.6.7+1
+version: 0.6.8+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

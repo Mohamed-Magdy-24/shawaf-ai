@@ -68,6 +68,9 @@ class AppColors {
   static Color get primaryHover => dark ? const Color(0xFFDDDDD8) : const Color(0xFF2E2E2E);
   static Color get primaryTextOn => dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);
 
+  /// A disabled button fades its fill and keeps its label fully opaque, so the label stays readable (4.5:1 or better).
+  static const double disabledFillAlpha = 0.6;
+
   // Pill States
   static Color get pillActiveBg => dark ? const Color(0xFFEAECE7) : const Color(0xFF1A1A1A); // black pill for active
   static Color get pillActiveFg => dark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);

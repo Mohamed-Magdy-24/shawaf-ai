@@ -112,6 +112,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.primaryTextOn,
+          disabledBackgroundColor: AppColors.primary.withValues(alpha: AppColors.disabledFillAlpha),
+          disabledForegroundColor: AppColors.primaryTextOn,
           elevation: 0,
           textStyle: AppTypography.labelLarge,
           shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedMd),
@@ -126,6 +128,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimary,
           backgroundColor: AppColors.surface,
+          disabledForegroundColor: AppColors.textSecondary,
+          disabledBackgroundColor: AppColors.surface,
           side: BorderSide(color: AppColors.border),
           elevation: 0,
           textStyle: AppTypography.titleSmall,

@@ -188,7 +188,7 @@ class _InboxPageState extends State<InboxPage> {
           children: [
             OutlinedButton.icon(
               icon: Icon(Icons.download, size: 14, color: AppColors.textPrimary),
-              label: Text('Export CSV', style: AppTypography.tabularMonoSmall),
+              label: Text('Export CSV', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textPrimary)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.textPrimary,
                 backgroundColor: AppColors.surface,
@@ -205,6 +205,8 @@ class _InboxPageState extends State<InboxPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.primaryTextOn,
+                disabledBackgroundColor: AppColors.primary.withValues(alpha: AppColors.disabledFillAlpha),
+                disabledForegroundColor: AppColors.primaryTextOn,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
               ),
