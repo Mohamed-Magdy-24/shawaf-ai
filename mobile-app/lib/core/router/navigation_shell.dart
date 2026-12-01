@@ -20,7 +20,8 @@ import 'shortcut_listener.dart';
 import '../widgets/degraded_banner.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
-import '../../features/alerts/presentation/widgets/clean_violations.dart' show isAdminUser;
+import '../../features/alerts/presentation/widgets/clean_violations.dart'
+    show isAdminUser;
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
@@ -163,9 +164,12 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
     _Dest('Sites', Icons.apartment_outlined, '/sites'),
     _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
-    _Dest('Safety Rules', Icons.health_and_safety_outlined, '/settings?tab=detection'),
-    _Dest('Heatmap and Gates', Icons.blur_on_outlined, '/analytics?section=heatmap'),
-    _Dest('Response and Uptime', Icons.timer_outlined, '/analytics?section=response'),
+    _Dest('Safety Rules', Icons.health_and_safety_outlined,
+        '/settings?tab=detection'),
+    _Dest('Heatmap and Gates', Icons.blur_on_outlined,
+        '/analytics?section=heatmap'),
+    _Dest('Response and Uptime', Icons.timer_outlined,
+        '/analytics?section=response'),
     _Dest('Diagnostics', Icons.monitor_heart_outlined, '/diagnostics'),
     _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
     _Dest('Security', Icons.shield_outlined, '/security'),
@@ -196,10 +200,7 @@ class _NavigationShellState extends State<NavigationShell> {
   }
 
   List<SurveillanceEvent> _alerts(BuildContext context) {
-    final s = context.read<AlertInboxCubit>().state;
-    if (s is AlertInboxLoaded) return s.alerts;
-    if (s is AlertInboxDegradedOffline) return s.cachedAlerts;
-    return const [];
+    return context.read<AlertInboxCubit>().state.visibleAlerts;
   }
 
   List<Camera> _cameras(BuildContext context) {
@@ -217,7 +218,10 @@ class _NavigationShellState extends State<NavigationShell> {
         PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined,
             () => router.go('/cameras/add')),
         if (isAdminUser(context))
-          PaletteEntry('Create account', 'Action', Icons.person_add_alt_outlined,
+          PaletteEntry(
+              'Create account',
+              'Action',
+              Icons.person_add_alt_outlined,
               () => router.go('/settings?tab=accounts&new=1')),
       ],
       cameras: _cameras(context),
@@ -279,96 +283,108 @@ class _NavigationShellState extends State<NavigationShell> {
                 final w = c.maxWidth;
                 final compact = w < AppBreakpoints.shellCompact;
                 final medium = w < AppBreakpoints.shellWide;
-                final newCount = _alerts(context)
-                    .where((a) => a.state.toUpperCase() == 'NEW')
-                    .length;
-                return Scaffold(
-                  backgroundColor: AppColors.canvas,
-                  body: Stack(children: [
-                    Column(children: [
-                      if (isOffline)
-                        DegradedBanner(
-                          message:
-                              'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
-                          isOffline: true,
-                          onRetry: () =>
-                              context.read<ConnectivityCubit>().setOnline(),
-                        ),
-                      SizedBox(height: compact ? 72 : 92),
-                      Expanded(
-                        // On a phone the floating bottom bar sits over the page: keep the last card reachable above it.
-                        child: Padding(
-                            padding: EdgeInsets.only(bottom: compact ? 84 : 0),
-                            child: AnimatedSwitcher(
-                              // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : AppMotion.slow,
-                              // The old page leaves at once: two pages are never layered while one fades in.
-                              reverseDuration: Duration.zero,
-                              switchInCurve: AppMotion.emphasized,
-                              switchOutCurve: Curves.easeIn,
-                              transitionBuilder: (child, a) => FadeTransition(
-                                  opacity: a,
-                                  child: SlideTransition(
-                                      position: Tween<Offset>(
-                                              begin: const Offset(0, 0.025),
-                                              end: Offset.zero)
-                                          .animate(a),
-                                      child: child)),
-                              child: KeyedSubtree(
-                                  key: ValueKey(loc.split('?').first),
-                                  child: widget.child),
-                            )),
-                      ),
-                    ]),
-                    Positioned(
-                      top: compact ? 10 : 18,
-                      left: compact ? 10 : 24,
-                      right: compact ? 10 : 24,
-                      child: _FloatingBar(
-                        compact: compact,
-                        medium: medium,
-                        selected: selected,
-                        primary: _primary,
-                        more: _more,
-                        location: loc,
-                        newCount: newCount,
-                        isOffline: isOffline,
-                        siteState: siteState,
-                        onOpenViolation: _openViolation,
-                        alerts: _alerts(context),
-                        onSearch: _openPalette,
-                        onSwitchSite: (code) =>
-                            _switchSite(context, code, siteState),
-                      ),
-                    ),
-                    if (compact)
-                      Positioned(
-                        bottom: 12,
-                        left: 12,
-                        right: 12,
-                        child: Center(
-                          child: _PillShell(
-                            child: PillNav(
-                              iconsOnly: true,
-                              items: [
-                                for (final d in _primary.take(5))
-                                  PillNavItem(d.label, d.icon,
-                                      badge: d.path == '/inbox' ? newCount : 0),
-                                // Team, Reports and every other page live behind "More" on a phone.
-                                const PillNavItem('More', Icons.apps_rounded),
-                              ],
-                              selected:
-                                  selected >= 0 && selected < 5 ? selected : 5,
-                              onSelect: (i) => i < 5
-                                  ? context.go(_primary[i].path)
-                                  : _openMore(context),
+                // The badge listens to the inbox itself: it must fall the moment a violation is removed.
+                return BlocBuilder<AlertInboxCubit, AlertInboxState>(
+                  buildWhen: (a, b) => a.newCount != b.newCount,
+                  builder: (context, inbox) {
+                    final newCount = inbox.newCount;
+                    return Scaffold(
+                      backgroundColor: AppColors.canvas,
+                      body: Stack(children: [
+                        Column(children: [
+                          if (isOffline)
+                            DegradedBanner(
+                              message:
+                                  'EDGE UNREACHABLE: Daemon link lost. Operating on local cache. RLS enforced.',
+                              isOffline: true,
+                              onRetry: () =>
+                                  context.read<ConnectivityCubit>().setOnline(),
                             ),
+                          SizedBox(height: compact ? 72 : 92),
+                          Expanded(
+                            // On a phone the floating bottom bar sits over the page: keep the last card reachable above it.
+                            child: Padding(
+                                padding:
+                                    EdgeInsets.only(bottom: compact ? 84 : 0),
+                                child: AnimatedSwitcher(
+                                  // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                          ? Duration.zero
+                                          : AppMotion.slow,
+                                  // The old page leaves at once: two pages are never layered while one fades in.
+                                  reverseDuration: Duration.zero,
+                                  switchInCurve: AppMotion.emphasized,
+                                  switchOutCurve: Curves.easeIn,
+                                  transitionBuilder: (child, a) =>
+                                      FadeTransition(
+                                          opacity: a,
+                                          child: SlideTransition(
+                                              position: Tween<Offset>(
+                                                      begin: const Offset(
+                                                          0, 0.025),
+                                                      end: Offset.zero)
+                                                  .animate(a),
+                                              child: child)),
+                                  child: KeyedSubtree(
+                                      key: ValueKey(loc.split('?').first),
+                                      child: widget.child),
+                                )),
+                          ),
+                        ]),
+                        Positioned(
+                          top: compact ? 10 : 18,
+                          left: compact ? 10 : 24,
+                          right: compact ? 10 : 24,
+                          child: _FloatingBar(
+                            compact: compact,
+                            medium: medium,
+                            selected: selected,
+                            primary: _primary,
+                            more: _more,
+                            location: loc,
+                            newCount: newCount,
+                            isOffline: isOffline,
+                            siteState: siteState,
+                            onOpenViolation: _openViolation,
+                            alerts: _alerts(context),
+                            onSearch: _openPalette,
+                            onSwitchSite: (code) =>
+                                _switchSite(context, code, siteState),
                           ),
                         ),
-                      ),
-                  ]),
+                        if (compact)
+                          Positioned(
+                            bottom: 12,
+                            left: 12,
+                            right: 12,
+                            child: Center(
+                              child: _PillShell(
+                                child: PillNav(
+                                  iconsOnly: true,
+                                  items: [
+                                    for (final d in _primary.take(5))
+                                      PillNavItem(d.label, d.icon,
+                                          badge: d.path == '/inbox'
+                                              ? newCount
+                                              : 0),
+                                    // Team, Reports and every other page live behind "More" on a phone.
+                                    const PillNavItem(
+                                        'More', Icons.apps_rounded),
+                                  ],
+                                  selected: selected >= 0 && selected < 5
+                                      ? selected
+                                      : 5,
+                                  onSelect: (i) => i < 5
+                                      ? context.go(_primary[i].path)
+                                      : _openMore(context),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    );
+                  },
                 );
               }),
             );

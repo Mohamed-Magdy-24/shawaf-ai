@@ -55,7 +55,7 @@ Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e
     if (context.mounted) AppToast.show(context, _message(err), icon: Icons.info_outline);
     return false;
   }
-  await inbox.loadAlerts(site);
+  inbox.removeLocally([e.id]);
   if (context.mounted) AppToast.show(context, 'Violation deleted', icon: Icons.check_circle_outline);
   return true;
 }

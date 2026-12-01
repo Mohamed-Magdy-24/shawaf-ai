@@ -50,3 +50,15 @@ class AlertInboxDegradedOffline extends AlertInboxState {
   @override
   List<Object?> get props => [cachedAlerts, error];
 }
+
+/// What the shell and the pages need from the inbox state without caring which state it is in.
+extension AlertInboxStateView on AlertInboxState {
+  List<SurveillanceEvent> get visibleAlerts => switch (this) {
+        AlertInboxLoaded(:final alerts) => alerts,
+        AlertInboxDegradedOffline(:final cachedAlerts) => cachedAlerts,
+        _ => const [],
+      };
+
+  /// Violations nobody has acted on yet: the number on the top bar and in notifications.
+  int get newCount => visibleAlerts.where((a) => a.state.toUpperCase() == 'NEW').length;
+}

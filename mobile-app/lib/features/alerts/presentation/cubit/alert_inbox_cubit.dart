@@ -16,6 +16,11 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
   Set<String> _identifiedIds = {};
   bool _seeded = false;
   bool _refreshing = false;
+  String? _siteId;
+
+  /// Bumped by every change the user makes (action, delete, reload). A background poll that started
+  /// before the change holds the old list, so its answer is dropped instead of undoing the change.
+  int _epoch = 0;
 
   /// Violations whose person became known since the last refresh (the follow-up after recording stops).
   Stream<List<SurveillanceEvent>> get identifiedAlerts => _identified.stream;
@@ -30,9 +35,17 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
         super(const AlertInboxInitial());
 
   Future<void> loadAlerts(String siteId) async {
-    emit(const AlertInboxLoading());
+    _epoch++;
+    final epoch = _epoch;
+    if (_siteId != siteId) {
+      _cache = [];
+      _siteId = siteId;
+    }
+    // A reload of the same site keeps showing the list, so the counters do not blink to zero.
+    if (_cache.isEmpty) emit(const AlertInboxLoading());
     try {
       final alerts = await _repository.getAlertsInbox(siteId);
+      if (epoch != _epoch) return;
       _cache = alerts;
       _known = alerts.map((e) => e.id).toSet();
       _identifiedIds = alerts.where(_isIdentified).map((e) => e.id).toSet();
@@ -61,9 +74,10 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
     }
     if (_refreshing || isClosed) return;
     _refreshing = true;
+    final epoch = _epoch;
     try {
       final alerts = await _repository.getAlertsInbox(siteId);
-      if (isClosed) return;
+      if (isClosed || epoch != _epoch) return;
       final fresh = alerts.where((e) => !_known.contains(e.id)).toList();
       final changed = fresh.isNotEmpty ||
           alerts.length != _cache.length ||
@@ -93,6 +107,15 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
     return super.close();
   }
 
+  /// Drops violations that were deleted on the server, at once, so every counter falls in the same frame.
+  void removeLocally(Iterable<String> ids) {
+    final gone = ids.toSet();
+    _epoch++;
+    _cache = _cache.where((e) => !gone.contains(e.id)).toList();
+    _known = _known.difference(gone);
+    emit(_cache.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(_cache));
+  }
+
   void onRealtimeEventReceived(SurveillanceEvent event) {
     _cache = [event, ..._cache.where((e) => e.id != event.id)];
     emit(AlertInboxLoaded(_cache));
@@ -112,6 +135,7 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
         if (finalState == 'RESOLVE') finalState = 'RESOLVED';
         if (finalState == 'DISMISS') finalState = 'DISMISSED';
         // Only update after the repository validates the server's persisted response.
+        _epoch++;
         _cache = _cache.map((event) => event.id == eventId
             ? event.copyWith(state: finalState) : event).toList();
         emit(AlertInboxLoaded(_cache));
