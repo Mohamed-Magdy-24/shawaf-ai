@@ -16,11 +16,11 @@ const trainingGuideParts = <GuidePart>[
   ]),
   GuidePart('2. Download the cases', [
     'On the training computer run: python -m shawaf_train.feedback --config configs/factory_v1.yaml --base-url <server> --site <site id>',
-    'Wrong alarms become hard examples. Correct alarms and unsure ones wait for a person to check the boxes (CVAT or Label Studio).',
+    'Every case waits for a person to check its boxes (CVAT or Label Studio). Nothing is labelled automatically. Then run: python -m shawaf_train.feedback --config configs/factory_v1.yaml --approve <frame ids>',
   ]),
   GuidePart('3. Train and compare', [
     'Run: python -m shawaf_train.retrain --config configs/factory_v1.yaml --base-url <server> --site <site id>',
-    'It prepares the data, trains, scores the new model and the live model on the same fixed test set, and swaps only if the new one is better.',
+    'It prepares the data, trains and scores a candidate. It does not change the live model. Read the report, then add --promote yourself: it swaps only if the candidate is better on the fixed test set and passes the recall and false-alarm check on the site holdout. Do not schedule it.',
   ]),
   GuidePart('4. Restart the worker', [
     'After a swap, restart the worker so it loads the new model.',
