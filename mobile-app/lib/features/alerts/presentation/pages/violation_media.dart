@@ -194,6 +194,10 @@ class ViolationClip extends StatefulWidget {
   State<ViolationClip> createState() => _ViolationClipState();
 }
 
+const double _clipPlayerHeight = 366;
+const double _emptyClipHeight = 120;
+const EdgeInsets _emptyClipPadding = EdgeInsets.symmetric(vertical: 32);
+
 class _ViolationClipState extends State<ViolationClip> {
   Future<List<int>?>? _clip;
 
@@ -213,17 +217,18 @@ class _ViolationClipState extends State<ViolationClip> {
   Widget build(BuildContext context) {
     final clip = _clip;
     return SizedBox(
-      height: 366,
       width: double.infinity,
       child: clip == null
-          ? const Center(child: Text('Clip service not available'))
+          ? const Padding(padding: _emptyClipPadding, child: Center(child: Text('Clip service not available')))
           : FutureBuilder<List<int>?>(
               future: clip,
               builder: (context, state) {
                 if (state.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const SizedBox(height: _emptyClipHeight, child: Center(child: CircularProgressIndicator()));
                 }
-                Widget retry(String msg) => Center(
+                Widget retry(String msg) => Padding(
+                    padding: _emptyClipPadding,
+                    child: Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(msg, textAlign: TextAlign.center),
                         const SizedBox(height: 8),
@@ -233,7 +238,7 @@ class _ViolationClipState extends State<ViolationClip> {
                           label: const Text('Check again'),
                         ),
                       ]),
-                    );
+                    ));
                 if (state.hasError) {
                   return retry(
                       'Clip could not be loaded. Check the connection.');
@@ -244,7 +249,7 @@ class _ViolationClipState extends State<ViolationClip> {
                       'No clip yet. It is saved when the person leaves the zone (up to 90 s), '
                       'and older alerts have none.');
                 }
-                return Column(children: [
+                return SizedBox(height: _clipPlayerHeight, child: Column(children: [
                   Expanded(
                       child: buildClipPlayer(
                           Uint8List.fromList(data), widget.eventId,
@@ -282,7 +287,7 @@ class _ViolationClipState extends State<ViolationClip> {
                       },
                     ),
                   ]),
-                ]);
+                ]));
               }),
     );
   }

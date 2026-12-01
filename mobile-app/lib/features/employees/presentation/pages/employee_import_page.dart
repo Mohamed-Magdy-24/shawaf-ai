@@ -266,14 +266,18 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                                       color: AppColors.emerald, size: 20),
                                   AppSpacing.hGap8,
                                   Text(
-                                      'Successfully imported $_validCount employee records into $siteCode.',
+                                      _validCount == 0
+                                          ? 'No new employees were added to $siteCode.'
+                                          : 'Added $_validCount new ${_validCount == 1 ? 'employee' : 'employees'} to $siteCode.',
                                       style: AppTypography.titleSmall
                                           .copyWith(color: AppColors.emerald)),
                                 ],
                               ),
                               AppSpacing.vGap8,
                               Text(
-                                  'All records are saved and now appear in the team list.',
+                                  _validCount == 0
+                                      ? 'Every ID was already in the system, so nothing changed.'
+                                      : 'They are saved and now appear in the team list.',
                                   style: AppTypography.bodySmall),
                             ],
                           ),

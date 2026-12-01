@@ -247,7 +247,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ]),
               if (accounts!.isEmpty) const Text('No accounts found.'),
               for (final dynamic a in accounts!)
-                ListTile(
+                Card(child: ListTile(
                     title: Text(a['username'] as String),
                     subtitle: Text(a['is_admin'] == true
                         ? 'IT admin'
@@ -329,7 +329,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                     await action({'action': 'delete', 'id': a['id']});
                                   },
                             child: const Text('Delete'))
-                    ])),
+                    ]))),
             ]
       ]);
 

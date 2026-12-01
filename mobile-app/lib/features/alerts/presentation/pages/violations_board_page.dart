@@ -339,7 +339,7 @@ class _CardBody extends StatelessWidget {
           const SizedBox(width: 5),
           Text(time, style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
           const Spacer(),
-          Text('${(event.confidence * 100).round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
+          if (event.metadata['confidence_known'] == true) Text('${(event.confidence * 100).round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
           if (onDelete != null) InkResponse(key: Key('delete-${event.id}'), onTap: onDelete, radius: 16, child: Padding(padding: const EdgeInsets.only(left: 10), child: Icon(Icons.delete_outline, size: 16, color: AppColors.textMuted))),
         ]),
       ]),

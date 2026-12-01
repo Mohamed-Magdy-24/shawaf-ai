@@ -288,7 +288,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
             KpiCardWidget(
               title: 'Primary Offense',
               value: _mostCommonViolation.replaceAll('_', ' '),
-              subtitle: 'High frequency',
+              subtitle: 'Most common',
               subtitleColor: AppColors.amber,
             ),
             // Card 4: Pale white card
