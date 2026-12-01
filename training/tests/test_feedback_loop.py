@@ -260,7 +260,7 @@ class FakeDetector:
 
 
 def test_holdout_report_counts_recall_and_false_alarms_per_image(tmp_path):
-    from shawaf_train.evaluate import holdout_report
+    from shawaf_train.holdout import holdout_report
     root = tmp_path / "hold"
     (root / "images").mkdir(parents=True)
     (root / "labels").mkdir()
