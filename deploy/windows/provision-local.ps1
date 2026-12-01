@@ -104,6 +104,7 @@ try {
     $sql = $sql + "`n" + [IO.File]::ReadAllText((Join-Path $root 'backend/internal/infrastructure/postgres/migrations/00028_zone_rules.sql'))
     $sql = $sql + "`n" + [IO.File]::ReadAllText((Join-Path $root 'backend/internal/infrastructure/postgres/migrations/00029_identity_reid_settings.sql'))
     $sql = $sql + "`n" + [IO.File]::ReadAllText((Join-Path $root 'backend/internal/infrastructure/postgres/migrations/00030_zone_allowed_departments.sql'))
+    $sql = $sql + "`n" + [IO.File]::ReadAllText((Join-Path $root 'backend/internal/infrastructure/postgres/migrations/00031_violation_feedback.sql'))
     $sql | & docker compose --env-file $envPath -f (Join-Path $root 'deploy/docker-compose.local.yml') exec -T postgres sh /tmp/shawaf-provision.sh sql
     if($LASTEXITCODE -ne 0){throw 'Could not disable dispatcher/check logins. Stopped before app recreation.'}
 } finally {Remove-Item -Force -ErrorAction SilentlyContinue $helperTmp}
