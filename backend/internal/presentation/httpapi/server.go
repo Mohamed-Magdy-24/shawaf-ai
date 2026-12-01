@@ -34,6 +34,7 @@ type Server struct {
 	credentials       ports.CredentialStore
 	siteStore         ports.SiteStore
 	audit             ports.AuditStore
+	auditReader       ports.AuditReader
 	analytics         ports.AnalyticsStore
 	cameraAdmin       ports.CameraAdminStore
 	persons           ports.PersonProfileStore
@@ -233,6 +234,9 @@ func NewServer(
 	}
 	if au, ok := repo.(ports.AuditStore); ok {
 		s.audit = au
+	}
+	if ar, ok := repo.(ports.AuditReader); ok {
+		s.auditReader = ar
 	}
 	if va, ok := repo.(ports.ViolationAggregator); ok {
 		s.violationAgg = va

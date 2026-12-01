@@ -21,6 +21,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// Sites, Cameras, Zones
 	mux.HandleFunc("/api/v1/sites", s.authMiddleware(s.handleSites))
 	mux.HandleFunc("/api/v1/cameras", s.authMiddleware(s.handleCameras))
+	mux.HandleFunc("/api/v1/audit", s.authMiddleware(s.handleAuditList))
+	mux.HandleFunc("/api/v1/security/summary", s.authMiddleware(s.handleSecuritySummary))
 	mux.HandleFunc("/api/v1/zones", s.authMiddleware(s.handleZones))
 	mux.HandleFunc("/api/v1/dashboard/metrics", s.authMiddleware(s.handleGlobalDashboardMetrics))
 	mux.HandleFunc("/api/v1/analytics/dashboard", s.authMiddleware(s.handleAnalyticsDashboard))

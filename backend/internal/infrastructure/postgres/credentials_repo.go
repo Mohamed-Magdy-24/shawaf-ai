@@ -24,7 +24,7 @@ func (d *DB) FindOperatorForLogin(ctx context.Context, username string) (ports.O
 }
 
 func (d *DB) RecordFailedLogin(ctx context.Context, operatorID string) {
-	_, _ = d.pool.ExecContext(ctx, `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=5 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END WHERE id=$1`, operatorID)
+	_, _ = d.pool.ExecContext(ctx, `UPDATE operators SET failed_logins=failed_logins+1,locked_until=CASE WHEN failed_logins+1>=$2 THEN NOW()+make_interval(mins => $3) ELSE locked_until END WHERE id=$1`, operatorID, ports.LockoutAfterFailedLogins, ports.LockoutMinutes)
 }
 
 func (d *DB) ClearFailedLogins(ctx context.Context, operatorID string) {
