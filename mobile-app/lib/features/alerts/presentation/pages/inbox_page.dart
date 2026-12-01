@@ -201,7 +201,7 @@ class _InboxPageState extends State<InboxPage> {
             AppSpacing.hGap8,
             ElevatedButton.icon(
               icon: Icon(Icons.table_view, size: 14, color: AppColors.primaryTextOn),
-              label: Text('Export Excel', style: AppTypography.tabularMonoSmall),
+              label: Text('Export Excel', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.primaryTextOn)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.primaryTextOn,
