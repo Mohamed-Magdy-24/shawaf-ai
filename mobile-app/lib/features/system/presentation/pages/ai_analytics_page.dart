@@ -15,6 +15,7 @@ import '../../../../services/api_service.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/report_buckets.dart';
 import '../widgets/heatmap_card.dart';
+import '../widgets/feedback_accuracy_card.dart';
 import '../widgets/gate_counts_card.dart';
 import '../widgets/response_card.dart';
 import '../widgets/uptime_card.dart';
@@ -48,6 +49,7 @@ class AiAnalyticsPage extends StatefulWidget {
   final HeatmapLoader? heatLoader;
   final CameraListLoader? camerasLoader;
   final GateCountsLoader? gateLoader;
+  final FeedbackSummaryLoader? feedbackLoader;
   final ResponseLoader? responseLoader;
   final UptimeLoader? uptimeLoader;
   final TrendsLoader? trendsLoader;
@@ -55,7 +57,7 @@ class AiAnalyticsPage extends StatefulWidget {
   final ZoneThroughputLoader? zoneThroughputLoader;
   /// One of the keys in [reportSections]: the page scrolls to that card when it opens.
   final String? initialSection;
-  const AiAnalyticsPage({super.key, this.initialSection, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.responseDaysLoader, this.zoneThroughputLoader});
+  const AiAnalyticsPage({super.key, this.initialSection, this.siteIdOverride, this.loader, this.zoneLoader, this.hoursLoader, this.shiftsLoader, this.heatLoader, this.camerasLoader, this.gateLoader, this.feedbackLoader, this.responseLoader, this.uptimeLoader, this.trendsLoader, this.responseDaysLoader, this.zoneThroughputLoader});
   @override
   State<AiAnalyticsPage> createState() => _AiAnalyticsPageState();
 }
@@ -416,7 +418,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
         const SizedBox(height: 12),
         _section('gates', [GateCountsCard(siteId: _siteId, loader: widget.gateLoader, camerasLoader: widget.camerasLoader)]),
         const SizedBox(height: 12),
-        _section('response', [ResponseCard(siteId: _siteId, loader: widget.responseLoader), ResponseDaysCard(siteId: _siteId, loader: widget.responseDaysLoader)]),
+        _section('response', [FeedbackAccuracyCard(siteId: _siteId, loader: widget.feedbackLoader), ResponseCard(siteId: _siteId, loader: widget.responseLoader), ResponseDaysCard(siteId: _siteId, loader: widget.responseDaysLoader)]),
         const SizedBox(height: 12),
         _section('throughput', [ZoneThroughputCard(siteId: _siteId, loader: widget.zoneThroughputLoader), TrendsCard(siteId: _siteId, loader: widget.trendsLoader)]),
         const SizedBox(height: 12),

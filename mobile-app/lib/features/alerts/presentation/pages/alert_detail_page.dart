@@ -18,6 +18,7 @@ import '../../../../models/models.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
+import '../widgets/alarm_verdict_card.dart';
 import '../widgets/clean_violations.dart';
 
 part 'violation_media.dart';
@@ -332,6 +333,9 @@ class AlertDetailPage extends StatelessWidget {
                 ],
               ),
             ),
+            AppSpacing.vGap16,
+
+            AlarmVerdictCard(violationId: event.id),
             AppSpacing.vGap16,
 
             // Section 4: Mandatory FR-ALT-008 Audit Decision Panel (One Dark Charcoal Card)

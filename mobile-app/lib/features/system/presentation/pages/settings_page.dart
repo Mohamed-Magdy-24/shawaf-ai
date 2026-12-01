@@ -11,6 +11,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../widgets/identity_settings_card.dart';
+import '../widgets/training_guide_card.dart';
 import '../widgets/shifts_settings_card.dart';
 import '../widgets/retention_settings_card.dart';
 import '../widgets/keep_clear_card.dart';
@@ -227,6 +228,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const IdentitySettingsCard(),
           const SizedBox(height: 16),
           ShiftsSettingsCard(key: ValueKey('shifts-${site?.id ?? ''}'), siteId: site?.id),
+          const SizedBox(height: 16),
+          const TrainingGuideCard(),
         ]);
       });
 
