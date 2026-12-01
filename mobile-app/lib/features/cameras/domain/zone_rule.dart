@@ -15,6 +15,9 @@ class ZoneRule {
   /// "HH:MM" in the site's timezone; both null means all day.
   final String? from, to;
 
+  /// Only for [authorizedOnly]: departments allowed inside. Empty means any enrolled employee.
+  final List<String> departments;
+
   const ZoneRule({
     this.name = '',
     this.mode = forbidden,
@@ -22,6 +25,7 @@ class ZoneRule {
     this.days = const {0, 1, 2, 3, 4, 5, 6},
     this.from,
     this.to,
+    this.departments = const [],
   });
 
   factory ZoneRule.fromJson(dynamic j) {
@@ -37,6 +41,12 @@ class ZoneRule {
       },
       from: clock(j['from']),
       to: clock(j['to']),
+      departments: [
+        for (final d in (j['allowed_departments'] is List
+            ? j['allowed_departments'] as List
+            : const []))
+          if (d is String && d.trim().isNotEmpty) d.trim()
+      ],
     );
   }
 
@@ -47,6 +57,7 @@ class ZoneRule {
         'days': (days.toList()..sort()),
         'from': from ?? '',
         'to': to ?? '',
+        'allowed_departments': mode == authorizedOnly ? departments : const <String>[],
       };
 
   bool get allDay => from == null || to == null;
@@ -62,6 +73,7 @@ class ZoneRule {
           Set<int>? days,
           String? from,
           String? to,
+          List<String>? departments,
           bool clearTimes = false}) =>
       ZoneRule(
         name: name ?? this.name,
@@ -70,11 +82,16 @@ class ZoneRule {
         days: days ?? this.days,
         from: clearTimes ? null : (from ?? this.from),
         to: clearTimes ? null : (to ?? this.to),
+        departments: departments ?? this.departments,
       );
 
   /// One line for lists: who is kept out and when.
   String get summary {
-    final who = mode == authorizedOnly ? 'Only authorized staff' : 'Nobody';
+    final who = mode == authorizedOnly
+        ? (departments.isEmpty
+            ? 'Only authorized staff'
+            : 'Only ${departments.join(', ')}')
+        : 'Nobody';
     final d = days.length == 7
         ? 'every day'
         : (days.toList()..sort()).map((i) => weekdays[i]).join(', ');

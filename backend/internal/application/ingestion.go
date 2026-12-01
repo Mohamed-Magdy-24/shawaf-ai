@@ -100,6 +100,12 @@ type ZoneRuleSource interface {
 	ZoneRuleByID(ctx context.Context, siteID, zoneID string) (zonerule.Rule, bool, error)
 }
 
+// DepartmentSource looks up an enrolled employee's department. A ZoneRuleSource may also implement it;
+// zones limited to some departments need it, and without it such zones treat the department as unknown.
+type DepartmentSource interface {
+	EmployeeDepartment(ctx context.Context, siteID, employeeID string) (string, error)
+}
+
 // WithZoneRules makes ingestion apply the operator's zone rules.
 func (s *IngestionService) WithZoneRules(r ZoneRuleSource) *IngestionService {
 	s.rules = r
@@ -155,7 +161,13 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 		}
 		if found {
 			identified := subjectStatus == "IDENTIFIED" && req.EmployeeID != ""
-			if !rule.Violates(identified, req.OccurredAt) {
+			department := ""
+			if ds, ok := s.rules.(DepartmentSource); ok && identified && len(rule.AllowedDepartments) > 0 {
+				if department, err = ds.EmployeeDepartment(ctx, req.SiteID, req.EmployeeID); err != nil {
+					return nil, err
+				}
+			}
+			if !rule.ViolatesFor(identified, department, req.OccurredAt) {
 				return nil, domain.ErrEventSuppressed
 			}
 			zoneName, ruleText = rule.Name, rule.Describe()

@@ -46,6 +46,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00027_site_retention.sql:/docker-entrypoint-initdb.d/04y-site-retention.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00028_zone_rules.sql:/docker-entrypoint-initdb.d/04z-zone-rules.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00029_identity_reid_settings.sql:/docker-entrypoint-initdb.d/04zz-identity-reid-settings.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00030_zone_allowed_departments.sql:/docker-entrypoint-initdb.d/04zzz-zone-allowed-departments.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

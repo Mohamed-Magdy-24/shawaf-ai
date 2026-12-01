@@ -30,4 +30,12 @@ void main() {
     expect(z.rule.name, 'Dock');
     expect(ZoneRule.fromJson(null).name, '');
   });
+
+  test('an allowlist travels with an authorized-only zone and is dropped from a forbidden one', () {
+    final r = ZoneRule.fromJson({'name': 'Press', 'rule_mode': 'AUTHORIZED_ONLY', 'allowed_departments': ['Maintenance', ' ', 'Press']});
+    expect(r.departments, ['Maintenance', 'Press']);
+    expect(r.summary, startsWith('Only Maintenance, Press allowed'));
+    expect(r.toJson()['allowed_departments'], ['Maintenance', 'Press']);
+    expect(r.copyWith(mode: ZoneRule.forbidden).toJson()['allowed_departments'], isEmpty);
+  });
 }

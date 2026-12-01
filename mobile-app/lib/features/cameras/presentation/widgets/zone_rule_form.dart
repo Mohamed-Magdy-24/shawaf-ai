@@ -16,11 +16,14 @@ class _ZoneRuleFormState extends State<ZoneRuleForm> {
   late ZoneRule _rule = widget.initial;
   late final _name = TextEditingController(text: widget.initial.name);
   late final _label = TextEditingController(text: widget.initial.label);
+  late final _departments =
+      TextEditingController(text: widget.initial.departments.join(', '));
 
   @override
   void dispose() {
     _name.dispose();
     _label.dispose();
+    _departments.dispose();
     super.dispose();
   }
 
@@ -70,6 +73,20 @@ class _ZoneRuleFormState extends State<ZoneRuleForm> {
                 m == ZoneRule.forbidden ? 'Nobody' : 'Authorized staff only',
             onChanged: (m) => _set(_rule.copyWith(mode: m)),
           ),
+          if (_rule.mode == ZoneRule.authorizedOnly) ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('zone-departments'),
+              controller: _departments,
+              decoration: const InputDecoration(
+                  labelText: 'Allowed departments',
+                  hintText: 'Leave empty to allow any enrolled employee'),
+              onChanged: (v) => _set(_rule.copyWith(departments: [
+                    for (final d in v.split(','))
+                      if (d.trim().isNotEmpty) d.trim()
+                  ])),
+            ),
+          ],
           const SizedBox(height: 8),
           TextField(
             key: const ValueKey('zone-label'),

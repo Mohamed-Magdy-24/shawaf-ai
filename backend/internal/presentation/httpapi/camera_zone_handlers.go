@@ -127,10 +127,12 @@ type zoneRuleBody struct {
 	Days  []int  `json:"days"`
 	From  string `json:"from"`
 	To    string `json:"to"`
+	// AllowedDepartments limits an AUTHORIZED_ONLY zone to employees of these departments.
+	AllowedDepartments []string `json:"allowed_departments"`
 }
 
 func (b zoneRuleBody) toRule() (zonerule.Rule, error) {
-	r := zonerule.Rule{Name: b.Name, Mode: zonerule.Mode(b.Mode), Label: b.Label, FromMin: -1, ToMin: -1}
+	r := zonerule.Rule{Name: b.Name, Mode: zonerule.Mode(b.Mode), Label: b.Label, FromMin: -1, ToMin: -1, AllowedDepartments: b.AllowedDepartments}
 	for _, d := range b.Days {
 		if d < 0 || d > 6 {
 			return r, zonerule.ErrInvalid
@@ -149,7 +151,7 @@ func (b zoneRuleBody) toRule() (zonerule.Rule, error) {
 }
 
 func ruleToBody(r zonerule.Rule) zoneRuleBody {
-	b := zoneRuleBody{Name: r.Name, Mode: string(r.Mode), Label: r.Label, Days: []int{}}
+	b := zoneRuleBody{Name: r.Name, Mode: string(r.Mode), Label: r.Label, Days: []int{}, AllowedDepartments: append([]string{}, r.AllowedDepartments...)}
 	for d := 0; d < 7; d++ {
 		if r.Days&(1<<d) != 0 {
 			b.Days = append(b.Days, d)

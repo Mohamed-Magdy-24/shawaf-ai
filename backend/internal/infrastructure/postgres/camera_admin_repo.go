@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/zonerule"
+	"github.com/lib/pq"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 )
@@ -105,12 +106,12 @@ func (d *DB) GetZone(ctx context.Context, siteID, cameraID, riskType string) ([]
 func (d *DB) SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType string, geojson []byte, rule zonerule.Rule) error {
 	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		_, e := tx.ExecContext(ctx, `
-				INSERT INTO zones (site_id, zone_id, camera_id, name, polygon_geojson, risk_type, rule_mode, rule_label, active_days, active_from_min, active_to_min)
-				VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11)
+				INSERT INTO zones (site_id, zone_id, camera_id, name, polygon_geojson, risk_type, rule_mode, rule_label, active_days, active_from_min, active_to_min, allowed_departments)
+				VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12)
 				ON CONFLICT (site_id, zone_id) DO UPDATE SET polygon_geojson=EXCLUDED.polygon_geojson, name=EXCLUDED.name,
 					rule_mode=EXCLUDED.rule_mode, rule_label=EXCLUDED.rule_label, active_days=EXCLUDED.active_days,
-					active_from_min=EXCLUDED.active_from_min, active_to_min=EXCLUDED.active_to_min`,
-			siteID, zoneID, cameraID, rule.Name, string(geojson), riskType, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin)
+					active_from_min=EXCLUDED.active_from_min, active_to_min=EXCLUDED.active_to_min, allowed_departments=EXCLUDED.allowed_departments`,
+			siteID, zoneID, cameraID, rule.Name, string(geojson), riskType, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(rule.AllowedDepartments))
 		return e
 	})
 }
@@ -118,9 +119,9 @@ func (d *DB) SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType st
 func (d *DB) UpdateZoneRule(ctx context.Context, siteID, cameraID, riskType string, rule zonerule.Rule) (bool, error) {
 	var n int64
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		res, e := tx.ExecContext(ctx, `UPDATE zones SET name=$4, rule_mode=$5, rule_label=$6, active_days=$7, active_from_min=$8, active_to_min=$9
+		res, e := tx.ExecContext(ctx, `UPDATE zones SET name=$4, rule_mode=$5, rule_label=$6, active_days=$7, active_from_min=$8, active_to_min=$9, allowed_departments=$10
 				WHERE site_id=$1 AND camera_id=$2 AND risk_type=$3`,
-			siteID, cameraID, riskType, rule.Name, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin)
+			siteID, cameraID, riskType, rule.Name, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(rule.AllowedDepartments))
 		if e != nil {
 			return e
 		}
@@ -134,9 +135,9 @@ func (d *DB) GetZoneRule(ctx context.Context, siteID, cameraID, riskType string)
 	var r zonerule.Rule
 	var mode string
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, `SELECT name, rule_mode, rule_label, active_days, active_from_min, active_to_min
+		return tx.QueryRowContext(ctx, `SELECT name, rule_mode, rule_label, active_days, active_from_min, active_to_min, allowed_departments
 				FROM zones WHERE site_id=$1 AND camera_id=$2 AND risk_type=$3 ORDER BY created_at DESC LIMIT 1`,
-			siteID, cameraID, riskType).Scan(&r.Name, &mode, &r.Label, &r.Days, &r.FromMin, &r.ToMin)
+			siteID, cameraID, riskType).Scan(&r.Name, &mode, &r.Label, &r.Days, &r.FromMin, &r.ToMin, pq.Array(&r.AllowedDepartments))
 	})
 	if err == sql.ErrNoRows {
 		return r, false, nil
@@ -150,9 +151,9 @@ func (d *DB) ZoneRuleByID(ctx context.Context, siteID, zoneID string) (zonerule.
 	var r zonerule.Rule
 	var mode string
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, `SELECT z.name, z.rule_mode, z.rule_label, z.active_days, z.active_from_min, z.active_to_min, COALESCE(s.timezone, '')
+		return tx.QueryRowContext(ctx, `SELECT z.name, z.rule_mode, z.rule_label, z.active_days, z.active_from_min, z.active_to_min, z.allowed_departments, COALESCE(s.timezone, '')
 				FROM zones z LEFT JOIN sites s ON s.id = z.site_id WHERE z.site_id=$1 AND z.zone_id=$2`,
-			siteID, zoneID).Scan(&r.Name, &mode, &r.Label, &r.Days, &r.FromMin, &r.ToMin, &r.Timezone)
+			siteID, zoneID).Scan(&r.Name, &mode, &r.Label, &r.Days, &r.FromMin, &r.ToMin, pq.Array(&r.AllowedDepartments), &r.Timezone)
 	})
 	if err == sql.ErrNoRows {
 		return r, false, nil
@@ -247,4 +248,16 @@ func (d *DB) CameraUptime(ctx context.Context, siteID string) ([]ports.CameraUpt
 		return nil
 	})
 	return out, err
+}
+
+// EmployeeDepartment returns the department of an enrolled employee, "" when the employee is unknown.
+func (d *DB) EmployeeDepartment(ctx context.Context, siteID, employeeID string) (string, error) {
+	var dep string
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT department FROM employees WHERE site_id=$1 AND employee_id=$2`, siteID, employeeID).Scan(&dep)
+	})
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return dep, err
 }

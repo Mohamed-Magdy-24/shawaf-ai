@@ -18,6 +18,11 @@ const (
 	AuthorizedOnly Mode = "AUTHORIZED_ONLY"
 )
 
+const (
+	MaxAllowedDepartments = 20
+	MaxDepartmentLen      = 100
+)
+
 // AllDays is the Monday..Sunday bitmask (bit 0 = Monday).
 const AllDays = 127
 
@@ -37,6 +42,9 @@ type Rule struct {
 	FromMin  int
 	ToMin    int
 	Timezone string
+	// AllowedDepartments narrows AuthorizedOnly: when not empty, only enrolled staff of these departments
+	// (compared ignoring case) may be inside. Empty means any enrolled employee.
+	AllowedDepartments []string
 }
 
 // Normalize trims text and fills the documented defaults, then validates.
@@ -55,6 +63,11 @@ func (r Rule) Normalize() (Rule, error) {
 	if r.Name == "" || len(r.Name) > MaxNameLen || len(r.Label) > MaxLabelLen || r.Days < 1 || r.Days > AllDays {
 		return r, ErrInvalid
 	}
+	deps, err := normalizeDepartments(r.AllowedDepartments)
+	if err != nil || (len(deps) > 0 && r.Mode != AuthorizedOnly) {
+		return r, ErrInvalid
+	}
+	r.AllowedDepartments = deps
 	if (r.FromMin == -1) != (r.ToMin == -1) {
 		return r, ErrInvalid
 	}
@@ -62,6 +75,27 @@ func (r Rule) Normalize() (Rule, error) {
 		return r, ErrInvalid
 	}
 	return r, nil
+}
+
+// normalizeDepartments trims, drops blanks and repeats (ignoring case) and enforces the size limits.
+func normalizeDepartments(in []string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range in {
+		d = strings.TrimSpace(d)
+		if d == "" || seen[strings.ToLower(d)] {
+			continue
+		}
+		if len(d) > MaxDepartmentLen {
+			return nil, ErrInvalid
+		}
+		seen[strings.ToLower(d)] = true
+		out = append(out, d)
+	}
+	if len(out) > MaxAllowedDepartments {
+		return nil, ErrInvalid
+	}
+	return out, nil
 }
 
 // ActiveAt reports whether the schedule covers the instant. Ranges that end before they
@@ -92,17 +126,40 @@ func (r Rule) ActiveAt(at time.Time) bool {
 // Violates decides whether a person seen in the zone at that instant breaks the rule.
 // identified is true when the person was matched to an enrolled employee.
 func (r Rule) Violates(identified bool, at time.Time) bool {
+	return r.ViolatesFor(identified, "", at)
+}
+
+// ViolatesFor is Violates with the matched employee's department, so a zone can be limited to some departments.
+func (r Rule) ViolatesFor(identified bool, department string, at time.Time) bool {
 	if !r.ActiveAt(at) {
 		return false
 	}
-	return !(r.Mode == AuthorizedOnly && identified)
+	if r.Mode != AuthorizedOnly || !identified {
+		return true
+	}
+	return !r.allows(department)
+}
+
+// allows reports whether an enrolled employee of that department may be inside an authorized-only zone.
+func (r Rule) allows(department string) bool {
+	if len(r.AllowedDepartments) == 0 {
+		return true
+	}
+	for _, d := range r.AllowedDepartments {
+		if strings.EqualFold(d, strings.TrimSpace(department)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Describe is the sentence stored with a violation: what the rule said and where.
 func (r Rule) Describe() string {
 	what := r.Label
 	if what == "" {
-		if r.Mode == AuthorizedOnly {
+		if r.Mode == AuthorizedOnly && len(r.AllowedDepartments) > 0 {
+			what = "Entry by someone outside " + strings.Join(r.AllowedDepartments, ", ")
+		} else if r.Mode == AuthorizedOnly {
 			what = "Entry by someone who is not authorized"
 		} else {
 			what = "Entry is forbidden"

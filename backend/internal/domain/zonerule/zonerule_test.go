@@ -75,3 +75,28 @@ func TestDescribe(t *testing.T) {
 		t.Fatal("empty")
 	}
 }
+
+func TestAllowedDepartments(t *testing.T) {
+	now := at("2026-11-27 10:00")
+	r := Rule{Name: "Press", Mode: AuthorizedOnly, FromMin: -1, ToMin: -1, AllowedDepartments: []string{" Maintenance ", "maintenance", "", "Press"}}
+	r, err := r.Normalize()
+	if err != nil || len(r.AllowedDepartments) != 2 {
+		t.Fatalf("departments must be trimmed and de-duplicated: %+v %v", r.AllowedDepartments, err)
+	}
+	if r.ViolatesFor(true, "MAINTENANCE", now) {
+		t.Fatal("an employee of an allowed department must be let in")
+	}
+	if !r.ViolatesFor(true, "Office", now) || !r.ViolatesFor(true, "", now) {
+		t.Fatal("an enrolled employee of another department must be flagged")
+	}
+	if !r.ViolatesFor(false, "Press", now) {
+		t.Fatal("an unidentified person must be flagged")
+	}
+	open := Rule{Name: "Press", Mode: AuthorizedOnly, FromMin: -1, ToMin: -1}
+	if open.ViolatesFor(true, "Office", now) {
+		t.Fatal("without a list any enrolled employee is allowed")
+	}
+	if _, err := (Rule{Name: "a", Mode: Forbidden, FromMin: -1, ToMin: -1, AllowedDepartments: []string{"X"}}).Normalize(); err == nil {
+		t.Fatal("a list makes no sense on a forbidden zone")
+	}
+}
