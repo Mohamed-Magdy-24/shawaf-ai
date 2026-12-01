@@ -311,7 +311,7 @@ class SurveillanceEvent extends Equatable {
       }
     }
     // Live events carry the zone, rule and person at the top level; stored violations carry them in metadata.
-    for (final k in const ['zone_name', 'rule_text', 'employee_name', 'employee_id', 'camera_name']) {
+    for (final k in const ['zone_name', 'rule_text', 'employee_name', 'employee_id', 'camera_name', 'incident_id']) {
       if (json[k] != null) meta.putIfAbsent(k, () => json[k]);
     }
     return SurveillanceEvent(

@@ -269,6 +269,33 @@ class AlertDetailPage extends StatelessWidget {
                 ],
               ),
             ),
+            if ((event.incidentId ?? '').isNotEmpty && event.siteId.isNotEmpty) ...[
+              AppSpacing.vGap16,
+              AppCard(
+                padding: AppSpacing.p20,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Same person, other cameras', style: AppTypography.titleSmall),
+                          Text('Every camera this person was followed on, and every violation linked to them.',
+                              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    AppSpacing.hGap12,
+                    OutlinedButton(
+                      key: const Key('open-same-person-journey'),
+                      onPressed: () => context.push('/incident/${event.siteId}/${event.incidentId}'),
+                      child: const Text('Open journey'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             AppSpacing.vGap16,
 
             // Section 3: Status Workflow
