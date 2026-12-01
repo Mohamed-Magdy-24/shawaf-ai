@@ -16,7 +16,7 @@ from typing import Dict, List
 
 from shawaf_train.config import load_config
 from shawaf_train.export import META_FILE
-from shawaf_train.holdout import holdout_report, score_folder
+from shawaf_train.holdout import holdout_report, leaked_images, score_folder
 from shawaf_train.metrics import evaluate_class
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ai-workers"))
@@ -61,6 +61,8 @@ def evaluate(cfg: Dict, model_dir: str = "", write: bool = True) -> Dict:
         s["status"] = classify(s, train_boxes[c], ev)
         report["classes"][c] = s
     report["holdout"] = holdout_report(det, cfg)
+    if report["holdout"]:
+        report["holdout_leaked_images"] = leaked_images(cfg["evaluate"]["holdout_dir"], cfg["data"]["work_dir"])
     report["speed_cpu"] = {"threads": ev["speed_threads"], **cpu_ms(det, frames, ev["speed_runs"])} if frames else {}
     if not write:
         return report

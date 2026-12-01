@@ -26,7 +26,10 @@ Parts 2 to 4 in one command: `python -m shawaf_train.retrain --config configs/fa
 `python -m shawaf_train.registry status` shows the live model and the archived ones.
 
 ### Critical classes and the site holdout
-`registry.critical_classes` (person, fire, smoke by default) are checked on `evaluate.holdout_dir`: YOLO `images/` and `labels/` from a site the model never trains on. A critical class needs at least `critical_min_boxes` holdout boxes, a recall of at least `critical_min_recall` and no more than `critical_max_false_alarms_per_image`. Too few boxes, or no holdout folder, blocks the swap. The class is not skipped. Until you add holdout footage that includes fire and smoke, a swap is blocked on purpose.
+`registry.critical_classes` (person, fire, smoke by default) are checked on `evaluate.holdout_dir`: YOLO `images/` and `labels/` from a site the model never trains on. A critical class needs at least `critical_min_boxes` holdout boxes, a recall of at least `critical_min_recall` and no more than `critical_max_false_alarms_per_image`. Too few boxes, or no holdout folder, blocks the swap. Every holdout frame is also compared (difference hash) with the train, val and test frames: if any match, the swap is blocked until they are removed. Keep the holdout from a different site and different days than your training footage. The class is not skipped. Until you add holdout footage that includes fire and smoke, a swap is blocked on purpose.
+
+### What the ingest refuses
+Frames with an id that is not a plain name, an unknown verdict, a missing image, an image over `feedback.max_image_bytes` (10 MB) or an unreadable image are counted and skipped. A frame that is already in `to_label` or `reviewed` is never overwritten, so boxes a person fixed are safe. Boxes are clamped to the frame.
 
 ## 4. Adding your own labelled footage
 Cut frames with `python -m shawaf_train.footage ... --prelabel`, fix the boxes in CVAT, export in YOLO format and put them under `$DATA_ROOT/own_footage/{train,val,test}`. This is the way to teach classes that have no public data (hair net, face mask, cartons, other items). Add the class name to `classes` in the yaml first.

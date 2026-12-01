@@ -272,3 +272,76 @@ def test_holdout_report_counts_recall_and_false_alarms_per_image(tmp_path):
     h = holdout_report(FakeDetector(), cfg)["person"]
     assert h["n_gt"] == 2 and h["recall"] == 1.0 and h["false_alarms_per_image"] == 0.5
     assert holdout_report(FakeDetector(), {**cfg, "evaluate": {**cfg["evaluate"], "holdout_dir": str(tmp_path / "none")}}) == {}
+
+
+def raw_zip(items, files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+        z.writestr("manifest.json", json.dumps({"items": items}))
+    return buf.getvalue()
+
+
+def test_a_hostile_export_cannot_write_outside_the_inbox_or_break_the_run(tmp_path):
+    cfg = feedback_cfg(tmp_path)
+    good = {"violation_id": "ok1", "type": "ppe", "verdict": "wrong", "image": "images/a.jpg"}
+    items = [good,
+             {**good, "violation_id": "../../evil"},
+             {**good, "violation_id": "ok2", "verdict": "maybe"},
+             {**good, "violation_id": "ok3", "image": "images/missing.jpg"},
+             {"violation_id": "ok4"},
+             {**good, "violation_id": "ok5", "image": "images/junk.jpg"}]
+    out = ingest(cfg, raw_zip(items, {"images/a.jpg": jpeg(), "images/junk.jpg": b"not an image"}), None)
+    assert out["wrong"] == 1 and out["skipped_malformed"] == 4 and out["skipped_unreadable"] == 1
+    assert sorted(os.listdir(tmp_path / "inbox" / "to_label" / "images")) == ["fb_ok1.jpg"]
+    assert not (tmp_path / "evil").exists() and not (tmp_path.parent / "evil").exists()
+
+
+def test_oversized_frames_are_refused(tmp_path):
+    cfg = feedback_cfg(tmp_path)
+    cfg["feedback"]["max_image_bytes"] = 100
+    out = ingest(cfg, export_zip([("v1", "ppe", "wrong")]), None)
+    assert out["skipped_malformed"] == 1 and out["wrong"] == 0
+
+
+def test_reingesting_never_overwrites_fixed_boxes(tmp_path):
+    cfg = feedback_cfg(tmp_path)
+    blob = export_zip([("v1", "ppe", "wrong")])
+    ingest(cfg, blob, None)
+    label = tmp_path / "inbox" / "to_label" / "labels" / "fb_v1.txt"
+    label.write_text("0 0.5 0.5 0.2 0.2")                 # a person fixed the boxes
+    assert ingest(cfg, blob, None)["skipped_already_seen"] == 1 and label.read_text() == "0 0.5 0.5 0.2 0.2"
+    approve(cfg, ["fb_v1"])
+    assert ingest(cfg, blob, None)["skipped_already_seen"] == 1       # approved frames are not re-queued either
+
+
+def test_approve_refuses_names_that_are_paths(tmp_path):
+    cfg = feedback_cfg(tmp_path)
+    ingest(cfg, export_zip([("v1", "ppe", "wrong")]), None)
+    (tmp_path / "secret.jpg").write_bytes(b"x")
+    assert approve(cfg, ["../../secret", "../to_label/images/fb_v1"])["approved"] == []
+    assert (tmp_path / "secret.jpg").exists()
+
+
+def test_boxes_outside_the_frame_are_clamped_and_empty_ones_dropped(tmp_path):
+    from shawaf_train.feedback import _yolo_lines
+    lines = _yolo_lines([{"label": "person", "box": [-10, -10, 50, 50], "score": 1}, {"label": "person", "box": [200, 200, 5, 5], "score": 1}], CLASSES, (80, 60))
+    assert len(lines) == 1 and float(lines[0].split()[1]) == pytest.approx(0.25)
+
+
+def test_a_holdout_that_overlaps_the_training_data_blocks_promotion(tmp_path):
+    from shawaf_train.holdout import leaked_images
+    ds, hold = tmp_path / "ds", tmp_path / "hold"
+    for d in (ds / "train" / "images", hold / "images"):
+        d.mkdir(parents=True)
+    rng = np.random.RandomState(1)
+    a, b = rng.randint(0, 255, (60, 80, 3), np.uint8), rng.randint(0, 255, (60, 80, 3), np.uint8)
+    cv2.imwrite(str(ds / "train" / "images" / "a.png"), a)
+    cv2.imwrite(str(hold / "images" / "a.png"), a)
+    cv2.imwrite(str(hold / "images" / "b.png"), b)
+    assert leaked_images(str(hold), str(ds)) == 1
+    rep = with_holdout(report(a=0.9))
+    rep["holdout_leaked_images"] = 1
+    ok, why, _ = registry.compare(report(a=0.5), rep, CRIT)
+    assert not ok and "also appear in the training data" in why

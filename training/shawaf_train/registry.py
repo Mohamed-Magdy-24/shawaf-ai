@@ -29,6 +29,8 @@ def critical_check(candidate: Dict, rules: Dict) -> str:
     """Empty when every critical class passes on the site holdout, otherwise the first reason it does not. A class with
     too few holdout boxes, or a missing holdout, blocks: absence of evidence is not a pass."""
     hold = candidate.get("holdout") or {}
+    if candidate.get("holdout_leaked_images", 0) > 0:
+        return f"{candidate['holdout_leaked_images']} holdout frames also appear in the training data: the holdout proves nothing until they are removed"
     for c in rules.get("critical_classes", []):
         h = hold.get(c)
         if h is None:

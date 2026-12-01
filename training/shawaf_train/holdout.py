@@ -49,3 +49,27 @@ def holdout_report(det, cfg: Dict) -> Dict:
         out[c] = {"n_gt": s["n_gt"], "recall": s["recall"], "precision": s["precision"],
                   "false_alarms_per_image": s["false_alarms"] / s["images"] if s["images"] else float("nan")}
     return out
+
+
+def _dhash(img: np.ndarray) -> int:
+    g = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA)
+    bits = (g[:, 1:] > g[:, :-1]).flatten()
+    return int("".join("1" if b else "0" for b in bits), 2)
+
+
+def leaked_images(holdout_root: str, dataset_dir: str) -> int:
+    """How many holdout frames also appear (same 64-bit difference hash) in the train, val or test split.
+    A holdout that the model has seen proves nothing, so any leak blocks promotion."""
+    seen = set()
+    for split in ("train", "val", "test"):
+        d = os.path.join(dataset_dir, split, "images")
+        for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            img = cv2.imread(os.path.join(d, fn))
+            if img is not None:
+                seen.add(_dhash(img))
+    count = 0
+    for fn in sorted(os.listdir(os.path.join(holdout_root, "images"))):
+        img = cv2.imread(os.path.join(holdout_root, "images", fn))
+        if fn.lower().endswith(IMAGE_EXT) and img is not None and _dhash(img) in seen:
+            count += 1
+    return count
