@@ -111,7 +111,7 @@ func (d *DB) SaveZone(ctx context.Context, siteID, zoneID, cameraID, riskType st
 				ON CONFLICT (site_id, zone_id) DO UPDATE SET polygon_geojson=EXCLUDED.polygon_geojson, name=EXCLUDED.name,
 					rule_mode=EXCLUDED.rule_mode, rule_label=EXCLUDED.rule_label, active_days=EXCLUDED.active_days,
 					active_from_min=EXCLUDED.active_from_min, active_to_min=EXCLUDED.active_to_min, allowed_departments=EXCLUDED.allowed_departments`,
-			siteID, zoneID, cameraID, rule.Name, string(geojson), riskType, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(rule.AllowedDepartments))
+			siteID, zoneID, cameraID, rule.Name, string(geojson), riskType, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(departmentsOrEmpty(rule.AllowedDepartments)))
 		return e
 	})
 }
@@ -121,7 +121,7 @@ func (d *DB) UpdateZoneRule(ctx context.Context, siteID, cameraID, riskType stri
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		res, e := tx.ExecContext(ctx, `UPDATE zones SET name=$4, rule_mode=$5, rule_label=$6, active_days=$7, active_from_min=$8, active_to_min=$9, allowed_departments=$10
 				WHERE site_id=$1 AND camera_id=$2 AND risk_type=$3`,
-			siteID, cameraID, riskType, rule.Name, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(rule.AllowedDepartments))
+			siteID, cameraID, riskType, rule.Name, string(rule.Mode), rule.Label, rule.Days, rule.FromMin, rule.ToMin, pq.Array(departmentsOrEmpty(rule.AllowedDepartments)))
 		if e != nil {
 			return e
 		}
@@ -263,4 +263,12 @@ func (d *DB) EmployeeDepartment(ctx context.Context, siteID, employeeID string) 
 		return "", false, nil
 	}
 	return dep, err == nil, err
+}
+
+// departmentsOrEmpty keeps a rule without a list from being stored as NULL, which the column refuses.
+func departmentsOrEmpty(d []string) []string {
+	if d == nil {
+		return []string{}
+	}
+	return d
 }
