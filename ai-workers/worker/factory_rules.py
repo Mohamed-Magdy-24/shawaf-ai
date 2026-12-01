@@ -15,7 +15,12 @@ RULE_CLASSES: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
     "smoking": (("cigarette",), ("cigarette", "person")),
     "fire_smoke": (("fire", "smoke"), ("fire", "smoke")),
 }
-HEAD_REGION = 0.55   # a cigarette counts as "in hand or mouth" when its centre is in the upper part of a person's box
+HEAD_REGION = tunable("SMOKING_HEAD_REGION", 0.55)   # a cigarette counts as "in hand or mouth" when its centre is in the upper part of a person's box
+SMOKING_MIN_SCORE = tunable("SMOKING_MIN_SCORE", 0.45)  # a cigarette box below this score is ignored, even though the model keeps it at its lower general threshold
+# A real cigarette is small next to the person holding it. Boxes far outside this share of the person's box are noise
+# (a stain, a whole arm) and never raise the rule.
+SMOKING_MIN_AREA_RATIO = tunable("SMOKING_MIN_AREA_RATIO", 0.0004)
+SMOKING_MAX_AREA_RATIO = tunable("SMOKING_MAX_AREA_RATIO", 0.03)
 
 
 def _centre(box) -> Tuple[float, float]:
@@ -27,6 +32,19 @@ def _in_upper_part(pt, person_box, fraction: float) -> bool:
     return x <= pt[0] <= x + w and y <= pt[1] <= y + h * fraction
 
 
+def cigarette_held_by(det: dict, person: dict) -> bool:
+    """True when this cigarette box passes every check for being held by that person: score, size next to the person, and position."""
+    if det.get("score", 1.0) < SMOKING_MIN_SCORE:
+        return False
+    pw, ph = person["box"][2], person["box"][3]
+    if pw <= 0 or ph <= 0:
+        return False
+    ratio = (det["box"][2] * det["box"][3]) / (pw * ph)
+    if not SMOKING_MIN_AREA_RATIO <= ratio <= SMOKING_MAX_AREA_RATIO:
+        return False
+    return _in_upper_part(_centre(det["box"]), person["box"], HEAD_REGION)
+
+
 def active_kinds(dets: List[dict], can_run: Set[str]) -> Set[str]:
     """Which rule kinds the boxes of one frame point at. `can_run` holds the kinds that are switched on and trained."""
     persons = [d for d in dets if d["label"] == "person"]
@@ -35,7 +53,7 @@ def active_kinds(dets: List[dict], can_run: Set[str]) -> Set[str]:
         raising = RULE_CLASSES[kind][0]
         hits = [d for d in dets if d["label"] in raising]
         if kind == "smoking":
-            hits = [d for d in hits if any(_in_upper_part(_centre(d["box"]), p["box"], HEAD_REGION) for p in persons)]
+            hits = [d for d in hits if any(cigarette_held_by(d, p) for p in persons)]
         if hits:
             found.add(kind)
     return found
