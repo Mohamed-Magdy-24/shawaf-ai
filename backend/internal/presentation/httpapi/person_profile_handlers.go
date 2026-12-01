@@ -57,10 +57,12 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
+	known := personID == "unidentified"
 	if personID != "unidentified" {
 		// Query employee details strictly within authorized targetSites under RLS context
 		for _, sid := range targetSites {
 			if p, ok := s.persons.FindPerson(ctx, sid, personID); ok {
+				known = true
 				if p.FullName != "" {
 					resp.FullName = p.FullName
 				}
@@ -84,6 +86,7 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 
 	for _, sid := range targetSites {
 		for _, v := range s.persons.ListPersonViolations(ctx, sid, personID) {
+			known = true
 			resp.TotalViolations++
 			if v.CreatedAt.After(sevenDaysAgo) {
 				resp.Violations7Days++
@@ -112,6 +115,11 @@ func (s *Server) handlePersonProfile(w http.ResponseWriter, r *http.Request) {
 				"notes":        v.Notes,
 			})
 		}
+	}
+
+	if !known {
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "No such person on your sites.", nil)
+		return
 	}
 
 	resp.IsRepeatOffender = resp.Violations7Days > repeatOffenderThreshold

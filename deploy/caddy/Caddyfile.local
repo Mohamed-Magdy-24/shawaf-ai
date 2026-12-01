@@ -34,6 +34,11 @@
 	handle /healthz {
 		reverse_proxy {$SHAWAF_UPSTREAM:edged:8080}
 	}
+	# The rendering engine and fonts only change with a new release, so the browser keeps them for a day
+	# instead of downloading about 8 MB on every visit. The app itself is always re-checked (304 when unchanged).
+	@engine path /canvaskit/* /assets/fonts/* /assets/assets/*
+	header @engine Cache-Control "public, max-age=86400"
+
 	handle {
 		root * {$SHAWAF_WEB_ROOT:/srv/web}
 		try_files {path} /index.html

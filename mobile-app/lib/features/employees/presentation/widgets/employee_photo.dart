@@ -7,6 +7,8 @@ import '../../domain/repositories/employee_repository.dart';
 /// Decrypted photo bytes are fetched once per session and kept in memory only (never written to disk).
 class EmployeePhotoCache {
   EmployeePhotoCache._();
+  /// Most photos kept at once. The oldest is dropped first, so a long session cannot grow without limit.
+  static const int capacity = 200;
   static final Map<String, Future<Uint8List>> _byKey = {};
   static Future<Uint8List> load(
           String siteId, String employeeId, String photoId) =>
@@ -17,8 +19,13 @@ class EmployeePhotoCache {
           _byKey.remove('$siteId/$employeeId/$photoId');
           return Uint8List(0);
         });
+        while (_byKey.length >= capacity) {
+          _byKey.remove(_byKey.keys.first);
+        }
         return f;
       });
+  /// Called on sign-out so the next person on this device never inherits photos.
+  static void clear() => _byKey.clear();
   static void forget(String siteId, String employeeId, String photoId) =>
       _byKey.remove('$siteId/$employeeId/$photoId');
 }

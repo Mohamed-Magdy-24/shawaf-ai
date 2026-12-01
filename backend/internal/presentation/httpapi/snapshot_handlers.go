@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Serve only a persisted violation's evidence, never a caller-selected file path.
@@ -76,7 +77,7 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Cache-Control", "private, no-cache")
 		if r.Method == http.MethodGet && r.URL.Query().Get("download") == "1" {
 			// An explicit download is audited and sent as an attachment. Plain viewing is not.
 			kind := "snapshot"
@@ -91,11 +92,16 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 		if clip {
 			w.Header().Set("Content-Type", "video/mp4")
 		}
+		// The server's short write limit suits JSON. A clip on a slow link needs longer to finish.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(evidenceWriteWindow))
 		http.ServeFile(w, r, full)
 		return
 	}
 	http.NotFound(w, r)
 }
+
+// evidenceWriteWindow is how long one snapshot or clip download may take.
+const evidenceWriteWindow = 2 * time.Minute
 
 // safeFileToken keeps only characters that are safe inside a filename header.
 func safeFileToken(v string) string {

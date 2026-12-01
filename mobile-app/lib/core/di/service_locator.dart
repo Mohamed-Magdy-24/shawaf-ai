@@ -23,11 +23,16 @@ import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
 import '../storage/token_storage.dart';
+import '../storage/session_caches.dart';
+import '../../features/alerts/presentation/pages/alert_detail_page.dart' show SnapshotMemory;
+import '../../features/employees/presentation/widgets/employee_photo.dart' show EmployeePhotoCache;
 
 final sl = GetIt.instance;
 
 void setupServiceLocator() {
   if (sl.isRegistered<IApiClient>()) return;
+  SessionCaches.register(SnapshotMemory.clear);
+  SessionCaches.register(EmployeePhotoCache.clear);
 
   // 1. Core Network, Storage & Clients
   final ITokenStorage tokenStorage = kIsWeb ? TokenStorage() : SecureTokenStorage();

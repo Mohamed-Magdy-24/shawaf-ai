@@ -105,7 +105,7 @@ class _IncidentPageState extends State<IncidentPage> {
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   child: data == null
                       ? Container(color: AppColors.canvas, child: Icon(Icons.person_outline, color: AppColors.textMuted))
-                      : Image.memory(Uint8List.fromList(data), key: const Key('incident-identity-photo'), fit: BoxFit.cover),
+                      : Image.memory(Uint8List.fromList(data), key: const Key('incident-identity-photo'), fit: BoxFit.cover, cacheWidth: 168, gaplessPlayback: true),
                 );
               },
             ),

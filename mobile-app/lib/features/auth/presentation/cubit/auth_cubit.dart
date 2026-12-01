@@ -4,6 +4,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_state.dart';
 import '../../../../core/storage/remembered_login.dart';
+import '../../../../core/storage/session_caches.dart';
 
 export 'auth_state.dart';
 
@@ -64,6 +65,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   void logout({String? notice}) {
     _repository.logout();
+    SessionCaches.clearAll();
     emit(AuthUnauthenticated(notice));
   }
 }

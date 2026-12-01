@@ -7,18 +7,46 @@ class ViolationSnapshot extends StatefulWidget {
   State<ViolationSnapshot> createState() => _ViolationSnapshotState();
 }
 
+/// Keeps the last few snapshots in memory so reopening a violation shows its image at once.
+/// Newest last; the oldest is dropped when the limit is reached. Cleared with the process, never saved to disk.
+class SnapshotMemory {
+  static const int capacity = 24;
+  static final Map<String, Future<Uint8List>> _byViolation = {};
+
+  static Future<Uint8List> load(String violationId, Future<List<int>> Function() fetch) {
+    final hit = _byViolation.remove(violationId);
+    if (hit != null) {
+      _byViolation[violationId] = hit;
+      return hit;
+    }
+    final pending = fetch().then(Uint8List.fromList);
+    _byViolation[violationId] = pending;
+    pending.catchError((_) {
+      _byViolation.remove(violationId);
+      return Uint8List(0);
+    });
+    while (_byViolation.length > capacity) {
+      _byViolation.remove(_byViolation.keys.first);
+    }
+    return pending;
+  }
+
+  static void clear() => _byViolation.clear();
+}
+
 class _ViolationSnapshotState extends State<ViolationSnapshot> {
-  Future<List<int>>? _image;
+  Future<Uint8List>? _image;
   @override
   void initState() {
     super.initState();
     if ((widget.event.snapshotUrl ?? '').isNotEmpty &&
         sl.isRegistered<ApiService>()) {
-      _image = sl<ApiService>().getViolationSnapshot(widget.event.id);
+      _image = SnapshotMemory.load(widget.event.id,
+          () => sl<ApiService>().getViolationSnapshot(widget.event.id));
     }
   }
 
-  List<int>? _bytes;
+  Uint8List? _bytes;
 
   Future<void> _download() async {
     final api = sl<ApiService>();
@@ -38,7 +66,7 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
     showAppDialog<void>(
       context: context,
       builder: (ctx) => SnapshotLightbox(
-          bytes: Uint8List.fromList(data), onDownload: _download),
+          bytes: data, onDownload: _download),
     );
   }
 
@@ -49,7 +77,7 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
       child: _image == null
           ? const Center(
               child: Text('No snapshot available for this violation'))
-          : FutureBuilder<List<int>>(
+          : FutureBuilder<Uint8List>(
               future: _image,
               builder: (context, state) {
                 if (state.connectionState != ConnectionState.done) {
@@ -66,8 +94,9 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
                       child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _enlarge,
-                    child: Image.memory(Uint8List.fromList(state.data!),
+                    child: Image.memory(state.data!,
                         fit: BoxFit.contain,
+                        gaplessPlayback: true,
                         errorBuilder: (_, __, ___) => const Center(
                             child: Text('Snapshot could not be decoded'))),
                   )),
