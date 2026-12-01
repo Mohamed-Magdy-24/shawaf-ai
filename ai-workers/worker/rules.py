@@ -47,6 +47,17 @@ def generate_relative_snapshot_path(site_id: str, event_id: str, dt: Optional[da
         dt = datetime.now(timezone.utc)
     return f"{site_id}/{dt.year:04d}/{dt.month:02d}/{dt.day:02d}/{event_id}.jpg"
 
+# The unmarked frame stored next to each snapshot. Operators' wrong/correct verdicts are
+# turned into training data from it, because the snapshot itself carries drawn marks.
+# The backend names the same file (ports.CleanFrameSuffix).
+CLEAN_FRAME_SUFFIX = ".clean.jpg"
+
+
+def clean_frame_path(snapshot_path: str) -> str:
+    """Path of the unmarked frame that belongs to a snapshot path."""
+    return os.path.splitext(snapshot_path)[0] + CLEAN_FRAME_SUFFIX
+
+
 def save_evidence_snapshot(
     image_bgr: np.ndarray,
     base_dir: str,
@@ -55,8 +66,8 @@ def save_evidence_snapshot(
     polygon: Optional[List[Tuple[float, float]]] = None
 ) -> str:
     """
-    Annotates and saves evidence JPEG snapshot to disk under base_dir / rel_path.
-    Returns the absolute path of saved image.
+    Annotates and saves evidence JPEG snapshot to disk under base_dir / rel_path, and the
+    unmarked frame next to it (see clean_frame_path). Returns the absolute path of saved image.
     """
     import cv2  # Lazy import to ensure portability across environments without opencv
     full_path = os.path.normpath(os.path.join(base_dir, rel_path))
@@ -90,7 +101,9 @@ def save_evidence_snapshot(
             cv2.circle(annotated, (fx, fy), 3, ink, -1)
 
     # Encode and save JPEG
-    cv2.imwrite(full_path, annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+    quality = [int(cv2.IMWRITE_JPEG_QUALITY), 85]
+    cv2.imwrite(full_path, annotated, quality)
+    cv2.imwrite(clean_frame_path(full_path), image_bgr, quality)
     return full_path
 
 class IntrusionRuleEvaluator:

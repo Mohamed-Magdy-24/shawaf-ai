@@ -22,6 +22,7 @@ func siteRoutes(site string) []routeCase {
 	id := uuid.NewString()
 	return []routeCase{
 		{"GET", p + "/violations"}, {"POST", p + "/violations/" + id + "/acknowledge"},
+		{"POST", p + "/violations/" + id + "/feedback"}, {"GET", p + "/feedback/summary"},
 		{"GET", p + "/analytics/daily"}, {"GET", p + "/analytics/dashboard"},
 		{"GET", p + "/persons/" + id}, {"GET", p + "/dashboard"}, {"GET", p + "/events"},
 		{"GET", p + "/events/export"}, {"POST", p + "/ws-ticket"},
@@ -151,6 +152,7 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"PUT", "/api/v1/sites/" + site + "/safety/rules/fall"},
 		{"PUT", "/api/v1/sites/" + site + "/retention"},
+		{"GET", "/api/v1/sites/" + site + "/feedback/export"},
 		{"POST", "/api/v1/sites/" + site + "/violations/clean"},
 		{"DELETE", "/api/v1/sites/" + site + "/violations/" + uuid.NewString()},
 	} {

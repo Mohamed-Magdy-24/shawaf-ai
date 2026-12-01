@@ -10,12 +10,12 @@ import (
 
 var _ ports.EvidenceCleaner = (*DB)(nil)
 
-// evidenceFiles lists the files one violation owns: the snapshot and the clip stored next to it.
+// evidenceFiles lists the files one violation owns: the snapshot, its clip and its unmarked frame.
 func evidenceFiles(snapshot string) []string {
 	if snapshot == "" {
 		return nil
 	}
-	return []string{snapshot, withExt(snapshot, ".mp4")}
+	return []string{snapshot, withExt(snapshot, ".mp4"), ports.CleanFramePath(snapshot)}
 }
 
 func withExt(p, ext string) string {

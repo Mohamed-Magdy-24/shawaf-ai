@@ -35,6 +35,8 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 		return
 	}
 	switch action {
+	case "feedback":
+		s.handleViolationFeedback(w, r, violationID)
 	case "acknowledge":
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
 	case "resolve":
@@ -96,6 +98,8 @@ func (s *Server) handleSiteViolationAction(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	switch action {
+	case "feedback":
+		s.handleViolationFeedback(w, r, violationID)
 	case "acknowledge":
 		s.transitionViolation(w, r, violationID, "ACKNOWLEDGED")
 	case "resolve":

@@ -143,6 +143,9 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "retention":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleRetention(w, r, siteID) })(w, r)
 			return
+		case "feedback":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleFeedbackAdmin(w, r, siteID, subSubResource) })(w, r)
+			return
 		case "shifts":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleShifts(w, r, siteID) })(w, r)
 			return
