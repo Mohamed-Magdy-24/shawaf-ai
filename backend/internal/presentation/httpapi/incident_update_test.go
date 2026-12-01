@@ -30,9 +30,9 @@ func TestIncidentMutationLooksUpRealKeyAndPropagatesFailure(t *testing.T) {
 		repo := &incidentRecordingRepo{err: tc.err}
 		s := NewServer(nil, repo, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
 		r := httptest.NewRequest(http.MethodPost, "/", nil)
-		r = r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{UserID: "operator", Role: "factory_operator", SiteIDs: []string{"site"}}))
+		r = r.WithContext(context.WithValue(r.Context(), "user_claims", &UserClaims{UserID: "operator", Role: "factory_operator", SiteIDs: []string{"11111111-1111-1111-1111-111111111111"}}))
 		w := httptest.NewRecorder()
-		s.handleIncidentAction(w, r, "site", "worker-event", "RESOLVE")
+		s.handleIncidentAction(w, r, "11111111-1111-1111-1111-111111111111", "worker-event", "RESOLVE")
 		if w.Code != tc.want {
 			t.Fatalf("want %d, got %d: %s", tc.want, w.Code, w.Body.String())
 		}
