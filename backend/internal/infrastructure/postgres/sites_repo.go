@@ -95,24 +95,27 @@ func (d *DB) ListZones(ctx context.Context, siteID string) ([]ports.ZoneRow, err
 func (d *DB) SiteMetricCounts(ctx context.Context, siteID string) (map[string]int, error) {
 	m := map[string]int{}
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		queries := []struct{ key, q string }{
-			{"total_cameras", "SELECT COUNT(*) FROM cameras WHERE site_id = $1"},
-			{"online_cameras", "SELECT COUNT(*) FROM camera_health WHERE site_id = $1 AND online = true"},
-			{"events_24h", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND occurred_at >= NOW() - INTERVAL '24 hours'"},
-			{"active_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'NEW'"},
-			{"acknowledged_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'ACKNOWLEDGED'"},
-			{"resolved_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'RESOLVED'"},
-			{"dismissed_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND state = 'DISMISSED'"},
-			{"critical_fire_alerts", "SELECT COUNT(*) FROM events WHERE site_id = $1 AND severity = 'CRITICAL_FIRE' AND state IN ('NEW', 'ACKNOWLEDGED')"},
-			{"active_employees", "SELECT COUNT(*) FROM employees WHERE site_id = $1 AND is_active = true"},
+		var total, online, e24, active, acked, resolved, dismissed, fire, employees int
+		// One pass over events instead of one scan per counter.
+		err := tx.QueryRowContext(ctx, `
+			SELECT
+				(SELECT COUNT(*) FROM cameras WHERE site_id = $1),
+				(SELECT COUNT(*) FROM camera_health WHERE site_id = $1 AND online = true),
+				(SELECT COUNT(*) FROM employees WHERE site_id = $1 AND is_active = true),
+				COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '24 hours'),
+				COUNT(*) FILTER (WHERE state = 'NEW'),
+				COUNT(*) FILTER (WHERE state = 'ACKNOWLEDGED'),
+				COUNT(*) FILTER (WHERE state = 'RESOLVED'),
+				COUNT(*) FILTER (WHERE state = 'DISMISSED'),
+				COUNT(*) FILTER (WHERE severity = 'CRITICAL_FIRE' AND state IN ('NEW', 'ACKNOWLEDGED'))
+			FROM events WHERE site_id = $1`, siteID).
+			Scan(&total, &online, &employees, &e24, &active, &acked, &resolved, &dismissed, &fire)
+		if err != nil {
+			return err
 		}
-		for _, q := range queries {
-			var n int
-			if err := tx.QueryRowContext(ctx, q.q, siteID).Scan(&n); err != nil {
-				return err
-			}
-			m[q.key] = n
-		}
+		m["total_cameras"], m["online_cameras"], m["active_employees"] = total, online, employees
+		m["events_24h"], m["active_alerts"], m["acknowledged_alerts"] = e24, active, acked
+		m["resolved_alerts"], m["dismissed_alerts"], m["critical_fire_alerts"] = resolved, dismissed, fire
 		return nil
 	})
 	if err != nil {
