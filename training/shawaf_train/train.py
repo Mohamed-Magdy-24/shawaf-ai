@@ -25,8 +25,13 @@ def lr_at(step: int, total: int, warmup: int, base: float) -> float:
     return base * 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(total - warmup, 1))) * 0.99 + base * 0.01
 
 
-def train(cfg: Dict, resume: bool = False) -> str:
+def train(cfg: Dict, resume: bool = False, warm_start: str = "") -> str:
+    """Trains and returns the path of the last checkpoint.
+    warm_start: a checkpoint of an earlier model to continue from (shorter schedule, lower rate: a retrain);
+    without it the model starts from the COCO weights."""
     t = cfg["train"]
+    epochs = int(t["retrain_epochs"] if warm_start else t["epochs"])
+    base_lr = float(t["retrain_base_lr"] if warm_start else t["base_lr"])
     if t["threads"]:
         torch.set_num_threads(int(t["threads"]))
     classes = cfg["classes"]
@@ -35,7 +40,10 @@ def train(cfg: Dict, resume: bool = False) -> str:
         raise SystemExit("no training images: run shawaf_train.prepare first")
     loader = DataLoader(ds, batch_size=t["batch_size"], shuffle=True, num_workers=0, drop_last=len(ds) >= t["batch_size"])
     model = build(cfg, len(classes))
-    load_coco_init(model, cfg)
+    if warm_start:
+        model.load_state_dict(torch.load(warm_start, map_location="cpu", weights_only=False)["model"])
+    else:
+        load_coco_init(model, cfg)
     ckpt_dir = t["checkpoint_dir"]
     os.makedirs(ckpt_dir, exist_ok=True)
     last = os.path.join(ckpt_dir, "last.pt")
@@ -48,9 +56,9 @@ def train(cfg: Dict, resume: bool = False) -> str:
         opt.load_state_dict(ck["opt"])
         start = ck["epoch"]
     steps_per_epoch = len(loader)
-    total, warm = t["epochs"] * steps_per_epoch, t["warmup_epochs"] * steps_per_epoch
+    total, warm = epochs * steps_per_epoch, t["warmup_epochs"] * steps_per_epoch
     log = open(os.path.join(ckpt_dir, "train_log.jsonl"), "a", encoding="utf-8")
-    for epoch in range(start, t["epochs"]):
+    for epoch in range(start, epochs):
         model.train()
         freeze = epoch < t["freeze_backbone_epochs"]
         for p in model.backbone.parameters():
@@ -58,7 +66,7 @@ def train(cfg: Dict, resume: bool = False) -> str:
         t0, loss_sum = time.time(), 0.0
         for i, (x, y) in enumerate(loader):
             for g in opt.param_groups:
-                g["lr"] = lr_at(epoch * steps_per_epoch + i, total, warm, t["base_lr"] * t["batch_size"] / 64)
+                g["lr"] = lr_at(epoch * steps_per_epoch + i, total, warm, base_lr * t["batch_size"] / 64)
             out = model(x, y)
             opt.zero_grad()
             out["total_loss"].backward()

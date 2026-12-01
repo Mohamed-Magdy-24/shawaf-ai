@@ -67,6 +67,18 @@ sources:
     splits: {train: train, val: val, test: test}
     licence: own footage
 
+  # Operator verdicts from the dashboard (see shawaf_train.feedback). Wrong alarms become hard examples; they
+  # go into train and val only, so the test split stays frozen and old and new models are always compared on it.
+  feedback:
+    format: yolo
+    path: ${DATA_ROOT}/feedback/hard
+    splits: {train: .}
+    names_from: classes.txt
+    class_map: {person: person, helmet: helmet, no_helmet: no_helmet, head_cover: head_cover, no_head_cover: no_head_cover, face_mask: face_mask, no_face_mask: no_face_mask, vest: vest, no_vest: no_vest, cigarette: cigarette, smoke: smoke, fire: fire}
+    keep_empty: true
+    assign_splits: [train, val]
+    licence: own footage
+
 data:
   work_dir: ${WORK_DIR}/dataset
   seed: 7
@@ -86,6 +98,8 @@ train:
   epochs: 60
   batch_size: 16
   base_lr: 0.01
+  retrain_epochs: 10         # a retrain continues from the active model's checkpoint: fewer epochs, lower rate
+  retrain_base_lr: 0.002
   weight_decay: 0.0005
   warmup_epochs: 3
   freeze_backbone_epochs: 0
@@ -101,6 +115,31 @@ evaluate:
   speed_runs: 50
   min_test_boxes: 30          # fewer held-out boxes than this: the class is reported "not enough test data"
   good: {ap50: 0.60, recall: 0.60, precision: 0.50}
+
+# Operator feedback loop. A "wrong" alarm is turned into training data like this: the current model labels the frame,
+# the classes the alarm was about are dropped from those labels (the operator said they are wrong), the rest stay.
+feedback:
+  inbox: ${DATA_ROOT}/feedback
+  uncertain_below: 0.5      # alarms the model was less sure about than this are also exported, for the operator to review
+  export_limit: 2000
+  label_conf: 0.5           # score a detection needs to stay in the labels of a wrong-alarm frame
+  type_classes:             # first entry whose "match" is a prefix of the violation type (lower case) wins
+    - {match: ppe, drop: [helmet, no_helmet, vest, no_vest]}
+    - {match: safety.ppe, drop: [helmet, no_helmet, vest, no_vest]}
+    - {match: head_cover, drop: [head_cover, no_head_cover]}
+    - {match: face_mask, drop: [face_mask, no_face_mask]}
+    - {match: smoking, drop: [cigarette]}
+    - {match: fire_smoke, drop: [fire, smoke]}
+
+# A retrained model replaces the active one only when this says it is better on the frozen test split.
+registry:
+  active_dir: ${MODELS_DIR}/factory
+  versions_dir: ${MODELS_DIR}/factory_versions
+  min_test_boxes: 30          # a class with fewer test boxes cannot decide anything
+  max_class_drop: 0.02        # no compared class may lose more AP50 than this
+  min_mean_gain: 0.005        # mean AP50 over compared classes must rise by at least this
+  max_speed_ratio: 1.25       # median CPU ms may not grow beyond this factor
+  keep_versions: 10
 
 export:
   opset: 13

@@ -40,3 +40,4 @@ employee-photos/
 *.npz
 FACE_MODEL_DIR/
 backups/
+*.pt

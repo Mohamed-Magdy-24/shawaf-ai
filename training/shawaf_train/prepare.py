@@ -12,7 +12,7 @@ import json
 import os
 import random
 import shutil
-from typing import Dict, List
+from typing import Dict, List, Sequence
 
 from shawaf_train.config import load_config
 from shawaf_train.sources import read_source
@@ -20,15 +20,18 @@ from shawaf_train.sources import read_source
 SPLITS = ("train", "val", "test")
 
 
-def split_for(key: str, fractions: Dict[str, float], seed: int) -> str:
-    """Stable split from the image's own name, so re-running never moves an image between sets."""
+def split_for(key: str, fractions: Dict[str, float], seed: int, allowed: Sequence[str] = SPLITS) -> str:
+    """Stable split from the image's own name, so re-running never moves an image between sets.
+    `allowed` limits the choice (the fractions of the allowed splits are scaled to add up to one)."""
+    names = [n for n in SPLITS if n in allowed]
+    total = sum(fractions[n] for n in names)
     r = int(hashlib.sha1(f"{seed}:{key}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
     acc = 0.0
-    for name in SPLITS:
-        acc += fractions[name]
+    for name in names:
+        acc += fractions[name] / total
         if r <= acc:
             return name
-    return "train"
+    return names[-1]
 
 
 def file_digest(path: str) -> str:
@@ -67,14 +70,18 @@ def prepare(cfg: Dict) -> Dict:
                 break
             boxes = [(index[src["class_map"][b[0]]],) + b[1:] for b in rec.boxes if b[0] in src["class_map"]]
             boxes = [b for b in boxes if b[3] - b[1] >= data["min_box_px"] and b[4] - b[2] >= data["min_box_px"]]
-            if not boxes:
+            if not boxes and not src.get("keep_empty"):
                 continue
             digest = file_digest(rec.image)
             if digest in seen:
                 dup += 1
                 continue
             seen.add(digest)
-            split = rec.split if rec.split in SPLITS else split_for(digest, data["split_fractions"], data["seed"])
+            allowed = src.get("assign_splits")     # e.g. operator feedback: never into the frozen test split
+            if allowed:
+                split = split_for(digest, data["split_fractions"], data["seed"], allowed)
+            else:
+                split = rec.split if rec.split in SPLITS else split_for(digest, data["split_fractions"], data["seed"])
             stem = f"{name}_{digest[:12]}"
             ext = os.path.splitext(rec.image)[1].lower()
             dst = os.path.join(out, split, "images", stem + ext)

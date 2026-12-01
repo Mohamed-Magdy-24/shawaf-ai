@@ -44,10 +44,12 @@ def cpu_ms(detector, frames: List, runs: int) -> Dict[str, float]:
     return {"median_ms": statistics.median(times), "p95_ms": times[min(len(times) - 1, int(len(times) * 0.95))], "runs": runs}
 
 
-def evaluate(cfg: Dict) -> Dict:
+def evaluate(cfg: Dict, model_dir: str = "", write: bool = True) -> Dict:
+    """Scores the model in model_dir (default: the freshly exported one) on the frozen test split.
+    write=False scores a model without touching its files, which is how the registry compares two models."""
     from worker.factory_model import FactoryDetector
     ev, classes = cfg["evaluate"], cfg["classes"]
-    out_dir = cfg["export"]["out_dir"]
+    out_dir = model_dir or cfg["export"]["out_dir"]
     det = FactoryDetector(out_dir, threads=ev["speed_threads"])
     root = os.path.join(cfg["data"]["work_dir"], "test")
     with open(os.path.join(cfg["data"]["work_dir"], "manifest.json"), encoding="utf-8") as f:
@@ -74,6 +76,8 @@ def evaluate(cfg: Dict) -> Dict:
         s["status"] = classify(s, train_boxes[c], ev)
         report["classes"][c] = s
     report["speed_cpu"] = {"threads": ev["speed_threads"], **cpu_ms(det, frames, ev["speed_runs"])} if frames else {}
+    if not write:
+        return report
     with open(os.path.join(out_dir, "eval_report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     with open(os.path.join(out_dir, "eval_report.md"), "w", encoding="utf-8") as f:
