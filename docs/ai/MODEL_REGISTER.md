@@ -6,10 +6,11 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 - **Clean Room IP Isolation**: All machine learning models, inference code, and neural network weights deployed in Shawaf AI MUST strictly adhere to permissive open-source licenses (Apache-2.0, MIT, BSD-3-Clause).
 - **Zero Copyleft Enforcement**: Viral copyleft licenses—including GNU General Public License (GPLv2/GPLv3), GNU Affero General Public License (AGPLv3), Server Side Public License (SSPL), and Business Source License (BUSL)—are unconditionally prohibited.
 - **YOLOv8 / Ultralytics Exclusion**: Any codebase or model artifact originating from Ultralytics YOLOv8 (licensed under AGPL-3.0) is strictly barred from the repository and runtime containers.
-- **Zero Face Recognition Guarantee (Biometric Privacy Protection)**:
-  - InsightFace, ArcFace, AdaFace, CosFace, MobileFaceNet, or ANY facial recognition / facial landmark / biometric identity neural networks are STRICTLY PROHIBITED.
-  - In compliance with Egyptian Personal Data Protection Law (Law 151/2020) and industrial privacy charters, the vision pipeline detects ONLY impersonal spatial bounding boxes (person silhouette, hard hat, safety vest, machinery).
-  - No facial embeddings, facial crops, or biometric identity signatures are ever generated, extracted, or persisted.
+- **Face matching is optional and off by default** (see section 2.4 of `docs/ai/MODEL_REGISTER.md` for the exact models):
+  - Detection of people, helmets and vests produces impersonal bounding boxes only.
+  - An administrator can switch on face matching. It uses the two permissively licensed models listed in section 2.4, whose weights are not in git. A match is only a lead for a person to check, never an automatic identification.
+  - Enrolment photos are stored encrypted and are admin-only. InsightFace, ArcFace, AdaFace, CosFace and any non-commercial or copyleft face weights remain excluded.
+  - Whether this satisfies Egyptian Personal Data Protection Law 151/2020 has not been reviewed by a lawyer.
 
 ---
 
@@ -58,7 +59,7 @@ Per Architectural Decision Record ADR-016 (Permissive Licensing Standard) and th
 
 ## 2.4 Face models (optional, off by default, verified 25 Nov 2026)
 
-These two files are not in git. They are used only when an admin turns on Face matching. Section 1 above says no face recognition; that text predates the identity feature and is superseded by this section for the models listed here. The detection and landmark weights of InsightFace (non-commercial) are NOT used.
+These two files are not in git. They are used only when an admin turns on Face matching. The detection and landmark weights of InsightFace (non-commercial) are NOT used.
 
 | Role | Model | Licence (read from the source) | Source | sha256 |
 | --- | --- | --- | --- | --- |
