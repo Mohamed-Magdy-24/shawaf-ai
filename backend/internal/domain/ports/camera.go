@@ -125,3 +125,32 @@ type StreamGatewayPort interface {
 	RegisterLiveStream(ctx context.Context, streamName, rtspURL string) error
 	DeregisterLiveStream(ctx context.Context, streamName string) error
 }
+
+var (
+	dahuaSubtype     = regexp.MustCompile(`([?&]subtype=)\d`)
+	hikvisionChannel = regexp.MustCompile(`(/Streaming/Channels/\d+)0[12]($|[?#])`)
+	hikvisionLegacy  = regexp.MustCompile(`(/ch\d+/)(?:main|sub)(/av_stream)`)
+)
+
+// LiveStreamVariant returns the stream URL for the requested live profile ("main" or "sub").
+// Dahua and Hikvision (both URL styles) name the profile inside the URL, so the same camera can be
+// opened on its lighter sub stream, which starts faster, even when the saved URL is the main stream.
+// Any other maker, or an unknown profile, gets the saved URL back unchanged.
+func LiveStreamVariant(rawURL, profile string) string {
+	if profile != "main" && profile != "sub" {
+		return rawURL
+	}
+	dahua, hikPrefix, legacy := "0", "01", "main"
+	if profile == "sub" {
+		dahua, hikPrefix, legacy = "1", "02", "sub"
+	}
+	switch {
+	case dahuaSubtype.MatchString(rawURL) && strings.Contains(rawURL, "/cam/realmonitor"):
+		return dahuaSubtype.ReplaceAllString(rawURL, "${1}"+dahua)
+	case hikvisionChannel.MatchString(rawURL):
+		return hikvisionChannel.ReplaceAllString(rawURL, "${1}"+hikPrefix+"${2}")
+	case hikvisionLegacy.MatchString(rawURL):
+		return hikvisionLegacy.ReplaceAllString(rawURL, "${1}"+legacy+"${2}")
+	}
+	return rawURL
+}

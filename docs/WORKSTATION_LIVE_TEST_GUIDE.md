@@ -183,3 +183,8 @@ flutter run -d chrome --web-port 3000
 - **Personnel & Presence Screen**:
   - *Who & Where Tab*: Real-time location of identified employees across cameras.
   - *Enrolled Directory Tab*: Identity directory with Single Enrollment and Bulk CSV Import.
+
+### Live view start time
+- The picture can only start at the camera's next key frame (I frame). The wait is on average half of the camera's I-frame interval. Measured end to end (browser, edged, relay, simulated camera with a 2 s I-frame interval): median about 0.9 s, 0.7 to 1.5 s range. The server side (lookup, relay, answer) takes about 10 to 16 ms.
+- Live views open the camera's sub stream, not the main stream. The server switches the saved Dahua or Hikvision URL to its sub stream (subtype=1, or a channel ending in 02). A camera with no such stream falls back to the saved URL. Other makers use the saved URL as it is.
+- For the fastest start set the camera's sub stream I-frame interval to 1 second (equal to its frame rate, for example 25 at 25 fps). Many cameras ship with 2 to 4 seconds, and "smart" or "+" codecs (H.264+, H.265+) can use far more, which makes the picture appear late.

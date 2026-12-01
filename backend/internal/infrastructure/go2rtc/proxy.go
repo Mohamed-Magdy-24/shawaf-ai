@@ -97,6 +97,11 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 		}
 	}()
 	target := p.go2rtcURL + "/api/streams?name=" + url.QueryEscape(name) + "&src=" + url.QueryEscape(guarded)
+	if p.h264Fallback {
+		// One PUT carries both sources. A second PUT would replace the camera source instead of adding to it.
+		// go2rtc starts the converter only when the viewer's browser cannot play what the camera sends.
+		target += "&src=" + url.QueryEscape("ffmpeg:"+guarded+"#video=h264")
+	}
 	req, e := http.NewRequestWithContext(ctx, http.MethodPut, target, nil)
 	if e != nil {
 		return "", e
@@ -109,9 +114,6 @@ func (p *Proxy) ExchangeGuardedSDP(ctx context.Context, name, guarded, offer str
 	if res.StatusCode != 200 && res.StatusCode != 201 {
 		log.Printf("[Video] relay refused session stream registration: HTTP %d", res.StatusCode)
 		return "", fmt.Errorf("live stream registration unavailable")
-	}
-	if p.h264Fallback {
-		p.addH264Fallback(ctx, name)
 	}
 	req, e = http.NewRequestWithContext(ctx, http.MethodPost, p.go2rtcURL+"/api/webrtc?src="+url.QueryEscape(name), bytes.NewBufferString(offer))
 	if e != nil {
@@ -184,20 +186,4 @@ func (p *Proxy) HasConsumers(name string) bool {
 		return false
 	}
 	return len(data.Consumers) > 0
-}
-
-// addH264Fallback adds the converter as a second source of the stream. It is best effort: a camera that
-// already sends H.264 never uses it, and a go2rtc without ffmpeg only loses the H.265 convenience.
-func (p *Proxy) addH264Fallback(ctx context.Context, name string) {
-	target := p.go2rtcURL + "/api/streams?name=" + url.QueryEscape(name) + "&src=" + url.QueryEscape("ffmpeg:"+name+"#video=h264")
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target, nil)
-	if err != nil {
-		return
-	}
-	res, err := p.httpClient.Do(req)
-	if err != nil {
-		log.Printf("[Video] H.264 fallback not registered: %v", err)
-		return
-	}
-	res.Body.Close()
 }

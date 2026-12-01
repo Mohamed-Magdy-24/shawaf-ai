@@ -67,8 +67,9 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
   final ValueNotifier<DateTime> _currentUtc =
       ValueNotifier<DateTime>(DateTime.now().toUtc());
   int _reconnectAttempts = 0;
-  // Time to wait for the FIRST video bytes (camera connect, relay, ICE on a slow PC), then for a stall of a running stream.
-  static const Duration _firstMediaGrace = Duration(seconds: 30);
+  // Time to wait for the FIRST video bytes (camera connect, relay, ICE, next keyframe), then for a stall of a running stream.
+  // A stuck start is retried after this long instead of leaving a spinner.
+  static const Duration _firstMediaGrace = Duration(seconds: 12);
   static const Duration _stallGrace = Duration(seconds: 12);
   bool _gotMedia = false;
   int _connectionSessionId = 0;

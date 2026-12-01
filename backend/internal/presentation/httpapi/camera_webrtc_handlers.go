@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/rtspguard"
 )
@@ -61,7 +62,7 @@ func (s *Server) handleWebRTCSDP(w http.ResponseWriter, r *http.Request) {
 		streamProfile = req.Stream
 	}
 
-	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, req.SiteID, req.CameraID, req.SDP)
+	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, req.SiteID, req.CameraID, req.SDP, streamProfile)
 	if err != nil {
 		http.Error(w, `{"error":"Live video unavailable. Check camera, permissions and connection."}`, http.StatusBadGateway)
 		return
@@ -137,7 +138,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 		return
 	}
 
-	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, siteID, cameraID, sdpOffer)
+	answerSDP, err := s.exchangeAuthorizedVideo(r, claims, siteID, cameraID, sdpOffer, streamProfile)
 	if err != nil {
 		http.Error(w, `{"error":"Live video unavailable. Check camera, permissions and connection."}`, http.StatusBadGateway)
 		return
@@ -149,7 +150,7 @@ func (s *Server) handleCameraWebRTC(w http.ResponseWriter, r *http.Request, site
 	})
 }
 
-func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, site, camera, offer string) (string, error) {
+func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, site, camera, offer, profile string) (string, error) {
 	if !negotiateLimiter.allow(claims.UserID + getClientIP(r)) {
 		return "", fmt.Errorf("live negotiation rate limited")
 	}
@@ -168,6 +169,18 @@ func (s *Server) exchangeAuthorizedVideo(r *http.Request, claims *UserClaims, si
 	if !check() {
 		return "", fmt.Errorf("session unavailable")
 	}
+	// The requested profile decides which stream opens: the lighter sub stream starts much sooner.
+	// If the camera has no such stream, the saved URL is tried next so the picture still appears.
+	if variant := ports.LiveStreamVariant(raw, profile); variant != raw {
+		if answer, err := s.openLiveSession(r, claims, site, camera, variant, offer, check); err == nil {
+			return answer, nil
+		}
+	}
+	return s.openLiveSession(r, claims, site, camera, raw, offer, check)
+}
+
+// openLiveSession starts one revocable relay session for the given stream URL and returns the SDP answer.
+func (s *Server) openLiveSession(r *http.Request, claims *UserClaims, site, camera, raw, offer string, check func() bool) (string, error) {
 	lease, e := rtspguard.NewLease(raw, check, 30*time.Second)
 	if e != nil {
 		return "", e
