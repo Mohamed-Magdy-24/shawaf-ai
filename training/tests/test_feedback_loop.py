@@ -198,3 +198,19 @@ def test_dry_run_never_swaps(tmp_path):
     (tmp_path / "x.pt").write_text("w")
     out = cycle(cfg, steps, dry_run=True)
     assert out["decision"]["would_promote"] and (tmp_path / "active" / "model.onnx").read_text() == "old"
+
+
+def test_test_split_does_not_change_when_the_image_cap_changes(tmp_path):
+    from tests.test_pipeline_data import make_yolo
+    src = tmp_path / "src"
+    make_yolo(str(src), ["thing"], 12)
+    base = {"classes": ["a"], "sources": {"s": {"format": "yolo", "path": str(src), "names": ["thing"], "class_map": {"thing": "a"}, "splits": {"train": "train", "test": "test"}}},
+            "data": {"work_dir": str(tmp_path / "out"), "seed": 1, "split_fractions": {"train": 0.8, "val": 0.1, "test": 0.1}, "min_box_px": 4}}
+
+    def test_files(cap):
+        base["data"]["max_images_per_source"] = cap
+        prepare(base)
+        return sorted(os.listdir(tmp_path / "out" / "test" / "images")), len(os.listdir(tmp_path / "out" / "train" / "images"))
+    small, n_small = test_files(3)
+    large, n_large = test_files(0)
+    assert small == large and n_small == 3 and n_large == 12

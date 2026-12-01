@@ -64,10 +64,11 @@ def prepare(cfg: Dict) -> Dict:
             continue
         records = list(read_source(src))
         rng.shuffle(records)
-        used = dup = 0
+        used = dup = thinned = 0
         for rec in records:
-            if cap and used >= cap:
-                break
+            full = bool(cap) and thinned >= cap
+            if full and rec.split not in (None, "test"):
+                continue                 # the cap thins train and val only: the test split must not change with it
             boxes = [(index[src["class_map"][b[0]]],) + b[1:] for b in rec.boxes if b[0] in src["class_map"]]
             boxes = [b for b in boxes if b[3] - b[1] >= data["min_box_px"] and b[4] - b[2] >= data["min_box_px"]]
             if not boxes and not src.get("keep_empty"):
@@ -76,12 +77,14 @@ def prepare(cfg: Dict) -> Dict:
             if digest in seen:
                 dup += 1
                 continue
-            seen.add(digest)
             allowed = src.get("assign_splits")     # e.g. operator feedback: never into the frozen test split
             if allowed:
                 split = split_for(digest, data["split_fractions"], data["seed"], allowed)
             else:
                 split = rec.split if rec.split in SPLITS else split_for(digest, data["split_fractions"], data["seed"])
+            if full and split != "test":
+                continue
+            seen.add(digest)
             stem = f"{name}_{digest[:12]}"
             ext = os.path.splitext(rec.image)[1].lower()
             dst = os.path.join(out, split, "images", stem + ext)
@@ -94,6 +97,7 @@ def prepare(cfg: Dict) -> Dict:
                     manifest["boxes"][split][classes[c]] += 1
             manifest["images"][split] += 1
             used += 1
+            thinned += split != "test"
         manifest["sources"][name] = {"status": "used", "images": used, "duplicates_dropped": dup, "licence": src.get("licence", "")}
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)

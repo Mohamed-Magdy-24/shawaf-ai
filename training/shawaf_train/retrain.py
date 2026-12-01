@@ -1,7 +1,7 @@
 """One full improvement cycle: feedback in, candidate trained, candidate compared with the live model, swap or keep.
 
     python -m shawaf_train.retrain --config configs/factory_v1.yaml [--zip export.zip | --base-url URL --site ID]
-                                   [--skip-ingest] [--dry-run]
+                                   [--skip-ingest] [--dry-run] [--resume]
 
 Steps: ingest operator feedback -> prepare the merged dataset (the test split never changes) -> train (continuing from
 the live model's checkpoint when there is one) -> export -> evaluate -> promote only if better. --dry-run stops before the
@@ -56,6 +56,7 @@ def main() -> None:
     ap.add_argument("--token-env", default="SHAWAF_TOKEN")
     ap.add_argument("--skip-ingest", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--resume", action="store_true", help="continue a training run that was stopped part-way")
     a = ap.parse_args()
     cfg = load_config(a.config)
 
@@ -76,7 +77,7 @@ def main() -> None:
     steps: Dict[str, Optional[Callable]] = {
         "ingest": None if a.skip_ingest else ingest,
         "prepare": lambda: prepare.prepare(cfg)["images"],
-        "train": lambda warm: train.train(cfg, warm_start=warm),
+        "train": lambda warm: train.train(cfg, resume=a.resume, warm_start=warm),
         "export": lambda ck: export.export(cfg, ck),
         "evaluate": lambda d: evaluate(cfg, d, write=d == cfg["export"]["out_dir"]),
     }

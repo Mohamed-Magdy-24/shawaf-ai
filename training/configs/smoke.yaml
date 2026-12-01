@@ -1,17 +1,20 @@
-# Pipeline proof on a 1-core CPU. Small, short and NOT a production model.
+# A small, fast configuration to prove on any machine that the whole loop trains, evaluates, swaps and rolls back.
+# The numbers it produces say nothing about the factory model: few images, few epochs, small input.
 include: factory_v1.yaml
-name: factory_v1_smoke
+name: smoke
 data:
-  work_dir: ${WORK_DIR}/dataset_smoke
-  max_images_per_source: 120
+  max_images_per_source: 400
 train:
   imgsz: 320
-  epochs: 3
+  epochs: 5
   batch_size: 8
+  retrain_epochs: 3
   warmup_epochs: 1
-  threads: 1
   checkpoint_dir: ${WORK_DIR}/runs/smoke
 evaluate:
-  speed_runs: 30
+  speed_runs: 10
+  min_test_boxes: 10
+registry:
+  min_test_boxes: 10
 export:
   out_dir: ${WORK_DIR}/export/smoke
