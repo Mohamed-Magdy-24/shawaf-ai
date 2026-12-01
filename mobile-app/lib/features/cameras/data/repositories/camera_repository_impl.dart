@@ -125,6 +125,13 @@ class CameraRepositoryImpl implements ICameraRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) async {
+    final response = await _apiClient.post('/api/v1/sites/$siteId/cameras/onvif-discover', body: payload);
+    if (response is Map<String, dynamic>) return (response['data'] ?? response) as Map<String, dynamic>;
+    throw Exception('Failed to read the camera over ONVIF');
+  }
+
+  @override
   Future<List<NVR>> getNVRs(String siteId) async {
     final response = await _apiClient.get('/api/v1/sites/$siteId/nvrs');
     if (response is List) {

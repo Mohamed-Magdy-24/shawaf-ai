@@ -144,6 +144,9 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
 
   @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) async => {};
+
+  @override
   Future<Map<String, dynamic>> testCameraConnection(String siteId, Map<String, dynamic> probePayload) async =>
       {'reachable': true, 'latency_ms': 12.0, 'sanitized_url': 'rtsp://***:***@10.0.1.20:554/live'};
 

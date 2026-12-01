@@ -22,6 +22,8 @@ abstract class ICameraRepository {
     String siteId,
     Map<String, dynamic> probePayload,
   );
+  /// Asks the camera at the given address which streams it offers (ONVIF). Throws when it cannot.
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload);
   Future<List<NVR>> getNVRs(String siteId);
   Future<NVR> registerNVR(String siteId, Map<String, dynamic> nvrPayload);
 }

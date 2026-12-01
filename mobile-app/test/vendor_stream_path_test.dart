@@ -16,5 +16,8 @@ void main() {
     expect(vendorStreamPath('Hikvision', 1, 'main'), '/Streaming/Channels/101');
     expect(vendorStreamPath('Hikvision', 1, 'sub'), '/Streaming/Channels/102');
     expect(vendorStreamPath('Hikvision', 2, 'sub'), '/Streaming/Channels/202');
+    expect(vendorStreamPath('Hikvision', 33, 'main'), '/Streaming/Channels/3301');
+    expect(vendorStreamPath('Hikvision', 33, 'sub'), '/Streaming/Channels/3302');
+    expect(vendorStreamPath('Hikvision', 64, 'sub'), '/Streaming/Channels/6402');
   });
 }

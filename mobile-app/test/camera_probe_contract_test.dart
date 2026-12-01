@@ -28,6 +28,9 @@ class ProbeUiRepo extends FakeSurveillanceRepository {
   };
   Map<String, dynamic>? sent;
   @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) async => {};
+
+  @override
   Future<Map<String, dynamic>> testCameraConnection(
       String site, Map<String, dynamic> payload) async {
     sent = payload;

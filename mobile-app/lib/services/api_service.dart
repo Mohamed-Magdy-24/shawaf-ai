@@ -341,6 +341,19 @@ class ApiService extends _ApiCore with _ApiPeople, _ApiReports, _ApiSocket {
     }
   }
 
+  /// Ask a camera which streams it offers over ONVIF.
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) async {
+    final uri = Uri.parse('$baseUrl/api/v1/sites/$siteId/cameras/onvif-discover');
+    final response = await _client
+        .post(uri, headers: _headers(), body: jsonEncode(payload))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      return decoded['data'] is Map<String, dynamic> ? decoded['data'] as Map<String, dynamic> : decoded;
+    }
+    throw Exception(friendlyHttpError(response.statusCode));
+  }
+
   /// Probe camera RTSP connection and latency
   Future<Map<String, dynamic>> testCameraConnection(
       String siteId, Map<String, dynamic> probePayload) async {

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../models/models.dart';
+import '../../domain/onvif_discovery.dart';
 import '../../domain/repositories/camera_repository.dart';
 
 abstract class CameraManagementState extends Equatable {
@@ -55,6 +56,12 @@ class CameraManagementCubit extends Cubit<CameraManagementState> {
     } catch (e) {
       emit(CameraManagementError(e.toString()));
     }
+  }
+
+  /// Reads the streams a camera offers. Throws a message the form can show as it is.
+  Future<OnvifDiscovery> discoverOnvif(String siteId, Map<String, dynamic> payload) async {
+    final res = await _repository.discoverOnvif(siteId, payload);
+    return OnvifDiscovery.fromJson(res);
   }
 
   Future<Map<String, dynamic>> testConnection(String siteId, Map<String, dynamic> payload) async {

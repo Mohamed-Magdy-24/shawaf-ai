@@ -53,7 +53,7 @@ func TestONVIFDiscoverMapsFailuresWithoutLeakingTheCamerasWords(t *testing.T) {
 	old := discoverONVIF
 	defer func() { discoverONVIF = old }()
 	discoverONVIF = func(context.Context, string, int, string, string) (*onvif.Result, error) { return nil, onvif.ErrAuth }
-	if rec := discoverReq(t, "admin", `{"host_ip":"10.0.0.5"}`); rec.Code != 401 {
+	if rec := discoverReq(t, "admin", `{"host_ip":"10.0.0.5"}`); rec.Code != 422 {
 		t.Fatalf("auth: %d", rec.Code)
 	}
 	discoverONVIF = func(context.Context, string, int, string, string) (*onvif.Result, error) {

@@ -13,12 +13,14 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/onvif_discovery.dart';
 import '../../domain/vendor_stream_path.dart';
 import '../cubit/camera_management_cubit.dart';
 import '../cubit/camera_stream_cubit.dart';
 
 part 'add_camera_probe_view.dart';
 part 'add_camera_helpers.dart';
+part 'add_camera_onvif_view.dart';
 
 class AddCameraPage extends StatefulWidget {
   const AddCameraPage({super.key});
@@ -95,7 +97,14 @@ class _AddCameraPageState extends State<AddCameraPage> {
     super.dispose();
   }
 
+  /// setState for the part-file extensions, which may not call it directly.
+  void refresh(VoidCallback fn) => setState(fn);
+
   bool _isProbing = false;
+  bool _isDetecting = false;
+  OnvifDiscovery? _onvif;
+  OnvifStream? _onvifStream;
+  String? _onvifError;
   Map<String, dynamic>? _probeResult;
   String? _errorMessage;
 
@@ -469,7 +478,11 @@ class _AddCameraPageState extends State<AddCameraPage> {
                   BlocBuilder<AuthCubit, AuthState>(
                     builder: (context, auth) => auth is AuthAuthenticated &&
                             auth.role == 'admin'
-                        ? _buildDiagnosticProbeSection()
+                        ? Column(children: [
+                            _buildOnvifSection(),
+                            AppSpacing.vGap16,
+                            _buildDiagnosticProbeSection(),
+                          ])
                         : const Text(
                             'Only an administrator can test the connection. You can still save the camera; ask an administrator to test it.'),
                   ),

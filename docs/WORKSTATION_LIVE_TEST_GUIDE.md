@@ -66,6 +66,14 @@ curl -X POST http://localhost:8080/api/v1/sites/11111111-1111-1111-1111-11111111
 The daemon automatically maps appliance presets into sub-stream RTSP paths:
 
 - **Hikvision**: `rtsp://[user]:[pass]@[ip]:[port]/Streaming/Channels/[channel]02`
+
+### Hikvision notes
+- Channel number: the path is the channel number followed by `01` (main) or `02` (sub). Camera 1 is `101` and `102`. Cameras on an NVR numbered 33 and up (IP channels) keep their number: channel 33 is `3301` and `3302`. The add-camera form and the NVR page build these for you.
+- Ports: RTSP is 554. ONVIF is on port 80 by default. Port 8080 is blocked by the server's camera-address policy, so an ONVIF service on 8080 must be moved to 80 or another port.
+- H.265: many Hikvision cameras send H.265 by default. Browsers often cannot play it. The server registers an H.264 converter (ffmpeg inside go2rtc) next to every live stream, so go2rtc converts only when the viewer needs it. Set `GO2RTC_H264_FALLBACK=off` to turn that off. Converting uses CPU on the server, so for many cameras set the camera sub stream to H.264.
+- ONVIF: in Add camera, enter the address, user and password and press Detect. The server asks the camera for its brand, streams, codec and size, and fills the path from the stream you pick. The camera user needs ONVIF rights, and the camera clock may differ (the server corrects for it).
+- Not yet tested against a real Hikvision camera or NVR. Run the connection test and watch the live view on one camera first.
+
 - **Dahua**: `rtsp://[user]:[pass]@[ip]:[port]/cam/realmonitor?channel=[channel]&subtype=1`
 - **Tiandy**: `rtsp://[user]:[pass]@[ip]:[port]/video2`
 - **Generic / Custom**: `rtsp://[user]:[pass]@[ip]:[port]/[custom_path]`

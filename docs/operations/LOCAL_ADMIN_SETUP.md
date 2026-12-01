@@ -196,7 +196,7 @@ If the only admin password is lost, bootstrap does not reopen. There is no backd
 
 Built and locally exercised: account bootstrap/administration, manual camera registration, digest-authenticated video decoding, live player, explicit worker START/STOP, person-in-restricted-zone event/snapshot, alert workflow, analytics and web export. Enrollment stores photos and placeholder vectors, not working biometric identity matching.
 
-Not built: face recognition/camera-to-enrolled-person matching, fire/robbery detection, PPE detection, automatic ONVIF discovery, a role editor or a tested lost-only-admin recovery wizard. The restricted zone for this demo is the whole frame, not a finished zone editor.
+Not built: face recognition/camera-to-enrolled-person matching, fire/robbery detection, PPE detection, automatic network scanning for cameras (ONVIF detection of one camera you name is built), a role editor or a tested lost-only-admin recovery wizard. The restricted zone for this demo is the whole frame, not a finished zone editor.
 
 Linux-hosted PostgreSQL/API/worker/go2rtc and Chromium were tested. PowerShell was parser/fixture tested on PowerShell 7, not executed on Windows 5.1 or your PC. The real factory network/camera and a full Docker Desktop upgrade remain local acceptance checks. Do not deploy this as production-certified software.
 

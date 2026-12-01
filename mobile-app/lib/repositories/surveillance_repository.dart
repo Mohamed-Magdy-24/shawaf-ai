@@ -59,6 +59,8 @@ abstract class SurveillanceRepository
   @override
   Future<Map<String, dynamic>> testCameraConnection(String siteId, Map<String, dynamic> probePayload);
   @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload);
+  @override
   Future<List<NVR>> getNVRs(String siteId);
   @override
   Future<NVR> registerNVR(String siteId, Map<String, dynamic> nvrPayload);
@@ -163,6 +165,10 @@ class HttpSurveillanceRepository implements SurveillanceRepository {
   @override
   Future<Map<String, dynamic>> testCameraConnection(String siteId, Map<String, dynamic> probePayload) =>
       _apiService.testCameraConnection(siteId, probePayload);
+
+  @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) =>
+      _apiService.discoverOnvif(siteId, payload);
 
   @override
   Future<List<NVR>> getNVRs(String siteId) => _apiService.getNVRs(siteId);

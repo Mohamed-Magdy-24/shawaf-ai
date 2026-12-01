@@ -85,7 +85,7 @@ func (s *Server) handleCameraONVIFDiscover(w http.ResponseWriter, r *http.Reques
 	res, err := discoverONVIF(r.Context(), req.HostIP, req.Port, req.Username, req.Password)
 	switch {
 	case errors.Is(err, onvif.ErrAuth):
-		s.writeError(w, 401, "CAMERA_AUTH_FAILED", "The camera refused the user name or password", nil)
+		s.writeError(w, 422, "CAMERA_AUTH_FAILED", "The camera refused the user name or password", nil)
 		return
 	case err != nil:
 		// The camera's own words are not returned: they can carry internal detail.

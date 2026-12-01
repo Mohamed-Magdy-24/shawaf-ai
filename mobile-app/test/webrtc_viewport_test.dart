@@ -48,6 +48,9 @@ class MockCameraRepository implements ICameraRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> discoverOnvif(String siteId, Map<String, dynamic> payload) async => {};
+
+  @override
   Future<Map<String, dynamic>> testCameraConnection(
     String siteId,
     Map<String, dynamic> probePayload,
