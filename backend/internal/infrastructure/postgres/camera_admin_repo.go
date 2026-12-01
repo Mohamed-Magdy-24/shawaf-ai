@@ -250,14 +250,17 @@ func (d *DB) CameraUptime(ctx context.Context, siteID string) ([]ports.CameraUpt
 	return out, err
 }
 
-// EmployeeDepartment returns the department of an enrolled employee, "" when the employee is unknown.
-func (d *DB) EmployeeDepartment(ctx context.Context, siteID, employeeID string) (string, error) {
+// EmployeeDepartment returns the department of an active employee of the site. found is false when there is
+// none or the site's face-matching switch is off, in which case a worker's face match is not accepted either.
+func (d *DB) EmployeeDepartment(ctx context.Context, siteID, employeeID string) (string, bool, error) {
 	var dep string
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		return tx.QueryRowContext(ctx, `SELECT department FROM employees WHERE site_id=$1 AND employee_id=$2`, siteID, employeeID).Scan(&dep)
+		return tx.QueryRowContext(ctx, `SELECT e.department FROM employees e
+				JOIN site_identity_settings s ON s.site_id = e.site_id AND s.face_matching
+				WHERE e.site_id=$1 AND e.employee_id=$2 AND e.is_active`, siteID, employeeID).Scan(&dep)
 	})
 	if err == sql.ErrNoRows {
-		return "", nil
+		return "", false, nil
 	}
-	return dep, err
+	return dep, err == nil, err
 }

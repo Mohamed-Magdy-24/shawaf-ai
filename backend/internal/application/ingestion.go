@@ -100,10 +100,10 @@ type ZoneRuleSource interface {
 	ZoneRuleByID(ctx context.Context, siteID, zoneID string) (zonerule.Rule, bool, error)
 }
 
-// DepartmentSource looks up an enrolled employee's department. A ZoneRuleSource may also implement it;
-// zones limited to some departments need it, and without it such zones treat the department as unknown.
+// DepartmentSource looks up the department of an employee a face may be matched to. found is false when
+// there is no such active employee or face matching is off, so the match cannot count as a lead.
 type DepartmentSource interface {
-	EmployeeDepartment(ctx context.Context, siteID, employeeID string) (string, error)
+	EmployeeDepartment(ctx context.Context, siteID, employeeID string) (department string, found bool, err error)
 }
 
 // WithZoneRules makes ingestion apply the operator's zone rules.
@@ -160,17 +160,22 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 			return nil, err
 		}
 		if found {
-			identified := subjectStatus == "IDENTIFIED" && req.EmployeeID != ""
-			department := ""
-			if ds, ok := s.rules.(DepartmentSource); ok && identified && len(rule.AllowedDepartments) > 0 {
-				if department, err = ds.EmployeeDepartment(ctx, req.SiteID, req.EmployeeID); err != nil {
-					return nil, err
+			person := zonerule.Person{Verified: subjectStatus == "IDENTIFIED" && req.EmployeeID != ""}
+			if ds, ok := s.rules.(DepartmentSource); ok && req.EmployeeID != "" && rule.Mode == zonerule.AuthorizedOnly {
+				dept, found, derr := ds.EmployeeDepartment(ctx, req.SiteID, req.EmployeeID)
+				if derr != nil {
+					return nil, derr
 				}
+				person.Department, person.Lead = dept, found && !person.Verified
 			}
-			if !rule.ViolatesFor(identified, department, req.OccurredAt) {
+			outcome := rule.Assess(person, req.OccurredAt)
+			if outcome == zonerule.Allowed {
 				return nil, domain.ErrEventSuppressed
 			}
 			zoneName, ruleText = rule.Name, rule.Describe()
+			if outcome == zonerule.NeedsReview {
+				ruleText = rule.DescribeReview()
+			}
 		}
 	}
 

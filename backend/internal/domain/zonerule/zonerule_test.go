@@ -100,3 +100,25 @@ func TestAllowedDepartments(t *testing.T) {
 		t.Fatal("a list makes no sense on a forbidden zone")
 	}
 }
+
+func TestAssessNeedsReviewForUnconfirmedMatch(t *testing.T) {
+	now := at("2026-11-27 10:00")
+	r := Rule{Name: "Press", Mode: AuthorizedOnly, Days: AllDays, FromMin: -1, ToMin: -1, AllowedDepartments: []string{"Maintenance"}}
+	cases := []struct {
+		p    Person
+		want Outcome
+	}{
+		{Person{Verified: true, Department: "Maintenance"}, Allowed},
+		{Person{Lead: true, Department: "Maintenance"}, NeedsReview},
+		{Person{Lead: true, Department: "Office"}, Violation},
+		{Person{}, Violation},
+	}
+	for i, c := range cases {
+		if got := r.Assess(c.p, now); got != c.want {
+			t.Fatalf("case %d: got %v want %v", i, got, c.want)
+		}
+	}
+	if (Rule{Name: "X", Mode: Forbidden, Days: AllDays, FromMin: -1, ToMin: -1}).Assess(Person{Verified: true}, now) != Violation {
+		t.Fatal("forbidden flags everyone")
+	}
+}

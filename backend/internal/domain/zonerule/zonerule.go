@@ -123,6 +123,47 @@ func (r Rule) ActiveAt(at time.Time) bool {
 	return false
 }
 
+// Outcome is what a rule makes of one person inside the zone.
+type Outcome int
+
+const (
+	// Allowed: nothing to store.
+	Allowed Outcome = iota
+	// Violation: store it as a violation.
+	Violation
+	// NeedsReview: a face matched somebody the zone allows, but nobody confirmed it, so a person must check.
+	NeedsReview
+)
+
+// Person is what is known about whoever was seen in the zone.
+type Person struct {
+	// Verified: a person confirmed the identity.
+	Verified bool
+	// Lead: a face match to an enrolled employee that nobody confirmed yet.
+	Lead bool
+	// Department of the verified or matched employee.
+	Department string
+}
+
+// Assess decides what the rule makes of the person at that instant. A face match is only a lead, so it
+// never lets someone through silently: when the zone would allow the matched employee it asks for review.
+func (r Rule) Assess(p Person, at time.Time) Outcome {
+	if !r.ActiveAt(at) {
+		return Allowed
+	}
+	if r.Mode != AuthorizedOnly {
+		return Violation
+	}
+	known := p.Verified || p.Lead
+	if !known || !r.allows(p.Department) {
+		return Violation
+	}
+	if p.Verified {
+		return Allowed
+	}
+	return NeedsReview
+}
+
 // Violates decides whether a person seen in the zone at that instant breaks the rule.
 // identified is true when the person was matched to an enrolled employee.
 func (r Rule) Violates(identified bool, at time.Time) bool {
@@ -131,13 +172,7 @@ func (r Rule) Violates(identified bool, at time.Time) bool {
 
 // ViolatesFor is Violates with the matched employee's department, so a zone can be limited to some departments.
 func (r Rule) ViolatesFor(identified bool, department string, at time.Time) bool {
-	if !r.ActiveAt(at) {
-		return false
-	}
-	if r.Mode != AuthorizedOnly || !identified {
-		return true
-	}
-	return !r.allows(department)
+	return r.Assess(Person{Verified: identified, Department: department}, at) == Violation
 }
 
 // allows reports whether an enrolled employee of that department may be inside an authorized-only zone.
@@ -151,6 +186,11 @@ func (r Rule) allows(department string) bool {
 		}
 	}
 	return false
+}
+
+// DescribeReview is the sentence stored when a face matched somebody the zone allows but nobody confirmed it.
+func (r Rule) DescribeReview() string {
+	return "Identity not verified, needs review: matched an employee this zone allows (" + r.Name + ")"
 }
 
 // Describe is the sentence stored with a violation: what the rule said and where.
