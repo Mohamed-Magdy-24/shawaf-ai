@@ -25,6 +25,25 @@ MODEL_FILES = ("model.onnx", "model.json", "eval_report.json", "eval_report.md",
 HISTORY = "history.json"
 
 
+def class_limits(rules: Dict, c: str) -> Tuple[float, float]:
+    """(minimum recall, maximum false alarms per image) a critical class must meet on the holdout."""
+    floor = rules.get("critical_min_recall_by_class", {}).get(c, rules["critical_min_recall"])
+    return float(floor), float(rules["critical_max_false_alarms_per_image"])
+
+
+def pick_operating_conf(sweep: Dict[str, Dict], rules: Dict):
+    """The lowest swept confidence at which every critical class meets its recall floor and false-alarm limit
+    with enough holdout boxes, or None. Lower is better: it keeps the most detections. Returned as (conf, stats)."""
+    for key in sorted(sweep, key=float):
+        stats = sweep[key]
+        ok = all(c in stats and stats[c]["n_gt"] >= rules["critical_min_boxes"]
+                 and stats[c]["recall"] >= class_limits(rules, c)[0]
+                 and stats[c]["false_alarms_per_image"] <= class_limits(rules, c)[1] for c in rules.get("critical_classes", []))
+        if ok:
+            return float(key), stats
+    return None
+
+
 def critical_check(candidate: Dict, rules: Dict) -> str:
     """Empty when every critical class passes on the site holdout, otherwise the first reason it does not. A class with
     too few holdout boxes, or a missing holdout, blocks: absence of evidence is not a pass."""
@@ -37,10 +56,28 @@ def critical_check(candidate: Dict, rules: Dict) -> str:
             return f"critical class {c} has no site holdout data: add a holdout folder before promoting"
         if h["n_gt"] < rules["critical_min_boxes"]:
             return f"critical class {c} has {h['n_gt']} holdout boxes, {rules['critical_min_boxes']} needed"
-        if not h["recall"] >= rules["critical_min_recall"]:
-            return f"critical class {c} recall {h['recall']:.3f} on the holdout is below {rules['critical_min_recall']}"
+        floor = class_limits(rules, c)[0]
+        if not h["recall"] >= floor:
+            return f"critical class {c} recall {h['recall']:.3f} on the holdout is below {floor}"
         if not h["false_alarms_per_image"] <= rules["critical_max_false_alarms_per_image"]:
             return f"critical class {c} makes {h['false_alarms_per_image']:.3f} false alarms per holdout image (limit {rules['critical_max_false_alarms_per_image']})"
+    return ""
+
+
+def _beats_champion_at_operating_point(active: Dict, candidate: Dict, rules: Dict) -> str:
+    """At the confidence picked for the candidate, no critical class may have lower recall or more false alarms per
+    image than the model that is live now. Empty when it holds or the live model has no holdout sweep to compare with."""
+    key = candidate.get("operating_conf")
+    old = (active.get("holdout_sweep") or {}).get(f"{key:.2f}") if key is not None else None
+    new = (candidate.get("holdout_sweep") or {}).get(f"{key:.2f}") if key is not None else None
+    if not old or not new:
+        return ""
+    for c in rules.get("critical_classes", []):
+        if c in old and c in new:
+            if new[c]["recall"] < old[c]["recall"]:
+                return f"critical class {c} recall {new[c]['recall']:.3f} is below the live model's {old[c]['recall']:.3f} at conf {key:.2f}"
+            if new[c]["false_alarms_per_image"] > old[c]["false_alarms_per_image"]:
+                return f"critical class {c} false alarms {new[c]['false_alarms_per_image']:.3f} per image are above the live model's {old[c]['false_alarms_per_image']:.3f} at conf {key:.2f}"
     return ""
 
 
@@ -49,6 +86,9 @@ def compare(active: Dict, candidate: Dict, rules: Dict) -> Tuple[bool, str, Dict
     blocked = critical_check(candidate, rules)
     if blocked:
         return False, blocked, {}
+    beaten = _beats_champion_at_operating_point(active, candidate, rules)
+    if beaten:
+        return False, beaten, {}
     compared = []
     for c, cand in candidate["classes"].items():
         old = active["classes"].get(c)

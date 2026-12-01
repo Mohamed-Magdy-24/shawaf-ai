@@ -16,7 +16,8 @@ from typing import Dict, List
 
 from shawaf_train.config import load_config
 from shawaf_train.export import META_FILE
-from shawaf_train.holdout import holdout_report, leaked_images, score_folder
+from shawaf_train.holdout import holdout_sweep, leaked_images, score_folder
+from shawaf_train.registry import pick_operating_conf
 from shawaf_train.metrics import evaluate_class
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ai-workers"))
@@ -60,8 +61,12 @@ def evaluate(cfg: Dict, model_dir: str = "", write: bool = True) -> Dict:
         s["train_boxes"] = train_boxes[c]
         s["status"] = classify(s, train_boxes[c], ev)
         report["classes"][c] = s
-    report["holdout"] = holdout_report(det, cfg)
-    if report["holdout"]:
+    sweep = holdout_sweep(det, cfg)
+    report["holdout_sweep"] = sweep
+    picked = pick_operating_conf(sweep, cfg["registry"]) if sweep else None
+    report["operating_conf"] = picked[0] if picked else None
+    report["holdout"] = picked[1] if picked else sweep.get(f"{ev['conf']:.2f}", next(iter(sweep.values()), {}))
+    if sweep:
         report["holdout_leaked_images"] = leaked_images(cfg["evaluate"]["holdout_dir"], cfg["data"]["work_dir"])
     report["speed_cpu"] = {"threads": ev["speed_threads"], **cpu_ms(det, frames, ev["speed_runs"])} if frames else {}
     if not write:
@@ -74,6 +79,8 @@ def evaluate(cfg: Dict, model_dir: str = "", write: bool = True) -> Dict:
     with open(meta_path, encoding="utf-8") as f:
         meta = json.load(f)
     meta["class_status"] = {c: v["status"] for c, v in report["classes"].items()}
+    if report["operating_conf"] is not None:
+        meta["operating_conf"] = report["operating_conf"]      # the worker uses this unless FACTORY_CONF is set
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     return report

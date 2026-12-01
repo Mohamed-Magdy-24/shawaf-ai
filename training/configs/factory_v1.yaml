@@ -114,6 +114,7 @@ evaluate:
   speed_threads: 1
   speed_runs: 50
   min_test_boxes: 30          # fewer held-out boxes than this: the class is reported "not enough test data"
+  holdout_conf_sweep: [0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60]   # the lowest one where every critical class meets its limits becomes the model's operating confidence
   holdout_dir: ${DATA_ROOT}/holdout   # YOLO images/ + labels/ from a site that is never trained on; scored for the critical classes
   good: {ap50: 0.60, recall: 0.60, precision: 0.50}
 
@@ -139,6 +140,7 @@ registry:
   critical_classes: [person, fire, smoke]
   critical_min_boxes: 30
   critical_min_recall: 0.60
+  critical_min_recall_by_class: {person: 0.88}
   critical_max_false_alarms_per_image: 0.20
 
 export:

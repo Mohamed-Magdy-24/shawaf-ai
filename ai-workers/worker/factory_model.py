@@ -34,7 +34,7 @@ class FactoryDetector:
         opts.intra_op_num_threads = int(threads if threads is not None else tunable("FACTORY_THREADS", 1))
         self.session = ort.InferenceSession(os.path.join(directory, MODEL_FILE), sess_options=opts, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
-        self.conf = float(tunable("FACTORY_CONF", 0.35))
+        self.conf = float(tunable("FACTORY_CONF", self.meta.get("operating_conf", 0.35)))   # the model's measured operating point, else 0.35
         self.nms_iou = float(tunable("FACTORY_NMS_IOU", 0.45))
 
     def usable(self, cls: str) -> bool:

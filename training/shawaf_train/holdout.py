@@ -36,19 +36,33 @@ def score_folder(det, root: str, classes: List[str], normalized: bool = False) -
     return per_class, frames
 
 
-def holdout_report(det, cfg: Dict) -> Dict:
-    """Recall and false alarms per image on a site the model never trains on. Empty when no holdout folder is configured."""
+def conf_key(conf: float) -> str:
+    return f"{conf:.2f}"
+
+
+def holdout_sweep(det, cfg: Dict) -> Dict[str, Dict]:
+    """Recall and false alarms per image on a site the model never trains on, at each confidence in
+    evaluate.holdout_conf_sweep (default: the evaluate.conf only). Empty when no holdout folder is configured.
+    Returns {conf: {class: {n_gt, recall, precision, false_alarms_per_image}}}."""
     ev, classes = cfg["evaluate"], cfg["classes"]
     root = ev.get("holdout_dir", "")
     if not root or not os.path.isdir(os.path.join(root, "images")):
         return {}
     per_class, _ = score_folder(det, root, classes, normalized=True)
-    out = {}
-    for c in classes:
-        s = evaluate_class(per_class[c], ev["conf"], ev["match_iou"])
-        out[c] = {"n_gt": s["n_gt"], "recall": s["recall"], "precision": s["precision"],
-                  "false_alarms_per_image": s["false_alarms"] / s["images"] if s["images"] else float("nan")}
+    out: Dict[str, Dict] = {}
+    for conf in ev.get("holdout_conf_sweep") or [ev["conf"]]:
+        out[conf_key(conf)] = {}
+        for c in classes:
+            s = evaluate_class(per_class[c], conf, ev["match_iou"])
+            out[conf_key(conf)][c] = {"n_gt": s["n_gt"], "recall": s["recall"], "precision": s["precision"],
+                                      "false_alarms_per_image": s["false_alarms"] / s["images"] if s["images"] else float("nan")}
     return out
+
+
+def holdout_report(det, cfg: Dict) -> Dict:
+    """The holdout at evaluate.conf only."""
+    sweep = holdout_sweep(det, {**cfg, "evaluate": {**cfg["evaluate"], "holdout_conf_sweep": [cfg["evaluate"]["conf"]]}})
+    return sweep.get(conf_key(cfg["evaluate"]["conf"]), {})
 
 
 def _dhash(img: np.ndarray) -> int:

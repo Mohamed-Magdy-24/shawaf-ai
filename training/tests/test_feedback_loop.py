@@ -345,3 +345,39 @@ def test_a_holdout_that_overlaps_the_training_data_blocks_promotion(tmp_path):
     rep["holdout_leaked_images"] = 1
     ok, why, _ = registry.compare(report(a=0.5), rep, CRIT)
     assert not ok and "also appear in the training data" in why
+
+
+def stat(recall, fa, n=50):
+    return {"person": {"n_gt": n, "recall": recall, "precision": 0.9, "false_alarms_per_image": fa}}
+
+
+SWEEP_RULES = {**CRIT, "critical_min_recall_by_class": {"person": 0.88}}
+
+
+def test_operating_conf_is_the_lowest_one_that_meets_recall_and_false_alarms():
+    sweep = {"0.25": stat(0.92, 0.32), "0.35": stat(0.90, 0.24), "0.40": stat(0.89, 0.18), "0.50": stat(0.887, 0.10), "0.60": stat(0.80, 0.05)}
+    conf, stats = registry.pick_operating_conf(sweep, SWEEP_RULES)
+    assert conf == 0.40 and stats["person"]["false_alarms_per_image"] == 0.18
+
+
+def test_no_operating_conf_when_recall_floor_and_false_alarm_limit_cannot_both_hold():
+    sweep = {"0.25": stat(0.92, 0.32), "0.50": stat(0.86, 0.10)}
+    assert registry.pick_operating_conf(sweep, SWEEP_RULES) is None
+    assert registry.pick_operating_conf({"0.30": stat(0.95, 0.01, n=5)}, SWEEP_RULES) is None      # too few boxes
+
+
+def test_person_recall_floor_is_per_class():
+    cand = with_holdout(report(a=0.9), recall=0.85)
+    assert "recall" in registry.compare(report(a=0.5), cand, SWEEP_RULES)[1]
+
+
+def test_candidate_must_not_be_worse_than_the_live_model_at_the_same_operating_conf():
+    live = with_holdout(report(a=0.5), recall=0.92, fa=0.10)
+    live["holdout_sweep"] = {"0.40": stat(0.92, 0.10)}
+    worse = with_holdout(report(a=0.9), recall=0.90, fa=0.12)
+    worse.update({"operating_conf": 0.40, "holdout_sweep": {"0.40": stat(0.90, 0.12)}})
+    ok, why, _ = registry.compare(live, worse, SWEEP_RULES)
+    assert not ok and "live model" in why
+    better = with_holdout(report(a=0.9), recall=0.93, fa=0.09)
+    better.update({"operating_conf": 0.40, "holdout_sweep": {"0.40": stat(0.93, 0.09)}})
+    assert registry.compare(live, better, SWEEP_RULES)[0]
