@@ -327,6 +327,10 @@ func (s *Server) AuthorizeSiteAccess(r *http.Request, targetSiteID string) error
 	if !ok || claims == nil {
 		return fmt.Errorf("unauthorized: missing user claims")
 	}
+	// A site id is always a UUID; anything else is refused before it reaches the database.
+	if _, err := uuid.Parse(targetSiteID); err != nil {
+		return fmt.Errorf("invalid site_id")
+	}
 	if claims.Role == "admin" {
 		return nil
 	}
