@@ -264,8 +264,11 @@ func (h *Hub) Broadcast(siteID string, payload []byte) {
 }
 
 // HandleWS upgrades an incoming HTTP request to a WebSocket connection after validating ticket
+// HandleWS serves the site-less route. The route has no site in its path, so a client that names a site
+// with the site_id query parameter gets the same check as HandleSiteWS. Events are always scoped to the
+// ticket's site.
 func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
-	h.serveWS(w, r, "")
+	h.serveWS(w, r, r.URL.Query().Get("site_id"))
 }
 
 // HandleSiteWS is HandleWS for a URL that names a site: a ticket minted for another site is refused,
@@ -274,7 +277,7 @@ func (h *Hub) HandleSiteWS(w http.ResponseWriter, r *http.Request, siteID string
 	h.serveWS(w, r, siteID)
 }
 
-func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request, pathSiteID string) {
+func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request, requestedSiteID string) {
 	ticketID := r.URL.Query().Get("ticket")
 	if ticketID == "" {
 		http.Error(w, `{"error":"ticket parameter required"}`, http.StatusUnauthorized)
@@ -286,7 +289,7 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request, pathSiteID string)
 		http.Error(w, `{"error":"invalid or expired ticket"}`, http.StatusForbidden)
 		return
 	}
-	if pathSiteID != "" && ticket.SiteID != pathSiteID {
+	if requestedSiteID != "" && ticket.SiteID != requestedSiteID {
 		http.Error(w, `{"error":"ticket is for a different site"}`, http.StatusForbidden)
 		return
 	}
