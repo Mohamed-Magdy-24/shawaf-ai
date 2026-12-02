@@ -7,7 +7,7 @@ import (
 )
 
 func TestWorkerTokenGuessingIsThrottledAndLocksOutTheGuesser(t *testing.T) {
-	workerAuthFailures = newRateLimiterFloat(0.0001, 5) // tiny refill: no wall-clock waiting in the test
+	workerAuthFailures = newStrictRateLimiterFloat(0.0001, 5) // tiny refill: no wall-clock waiting in the test
 	s := &Server{sharedToken: "0123456789abcdef0123456789abcdef"}
 	h := s.workerAuthMiddleware(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	call := func(ip, token string) int {

@@ -3,11 +3,14 @@ package httpapi
 import (
 	"bufio"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"fmt"
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
-	"hash/fnv"
 	"net"
 	"net/http"
 	"net/url"
@@ -44,22 +47,25 @@ const (
 	shardCapacity      = 256
 	maxTrackedVisitors = limiterShards * shardCapacity
 	evictionProbe      = 8
-	// visitorIdleAfter is how long an address can stay silent before its bucket may be dropped.
-	visitorIdleAfter = time.Minute
 )
 
 // RateLimiter is a concurrent-safe, bounded token bucket limiter keyed by client address.
 type RateLimiter struct {
+	// key is random per process and secret to it, so a client cannot choose the shard its address lands in.
+	key    [32]byte
 	shards [limiterShards]limiterShard
 	rate   float64 // tokens added per second
 	burst  int
+	// strict refuses a new client whose shard is full of throttled clients. A non-strict limiter serves it
+	// from the shared untracked bucket instead. Lockout limiters are strict: a refused client stays refused.
+	strict bool
 }
 
 type limiterShard struct {
 	mu       sync.Mutex
 	visitors map[string]*visitor
-	// untracked is one shared bucket for clients that find the shard full of throttled entries. It keeps
-	// new clients served without evicting anyone who is locked out, and caps what a flood can take.
+	// untracked is one shared bucket for clients that find the shard full of throttled entries (non-strict
+	// limiters only). It keeps new clients served without evicting anyone who is locked out.
 	untracked visitor
 }
 
@@ -75,10 +81,21 @@ func NewRateLimiter(rate, burst int) *RateLimiter {
 
 func newRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
 	rl := &RateLimiter{rate: ratePerSecond, burst: burst}
+	if _, err := rand.Read(rl.key[:]); err != nil {
+		panic("rate limiter: no randomness for the shard key: " + err.Error())
+	}
 	for i := range rl.shards {
 		rl.shards[i].visitors = make(map[string]*visitor)
 		rl.shards[i].untracked = visitor{tokens: float64(burst), lastCheck: time.Now()}
 	}
+	return rl
+}
+
+// newStrictRateLimiterFloat is newRateLimiterFloat for lockouts: when the table cannot take a new client,
+// that client is refused instead of sharing a bucket with others.
+func newStrictRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
+	rl := newRateLimiterFloat(ratePerSecond, burst)
+	rl.strict = true
 	return rl
 }
 
@@ -91,10 +108,16 @@ func limiterKey(ip string) string {
 	return ip
 }
 
+// shardIndex places a key with a keyed hash. An unkeyed hash would let an attacker pick addresses that
+// all land in one shard and fill it with throttled entries.
+func (rl *RateLimiter) shardIndex(key string) int {
+	mac := hmac.New(sha256.New, rl.key[:])
+	mac.Write([]byte(key))
+	return int(binary.BigEndian.Uint64(mac.Sum(nil)[:8]) % limiterShards)
+}
+
 func (rl *RateLimiter) shardFor(key string) *limiterShard {
-	h := fnv.New32a()
-	h.Write([]byte(key))
-	return &rl.shards[h.Sum32()%limiterShards]
+	return &rl.shards[rl.shardIndex(key)]
 }
 
 // refill brings v up to date and reports whether it can pay one token now (without paying).
@@ -141,11 +164,11 @@ func (rl *RateLimiter) allow(ip string) bool {
 	v, exists := sh.visitors[key]
 	if !exists {
 		if len(sh.visitors) >= shardCapacity && !rl.makeRoomLocked(sh, now) {
-			if rl.refill(&sh.untracked, now) {
-				sh.untracked.tokens--
-				return true
+			if rl.strict || !rl.refill(&sh.untracked, now) {
+				return false
 			}
-			return false
+			sh.untracked.tokens--
+			return true
 		}
 		sh.visitors[key] = &visitor{tokens: float64(rl.burst - 1), lastCheck: now}
 		return true
@@ -182,7 +205,17 @@ func (rl *RateLimiter) tracked() int {
 
 // workerAuthFailures throttles wrong service tokens per client address: a burst of 20, then one more every 3 s.
 // A locked address gets 429 even for a correct token, so guessing cannot outrun the limit.
-var workerAuthFailures = newRateLimiterFloat(1.0/3.0, 20)
+var workerAuthFailures = newStrictRateLimiterFloat(1.0/3.0, 20)
+
+// rejectWorkerToken answers a wrong service token. The attempt is counted first. If the address cannot be
+// counted, the request is refused with 429 rather than 401, so guessing never gets an unthrottled answer.
+func rejectWorkerToken(w http.ResponseWriter, clientIP, body string) {
+	if !workerAuthFailures.allow(clientIP) {
+		http.Error(w, `{"error":"too many failed attempts"}`, http.StatusTooManyRequests)
+		return
+	}
+	http.Error(w, body, http.StatusUnauthorized)
+}
 
 // RateLimiterMiddleware bounds request rates per client IP for anti-DoS protection
 func (s *Server) RateLimiterMiddleware(next http.Handler) http.Handler {
@@ -265,8 +298,7 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		// Defense-in-depth: Burned tokens are immediately rejected
 		if config.IsBurnedToken(tokenStr) {
-			workerAuthFailures.allow(clientIP)
-			http.Error(w, `{"error":"unauthorized: burned token rejected"}`, http.StatusUnauthorized)
+			rejectWorkerToken(w, clientIP, `{"error":"unauthorized: burned token rejected"}`)
 			return
 		}
 
@@ -284,8 +316,7 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		}
 
 		if !valid {
-			workerAuthFailures.allow(clientIP)
-			http.Error(w, `{"error":"unauthorized: invalid worker shared secret"}`, http.StatusUnauthorized)
+			rejectWorkerToken(w, clientIP, `{"error":"unauthorized: invalid worker shared secret"}`)
 			return
 		}
 

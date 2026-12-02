@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func resetLoginLimiter() { loginLimiter = newRateLimiterFloat(1.0/3.0, 10) }
+func resetLoginLimiter() { loginLimiter = newStrictRateLimiterFloat(1.0/3.0, 10) }
 
 const hardeningKey = "hardening-test-signing-key-32-bytes!!"
 
@@ -237,5 +237,96 @@ func TestRateLimiterNewClientsStillServedWhenShardFullOfThrottled(t *testing.T) 
 	}
 	if served == 0 {
 		t.Fatal("a new client was refused outright while the untracked bucket still had tokens")
+	}
+}
+
+// throttledShard fills one shard with shardCapacity clients that are all locked out, and returns that shard
+// index. No entry in it can be evicted, so the shard is full for every new client that lands there.
+func throttledShard(t *testing.T, l *RateLimiter) int {
+	t.Helper()
+	target := l.shardIndex("10.0.0.0")
+	locked := 0
+	for i := 0; locked < shardCapacity; i++ {
+		ip := fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255)
+		if l.shardIndex(ip) != target {
+			continue
+		}
+		for j := 0; j < 4; j++ {
+			l.allow(ip)
+		}
+		locked++
+	}
+	return target
+}
+
+func TestRateLimiterShardKeyIsRandomPerProcess(t *testing.T) {
+	a := newRateLimiterFloat(1, 1)
+	b := newRateLimiterFloat(1, 1)
+	if a.key == b.key {
+		t.Fatal("two limiters got the same shard key")
+	}
+	moved := 0
+	for i := 0; i < 256; i++ {
+		ip := fmt.Sprintf("192.0.2.%d", i)
+		if a.shardIndex(ip) != a.shardIndex(ip) {
+			t.Fatalf("placement of %s changed within one limiter", ip)
+		}
+		if a.shardIndex(ip) != b.shardIndex(ip) {
+			moved++
+		}
+	}
+	if moved == 0 {
+		t.Fatal("placement does not depend on the per-process key")
+	}
+}
+
+func TestStrictLimiterRefusesNewClientWhenShardFullOfThrottled(t *testing.T) {
+	l := newStrictRateLimiterFloat(0.0001, 3)
+	target := throttledShard(t, l)
+	checked := 0
+	for i := 0; checked < 50; i++ {
+		ip := fmt.Sprintf("198.18.%d.%d", i>>8&255, i&255)
+		if l.shardIndex(ip) != target {
+			continue
+		}
+		checked++
+		if l.allow(ip) {
+			t.Fatalf("new client %s was served from a shared bucket", ip)
+		}
+	}
+	if l.tracked() > maxTrackedVisitors {
+		t.Fatalf("table grew past its bound: %d", l.tracked())
+	}
+}
+
+func TestWorkerTokenNeverAnsweredUnthrottledWhenFailureCannotBeRecorded(t *testing.T) {
+	saved := workerAuthFailures
+	defer func() { workerAuthFailures = saved }()
+	workerAuthFailures = newStrictRateLimiterFloat(0.0001, 3)
+	target := throttledShard(t, workerAuthFailures)
+	attacker := ""
+	for i := 0; attacker == ""; i++ {
+		if ip := fmt.Sprintf("203.0.%d.%d", i>>8&255, i&255); workerAuthFailures.shardIndex(ip) == target {
+			attacker = ip
+		}
+	}
+
+	s := &Server{sharedToken: "0123456789abcdef0123456789abcdef"}
+	h := s.workerAuthMiddleware(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	call := func(ip, token string) int {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/edge/events", nil)
+		r.RemoteAddr = ip + ":1234"
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w.Code
+	}
+	for i := 0; i < 5; i++ {
+		if got := call(attacker, "wrong-guess"); got != http.StatusTooManyRequests {
+			t.Fatalf("guess %d from an uncountable address got %d, want 429", i, got)
+		}
+	}
+	if got := call(attacker, "0123456789abcdef0123456789abcdef"); got != http.StatusOK {
+		t.Fatalf("a correct token must still be accepted, got %d", got)
 	}
 }
