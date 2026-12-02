@@ -65,6 +65,15 @@ func (c *Config) ValidateServiceToken() error {
 	return nil
 }
 
+// DefaultDBSSLMode is the database TLS mode when POSTGRES_SSLMODE is not set. The single-PC deployment keeps
+// Postgres on a private container network with no certificate, so the default stays "disable";
+// a server or remote database sets POSTGRES_SSLMODE=require, verify-ca or verify-full.
+const DefaultDBSSLMode = "disable"
+
+var validDBSSLModes = map[string]bool{
+	"disable": true, "allow": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true,
+}
+
 // Load reads and parses configuration from environment variables and secret files
 func Load() (*Config, error) {
 	dbPassword := getEnvOrFile(
@@ -83,12 +92,17 @@ func Load() (*Config, error) {
 		if dbHost == "" {
 			return nil, fmt.Errorf("database host required; set POSTGRES_DSN or POSTGRES_HOST (no implicit localhost fallback)")
 		}
-		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
+		sslMode := getEnvFirst([]string{"POSTGRES_SSLMODE"}, DefaultDBSSLMode)
+		if !validDBSSLModes[sslMode] {
+			return nil, fmt.Errorf("POSTGRES_SSLMODE %q is not a libpq sslmode (disable, allow, prefer, require, verify-ca, verify-full)", sslMode)
+		}
+		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),
 			dbPassword,
 			dbHost,
 			getEnvFirst([]string{"POSTGRES_PORT"}, "5432"),
 			getEnvFirst([]string{"POSTGRES_DB"}, "surveillance"),
+			sslMode,
 		)
 	}
 

@@ -185,7 +185,7 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			withSiteAuth(s.handleWSTicket)(w, r)
 			return
 		case "ws-events":
-			s.wsHub.HandleWS(w, r)
+			s.wsHub.HandleSiteWS(w, r, siteID)
 			return
 		case "events":
 			if subSubResource == "export" {

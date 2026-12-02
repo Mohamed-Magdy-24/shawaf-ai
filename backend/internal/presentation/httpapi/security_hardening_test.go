@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
 	"io"
 	"net/http"
@@ -154,5 +155,20 @@ func TestSecurityHeadersPresent(t *testing.T) {
 func TestWebSocketRefusesForeignOrigin(t *testing.T) {
 	if ws.OriginAllowed == nil || ws.OriginAllowed("https://evil.example") || !ws.OriginAllowed("http://127.0.0.1:3000") {
 		t.Fatal("websocket origin policy must match CORS: loopback allowed, foreign refused")
+	}
+}
+
+func TestRateLimiterFullTableStillServesNewClients(t *testing.T) {
+	l := newRateLimiterFloat(1, 5)
+	for i := 0; i < maxTrackedVisitors; i++ {
+		if !l.allow(fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255)) {
+			t.Fatalf("client %d refused before the table was full", i)
+		}
+	}
+	if !l.allow("203.0.113.9") {
+		t.Fatal("a new client was refused because the table was full")
+	}
+	if len(l.visitors) > maxTrackedVisitors {
+		t.Fatalf("table grew past its bound: %d", len(l.visitors))
 	}
 }

@@ -56,3 +56,25 @@ func TestTicketAndRetainedConnectionRevalidation(t *testing.T) {
 		t.Fatal("expired socket retained")
 	}
 }
+
+func TestSiteWSRefusesTicketFromAnotherSite(t *testing.T) {
+	h := NewHub()
+	go h.Run()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.HandleSiteWS(w, r, "site-a")
+	}))
+	defer srv.Close()
+	open := func(ticket string) (*websocket.Conn, error) {
+		c, _, e := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"?ticket="+ticket, nil)
+		return c, e
+	}
+	if c, e := open(h.CreateTicket("site-b", "user")); e == nil {
+		c.Close()
+		t.Fatal("a ticket for site-b opened a socket on the site-a path")
+	}
+	c, e := open(h.CreateTicket("site-a", "user"))
+	if e != nil {
+		t.Fatalf("matching site refused: %v", e)
+	}
+	c.Close()
+}

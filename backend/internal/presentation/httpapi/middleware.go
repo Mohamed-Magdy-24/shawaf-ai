@@ -62,19 +62,36 @@ func newRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
 	}
 }
 
+// maxTrackedVisitors bounds the limiter's memory. A full table never turns a new client away:
+// the stale entries go first and, if none is stale, the one idle longest.
+const maxTrackedVisitors = 4096
+
+// visitorIdleAfter is how long an address can stay silent before its bucket is dropped.
+const visitorIdleAfter = time.Minute
+
+func (rl *RateLimiter) evictLocked() {
+	now := time.Now()
+	oldestKey, oldest := "", now
+	for k, v := range rl.visitors {
+		if now.Sub(v.lastCheck) > visitorIdleAfter {
+			delete(rl.visitors, k)
+			continue
+		}
+		if v.lastCheck.Before(oldest) || oldestKey == "" {
+			oldestKey, oldest = k, v.lastCheck
+		}
+	}
+	if len(rl.visitors) >= maxTrackedVisitors && oldestKey != "" {
+		delete(rl.visitors, oldestKey)
+	}
+}
+
 func (rl *RateLimiter) allow(ip string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
-	if len(rl.visitors) >= 4096 {
-		for k, v := range rl.visitors {
-			if time.Since(v.lastCheck) > time.Minute {
-				delete(rl.visitors, k)
-			}
-		}
-		if _, ok := rl.visitors[ip]; !ok && len(rl.visitors) >= 4096 {
-			return false
-		}
+	if _, known := rl.visitors[ip]; !known && len(rl.visitors) >= maxTrackedVisitors {
+		rl.evictLocked()
 	}
 	v, exists := rl.visitors[ip]
 	now := time.Now()

@@ -265,6 +265,16 @@ func (h *Hub) Broadcast(siteID string, payload []byte) {
 
 // HandleWS upgrades an incoming HTTP request to a WebSocket connection after validating ticket
 func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
+	h.serveWS(w, r, "")
+}
+
+// HandleSiteWS is HandleWS for a URL that names a site: a ticket minted for another site is refused,
+// so the site in the path is never ignored.
+func (h *Hub) HandleSiteWS(w http.ResponseWriter, r *http.Request, siteID string) {
+	h.serveWS(w, r, siteID)
+}
+
+func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request, pathSiteID string) {
 	ticketID := r.URL.Query().Get("ticket")
 	if ticketID == "" {
 		http.Error(w, `{"error":"ticket parameter required"}`, http.StatusUnauthorized)
@@ -274,6 +284,10 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 	ticket, valid := h.ConsumeTicket(ticketID)
 	if !valid || time.Now().After(ticket.SessionExpires) || (ticket.Check != nil && !ticket.Check()) {
 		http.Error(w, `{"error":"invalid or expired ticket"}`, http.StatusForbidden)
+		return
+	}
+	if pathSiteID != "" && ticket.SiteID != pathSiteID {
+		http.Error(w, `{"error":"ticket is for a different site"}`, http.StatusForbidden)
 		return
 	}
 
