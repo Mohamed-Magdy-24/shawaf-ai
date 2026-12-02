@@ -61,3 +61,86 @@ func TestUnknownSiteSubRouteIsNotFound(t *testing.T) {
 		t.Fatalf("unknown sub-resource: want 404, got %d", rec.Code)
 	}
 }
+
+// Top-level routes that sit behind the user session must answer an anonymous caller with 401, whatever the
+// method. These are the routes the route switch does not cover, so a new route that forgets authMiddleware
+// shows up here.
+func TestTopLevelRoutesRequireAuthentication(t *testing.T) {
+	mux := newCharacterizationMux()
+	paths := []string{
+		"/metrics",
+		"/api/v1/admin/accounts",
+		"/api/v1/auth/logout",
+		"/api/v1/sites",
+		"/api/v1/cameras",
+		"/api/v1/audit",
+		"/api/v1/security/summary",
+		"/api/v1/zones",
+		"/api/v1/dashboard/metrics",
+		"/api/v1/analytics/dashboard",
+		"/api/v1/reports/export",
+		"/api/v1/persons/p1",
+		"/api/v1/violations",
+		"/api/v1/violations/v1",
+		"/api/v1/events",
+		"/api/v1/alerts/inbox",
+		"/api/v1/alerts/actions",
+		"/api/v1/webrtc/sdp",
+		"/api/v1/ws-ticket",
+	}
+	for _, path := range paths {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("%s %s: want 401 for an anonymous caller, got %d", method, path, rec.Code)
+			}
+		}
+	}
+}
+
+// Edge worker routes accept only the service token. Without an Authorization header they answer 401.
+func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
+	mux := newCharacterizationMux()
+	for _, path := range []string{
+		"/api/v1/edge/events",
+		"/api/v1/edge/zone-activity",
+		"/api/v1/edge/safety-rules",
+		"/api/v1/edge/safety-capabilities",
+		"/api/v1/edge/safety-signals",
+		"/api/v1/edge/gate-line",
+		"/api/v1/edge/keep-clear",
+		"/api/v1/edge/gate-crossings",
+		"/api/v1/edge/heatmap",
+		"/api/v1/edge/heartbeat",
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("POST %s without a service token: want 401, got %d", path, rec.Code)
+		}
+	}
+}
+
+// The login route accepts POST only, and the WebSocket route refuses a connection without a ticket.
+func TestLoginAndWebSocketRouteBehaviour(t *testing.T) {
+	mux := newCharacterizationMux()
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/login", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET /api/v1/auth/login: want 405, got %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/ws", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("GET /api/v1/ws without a ticket: want 401, got %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sites/s1/ws-events", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("GET /api/v1/sites/s1/ws-events without a ticket: want 401, got %d", rec.Code)
+	}
+}
