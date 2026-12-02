@@ -1,5 +1,5 @@
-# NOTE: every database password in this file belongs to a throwaway service container that lives for one run.
-# They are test-only values and protect no real data.
+# Database passwords and the test encryption key are generated for every run by a step inside each job that
+# needs them. They are never written into this file.
 name: CI Quality Gates
 
 on:
@@ -12,21 +12,6 @@ jobs:
   backend-checks:
     name: Backend Go Verification
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: surveillance
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres_master_dev_pass
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -37,19 +22,51 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      - id: gen
+        name: Generate this run's test database secrets
+        run: |
+          set -euo pipefail
+          emit() {
+            v="$2$(openssl rand -hex "$3")"
+            echo "::add-mask::$v"
+            echo "$1=$v" >> "$GITHUB_OUTPUT"
+          }
+          emit pg_super "" 24
+          emit mig_pw "ci_mig_" 12
+          emit run_pw "ci_run_" 12
+          emit dsp_pw "ci_dsp_" 12
+          emit enc_key "ci_camera_key_" 24
+
+      - name: Start PostgreSQL test container with this run's password
+        env:
+          PG_SUPER_PASSWORD: "${{ steps.gen.outputs.pg_super }}"
+        run: |
+          docker run -d --name ci-postgres -p 5432:5432 \
+            -e POSTGRES_DB=surveillance -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD="$PG_SUPER_PASSWORD" \
+            postgres:16-alpine
+          for i in $(seq 1 60); do
+            if docker exec ci-postgres pg_isready -h 127.0.0.1 -U postgres -q; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs ci-postgres | tail -20
+          exit 1
+
       - name: Initialize PostgreSQL Roles and Schema
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
           POSTGRES_USER: postgres
           POSTGRES_DB: surveillance
-          PGPASSWORD: postgres_master_dev_pass
+          PGPASSWORD: "${{ steps.gen.outputs.pg_super }}"
           POSTGRES_MIGRATOR_USER: app_migrator
-          POSTGRES_MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
+          POSTGRES_MIGRATOR_PASSWORD: "${{ steps.gen.outputs.mig_pw }}"
           POSTGRES_RUNTIME_USER: app_runtime
-          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          POSTGRES_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
           POSTGRES_DISPATCHER_USER: outbox_dispatcher
-          POSTGRES_DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
+          POSTGRES_DISPATCHER_PASSWORD: "${{ steps.gen.outputs.dsp_pw }}"
         run: |
           bash deploy/postgres/init-roles.sh
           for f in backend/internal/infrastructure/postgres/migrations/*.sql; do
@@ -78,11 +95,11 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USER: app_runtime
           POSTGRES_DB: surveillance
-          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
-          APP_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
-          POSTGRES_DSN: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
-          DATABASE_URL: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance?sslmode=disable
-          EDGED_ENCRYPTION_KEY: ci_only_camera_key_5e8a1c7f93b2d640a1e7
+          POSTGRES_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
+          APP_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
+          POSTGRES_DSN: "postgres://app_runtime:${{ steps.gen.outputs.run_pw }}@127.0.0.1:5432/surveillance?sslmode=disable"
+          DATABASE_URL: "postgres://app_runtime:${{ steps.gen.outputs.run_pw }}@127.0.0.1:5432/surveillance?sslmode=disable"
+          EDGED_ENCRYPTION_KEY: "${{ steps.gen.outputs.enc_key }}"
         run: |
           go test -v -race ./...
 
@@ -119,21 +136,6 @@ jobs:
   master-ci-gates:
     name: Master CI Quality Gates & Security Verification
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: surveillance_dev
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres_master_dev_pass
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -153,19 +155,51 @@ jobs:
           if [ -f ai-workers/requirements.txt ]; then pip install -r ai-workers/requirements.txt; fi
           pip install psutil pytest onnxruntime numpy opencv-python-headless onnx pyyaml
 
+      - id: gen
+        name: Generate this run's test database secrets
+        run: |
+          set -euo pipefail
+          emit() {
+            v="$2$(openssl rand -hex "$3")"
+            echo "::add-mask::$v"
+            echo "$1=$v" >> "$GITHUB_OUTPUT"
+          }
+          emit pg_super "" 24
+          emit mig_pw "ci_mig_" 12
+          emit run_pw "ci_run_" 12
+          emit dsp_pw "ci_dsp_" 12
+          emit enc_key "ci_camera_key_" 24
+
+      - name: Start PostgreSQL test container with this run's password
+        env:
+          PG_SUPER_PASSWORD: "${{ steps.gen.outputs.pg_super }}"
+        run: |
+          docker run -d --name ci-postgres -p 5432:5432 \
+            -e POSTGRES_DB=surveillance_dev -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD="$PG_SUPER_PASSWORD" \
+            postgres:16-alpine
+          for i in $(seq 1 60); do
+            if docker exec ci-postgres pg_isready -h 127.0.0.1 -U postgres -q; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs ci-postgres | tail -20
+          exit 1
+
       - name: Initialize PostgreSQL Roles and Schema
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
           POSTGRES_USER: postgres
           POSTGRES_DB: surveillance_dev
-          PGPASSWORD: postgres_master_dev_pass
+          PGPASSWORD: "${{ steps.gen.outputs.pg_super }}"
           POSTGRES_MIGRATOR_USER: app_migrator
-          POSTGRES_MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
+          POSTGRES_MIGRATOR_PASSWORD: "${{ steps.gen.outputs.mig_pw }}"
           POSTGRES_RUNTIME_USER: app_runtime
-          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
+          POSTGRES_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
           POSTGRES_DISPATCHER_USER: outbox_dispatcher
-          POSTGRES_DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
+          POSTGRES_DISPATCHER_PASSWORD: "${{ steps.gen.outputs.dsp_pw }}"
         run: |
           bash deploy/postgres/init-roles.sh
           psql -h 127.0.0.1 -p 5432 -U postgres -d surveillance_dev -f tests/security/test_rls_isolation.sql
@@ -183,12 +217,12 @@ jobs:
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
-          POSTGRES_PASSWORD: postgres_master_dev_pass
-          POSTGRES_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
-          APP_RUNTIME_PASSWORD: ci_run_4b7a1e9d03c85f26a7d1
-          DISPATCHER_PASSWORD: ci_dsp_c18e5a02f9b64d37e0a3
-          MIGRATOR_PASSWORD: ci_mig_9f2c6e41a7d35b08e1c4
-          POSTGRES_DSN: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance_dev?sslmode=disable
-          DATABASE_URL: postgres://app_runtime:ci_run_4b7a1e9d03c85f26a7d1@127.0.0.1:5432/surveillance_dev?sslmode=disable
+          POSTGRES_PASSWORD: "${{ steps.gen.outputs.pg_super }}"
+          POSTGRES_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
+          APP_RUNTIME_PASSWORD: "${{ steps.gen.outputs.run_pw }}"
+          DISPATCHER_PASSWORD: "${{ steps.gen.outputs.dsp_pw }}"
+          MIGRATOR_PASSWORD: "${{ steps.gen.outputs.mig_pw }}"
+          POSTGRES_DSN: "postgres://app_runtime:${{ steps.gen.outputs.run_pw }}@127.0.0.1:5432/surveillance_dev?sslmode=disable"
+          DATABASE_URL: "postgres://app_runtime:${{ steps.gen.outputs.run_pw }}@127.0.0.1:5432/surveillance_dev?sslmode=disable"
         run: |
           python scripts/run_ci.py

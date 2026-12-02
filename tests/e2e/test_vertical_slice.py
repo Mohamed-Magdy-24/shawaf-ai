@@ -14,6 +14,9 @@ Verifies the complete pipeline flow:
 7. Duplicate event delivery suppression (duplicate SubmitEvent is detected and ignored).
 8. Real Minimal Incident State Machine transitions via HTTP REST API:
    NEW -> ACKNOWLEDGED -> RESOLVED / DISMISSED (FR-ALT-008).
+
+Live login steps need E2E_OPERATOR_PASSWORD (and optionally E2E_OPERATOR_USERNAME) in the environment.
+Without the password those steps are reported as skipped, never as passed.
 """
 import os
 import sys
@@ -77,8 +80,15 @@ class TestEndToEndVerticalSlice(unittest.TestCase):
         self.http_base = os.getenv("EDGED_HTTP_URL", "http://127.0.0.1:8080")
         self.shared_secret = os.getenv("EDGE_SERVICE_TOKEN", os.getenv("EDGED_WORKER_SHARED_TOKEN", os.getenv("WORKER_TOKEN", os.getenv("SHARED_SECRET_TOKEN", ""))))
         self.model_path = os.path.join(workspace_root, "data", "models", "synthetic_detector.onnx")
+        # The operator login password is never stored in this file. It comes from the environment.
+        self.operator_username = os.getenv("E2E_OPERATOR_USERNAME", "sec_mgr_bnf")
+        self.operator_password = os.getenv("E2E_OPERATOR_PASSWORD", "")
 
-    def get_operator_token(self, username="sec_mgr_bnf", password="AdminPassword123!"):
+    def require_operator_password(self):
+        if not self.operator_password:
+            self.skipTest("E2E_OPERATOR_PASSWORD is not set: the live operator login step was not run")
+
+    def get_operator_token(self, username, password):
         login_url = f"{self.http_base}/api/v1/auth/login"
         payload = json.dumps({"username": username, "password": password}).encode("utf-8")
         req = urllib.request.Request(login_url, data=payload, headers={"Content-Type": "application/json"})
@@ -126,8 +136,9 @@ class TestEndToEndVerticalSlice(unittest.TestCase):
 
     def test_03_live_e2e_pipeline_grpc_outbox_websocket_and_isolation(self):
         """Step 3: Live End-to-End slice: ONNX Inference -> Rule Check -> gRPC Ingestion -> DB Persist -> Outbox -> Authenticated WebSocket (<500ms)."""
+        self.require_operator_password()
         try:
-            operator_token = self.get_operator_token("sec_mgr_bnf", "AdminPassword123!")
+            operator_token = self.get_operator_token(self.operator_username, self.operator_password)
         except Exception as e:
             self.skipTest(f"Live edged HTTP API unreachable on {self.http_base}: {e}")
 
@@ -224,8 +235,9 @@ class TestEndToEndVerticalSlice(unittest.TestCase):
 
     def test_04_incident_state_machine_transitions(self):
         """Step 4: FR-ALT-008 Live state machine: NEW -> ACK -> RESOLVED / DISMISSED via REST API."""
+        self.require_operator_password()
         try:
-            operator_token = self.get_operator_token("sec_mgr_bnf", "AdminPassword123!")
+            operator_token = self.get_operator_token(self.operator_username, self.operator_password)
         except Exception as e:
             self.skipTest(f"Live edged HTTP API unreachable on {self.http_base}: {e}")
 

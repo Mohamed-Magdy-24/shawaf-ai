@@ -78,3 +78,32 @@ func TestSiteWSRefusesTicketFromAnotherSite(t *testing.T) {
 	}
 	c.Close()
 }
+
+func TestWSRouteRefusesTicketForNamedOtherSite(t *testing.T) {
+	h := NewHub()
+	go h.Run()
+	srv := httptest.NewServer(http.HandlerFunc(h.HandleWS))
+	defer srv.Close()
+	open := func(ticket, site string) (*websocket.Conn, error) {
+		url := "ws" + strings.TrimPrefix(srv.URL, "http") + "?ticket=" + ticket
+		if site != "" {
+			url += "&site_id=" + site
+		}
+		c, _, e := websocket.DefaultDialer.Dial(url, nil)
+		return c, e
+	}
+	if c, e := open(h.CreateTicket("site-b", "user"), "site-a"); e == nil {
+		c.Close()
+		t.Fatal("a ticket for site-b opened a socket when the client named site-a")
+	}
+	c, e := open(h.CreateTicket("site-a", "user"), "site-a")
+	if e != nil {
+		t.Fatalf("matching named site refused: %v", e)
+	}
+	c.Close()
+	c, e = open(h.CreateTicket("site-b", "user"), "")
+	if e != nil {
+		t.Fatalf("site-less request with a valid ticket refused: %v", e)
+	}
+	c.Close()
+}

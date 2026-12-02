@@ -17,7 +17,7 @@ import (
 
 var (
 	// Login limiter: burst of 10 attempts per client address, then one attempt every 3 seconds.
-	loginLimiter = newRateLimiterFloat(1.0/3.0, 10)
+	loginLimiter = newStrictRateLimiterFloat(1.0/3.0, 10)
 )
 
 var dummyArgonHash = func() string { h, _ := crypto.HashPassword(uuid.NewString()); return h }()

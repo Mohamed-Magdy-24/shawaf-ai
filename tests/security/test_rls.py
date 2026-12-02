@@ -18,7 +18,7 @@ import sys
 import re
 import json
 import argparse
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 
 class RLSStaticAuditor:
     """Performs AST / syntax auditing of SQL DDL definitions for mandatory RLS guarantees."""
@@ -190,8 +190,15 @@ class SimulatedRLSEngine:
         return test_results
 
 
-def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
-    """Runs live RLS penetration tests against a live PostgreSQL 16 database."""
+LIVE_VECTOR_COUNT = 17
+
+
+def run_live_postgres_tests(db_url: str = None) -> Optional[List[Dict[str, Any]]]:
+    """Runs live RLS penetration tests against a live PostgreSQL 16 database.
+
+    Returns None when the live phase could not run at all (missing credentials or no database).
+    A None result is reported as SKIPPED by main(); it is never counted as a pass.
+    """
     results = []
     import subprocess
     import shutil
@@ -206,8 +213,8 @@ def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
     user_passwords = {user: os.getenv(var, "") for user, var in password_vars.items()}
     missing = [var for user, var in password_vars.items() if not user_passwords[user]]
     if missing:
-        print("  [WARN] Live phase skipped: set " + ", ".join(missing) + " in the environment to run it.")
-        return []
+        print("  [SKIPPED] Live phase not run: set " + ", ".join(missing) + " in the environment to run it.")
+        return None
     pghost = os.getenv("PGHOST", "127.0.0.1")
     pgport = os.getenv("PGPORT", "5432")
     has_local_psql = shutil.which("psql") is not None
@@ -254,8 +261,8 @@ def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
     # Preflight connectivity probe
     probe_ret, probe_out = run_query("SELECT 1;", user="postgres")
     if probe_ret != 0:
-        print(f"  [WARN] Live PostgreSQL 16 instance not reachable ({probe_out.strip()}). Skipping live penetration phase.")
-        return []
+        print(f"  [SKIPPED] Live PostgreSQL 16 instance not reachable ({probe_out.strip()[:120]}). Live penetration phase not run.")
+        return None
 
     # 1. Check NOBYPASSRLS on app_runtime
     ret, out = run_query("SELECT rolbypassrls FROM pg_roles WHERE rolname = 'app_runtime';", user="postgres")
@@ -459,6 +466,14 @@ def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
         "details": f"outbox_dispatcher successfully executed claim_pending_outbox: exit={ret}"
     })
 
+    # Every live vector above is recorded only when its query ran. A query that could not run must
+    # never disappear quietly: a short list is a failed live phase, not a pass.
+    if len(results) != LIVE_VECTOR_COUNT:
+        results.append({
+            "vector": "Live: vector coverage complete",
+            "passed": False,
+            "details": f"Only {len(results)} of {LIVE_VECTOR_COUNT} live vectors ran; the live phase is incomplete"
+        })
     return results
 
 
@@ -467,6 +482,11 @@ def main():
     parser.add_argument("--db-url", help="PostgreSQL connection string for live testing", default=os.getenv("DATABASE_URL", "live"))
     parser.add_argument("--json", action="store_true", help="Output machine-readable JSON report")
     parser.add_argument("--report-file", help="Path to write JSON test report", default="rls_penetration_report.json")
+    parser.add_argument(
+        "--allow-live-skip",
+        action="store_true",
+        help="Exit 0 when only the live phase was skipped (local runs without a database). The verdict still says SKIPPED.",
+    )
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -498,27 +518,33 @@ def main():
         symbol = "[PASS]" if t["passed"] else "[FAIL]"
         print(f"  {symbol} {t['vector']} - {t['details']}")
 
-    # 3. Live Tests (if DB URL provided)
-    live_tests = []
+    # 3. Live Tests (if DB URL provided). None means the live phase did not run.
+    live_tests: Optional[List[Dict[str, Any]]] = None
     if args.db_url:
         print(f"\n[PHASE 3] Live PostgreSQL Penetration Tests ({args.db_url}):")
         live_tests = run_live_postgres_tests(args.db_url)
-        for t in live_tests:
+        for t in live_tests or []:
             symbol = "[PASS]" if t["passed"] else "[FAIL]"
             print(f"  {symbol} {t['vector']} - {t['details']}")
 
-    all_passed = (
-        audit_res["all_passed"]
-        and all(t["passed"] for t in sim_tests)
-        and (not live_tests or all(t["passed"] for t in live_tests))
-    )
+    static_and_sim_ok = audit_res["all_passed"] and all(t["passed"] for t in sim_tests)
+    live_ok = live_tests is not None and all(t["passed"] for t in live_tests)
+    live_failed = live_tests is not None and not all(t["passed"] for t in live_tests)
+
+    if not static_and_sim_ok or live_failed:
+        verdict = "FAILED"
+    elif live_ok:
+        verdict = "PASSED"
+    else:
+        verdict = "SKIPPED"
 
     report_data = {
         "suite": "PostgreSQL 16 RLS Penetration Test",
-        "verdict": "PASSED" if all_passed else "FAILED",
+        "verdict": verdict,
+        "live_phase": "SKIPPED" if live_tests is None else ("PASSED" if live_ok else "FAILED"),
         "ddl_audit": audit_res,
         "penetration_vectors": sim_tests,
-        "live_db_tests": live_tests
+        "live_db_tests": live_tests or []
     }
 
     report_path = os.path.abspath(args.report_file)
@@ -526,11 +552,17 @@ def main():
         json.dump(report_data, f, indent=2)
 
     print("\n" + "=" * 70)
-    if all_passed:
-        print("[FINAL RESULT: PASSED] 100% of RLS penetration security vectors verified.")
+    if verdict == "PASSED":
+        print("[FINAL RESULT: PASSED] 100% of RLS penetration security vectors verified, including the live phase.")
         print(f"Structured report emitted to: {report_path}")
         print("=" * 70)
         sys.exit(0)
+    elif verdict == "SKIPPED":
+        print("[FINAL RESULT: SKIPPED] Static and simulated checks passed, but the LIVE database phase did not run.")
+        print("The live RLS vectors are NOT verified. Set the database passwords and a reachable PostgreSQL to run them.")
+        print(f"Structured report emitted to: {report_path}")
+        print("=" * 70)
+        sys.exit(0 if args.allow_live_skip else 2)
     else:
         print("[FINAL RESULT: FAILED] One or more RLS security vectors violated!")
         print("=" * 70)
