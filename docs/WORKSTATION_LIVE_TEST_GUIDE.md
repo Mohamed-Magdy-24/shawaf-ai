@@ -73,6 +73,7 @@ The daemon automatically maps appliance presets into sub-stream RTSP paths:
 - H.265: many Hikvision cameras send H.265 by default. Browsers often cannot play it. The server registers an H.264 converter (ffmpeg inside go2rtc) next to every live stream, so go2rtc converts only when the viewer needs it. Set `GO2RTC_H264_FALLBACK=off` to turn that off. Converting uses CPU on the server, so for many cameras set the camera sub stream to H.264.
 - ONVIF: in Add camera, enter the address, user and password and press Detect. The server asks the camera for its brand, streams, codec and size, and fills the path from the stream you pick. The camera user needs ONVIF rights, and the camera clock may differ (the server corrects for it).
 - Not yet tested against a real Hikvision camera or NVR. Run the connection test and watch the live view on one camera first.
+- The site's recorder is a Hikvision DS-96128NXI-S16 (128-channel NVR, firmware V5.03.417 build 260729). Streams and ISAPI calls go to the NVR, not to each camera: the RTSP path uses the NVR's channel number, ISAPI runs on the NVR address, and both support the 128-channel range. Firmware V5 exposes ISAPI and ONVIF; keep the recorder's firmware in mind when a call differs from the camera-only documentation. Do not put the recorder's serial number in the repository.
 
 - **Dahua**: `rtsp://[user]:[pass]@[ip]:[port]/cam/realmonitor?channel=[channel]&subtype=1`
 - **Tiandy**: `rtsp://[user]:[pass]@[ip]:[port]/video2`
