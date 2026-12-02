@@ -74,8 +74,22 @@ var validDBSSLModes = map[string]bool{
 	"disable": true, "allow": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true,
 }
 
-// tlsDBSSLModes are the modes that refuse a connection without TLS.
-var tlsDBSSLModes = map[string]bool{"require": true, "verify-ca": true, "verify-full": true}
+// checkDBTLS enforces production database transport: the server certificate must be verified against a
+// CA file, so an attacker on the network cannot sit in the middle. "require" encrypts but trusts any certificate.
+func checkDBTLS(dsn string) error {
+	u, err := url.Parse(dsn)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
+		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set: the database connection must be a postgres:// URL so its TLS settings can be checked")
+	}
+	q := u.Query()
+	if m := q.Get("sslmode"); m != "verify-ca" && m != "verify-full" {
+		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but sslmode is %q: production must use verify-ca or verify-full", m)
+	}
+	if q.Get("sslrootcert") == "" {
+		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but no CA file is given: set POSTGRES_SSLROOTCERT or sslrootcert in the URL")
+	}
+	return nil
+}
 
 // Load reads and parses configuration from environment variables and secret files
 func Load() (*Config, error) {
@@ -99,9 +113,6 @@ func Load() (*Config, error) {
 		if !validDBSSLModes[sslMode] {
 			return nil, fmt.Errorf("POSTGRES_SSLMODE %q is not a libpq sslmode (disable, allow, prefer, require, verify-ca, verify-full)", sslMode)
 		}
-		if os.Getenv("EDGED_REQUIRE_DB_TLS") == "true" && !tlsDBSSLModes[sslMode] {
-			return nil, fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but POSTGRES_SSLMODE is %q: production must use require, verify-ca or verify-full", sslMode)
-		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),
 			dbPassword,
@@ -110,6 +121,15 @@ func Load() (*Config, error) {
 			getEnvFirst([]string{"POSTGRES_DB"}, "surveillance"),
 			sslMode,
 		)
+		if rootCert := getEnvFirst([]string{"POSTGRES_SSLROOTCERT"}, ""); rootCert != "" {
+			dbURL += "&sslrootcert=" + url.QueryEscape(rootCert)
+		}
+	}
+	// Applies to every source of the connection string, including a full POSTGRES_DSN / DATABASE_URL.
+	if os.Getenv("EDGED_REQUIRE_DB_TLS") == "true" {
+		if err := checkDBTLS(dbURL); err != nil {
+			return nil, err
+		}
 	}
 
 	parsedDB, parseErr := url.Parse(dbURL)

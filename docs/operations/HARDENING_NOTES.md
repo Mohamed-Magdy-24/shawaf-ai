@@ -18,19 +18,25 @@ existing handler tests green before the next one starts.
 ## Database transport
 
 Local single-PC runs keep the database on a private container network with `sslmode=disable` (the default).
-The production overlay sets `POSTGRES_SSLMODE=require` and `EDGED_REQUIRE_DB_TLS=true`; edged refuses to start
-if the mode is weaker. The production database must have TLS certificates provisioned before that overlay is used.
+The production overlay requires a verified connection: `POSTGRES_SSLMODE=verify-full` with a CA file
+(`secrets/postgres_ca.crt`). `EDGED_REQUIRE_DB_TLS=true` makes edged refuse to start with anything weaker,
+including a full `POSTGRES_DSN`. `POSTGRES_HOST` must match the name in the database certificate. The production
+database needs its server certificate provisioned before this overlay is used.
 
 ## WebSocket ticket
 
 The ticket is single-use, lasts 30 seconds and is bound to its site. Browsers cannot set headers on a WebSocket,
-so it stays in the query string. The nginx access log replaces its value with `REDACTED`. edged does not log
-query strings. Caddy writes no access log unless one is added; if one is added it must redact `ticket`.
+so it stays in the query string. Caddy (the proxy in use) replaces `ticket` with `REDACTED` in every log line,
+including upstream error lines. The nginx example config does the same for its access log. edged does not log
+query strings.
 
 ## Rate limiter
 
-Throttled clients are never evicted to make room, IPv6 clients are grouped by /64, and the client address
-comes from `X-Forwarded-For` only when `EDGED_TRUST_PROXY=true` and the peer is a private or loopback address.
+The table is split into 16 shards of 256 clients, each with its own lock. A new client costs at most 8 map
+reads. Throttled clients are never evicted, so a flood of fake addresses cannot reset a lockout. When a shard is
+full of throttled clients, new clients share one small overflow bucket instead of being refused outright; a
+sustained flood can still drain that bucket. IPv6 clients are grouped by /64. The client address comes from
+`X-Forwarded-For` only when `EDGED_TRUST_PROXY=true` and the peer is a private or loopback address.
 
 ## Model files in git
 

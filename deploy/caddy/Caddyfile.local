@@ -6,6 +6,15 @@
 	admin off
 	auto_https disable_redirects
 	skip_install_trust
+	# The WebSocket ticket is in the query string. Every log line (errors included) shows it as REDACTED.
+	log {
+		format filter {
+			wrap console
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
+	}
 }
 
 {$SHAWAF_HOSTS:localhost:8443} {

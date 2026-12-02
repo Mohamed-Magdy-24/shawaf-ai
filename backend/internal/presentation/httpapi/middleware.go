@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/presentation/ws"
+	"hash/fnv"
 	"net"
 	"net/http"
 	"net/url"
@@ -36,12 +37,30 @@ func (s *Server) SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// RateLimiter provides a concurrent-safe token bucket rate limiter
+// Limiter sizing. The table is split into shards so one lock never covers every client, each shard holds a
+// fixed number of clients, and a new client costs at most evictionProbe map reads, whatever the table holds.
+const (
+	limiterShards      = 16
+	shardCapacity      = 256
+	maxTrackedVisitors = limiterShards * shardCapacity
+	evictionProbe      = 8
+	// visitorIdleAfter is how long an address can stay silent before its bucket may be dropped.
+	visitorIdleAfter = time.Minute
+)
+
+// RateLimiter is a concurrent-safe, bounded token bucket limiter keyed by client address.
 type RateLimiter struct {
+	shards [limiterShards]limiterShard
+	rate   float64 // tokens added per second
+	burst  int
+}
+
+type limiterShard struct {
 	mu       sync.Mutex
 	visitors map[string]*visitor
-	rate     float64 // tokens added per second
-	burst    int
+	// untracked is one shared bucket for clients that find the shard full of throttled entries. It keeps
+	// new clients served without evicting anyone who is locked out, and caps what a flood can take.
+	untracked visitor
 }
 
 type visitor struct {
@@ -55,50 +74,12 @@ func NewRateLimiter(rate, burst int) *RateLimiter {
 }
 
 func newRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
-	return &RateLimiter{
-		visitors: make(map[string]*visitor),
-		rate:     ratePerSecond,
-		burst:    burst,
+	rl := &RateLimiter{rate: ratePerSecond, burst: burst}
+	for i := range rl.shards {
+		rl.shards[i].visitors = make(map[string]*visitor)
+		rl.shards[i].untracked = visitor{tokens: float64(burst), lastCheck: time.Now()}
 	}
-}
-
-// maxTrackedVisitors bounds the limiter's memory.
-const maxTrackedVisitors = 4096
-
-// visitorIdleAfter is how long an address can stay silent before its bucket may be dropped.
-const visitorIdleAfter = time.Minute
-
-// throttledLocked reports whether v has no token left right now (a locked-out or rate-limited client).
-func (rl *RateLimiter) throttledLocked(v *visitor, now time.Time) bool {
-	return v.tokens+now.Sub(v.lastCheck).Seconds()*rl.rate < 1.0
-}
-
-// evictLocked frees one slot for a new client. A throttled entry is never evicted, so flooding the table
-// with fake addresses cannot reset a lockout or a rate limit. Idle entries that have recovered go first,
-// then the one idle longest. It reports false when every entry is throttled.
-func (rl *RateLimiter) evictLocked() bool {
-	now := time.Now()
-	oldestKey, oldest := "", now
-	for k, v := range rl.visitors {
-		if rl.throttledLocked(v, now) {
-			continue
-		}
-		if now.Sub(v.lastCheck) > visitorIdleAfter {
-			delete(rl.visitors, k)
-			continue
-		}
-		if oldestKey == "" || v.lastCheck.Before(oldest) {
-			oldestKey, oldest = k, v.lastCheck
-		}
-	}
-	if len(rl.visitors) < maxTrackedVisitors {
-		return true
-	}
-	if oldestKey == "" {
-		return false
-	}
-	delete(rl.visitors, oldestKey)
-	return true
+	return rl
 }
 
 // limiterKey groups an IPv6 client by its /64, the smallest block one subscriber normally owns, so a
@@ -110,32 +91,67 @@ func limiterKey(ip string) string {
 	return ip
 }
 
-func (rl *RateLimiter) allow(ip string) bool {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
+func (rl *RateLimiter) shardFor(key string) *limiterShard {
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	return &rl.shards[h.Sum32()%limiterShards]
+}
 
-	ip = limiterKey(ip)
-	if _, known := rl.visitors[ip]; !known && len(rl.visitors) >= maxTrackedVisitors {
-		if !rl.evictLocked() {
-			return false
-		}
-	}
-	v, exists := rl.visitors[ip]
-	now := time.Now()
-	if !exists {
-		rl.visitors[ip] = &visitor{tokens: float64(rl.burst - 1), lastCheck: now}
-		return true
-	}
-
-	elapsed := now.Sub(v.lastCheck).Seconds()
+// refill brings v up to date and reports whether it can pay one token now (without paying).
+func (rl *RateLimiter) refill(v *visitor, now time.Time) bool {
+	v.tokens += now.Sub(v.lastCheck).Seconds() * rl.rate
 	v.lastCheck = now
-	v.tokens += elapsed * rl.rate
 	if v.tokens > float64(rl.burst) {
 		v.tokens = float64(rl.burst)
 	}
+	return v.tokens >= 1.0
+}
 
-	if v.tokens >= 1.0 {
-		v.tokens -= 1.0
+// makeRoomLocked frees one slot in a full shard by looking at no more than evictionProbe entries. A throttled
+// entry is never evicted, so flooding fake addresses cannot reset a lockout. It reports false when every
+// probed entry is throttled.
+func (rl *RateLimiter) makeRoomLocked(sh *limiterShard, now time.Time) bool {
+	victim, seen := "", 0
+	var victimIdle time.Duration = -1
+	for k, v := range sh.visitors {
+		if seen++; seen > evictionProbe {
+			break
+		}
+		if v.tokens+now.Sub(v.lastCheck).Seconds()*rl.rate < 1.0 {
+			continue
+		}
+		if idle := now.Sub(v.lastCheck); idle > victimIdle {
+			victim, victimIdle = k, idle
+		}
+	}
+	if victimIdle < 0 {
+		return false
+	}
+	delete(sh.visitors, victim)
+	return true
+}
+
+func (rl *RateLimiter) allow(ip string) bool {
+	key := limiterKey(ip)
+	sh := rl.shardFor(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	now := time.Now()
+
+	v, exists := sh.visitors[key]
+	if !exists {
+		if len(sh.visitors) >= shardCapacity && !rl.makeRoomLocked(sh, now) {
+			if rl.refill(&sh.untracked, now) {
+				sh.untracked.tokens--
+				return true
+			}
+			return false
+		}
+		sh.visitors[key] = &visitor{tokens: float64(rl.burst - 1), lastCheck: now}
+		return true
+	}
+	if rl.refill(v, now) {
+		v.tokens--
 		return true
 	}
 	return false
@@ -143,13 +159,25 @@ func (rl *RateLimiter) allow(ip string) bool {
 
 // exhausted reports whether ip has no tokens left, without spending one.
 func (rl *RateLimiter) exhausted(ip string) bool {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-	v, ok := rl.visitors[limiterKey(ip)]
+	key := limiterKey(ip)
+	sh := rl.shardFor(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	v, ok := sh.visitors[key]
 	if !ok {
 		return false
 	}
 	return v.tokens+time.Since(v.lastCheck).Seconds()*rl.rate < 1.0
+}
+
+func (rl *RateLimiter) tracked() int {
+	n := 0
+	for i := range rl.shards {
+		rl.shards[i].mu.Lock()
+		n += len(rl.shards[i].visitors)
+		rl.shards[i].mu.Unlock()
+	}
+	return n
 }
 
 // workerAuthFailures throttles wrong service tokens per client address: a burst of 20, then one more every 3 s.

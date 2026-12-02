@@ -37,8 +37,10 @@ services:
       POSTGRES_DB: surveillance
       POSTGRES_RUNTIME_USER: app_runtime
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_runtime_password
-      # Production talks to the database over TLS. edged refuses to start if this is weaker than require.
-      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      # Production verifies the database certificate against a CA file. edged refuses to start with
+      # anything weaker (also when a full POSTGRES_DSN is given). POSTGRES_HOST must match the certificate name.
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-verify-full}
+      POSTGRES_SSLROOTCERT: /run/secrets/postgres_ca
       EDGED_REQUIRE_DB_TLS: "true"
       POSTGRES_DSN: ""
       DATABASE_URL: ""
@@ -51,6 +53,7 @@ services:
       - token_signing_key
       - edged_jwt_secret
       - edged_encryption_key
+      - postgres_ca
       - worker_shared_token
       - postgres_runtime_password
     ports: !reset [] # Traversed strictly via reverse proxy
@@ -86,6 +89,8 @@ services:
       - surv_net
 
 secrets:
+  postgres_ca:
+    file: ../secrets/postgres_ca.crt
   postgres_super_password:
     file: ../secrets/postgres_super_password.txt
   postgres_migrator_password:

@@ -168,8 +168,8 @@ func TestRateLimiterFullTableStillServesNewClients(t *testing.T) {
 	if !l.allow("203.0.113.9") {
 		t.Fatal("a new client was refused because the table was full")
 	}
-	if len(l.visitors) > maxTrackedVisitors {
-		t.Fatalf("table grew past its bound: %d", len(l.visitors))
+	if l.tracked() > maxTrackedVisitors {
+		t.Fatalf("table grew past its bound: %d", l.tracked())
 	}
 }
 
@@ -198,5 +198,44 @@ func TestRateLimiterGroupsIPv6ByPrefix(t *testing.T) {
 	}
 	if !l.allow("2001:db8:1:3::1") {
 		t.Fatal("another /64 must have its own bucket")
+	}
+}
+
+func TestRateLimiterNewClientsStillServedWhenShardFullOfThrottled(t *testing.T) {
+	l := newRateLimiterFloat(0.0001, 3)
+	target := l.shardFor("10.0.0.0")
+	// Throttle shardCapacity clients that all land in one shard, so no entry there may be evicted.
+	var locked []string
+	for i := 0; len(locked) < shardCapacity; i++ {
+		ip := fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255)
+		if l.shardFor(ip) != target {
+			continue
+		}
+		for j := 0; j < 4; j++ {
+			l.allow(ip)
+		}
+		locked = append(locked, ip)
+	}
+	served := 0
+	for i := 0; i < 400 && served == 0; i++ {
+		ip := fmt.Sprintf("203.0.%d.%d", i>>8&255, i&255)
+		if l.shardFor(ip) == target && l.allow(ip) {
+			served++
+		}
+	}
+	// More fake clients for the same shard must not push the locked ones out.
+	for i := 0; i < 5000; i++ {
+		ip := fmt.Sprintf("172.16.%d.%d", i>>8&255, i&255)
+		if l.shardFor(ip) == target {
+			l.allow(ip)
+		}
+	}
+	for _, ip := range locked {
+		if l.allow(ip) {
+			t.Fatalf("locked client %s was let back in by a flood", ip)
+		}
+	}
+	if served == 0 {
+		t.Fatal("a new client was refused outright while the untracked bucket still had tokens")
 	}
 }

@@ -36,6 +36,23 @@ func TestSiteSubRoutesRequireAuthentication(t *testing.T) {
 	}
 }
 
+// "analytics" only answers on its named children (daily, dashboard); the bare resource is not a route.
+func TestSiteAnalyticsRoutes(t *testing.T) {
+	mux := newCharacterizationMux()
+	for path, want := range map[string]int{
+		"/api/v1/sites/s1/analytics/daily":     http.StatusUnauthorized,
+		"/api/v1/sites/s1/analytics/dashboard": http.StatusUnauthorized,
+		"/api/v1/sites/s1/analytics":           http.StatusNotFound,
+		"/api/v1/sites/s1/analytics/unknown":   http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
+		}
+	}
+}
+
 func TestUnknownSiteSubRouteIsNotFound(t *testing.T) {
 	mux := newCharacterizationMux()
 	rec := httptest.NewRecorder()

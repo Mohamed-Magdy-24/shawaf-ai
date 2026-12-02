@@ -196,12 +196,18 @@ def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
     import subprocess
     import shutil
 
-    user_passwords = {
-        "postgres": os.getenv("POSTGRES_PASSWORD", "postgres_master_dev_pass"),
-        "app_runtime": os.getenv("APP_RUNTIME_PASSWORD", "runtime_secret_dev_pass"),
-        "outbox_dispatcher": os.getenv("DISPATCHER_PASSWORD", "dispatcher_secret_dev_pass"),
-        "app_migrator": os.getenv("MIGRATOR_PASSWORD", "migrator_secret_dev_pass"),
+    # No password defaults live in the repository: every one comes from the environment.
+    password_vars = {
+        "postgres": "POSTGRES_PASSWORD",
+        "app_runtime": "APP_RUNTIME_PASSWORD",
+        "outbox_dispatcher": "DISPATCHER_PASSWORD",
+        "app_migrator": "MIGRATOR_PASSWORD",
     }
+    user_passwords = {user: os.getenv(var, "") for user, var in password_vars.items()}
+    missing = [var for user, var in password_vars.items() if not user_passwords[user]]
+    if missing:
+        print("  [WARN] Live phase skipped: set " + ", ".join(missing) + " in the environment to run it.")
+        return []
     pghost = os.getenv("PGHOST", "127.0.0.1")
     pgport = os.getenv("PGPORT", "5432")
     has_local_psql = shutil.which("psql") is not None
@@ -210,7 +216,7 @@ def run_live_postgres_tests(db_url: str = None) -> List[Dict[str, Any]]:
         # Strategy 1: Local psql via TCP if available
         if has_local_psql:
             env = os.environ.copy()
-            env["PGPASSWORD"] = user_passwords.get(user, "postgres_master_dev_pass")
+            env["PGPASSWORD"] = user_passwords.get(user) or user_passwords["postgres"]
             cmd = ["psql", "-h", pghost, "-p", pgport, "-U", user, "-d", db, "-t", "-A", "-c", sql_cmd]
             try:
                 p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10, env=env)

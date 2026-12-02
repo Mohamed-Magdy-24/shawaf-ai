@@ -189,30 +189,52 @@ func TestConfig_DBSSLMode(t *testing.T) {
 	}
 }
 
-func TestConfig_ProductionRefusesPlainDB(t *testing.T) {
+func TestConfig_ProductionRefusesWeakDBTransport(t *testing.T) {
 	defer os.Clearenv()
-	set := func(mode string) {
+	set := func(env map[string]string) {
 		os.Clearenv()
 		os.Setenv("EDGED_JWT_SECRET", "prod_vault_jwt_secret_99999999")
 		os.Setenv("TOKEN_SIGNING_KEY", "prod_vault_operator_token_key_8888")
 		os.Setenv("WORKER_TOKEN", "prod_vault_worker_token_77777777")
 		os.Setenv("EDGED_ENCRYPTION_KEY", "prod_vault_aes256_key_6666666666666666")
-		os.Setenv("POSTGRES_PASSWORD", "prod_vault_db_pw_555555555")
-		os.Setenv("POSTGRES_HOST", "db.internal")
 		os.Setenv("GO2RTC_INTERNAL_URL", "http://go2rtc.internal:1984")
 		os.Setenv("EDGED_REQUIRE_DB_TLS", "true")
+		for k, v := range env {
+			os.Setenv(k, v)
+		}
+	}
+	parts := func(mode, root string) map[string]string {
+		m := map[string]string{"POSTGRES_PASSWORD": "prod_vault_db_pw_555555555", "POSTGRES_HOST": "db.internal"}
 		if mode != "" {
-			os.Setenv("POSTGRES_SSLMODE", mode)
+			m["POSTGRES_SSLMODE"] = mode
 		}
+		if root != "" {
+			m["POSTGRES_SSLROOTCERT"] = root
+		}
+		return m
 	}
-	for _, mode := range []string{"", "disable", "prefer"} {
-		set(mode)
+	for name, env := range map[string]map[string]string{
+		"default mode":      parts("", ""),
+		"disable":           parts("disable", "/ca.crt"),
+		"require":           parts("require", "/ca.crt"),
+		"verify-full no CA": parts("verify-full", ""),
+		"full URL disable":  {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=disable"},
+		"full URL no mode":  {"DATABASE_URL": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance"},
+		"full URL require":  {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=require&sslrootcert=/ca.crt"},
+	} {
+		set(env)
 		if _, err := Load(); err == nil {
-			t.Fatalf("production started with database sslmode %q", mode)
+			t.Fatalf("production started with weak database transport: %s", name)
 		}
 	}
-	set("require")
-	if _, err := Load(); err != nil {
-		t.Fatalf("require rejected: %v", err)
+	for name, env := range map[string]map[string]string{
+		"verify-full":     parts("verify-full", "/ca.crt"),
+		"verify-ca":       parts("verify-ca", "/ca.crt"),
+		"full URL verify": {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=verify-full&sslrootcert=/ca.crt"},
+	} {
+		set(env)
+		if _, err := Load(); err != nil {
+			t.Fatalf("%s rejected: %v", name, err)
+		}
 	}
 }
