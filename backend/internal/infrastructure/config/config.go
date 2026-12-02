@@ -74,16 +74,17 @@ var validDBSSLModes = map[string]bool{
 	"disable": true, "allow": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true,
 }
 
-// checkDBTLS enforces production database transport: the server certificate must be verified against a
-// CA file, so an attacker on the network cannot sit in the middle. "require" encrypts but trusts any certificate.
+// checkDBTLS enforces production database transport: the server certificate must be verified against a CA file
+// and its host name must match, so an attacker on the network cannot sit in the middle. "verify-ca" and "require"
+// do not check the host name, so only "verify-full" is accepted.
 func checkDBTLS(dsn string) error {
 	u, err := url.Parse(dsn)
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
 		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set: the database connection must be a postgres:// URL so its TLS settings can be checked")
 	}
 	q := u.Query()
-	if m := q.Get("sslmode"); m != "verify-ca" && m != "verify-full" {
-		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but sslmode is %q: production must use verify-ca or verify-full", m)
+	if m := q.Get("sslmode"); m != "verify-full" {
+		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but sslmode is %q: production must use verify-full", m)
 	}
 	if q.Get("sslrootcert") == "" {
 		return fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but no CA file is given: set POSTGRES_SSLROOTCERT or sslrootcert in the URL")

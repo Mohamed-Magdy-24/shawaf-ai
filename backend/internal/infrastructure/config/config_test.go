@@ -214,13 +214,15 @@ func TestConfig_ProductionRefusesWeakDBTransport(t *testing.T) {
 		return m
 	}
 	for name, env := range map[string]map[string]string{
-		"default mode":      parts("", ""),
-		"disable":           parts("disable", "/ca.crt"),
-		"require":           parts("require", "/ca.crt"),
-		"verify-full no CA": parts("verify-full", ""),
-		"full URL disable":  {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=disable"},
-		"full URL no mode":  {"DATABASE_URL": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance"},
-		"full URL require":  {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=require&sslrootcert=/ca.crt"},
+		"default mode":       parts("", ""),
+		"disable":            parts("disable", "/ca.crt"),
+		"require":            parts("require", "/ca.crt"),
+		"verify-ca":          parts("verify-ca", "/ca.crt"),
+		"full URL verify-ca": {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=verify-ca&sslrootcert=/ca.crt"},
+		"verify-full no CA":  parts("verify-full", ""),
+		"full URL disable":   {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=disable"},
+		"full URL no mode":   {"DATABASE_URL": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance"},
+		"full URL require":   {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=require&sslrootcert=/ca.crt"},
 	} {
 		set(env)
 		if _, err := Load(); err == nil {
@@ -229,7 +231,6 @@ func TestConfig_ProductionRefusesWeakDBTransport(t *testing.T) {
 	}
 	for name, env := range map[string]map[string]string{
 		"verify-full":     parts("verify-full", "/ca.crt"),
-		"verify-ca":       parts("verify-ca", "/ca.crt"),
 		"full URL verify": {"POSTGRES_DSN": "postgres://app_runtime:prod_vault_db_pw_555555555@db.internal:5432/surveillance?sslmode=verify-full&sslrootcert=/ca.crt"},
 	} {
 		set(env)
