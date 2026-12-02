@@ -38,21 +38,6 @@ jobs:
     name: Backend Go Verification
     runs-on: ubuntu-latest
     needs: ci-secrets
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: surveillance
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: "${{ needs.ci-secrets.outputs.pg_super }}"
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -62,6 +47,23 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      - name: Start PostgreSQL test container with this run's password
+        env:
+          PG_SUPER_PASSWORD: "${{ needs.ci-secrets.outputs.pg_super }}"
+        run: |
+          docker run -d --name ci-postgres -p 5432:5432 \
+            -e POSTGRES_DB=surveillance -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD="$PG_SUPER_PASSWORD" \
+            postgres:16-alpine
+          for i in $(seq 1 60); do
+            if docker exec ci-postgres pg_isready -h 127.0.0.1 -U postgres -q; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs ci-postgres | tail -20
+          exit 1
 
       - name: Initialize PostgreSQL Roles and Schema
         env:
@@ -146,21 +148,6 @@ jobs:
     name: Master CI Quality Gates & Security Verification
     runs-on: ubuntu-latest
     needs: ci-secrets
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: surveillance_dev
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: "${{ needs.ci-secrets.outputs.pg_super }}"
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -179,6 +166,23 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f ai-workers/requirements.txt ]; then pip install -r ai-workers/requirements.txt; fi
           pip install psutil pytest onnxruntime numpy opencv-python-headless onnx pyyaml
+
+      - name: Start PostgreSQL test container with this run's password
+        env:
+          PG_SUPER_PASSWORD: "${{ needs.ci-secrets.outputs.pg_super }}"
+        run: |
+          docker run -d --name ci-postgres -p 5432:5432 \
+            -e POSTGRES_DB=surveillance_dev -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD="$PG_SUPER_PASSWORD" \
+            postgres:16-alpine
+          for i in $(seq 1 60); do
+            if docker exec ci-postgres pg_isready -h 127.0.0.1 -U postgres -q; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs ci-postgres | tail -20
+          exit 1
 
       - name: Initialize PostgreSQL Roles and Schema
         env:
