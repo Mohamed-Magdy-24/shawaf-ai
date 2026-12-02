@@ -70,6 +70,11 @@ def _beats_champion_at_operating_point(active: Dict, candidate: Dict, rules: Dic
     key = candidate.get("operating_conf")
     old = (active.get("holdout_sweep") or {}).get(f"{key:.2f}") if key is not None else None
     new = (candidate.get("holdout_sweep") or {}).get(f"{key:.2f}") if key is not None else None
+    if key is None:
+        return ""
+    if rules.get("critical_classes") and (old is None or new is None):
+        missing = "the live model" if old is None else "the candidate"
+        return f"no holdout sweep entry at conf {key:.2f} for {missing}: the operating-point comparison cannot run, so the swap is blocked"
     if not old or not new:
         return ""
     for c in rules.get("critical_classes", []):
@@ -107,7 +112,9 @@ def compare(active: Dict, candidate: Dict, rules: Dict) -> Tuple[bool, str, Dict
     if mean_gain < rules["min_mean_gain"]:
         return False, f"mean AP50 gain {mean_gain:.4f} is below the required {rules['min_mean_gain']}", nums
     sp_old, sp_new = active.get("speed_cpu", {}).get("median_ms"), candidate.get("speed_cpu", {}).get("median_ms")
-    if sp_old and sp_new and sp_new > sp_old * rules["max_speed_ratio"]:
+    if not sp_old or not sp_new:
+        return False, "CPU latency is missing for one of the models: the speed gate cannot run, so the swap is blocked", nums
+    if sp_new > sp_old * rules["max_speed_ratio"]:
         return False, f"slower: {sp_new:.1f} ms against {sp_old:.1f} ms", nums
     return True, f"mean AP50 +{mean_gain:.4f}, worst class {worst} {deltas[worst]:+.4f}", nums
 

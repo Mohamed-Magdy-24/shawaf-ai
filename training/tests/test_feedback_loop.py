@@ -381,3 +381,21 @@ def test_candidate_must_not_be_worse_than_the_live_model_at_the_same_operating_c
     better = with_holdout(report(a=0.9), recall=0.93, fa=0.09)
     better.update({"operating_conf": 0.40, "holdout_sweep": {"0.40": stat(0.93, 0.09)}})
     assert registry.compare(live, better, SWEEP_RULES)[0]
+
+
+def test_missing_latency_blocks_the_swap_instead_of_skipping_the_speed_gate():
+    live = with_holdout(report(a=0.5), recall=0.92, fa=0.10)
+    live["holdout_sweep"] = {"0.40": stat(0.92, 0.10)}
+    cand = with_holdout(report(a=0.9), recall=0.93, fa=0.09)
+    cand.update({"operating_conf": 0.40, "holdout_sweep": {"0.40": stat(0.93, 0.09)}})
+    del cand["speed_cpu"]
+    ok, why, _ = registry.compare(live, cand, SWEEP_RULES)
+    assert not ok and "latency" in why
+
+
+def test_missing_sweep_entry_at_the_operating_conf_blocks_the_swap():
+    live = with_holdout(report(a=0.5), recall=0.92, fa=0.10)   # no holdout_sweep at all
+    cand = with_holdout(report(a=0.9), recall=0.93, fa=0.09)
+    cand.update({"operating_conf": 0.40, "holdout_sweep": {"0.40": stat(0.93, 0.09)}})
+    ok, why, _ = registry.compare(live, cand, SWEEP_RULES)
+    assert not ok and "sweep" in why

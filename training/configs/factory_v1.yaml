@@ -115,7 +115,8 @@ evaluate:
   speed_runs: 50
   min_test_boxes: 30          # fewer held-out boxes than this: the class is reported "not enough test data"
   holdout_conf_sweep: [0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60]   # the lowest one where every critical class meets its limits becomes the model's operating confidence
-  holdout_dir: ${DATA_ROOT}/holdout   # YOLO images/ + labels/ from a site that is never trained on; scored for the critical classes
+  holdout_dir: ${DATA_ROOT}/holdout   # YOLO images/ + labels/ from a site that is never trained on; scored once at the locked confidence
+  calibration_dir: ""                  # where the operating confidence is tuned (and then locked); empty = the dataset's val split
   good: {ap50: 0.60, recall: 0.60, precision: 0.50}
 
 # Operator feedback loop. Every exported frame waits in to_label with the model's boxes as a starting point; a person
@@ -133,7 +134,7 @@ registry:
   min_test_boxes: 30          # a class with fewer test boxes cannot decide anything
   max_class_drop: 0.02        # no compared class may lose more AP50 than this
   min_mean_gain: 0.005        # mean AP50 over compared classes must rise by at least this
-  max_speed_ratio: 1.25       # median CPU ms may not grow beyond this factor
+  max_speed_ratio: 1.0         # no measured CPU regression: the candidate must be as fast or faster
   keep_versions: 10
   # Critical classes are checked on the site holdout. A class with too few holdout boxes, or no holdout at all, blocks the
   # swap. It is never skipped.

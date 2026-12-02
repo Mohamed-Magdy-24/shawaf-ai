@@ -7,6 +7,7 @@ IEEE hair net and the Humans in the Loop mask set need a login or a form: downlo
 (see docs/ai/DATASET_REGISTER.md); prepare.py picks them up when the folder exists.
 """
 import os
+import shutil
 import urllib.request
 import zipfile
 
@@ -25,7 +26,10 @@ DFIRE_ZIP, DFIRE_ZIP_SHA = "dfire_yolo_20261016.zip", "a128a072a0b17dc538c4c6660
 def get(root: str, name: str, url: str, sha: str) -> str:
     dest = os.path.join(root, name)
     if not (os.path.isfile(dest) and sha256_file(dest) == sha):
-        urllib.request.urlretrieve(url, dest + ".part")
+        # a browser User-Agent: some dataset hosts (Mendeley) answer urllib's default UA with 403
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"})
+        with urllib.request.urlopen(req) as r, open(dest + ".part", "wb") as f:
+            shutil.copyfileobj(r, f)
         os.replace(dest + ".part", dest)
     if sha256_file(dest) != sha:
         raise SystemExit(f"checksum mismatch for {name}")

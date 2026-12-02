@@ -40,15 +40,16 @@ def conf_key(conf: float) -> str:
     return f"{conf:.2f}"
 
 
-def holdout_sweep(det, cfg: Dict) -> Dict[str, Dict]:
-    """Recall and false alarms per image on a site the model never trains on, at each confidence in
-    evaluate.holdout_conf_sweep (default: the evaluate.conf only). Empty when no holdout folder is configured.
-    Returns {conf: {class: {n_gt, recall, precision, false_alarms_per_image}}}."""
+def holdout_sweep(det, cfg: Dict, root=None, normalized: bool = True) -> Dict[str, Dict]:
+    """Recall and false alarms per image on a folder the model never trains on, at each confidence in
+    evaluate.holdout_conf_sweep (default: the evaluate.conf only). Empty when the folder is not configured.
+    root overrides evaluate.holdout_dir: the calibration split is scored through the same code with normalized=False,
+    since the prepared dataset stores boxes in pixels. Returns {conf: {class: {n_gt, recall, precision, false_alarms_per_image}}}."""
     ev, classes = cfg["evaluate"], cfg["classes"]
-    root = ev.get("holdout_dir", "")
+    root = ev.get("holdout_dir", "") if root is None else root
     if not root or not os.path.isdir(os.path.join(root, "images")):
         return {}
-    per_class, _ = score_folder(det, root, classes, normalized=True)
+    per_class, _ = score_folder(det, root, classes, normalized=normalized)
     out: Dict[str, Dict] = {}
     for conf in ev.get("holdout_conf_sweep") or [ev["conf"]]:
         out[conf_key(conf)] = {}

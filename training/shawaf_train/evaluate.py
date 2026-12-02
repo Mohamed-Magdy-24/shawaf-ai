@@ -61,11 +61,20 @@ def evaluate(cfg: Dict, model_dir: str = "", write: bool = True) -> Dict:
         s["train_boxes"] = train_boxes[c]
         s["status"] = classify(s, train_boxes[c], ev)
         report["classes"][c] = s
+    # The operating confidence is tuned on the calibration split (never trained on) and locked; the site holdout is
+    # then scored at that locked confidence. Tuning on the holdout itself would leak the final check into the choice.
+    cal_root = ev.get("calibration_dir") or os.path.join(cfg["data"]["work_dir"], "val")
+    cal_sweep = holdout_sweep(det, cfg, root=cal_root, normalized=False)
+    report["calibration_sweep"] = cal_sweep
+    picked = pick_operating_conf(cal_sweep, cfg["registry"]) if cal_sweep else None
+    report["operating_conf"] = picked[0] if picked else None
     sweep = holdout_sweep(det, cfg)
     report["holdout_sweep"] = sweep
-    picked = pick_operating_conf(sweep, cfg["registry"]) if sweep else None
-    report["operating_conf"] = picked[0] if picked else None
-    report["holdout"] = picked[1] if picked else sweep.get(f"{ev['conf']:.2f}", next(iter(sweep.values()), {}))
+    locked = report["operating_conf"]
+    if locked is not None and sweep:
+        report["holdout"] = sweep.get(f"{locked:.2f}", {})
+    else:
+        report["holdout"] = sweep.get(f"{ev['conf']:.2f}", next(iter(sweep.values()), {}))
     if sweep:
         report["holdout_leaked_images"] = leaked_images(cfg["evaluate"]["holdout_dir"], cfg["data"]["work_dir"])
     report["speed_cpu"] = {"threads": ev["speed_threads"], **cpu_ms(det, frames, ev["speed_runs"])} if frames else {}
