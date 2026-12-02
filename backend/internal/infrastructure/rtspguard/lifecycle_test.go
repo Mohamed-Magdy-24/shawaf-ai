@@ -46,6 +46,11 @@ func TestLeaseTTLAndRevocationCleanup(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("revocation retained credential mapping")
 	}
+	// Done is signalled before the release callback runs, so wait briefly for it.
+	deadline := time.Now().Add(3 * time.Second)
+	for cleaned.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 	l.Release()
 	if cleaned.Load() != 1 {
 		t.Fatal("cleanup not exactly once")
