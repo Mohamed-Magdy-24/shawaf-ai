@@ -1,3 +1,5 @@
+# NOTE: every database password in this file belongs to a throwaway service container that lives for one run.
+# They are test-only values and protect no real data.
 name: CI Quality Gates
 
 on:

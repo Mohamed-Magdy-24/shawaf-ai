@@ -37,6 +37,9 @@ services:
       POSTGRES_DB: surveillance
       POSTGRES_RUNTIME_USER: app_runtime
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_runtime_password
+      # Production talks to the database over TLS. edged refuses to start if this is weaker than require.
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-require}
+      EDGED_REQUIRE_DB_TLS: "true"
       POSTGRES_DSN: ""
       DATABASE_URL: ""
       TOKEN_SIGNING_KEY_FILE: /run/secrets/token_signing_key

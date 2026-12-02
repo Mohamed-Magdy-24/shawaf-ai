@@ -74,6 +74,9 @@ var validDBSSLModes = map[string]bool{
 	"disable": true, "allow": true, "prefer": true, "require": true, "verify-ca": true, "verify-full": true,
 }
 
+// tlsDBSSLModes are the modes that refuse a connection without TLS.
+var tlsDBSSLModes = map[string]bool{"require": true, "verify-ca": true, "verify-full": true}
+
 // Load reads and parses configuration from environment variables and secret files
 func Load() (*Config, error) {
 	dbPassword := getEnvOrFile(
@@ -95,6 +98,9 @@ func Load() (*Config, error) {
 		sslMode := getEnvFirst([]string{"POSTGRES_SSLMODE"}, DefaultDBSSLMode)
 		if !validDBSSLModes[sslMode] {
 			return nil, fmt.Errorf("POSTGRES_SSLMODE %q is not a libpq sslmode (disable, allow, prefer, require, verify-ca, verify-full)", sslMode)
+		}
+		if os.Getenv("EDGED_REQUIRE_DB_TLS") == "true" && !tlsDBSSLModes[sslMode] {
+			return nil, fmt.Errorf("EDGED_REQUIRE_DB_TLS is set but POSTGRES_SSLMODE is %q: production must use require, verify-ca or verify-full", sslMode)
 		}
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
 			getEnvFirst([]string{"POSTGRES_RUNTIME_USER", "POSTGRES_USER"}, "app_runtime"),

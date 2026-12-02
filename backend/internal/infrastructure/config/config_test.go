@@ -188,3 +188,31 @@ func TestConfig_DBSSLMode(t *testing.T) {
 		t.Fatal("an unknown sslmode must be rejected, not passed to the driver")
 	}
 }
+
+func TestConfig_ProductionRefusesPlainDB(t *testing.T) {
+	defer os.Clearenv()
+	set := func(mode string) {
+		os.Clearenv()
+		os.Setenv("EDGED_JWT_SECRET", "prod_vault_jwt_secret_99999999")
+		os.Setenv("TOKEN_SIGNING_KEY", "prod_vault_operator_token_key_8888")
+		os.Setenv("WORKER_TOKEN", "prod_vault_worker_token_77777777")
+		os.Setenv("EDGED_ENCRYPTION_KEY", "prod_vault_aes256_key_6666666666666666")
+		os.Setenv("POSTGRES_PASSWORD", "prod_vault_db_pw_555555555")
+		os.Setenv("POSTGRES_HOST", "db.internal")
+		os.Setenv("GO2RTC_INTERNAL_URL", "http://go2rtc.internal:1984")
+		os.Setenv("EDGED_REQUIRE_DB_TLS", "true")
+		if mode != "" {
+			os.Setenv("POSTGRES_SSLMODE", mode)
+		}
+	}
+	for _, mode := range []string{"", "disable", "prefer"} {
+		set(mode)
+		if _, err := Load(); err == nil {
+			t.Fatalf("production started with database sslmode %q", mode)
+		}
+	}
+	set("require")
+	if _, err := Load(); err != nil {
+		t.Fatalf("require rejected: %v", err)
+	}
+}

@@ -172,3 +172,31 @@ func TestRateLimiterFullTableStillServesNewClients(t *testing.T) {
 		t.Fatalf("table grew past its bound: %d", len(l.visitors))
 	}
 }
+
+func TestRateLimiterFloodCannotEvictLockedClient(t *testing.T) {
+	l := newRateLimiterFloat(0.0001, 3)
+	for i := 0; i < 3; i++ {
+		l.allow("198.51.100.7")
+	}
+	if l.allow("198.51.100.7") {
+		t.Fatal("client should be locked out")
+	}
+	for i := 0; i < maxTrackedVisitors*2; i++ {
+		l.allow(fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255))
+	}
+	if l.allow("198.51.100.7") {
+		t.Fatal("a flood of fake addresses reset a locked-out client")
+	}
+}
+
+func TestRateLimiterGroupsIPv6ByPrefix(t *testing.T) {
+	l := newRateLimiterFloat(0.0001, 2)
+	l.allow("2001:db8:1:2::1")
+	l.allow("2001:db8:1:2::2")
+	if l.allow("2001:db8:1:2::ffff") {
+		t.Fatal("addresses in one /64 must share a bucket")
+	}
+	if !l.allow("2001:db8:1:3::1") {
+		t.Fatal("another /64 must have its own bucket")
+	}
+}

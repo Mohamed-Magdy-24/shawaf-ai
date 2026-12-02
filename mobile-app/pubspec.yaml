@@ -21,6 +21,8 @@ dependencies:
   flutter_webrtc: ^0.14.2
   file_picker: ^8.0.7
   web: ^1.1.0
+  # Official Flutter package (flutter/packages). Held at ^0.0.1 on purpose: 1.x needs a newer Flutter SDK
+  # and intl ^0.20, while the app is on intl ^0.19. Move it together with the SDK and intl.
   material_ui: ^0.0.1
 
 dev_dependencies:

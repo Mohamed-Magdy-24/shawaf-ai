@@ -62,36 +62,63 @@ func newRateLimiterFloat(ratePerSecond float64, burst int) *RateLimiter {
 	}
 }
 
-// maxTrackedVisitors bounds the limiter's memory. A full table never turns a new client away:
-// the stale entries go first and, if none is stale, the one idle longest.
+// maxTrackedVisitors bounds the limiter's memory.
 const maxTrackedVisitors = 4096
 
-// visitorIdleAfter is how long an address can stay silent before its bucket is dropped.
+// visitorIdleAfter is how long an address can stay silent before its bucket may be dropped.
 const visitorIdleAfter = time.Minute
 
-func (rl *RateLimiter) evictLocked() {
+// throttledLocked reports whether v has no token left right now (a locked-out or rate-limited client).
+func (rl *RateLimiter) throttledLocked(v *visitor, now time.Time) bool {
+	return v.tokens+now.Sub(v.lastCheck).Seconds()*rl.rate < 1.0
+}
+
+// evictLocked frees one slot for a new client. A throttled entry is never evicted, so flooding the table
+// with fake addresses cannot reset a lockout or a rate limit. Idle entries that have recovered go first,
+// then the one idle longest. It reports false when every entry is throttled.
+func (rl *RateLimiter) evictLocked() bool {
 	now := time.Now()
 	oldestKey, oldest := "", now
 	for k, v := range rl.visitors {
+		if rl.throttledLocked(v, now) {
+			continue
+		}
 		if now.Sub(v.lastCheck) > visitorIdleAfter {
 			delete(rl.visitors, k)
 			continue
 		}
-		if v.lastCheck.Before(oldest) || oldestKey == "" {
+		if oldestKey == "" || v.lastCheck.Before(oldest) {
 			oldestKey, oldest = k, v.lastCheck
 		}
 	}
-	if len(rl.visitors) >= maxTrackedVisitors && oldestKey != "" {
-		delete(rl.visitors, oldestKey)
+	if len(rl.visitors) < maxTrackedVisitors {
+		return true
 	}
+	if oldestKey == "" {
+		return false
+	}
+	delete(rl.visitors, oldestKey)
+	return true
+}
+
+// limiterKey groups an IPv6 client by its /64, the smallest block one subscriber normally owns, so a
+// single host cannot mint billions of addresses to dodge the limit or fill the table.
+func limiterKey(ip string) string {
+	if p := net.ParseIP(ip); p != nil && p.To4() == nil {
+		return p.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return ip
 }
 
 func (rl *RateLimiter) allow(ip string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
+	ip = limiterKey(ip)
 	if _, known := rl.visitors[ip]; !known && len(rl.visitors) >= maxTrackedVisitors {
-		rl.evictLocked()
+		if !rl.evictLocked() {
+			return false
+		}
 	}
 	v, exists := rl.visitors[ip]
 	now := time.Now()
@@ -118,7 +145,7 @@ func (rl *RateLimiter) allow(ip string) bool {
 func (rl *RateLimiter) exhausted(ip string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
-	v, ok := rl.visitors[ip]
+	v, ok := rl.visitors[limiterKey(ip)]
 	if !ok {
 		return false
 	}
