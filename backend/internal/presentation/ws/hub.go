@@ -263,8 +263,8 @@ func (h *Hub) Broadcast(siteID string, payload []byte) {
 	}
 }
 
-// HandleWS upgrades an incoming HTTP request to a WebSocket connection after validating ticket
-// HandleWS serves the site-less route. The route has no site in its path, so a client that names a site
+// HandleWS upgrades an incoming HTTP request to a WebSocket connection after validating ticket.
+// It serves the site-less route. The route has no site in its path, so a client that names a site
 // with the site_id query parameter gets the same check as HandleSiteWS. Events are always scoped to the
 // ticket's site.
 func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
