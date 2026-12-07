@@ -174,6 +174,7 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
     _Dest('Production', Icons.factory_outlined, '/production'),
     _Dest('Security', Icons.shield_outlined, '/security'),
+    _Dest('Model Learning', Icons.psychology_outlined, '/learning'),
     _Dest('Settings', Icons.settings_outlined, '/settings'),
   ];
 

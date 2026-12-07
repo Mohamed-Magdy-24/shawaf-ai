@@ -22,6 +22,9 @@ import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/security/domain/repositories/security_repository.dart';
 import '../../features/security/data/repositories/security_repository_impl.dart';
 import '../../features/security/presentation/cubit/security_cubit.dart';
+import '../../features/learning/domain/repositories/learning_repository.dart';
+import '../../features/learning/data/repositories/learning_repository_impl.dart';
+import '../../features/learning/presentation/cubit/learning_cubit.dart';
 import '../../features/production/domain/repositories/production_repository.dart';
 import '../../features/production/data/repositories/production_repository_impl.dart';
 import '../../features/production/presentation/cubit/production_cubit.dart';
@@ -60,6 +63,7 @@ void setupServiceLocator() {
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
+  final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final productionRepo = ProductionRepositoryImpl(apiClient: sl<IApiClient>());
 
   sl.registerSingleton<IAuthRepository>(authRepo);
@@ -69,6 +73,7 @@ void setupServiceLocator() {
   sl.registerSingleton<IEmployeeRepository>(employeeRepo);
   sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
   sl.registerSingleton<ISecurityRepository>(securityRepo);
+  sl.registerSingleton<ILearningRepository>(learningRepo);
   sl.registerSingleton<IProductionRepository>(productionRepo);
 
   // Legacy unified repository
@@ -83,6 +88,7 @@ void setupServiceLocator() {
   sl.registerFactory<CameraManagementCubit>(() => CameraManagementCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<EmployeeCubit>(() => EmployeeCubit(repository: sl<IEmployeeRepository>()));
   sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
+  sl.registerFactory<LearningCubit>(() => LearningCubit(repository: sl<ILearningRepository>()));
   sl.registerFactory<ProductionCubit>(() => ProductionCubit(repository: sl<IProductionRepository>()));
   sl.registerFactory<ConnectivityCubit>(() => ConnectivityCubit());
 }
