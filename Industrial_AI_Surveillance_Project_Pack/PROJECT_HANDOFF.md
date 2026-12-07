@@ -1,3 +1,5 @@
+> **Stale snapshot — not the canonical copy:** The canonical handoff is the root [`PROJECT_HANDOFF.md`](../PROJECT_HANDOFF.md), which tracks the working branch `main`. This copy is an older snapshot (last updated 2026-11-18, written against the retired `feature/wp2-production-rebuild` branch) kept for history only; do not treat it as the handoff of record.
+
 # PROJECT HANDOFF & CENTRAL STATUS REGISTER
 ## Industrial AI Surveillance Platform — BNF / RNF
 **Document Classification:** Canonical Project Status & Handoff Authority  

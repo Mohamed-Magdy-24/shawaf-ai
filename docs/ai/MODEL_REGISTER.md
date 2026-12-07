@@ -1,3 +1,7 @@
+> **Not the canonical copy:** The model register of record is [`data/models/MODEL_REGISTER.md`](../../data/models/MODEL_REGISTER.md), which sits with the artifacts and covers every model file in the repository — including the Re-ID model (`reid/osnet_x0_25_msmt17.onnx`), which this copy omits. This copy is retained for its section 2.4 face-model notes (weights not in git); do not treat it as the register of record.
+>
+> **Checksum discrepancy — owner confirmation needed:** For the cleanroom model (`cleanroom_yolox_nano_fp32.onnx`), both copies of this register state SHA-256 `5ed774f0b7e7da82c89d2a18f4ba1e36905ab9a4c9627bf88091db33aa0da56e`, but the first "Verified File Hashes" list in `data/SOURCES.md` states `1df40740555470ffafc2ef369f3b4c83c6b2b1992140b0928d4905aabc3b3b0f` for the same file. Which value is correct has not been verified here and needs owner confirmation; neither value was changed by this note.
+
 # AI Model Register & Licensing Compliance Matrix
 # Industrial AI Surveillance Platform — Shawaf AI
 

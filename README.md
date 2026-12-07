@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="assets/shawaf_ai_logo.png" alt="Shawaf AI Logo" width="240" style="border-radius: 20px; box-shadow: 0 0 35px rgba(45, 212, 191, 0.4);" />
+<img src="assets/shawaf_ai_logo.png" alt="Shawaf AI Logo" width="240" style="border-radius: 20px; box-shadow: 0 0 35px rgba(10, 12, 12, 0.35);" />
 
 # SHAWAF AI
 ### Industrial Computer Vision & Autonomous Safety Intelligence Platform
 **Next-Generation Multi-Site Edge Surveillance for Heavy Industry (BNF & RNF)**
 
-[![Architecture: On-Premises Edge](https://img.shields.io/badge/Architecture-On--Premises%20Edge%20Monolith-0F172A?style=for-the-badge&logo=target&logoColor=2DD4BF)](architecture/)
-[![Security: Row-Level Security](https://img.shields.io/badge/Security-PostgreSQL%2016%20RLS%20Isolated-0F172A?style=for-the-badge&logo=postgresql&logoColor=2DD4BF)](deploy/postgres/)
-[![Compliance: Egyptian Law 151/2020](https://img.shields.io/badge/Compliance-Egyptian%20Law%20151%2F2020%20Privacy-0F172A?style=for-the-badge&logo=shield&logoColor=10B981)](#-data-sovereignty--egyptian-law-1512020)
-[![Inference: Cleanroom ONNX](https://img.shields.io/badge/Inference-Cleanroom%20ONNX%20FP32%20(236%20FPS)-0F172A?style=for-the-badge&logo=onnx&logoColor=2DD4BF)](docs/benchmarks/SPK-02_LOCAL_RESULT.md)
-[![Edge: Go 1.23 + Python 3.11](https://img.shields.io/badge/Stack-Go%201.23%20%7C%20Python%203.11%20%7C%20Flutter-0F172A?style=for-the-badge&logo=go&logoColor=2DD4BF)](#-system-architecture)
+[![Architecture: On-Premises Edge](https://img.shields.io/badge/Architecture-On--Premises%20Edge%20Monolith-0A0C0C?style=for-the-badge&logo=target&logoColor=EAECE7)](architecture/)
+[![Security: Row-Level Security](https://img.shields.io/badge/Security-PostgreSQL%2016%20RLS%20Isolated-0A0C0C?style=for-the-badge&logo=postgresql&logoColor=EAECE7)](deploy/postgres/)
+[![Compliance: Egyptian Law 151/2020](https://img.shields.io/badge/Compliance-Egyptian%20Law%20151%2F2020%20Privacy-0A0C0C?style=for-the-badge&logo=shield&logoColor=EAECE7)](#-data-sovereignty--egyptian-law-1512020)
+[![Inference: Cleanroom ONNX](https://img.shields.io/badge/Inference-Cleanroom%20ONNX%20FP32%20(236%20FPS)-0A0C0C?style=for-the-badge&logo=onnx&logoColor=EAECE7)](docs/benchmarks/SPK-02_LOCAL_RESULT.md)
+[![Edge: Go 1.26 + Python 3.11](https://img.shields.io/badge/Stack-Go%201.26%20%7C%20Python%203.11%20%7C%20Flutter-0A0C0C?style=for-the-badge&logo=go&logoColor=EAECE7)](#-system-architecture)
 
 <br/>
 
@@ -60,7 +60,7 @@ Heavy industrial manufacturing plants cannot rely on generic cloud AI or consume
                                                    | ZERO RAW PIXELS OVER WIRE
                                                    v
 +--------------------------------------------------------------------------------------------------+
-| SHAWAF AI EDGE DAEMON (edged - Go 1.23 Modular Monolith)                                         |
+| SHAWAF AI EDGE DAEMON (edged - Go 1.26 Modular Monolith)                                         |
 |                                                                                                  |
 |   +-----------------------+     +------------------------+     +-----------------------------+   |
 |   |   Edge Ingestion Svc  | --> | Tenant RLS Transaction | --> | PostgreSQL 16 (Timescale)   |   |
@@ -148,7 +148,7 @@ shawaf-ai/
 │   ├── internal/presentation/httpapi/   # REST Endpoints (/healthz, /metrics, /alerts, /presence)
 │   ├── internal/presentation/ws/        # Single-Use Ticket WebSocket Hub
 │   ├── Dockerfile                       # Multi-stage Alpine Build (<25MB)
-│   └── go.mod                           # Go 1.23 Module
+│   └── go.mod                           # Go 1.26 Module
 ├── ai-workers/
 │   ├── worker/main.py                   # Edge AI Video Processing & Face Matching Loop
 │   ├── worker/decoder.py                # Bounded Queue (maxlen=2) Video Decoder
@@ -161,15 +161,14 @@ shawaf-ai/
 │   └── requirements.txt                 # Pinned Dependencies
 ├── mobile-app/                          # Flutter Mobile & Web Client
 │   ├── lib/main.dart                    # App Entrypoint
-│   ├── lib/theme/app_theme.dart         # Design System Tokens (#0B111E / #2DD4BF)
-│   ├── lib/models/models.dart           # Domain Data Models (Site, Camera, Event, Employee, NVR)
-│   ├── lib/cubits/                      # BLoC Cubits (Auth, Site, Alert, Camera, Employee)
-│   ├── lib/screens/home_screen.dart     # Navigation & Compliance Dashboard
-│   ├── lib/screens/inbox_screen.dart    # Real-Time Alert Inbox with Severity Filtering
-│   ├── lib/screens/alert_detail_screen.dart # FR-ALT-008 Incident Review & Action Transitions
-│   ├── lib/screens/cameras_screen.dart  # Monitored Camera Health & WebRTC Stream Launcher
-│   ├── lib/screens/add_camera_screen.dart # Appliance Onboarding & Safety Zone Drawer
-│   ├── lib/screens/employees_screen.dart # Who & Where Presence Radar & Enrolled Directory
+│   ├── lib/app.dart                     # App Root Widget
+│   ├── lib/core/theme/                  # Design System Tokens (app_colors.dart / app_theme.dart / app_typography.dart — monochrome: canvas #E6E8E1 / #0A0C0C, panel #F4F5F2 / #181B1B, ink #0A0A0A / #EAECE7, violation red #D92D20; font: Outfit)
+│   ├── lib/core/                        # Config, DI, errors, network, router, storage, shared widgets
+│   ├── lib/features/                    # Feature modules (alerts, auth, cameras, employees, infrastructure, operations, overview, security, sites, system, timeline, video) — data / domain / presentation with Cubits
+│   ├── lib/cubits/                      # Shared BLoC Cubits
+│   ├── lib/models/                      # Shared data models (legacy layer)
+│   ├── lib/repositories/                # Shared repositories (legacy layer)
+│   ├── lib/services/                    # Shared services (legacy layer)
 │   └── pubspec.yaml                     # Flutter Dependencies
 ├── data/
 │   ├── generate_synthetic_assets.py     # Deterministic ONNX Model & Video Generator
@@ -191,7 +190,7 @@ In strict adherence to `OWNER_AUTHORIZATION_LOCAL_DEV.md`, Shawaf AI runs in com
 ### 1. Prerequisites
 - **Python 3.11+**
 - **Docker Desktop** (for containerized deployment)
-- **Go 1.23+**
+- **Go 1.26+**
 - **Flutter 3.24+**
 
 ### 2. Verify Architecture & Generate Assets (30 Seconds)
