@@ -32,6 +32,7 @@ import '../../features/system/presentation/pages/audit_trail_page.dart';
 import '../../features/system/presentation/pages/settings_page.dart';
 import '../../features/security/presentation/pages/security_page.dart';
 import '../../features/learning/presentation/pages/learning_page.dart';
+import '../../features/production/presentation/pages/production_page.dart';
 import '../../models/models.dart';
 import 'navigation_shell.dart';
 
@@ -157,6 +158,11 @@ final GoRouter appRouter = GoRouter(
           path: '/learning',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: LearningPage()),
+        ),
+        GoRoute(
+          path: '/production',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: ProductionPage()),
         ),
       ],
     ),
