@@ -306,9 +306,19 @@ class _CameraWallTileState extends State<_CameraWallTile> {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final viewport = RenderAbstractViewport.of(box);
-    if (viewport is! RenderBox || !viewport.hasSize) return;
+    // RenderAbstractViewport is an interface: the concrete viewport
+    // (RenderViewportBase) is a RenderBox, but the compiler cannot promote
+    // the interface type to RenderBox through an `is` check, so extract the
+    // viewport rect with a pattern. A viewport that is not a sized
+    // RenderBox yet means "not visible this frame" — return without
+    // changing state; the check re-runs on the next scroll/layout frame.
+    final viewportRect = switch (viewport) {
+      RenderBox vb when vb.hasSize =>
+        vb.localToGlobal(Offset.zero) & vb.size,
+      _ => null,
+    };
+    if (viewportRect == null) return;
     final tileRect = box.localToGlobal(Offset.zero) & box.size;
-    final viewportRect = viewport.localToGlobal(Offset.zero) & viewport.size;
     final visible = tileRect.overlaps(viewportRect);
     if (visible != _active) {
       setState(() => _active = visible);
