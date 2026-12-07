@@ -128,9 +128,9 @@ class Zone extends Equatable {
       polygon.length >= 3 && hysteresisM >= 0 && minDwellSec >= 0;
 
   factory Zone.fromJson(Map<String, dynamic> j) => Zone(
-        id: '${j['zone_id'] ?? j['id'] ?? ''}',
+        id: '${j['id'] ?? j['zone_id'] ?? ''}',
         name: j['name'] as String? ?? '',
-        type: ZoneType.fromWire(j['zone_type'] as String?),
+        type: ZoneType.fromWire((j['type'] ?? j['zone_type']) as String?),
         polygon: [
           for (final p in ((j['polygon'] as List?) ?? const []))
             FloorPoint.fromJson(p)
@@ -143,9 +143,9 @@ class Zone extends Equatable {
       );
 
   Map<String, dynamic> toJson() => {
-        if (id.isNotEmpty) 'zone_id': id,
+        if (id.isNotEmpty) 'id': id,
         'name': name,
-        'zone_type': type.wire,
+        'type': type.wire,
         'polygon': [for (final p in polygon) p.toJson()],
         'schedule': schedule.toJson(),
         'hysteresis_m': hysteresisM,
