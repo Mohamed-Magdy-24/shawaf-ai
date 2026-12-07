@@ -19,6 +19,9 @@ import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_
 import 'package:shawaf_ai_mobile/features/security/domain/entities/security_summary.dart';
 import 'package:shawaf_ai_mobile/features/security/domain/repositories/security_repository.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/cubit/security_cubit.dart';
+import 'package:shawaf_ai_mobile/features/production/domain/entities/production_summary.dart';
+import 'package:shawaf_ai_mobile/features/production/domain/repositories/production_repository.dart';
+import 'package:shawaf_ai_mobile/features/production/presentation/cubit/production_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -40,6 +43,7 @@ import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/safe
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/system_diagnostics_page.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/audit_trail_page.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/pages/security_page.dart';
+import 'package:shawaf_ai_mobile/features/production/presentation/pages/production_page.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/settings_page.dart';
 
 import 'cubits_test.dart';
@@ -62,6 +66,32 @@ const testSecuritySummary = SecuritySummary(
 class FakeSecurityRepository implements ISecurityRepository {
   @override
   Future<SecuritySummary> getSecuritySummary() async => testSecuritySummary;
+}
+
+/// Seeded production totals for the ProductionPage screenshot, mirroring the
+/// fixtures the suite uses for the other migrated pages. One SKU reconciles;
+/// one deliberately does not, so the mismatch state renders as designed.
+const testProductionSummary = ProductionSummary(
+  shiftLabel: 'Shift A',
+  cartonsSealed: 812,
+  bagsPacked: 32460,
+  rawCakes: 33100,
+  targetCartons: 1000,
+  waste: ProductionWaste(rawRejects: 210, packingRejects: 130, wastePercent: 1.03),
+  skus: [
+    SkuProduction(sku: 'Beef 70 g', bagsPerCarton: 40, cartons: 500, bagsCounted: 20000, bagsExpected: 20000, status: 'ok'),
+    SkuProduction(sku: 'Supermi 56 g', bagsPerCarton: 48, cartons: 260, bagsCounted: 12460, bagsExpected: 12480, status: 'ok'),
+  ],
+  ratePerMinute: [11.0, 12.5, 12.0, 13.0, 12.0, 11.5],
+  updatedAt: '2026-12-07T10:15:00Z',
+);
+
+/// Serves the seeded production summary so the ProductionPage screenshot
+/// renders the same loaded state the other migrated pages get from their
+/// fake cubits.
+class FakeProductionRepository implements IProductionRepository {
+  @override
+  Future<ProductionSummary> getProductionSummary() async => testProductionSummary;
 }
 
 void main() {
@@ -395,6 +425,10 @@ void main() {
                 create: (_) => SecurityCubit(repository: FakeSecurityRepository())
                   ..emit(const SecurityLoaded(testSecuritySummary)),
               ),
+              BlocProvider<ProductionCubit>(
+                create: (_) => ProductionCubit(repository: FakeProductionRepository())
+                  ..emit(const ProductionLoaded(testProductionSummary)),
+              ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),
               ),
@@ -530,6 +564,7 @@ void main() {
         '20_audit_trail': const AuditTrailPage(),
         '21_security_compliance': const SecurityPage(),
         '22_settings': const SettingsPage(),
+        '23_production': const ProductionPage(),
       };
 
       const resolutions = <String, Size>{

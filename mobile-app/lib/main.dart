@@ -18,6 +18,8 @@ import 'features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'features/employees/presentation/cubit/employee_cubit.dart';
 import 'features/security/domain/repositories/security_repository.dart';
 import 'features/security/presentation/cubit/security_cubit.dart';
+import 'features/production/domain/repositories/production_repository.dart';
+import 'features/production/presentation/cubit/production_cubit.dart';
 import 'cubits/connectivity_cubit.dart';
 import 'repositories/surveillance_repository.dart';
 import 'services/api_service.dart';
@@ -133,6 +135,8 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
                       : _repo)),
           BlocProvider<SecurityCubit>(
               create: (_) => SecurityCubit(repository: sl<ISecurityRepository>())),
+          BlocProvider<ProductionCubit>(
+              create: (_) => ProductionCubit(repository: sl<IProductionRepository>())),
           BlocProvider<ConnectivityCubit>(create: (_) => ConnectivityCubit()),
         ],
         child: widget.homeOverride != null
