@@ -1,0 +1,215 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"time"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+)
+
+var _ ports.LearningStore = (*DB)(nil)
+
+const reviewItemColumns = `id, site_id, camera_id, camera_name, predicted_class, confidence, reason,
+	snapshot_path, candidate_classes, detected_at, status, COALESCE(corrected_class, ''), decided_by, decided_at`
+
+type rowScanner interface {
+	Scan(dest ...interface{}) error
+}
+
+func scanReviewItem(sc rowScanner) (ports.ReviewItem, error) {
+	var it ports.ReviewItem
+	var conf sql.NullFloat64
+	var classes []byte
+	var decidedAt sql.NullTime
+	if err := sc.Scan(&it.ID, &it.SiteID, &it.CameraID, &it.CameraName, &it.PredictedClass, &conf,
+		&it.Reason, &it.SnapshotPath, &classes, &it.DetectedAt, &it.Status, &it.CorrectedClass,
+		&it.DecidedBy, &decidedAt); err != nil {
+		return it, err
+	}
+	if conf.Valid {
+		v := conf.Float64
+		it.Confidence = &v
+	}
+	if decidedAt.Valid {
+		t := decidedAt.Time
+		it.DecidedAt = &t
+	}
+	if len(classes) > 0 {
+		if err := json.Unmarshal(classes, &it.CandidateClasses); err != nil {
+			return it, err
+		}
+	}
+	if it.CandidateClasses == nil {
+		it.CandidateClasses = []string{}
+	}
+	return it, nil
+}
+
+func (d *DB) PendingReviewItems(ctx context.Context, siteID string, limit int) ([]ports.ReviewItem, int, error) {
+	var out []ports.ReviewItem
+	total := 0
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM learning_review_items
+			WHERE site_id=$1 AND status='pending'`, siteID).Scan(&total); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT `+reviewItemColumns+` FROM learning_review_items
+			WHERE site_id=$1 AND status='pending' ORDER BY detected_at, id LIMIT $2`, siteID, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			it, err := scanReviewItem(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, it)
+		}
+		return rows.Err()
+	})
+	return out, total, err
+}
+
+func (d *DB) FindReviewItem(ctx context.Context, siteID, itemID string) (ports.ReviewItem, error) {
+	var out ports.ReviewItem
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		it, err := scanReviewItem(tx.QueryRowContext(ctx, `SELECT `+reviewItemColumns+`
+			FROM learning_review_items WHERE site_id=$1 AND id=$2`, siteID, itemID))
+		if err == sql.ErrNoRows {
+			return ports.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		out = it
+		return nil
+	})
+	return out, err
+}
+
+func (d *DB) DecideReviewItem(ctx context.Context, siteID, itemID, status, correctedClass, decidedBy string, now time.Time) (ports.ReviewItem, error) {
+	var out ports.ReviewItem
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		// The decision lands only on a pending item, so a retry of the same
+		// request and a race between two operators cannot double-record.
+		it, err := scanReviewItem(tx.QueryRowContext(ctx, `UPDATE learning_review_items
+			SET status=$3, corrected_class=NULLIF($4, ''), decided_by=$5, decided_at=$6
+			WHERE site_id=$1 AND id=$2 AND status='pending'
+			RETURNING `+reviewItemColumns, siteID, itemID, status, correctedClass, decidedBy, now))
+		if err == nil {
+			out = it
+			return nil
+		}
+		if err != sql.ErrNoRows {
+			return err
+		}
+		cur, ferr := scanReviewItem(tx.QueryRowContext(ctx, `SELECT `+reviewItemColumns+`
+			FROM learning_review_items WHERE site_id=$1 AND id=$2`, siteID, itemID))
+		if ferr == sql.ErrNoRows {
+			return ports.ErrNotFound
+		}
+		if ferr != nil {
+			return ferr
+		}
+		if cur.Status == status && cur.CorrectedClass == correctedClass {
+			out = cur // the same decision repeated: an idempotent no-op
+			return nil
+		}
+		return ports.ErrReviewItemAlreadyDecided
+	})
+	return out, err
+}
+
+func (d *DB) ReviewCounts(ctx context.Context, siteID string) (ports.ReviewCounts, error) {
+	var counts ports.ReviewCounts
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT
+			COUNT(*) FILTER (WHERE status = 'pending'),
+			COUNT(*) FILTER (WHERE status = 'confirmed'),
+			COUNT(*) FILTER (WHERE status = 'rejected'),
+			COUNT(*) FILTER (WHERE status = 'corrected')
+			FROM learning_review_items WHERE site_id=$1`, siteID).
+			Scan(&counts.Pending, &counts.Confirmed, &counts.Rejected, &counts.Corrected)
+	})
+	return counts, err
+}
+
+// ModelState reads the single governed-loop record. The record is global
+// (models are not per-site), so it is read on the pool like the security
+// summary, not inside a site transaction.
+func (d *DB) ModelState(ctx context.Context) (ports.ModelState, bool, error) {
+	var st ports.ModelState
+	var productionDeployed, candidateTrained, gateEvaluated, lastRetrain sql.NullTime
+	var productionVersion, candidateVersion, candidateStatus, rollbackState, rollbackDetail sql.NullString
+	var gatePassed sql.NullBool
+	var gateClasses []byte
+	err := d.pool.QueryRowContext(ctx, `SELECT production_version, production_deployed_at,
+		candidate_version, candidate_status, candidate_trained_at,
+		gold_gate_passed, gold_gate_evaluated_at, gold_gate_classes,
+		last_retrain_at, rollback_state, rollback_detail
+		FROM learning_model_state WHERE id`).Scan(&productionVersion, &productionDeployed,
+		&candidateVersion, &candidateStatus, &candidateTrained,
+		&gatePassed, &gateEvaluated, &gateClasses,
+		&lastRetrain, &rollbackState, &rollbackDetail)
+	if err == sql.ErrNoRows {
+		return st, false, nil
+	}
+	if err != nil {
+		return st, false, err
+	}
+	st.ProductionVersion = productionVersion.String
+	st.CandidateVersion = candidateVersion.String
+	st.CandidateStatus = candidateStatus.String
+	st.RollbackState = rollbackState.String
+	st.RollbackDetail = rollbackDetail.String
+	if productionDeployed.Valid {
+		t := productionDeployed.Time
+		st.ProductionDeployedAt = &t
+	}
+	if candidateTrained.Valid {
+		t := candidateTrained.Time
+		st.CandidateTrainedAt = &t
+	}
+	if gateEvaluated.Valid {
+		t := gateEvaluated.Time
+		st.GoldGateEvaluatedAt = &t
+	}
+	if lastRetrain.Valid {
+		t := lastRetrain.Time
+		st.LastRetrainAt = &t
+	}
+	if gatePassed.Valid {
+		b := gatePassed.Bool
+		st.GoldGatePassed = &b
+	}
+	if len(gateClasses) > 0 {
+		if err := json.Unmarshal(gateClasses, &st.GoldGateClasses); err != nil {
+			return st, false, err
+		}
+	}
+	if st.GoldGateClasses == nil {
+		st.GoldGateClasses = []ports.ClassGateMetric{}
+	}
+	return st, true, nil
+}
+
+func (d *DB) ActiveDriftFlags(ctx context.Context) ([]ports.DriftFlag, error) {
+	rows, err := d.pool.QueryContext(ctx, `SELECT camera_id, camera_name, reason, detected_at
+		FROM learning_drift_flags WHERE resolved_at IS NULL ORDER BY detected_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ports.DriftFlag{}
+	for rows.Next() {
+		var f ports.DriftFlag
+		if err := rows.Scan(&f.CameraID, &f.CameraName, &f.Reason, &f.DetectedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
