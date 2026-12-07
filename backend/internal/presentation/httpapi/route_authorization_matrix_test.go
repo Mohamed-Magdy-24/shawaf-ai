@@ -47,6 +47,11 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/gate-counts"}, {"GET", p + "/response-stats"}, {"GET", p + "/camera-uptime"}, {"GET", p + "/trends"}, {"GET", p + "/response-daily"}, {"GET", p + "/zone-throughput"},
 		{"GET", p + "/safety/rules"}, {"PUT", p + "/safety/rules/fall"}, {"GET", p + "/safety/signals"},
 		{"POST", p + "/safety/signals/" + id + "/review"},
+		// production summary, floor zones and doors (Zone Engine v2), camera calibration
+		{"GET", p + "/production/summary"},
+		{"GET", p + "/zones-v2"}, {"POST", p + "/zones-v2"}, {"GET", p + "/zones-v2/z1"}, {"PUT", p + "/zones-v2/z1"}, {"DELETE", p + "/zones-v2/z1"},
+		{"GET", p + "/doors"}, {"POST", p + "/doors"}, {"GET", p + "/doors/d1"}, {"PUT", p + "/doors/d1"}, {"DELETE", p + "/doors/d1"},
+		{"GET", p + "/cameras/cam1/calibration"}, {"PUT", p + "/cameras/cam1/calibration"}, {"DELETE", p + "/cameras/cam1/calibration"},
 	}
 }
 
@@ -54,6 +59,7 @@ var topRoutes = []routeCase{
 	{"GET", "/metrics"}, {"GET", "/api/v1/admin/accounts"}, {"POST", "/api/v1/admin/accounts"},
 	{"POST", "/api/v1/auth/logout"}, {"GET", "/api/v1/sites"}, {"POST", "/api/v1/sites"},
 	{"GET", "/api/v1/cameras"}, {"GET", "/api/v1/zones"}, {"GET", "/api/v1/dashboard/metrics"},
+	{"GET", "/api/v1/production/summary"},
 	{"GET", "/api/v1/analytics/dashboard"}, {"GET", "/api/v1/reports/export"},
 	{"GET", "/api/v1/persons/x"}, {"GET", "/api/v1/violations"}, {"GET", "/api/v1/violations/x/snapshot"},
 	{"GET", "/api/v1/violations/x/clip"}, {"GET", "/api/v1/events"}, {"GET", "/api/v1/alerts/inbox"},
@@ -148,6 +154,14 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"PUT", "/api/v1/sites/" + site + "/shifts"},
 		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
 		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/gate-line"},
+		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/calibration"},
+		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/calibration"},
+		{"POST", "/api/v1/sites/" + site + "/zones-v2"},
+		{"PUT", "/api/v1/sites/" + site + "/zones-v2/z1"},
+		{"DELETE", "/api/v1/sites/" + site + "/zones-v2/z1"},
+		{"POST", "/api/v1/sites/" + site + "/doors"},
+		{"PUT", "/api/v1/sites/" + site + "/doors/d1"},
+		{"DELETE", "/api/v1/sites/" + site + "/doors/d1"},
 		{"PUT", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"DELETE", "/api/v1/sites/" + site + "/cameras/cam1/keep-clear"},
 		{"PUT", "/api/v1/sites/" + site + "/safety/rules/fall"},

@@ -13,7 +13,7 @@ var siteSubResources = []string{
 	"violations", "persons", "dashboard", "retention", "feedback", "shifts", "trends", "response-daily",
 	"zone-throughput", "camera-uptime", "response-stats", "safety", "gate-counts", "zone-activity", "ws-ticket",
 	"ws-events", "events", "incidents", "cameras", "worker-runtime", "active-streams", "nvrs", "employees",
-	"journeys", "identity-settings", "presence", "alerts", "embeddings",
+	"journeys", "identity-settings", "presence", "alerts", "embeddings", "zones-v2", "doors",
 }
 
 func newCharacterizationMux() *http.ServeMux {
@@ -75,6 +75,7 @@ func TestTopLevelRoutesRequireAuthentication(t *testing.T) {
 		"/api/v1/cameras",
 		"/api/v1/audit",
 		"/api/v1/security/summary",
+		"/api/v1/production/summary",
 		"/api/v1/zones",
 		"/api/v1/dashboard/metrics",
 		"/api/v1/analytics/dashboard",
@@ -111,6 +112,7 @@ func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
 		"/api/v1/edge/gate-line",
 		"/api/v1/edge/keep-clear",
 		"/api/v1/edge/gate-crossings",
+		"/api/v1/edge/production-snapshots",
 		"/api/v1/edge/heatmap",
 		"/api/v1/edge/heartbeat",
 	} {
@@ -118,6 +120,22 @@ func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("POST %s without a service token: want 401, got %d", path, rec.Code)
+		}
+	}
+}
+
+// "production" only answers on its named child (summary); the bare resource is not a route.
+func TestSiteProductionRoutes(t *testing.T) {
+	mux := newCharacterizationMux()
+	for path, want := range map[string]int{
+		"/api/v1/sites/s1/production/summary": http.StatusUnauthorized,
+		"/api/v1/sites/s1/production":         http.StatusNotFound,
+		"/api/v1/sites/s1/production/unknown": http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
 		}
 	}
 }

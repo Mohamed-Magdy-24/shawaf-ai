@@ -23,6 +23,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/cameras", s.authMiddleware(s.handleCameras))
 	mux.HandleFunc("/api/v1/audit", s.authMiddleware(s.handleAuditList))
 	mux.HandleFunc("/api/v1/security/summary", s.authMiddleware(s.handleSecuritySummary))
+	mux.HandleFunc("/api/v1/production/summary", s.authMiddleware(s.handleProductionSummaryRoot))
 	mux.HandleFunc("/api/v1/zones", s.authMiddleware(s.handleZones))
 	mux.HandleFunc("/api/v1/dashboard/metrics", s.authMiddleware(s.handleGlobalDashboardMetrics))
 	mux.HandleFunc("/api/v1/analytics/dashboard", s.authMiddleware(s.handleAnalyticsDashboard))
@@ -53,6 +54,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/gate-line", s.workerAuthMiddleware(s.handleEdgeGateLine))
 	mux.HandleFunc("/api/v1/edge/keep-clear", s.workerAuthMiddleware(s.handleEdgeKeepClear))
 	mux.HandleFunc("/api/v1/edge/gate-crossings", s.workerAuthMiddleware(s.handleEdgeGateCrossings))
+	mux.HandleFunc("/api/v1/edge/production-snapshots", s.workerAuthMiddleware(s.handleEdgeProductionSnapshot))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
@@ -170,6 +172,17 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "gate-counts":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleGateCounts(w, r, siteID) })(w, r)
 			return
+		case "production":
+			if subSubResource == "summary" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleProductionSummary(w, r, siteID) })(w, r)
+				return
+			}
+		case "zones-v2":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleFloorZones(w, r, siteID, parts[5:]) })(w, r)
+			return
+		case "doors":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleFloorDoors(w, r, siteID, parts[5:]) })(w, r)
+			return
 		case "zone-activity":
 			if subSubResource == "shifts" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleZoneShifts(w, r, siteID) })(w, r)
@@ -227,6 +240,10 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 			}
 			if len(parts) == 7 && parts[6] == "gate-line" {
 				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraGateLine(w, r, siteID, subSubResource) })(w, r)
+				return
+			}
+			if len(parts) == 7 && parts[6] == "calibration" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) { s.handleCameraCalibration(w, r, siteID, subSubResource) })(w, r)
 				return
 			}
 			if len(parts) == 7 && parts[6] == "keep-clear" {
@@ -389,7 +406,7 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 // DELETE or POST to one of them quietly ran the read handler and answered 200.
 var readOnlySiteResources = map[string]bool{
 	"analytics": true, "dashboard": true, "trends": true, "response-daily": true, "zone-throughput": true,
-	"camera-uptime": true, "response-stats": true, "presence": true, "events": true,
+	"camera-uptime": true, "response-stats": true, "presence": true, "events": true, "production": true,
 }
 
 func methodAllowedForSiteResource(subResource, subSubResource, method string) bool {

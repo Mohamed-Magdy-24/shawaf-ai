@@ -41,6 +41,8 @@ type Server struct {
 	employees         ports.EmployeeProfileStore
 	incidents         ports.IncidentStore
 	zoneActivity      ports.ZoneActivityStore
+	production        ports.ProductionStore
+	floorPlan         ports.ZoneV2Store
 	shifts            ports.ShiftStore
 	retention         ports.RetentionStore
 	heatmaps          ports.HeatmapStore
@@ -220,6 +222,12 @@ func NewServer(
 	}
 	if za, ok := repo.(ports.ZoneActivityStore); ok {
 		s.zoneActivity = za
+	}
+	if pr, ok := repo.(ports.ProductionStore); ok {
+		s.production = pr
+	}
+	if fp, ok := repo.(ports.ZoneV2Store); ok {
+		s.floorPlan = fp
 	}
 	if es, ok := repo.(ports.EmployeeProfileStore); ok {
 		s.employees = es

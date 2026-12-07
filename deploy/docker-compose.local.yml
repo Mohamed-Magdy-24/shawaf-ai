@@ -48,6 +48,8 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00029_identity_reid_settings.sql:/docker-entrypoint-initdb.d/04zz-identity-reid-settings.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00030_zone_allowed_departments.sql:/docker-entrypoint-initdb.d/04zzz-zone-allowed-departments.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00031_violation_feedback.sql:/docker-entrypoint-initdb.d/04zzzz-violation-feedback.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00032_production_snapshots.sql:/docker-entrypoint-initdb.d/04zzzzz-production-snapshots.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00033_floor_zones_v2.sql:/docker-entrypoint-initdb.d/04zzzzzz-floor-zones-v2.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:
