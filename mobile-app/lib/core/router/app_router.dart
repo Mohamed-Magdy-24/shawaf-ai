@@ -31,6 +31,11 @@ import '../../features/system/presentation/pages/system_diagnostics_page.dart';
 import '../../features/system/presentation/pages/audit_trail_page.dart';
 import '../../features/system/presentation/pages/settings_page.dart';
 import '../../features/security/presentation/pages/security_page.dart';
+import '../../features/learning/presentation/pages/learning_page.dart';
+import '../../features/zones/presentation/pages/zones_page.dart';
+import '../../features/zones/presentation/pages/zone_editor_page.dart';
+import '../../features/zones/presentation/pages/door_editor_page.dart';
+import '../../features/zones/presentation/pages/camera_calibration_page.dart';
 import '../../models/models.dart';
 import 'navigation_shell.dart';
 
@@ -125,6 +130,39 @@ final GoRouter appRouter = GoRouter(
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: SafetyZonesPage()),
         ),
+        GoRoute(
+          path: '/zones-v2',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: ZonesPage()),
+        ),
+        GoRoute(
+          path: '/zones-v2/zone/new',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: ZoneEditorPage()),
+        ),
+        GoRoute(
+          path: '/zones-v2/zone/:id',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: ZoneEditorPage(zoneId: state.pathParameters['id'])),
+        ),
+        GoRoute(
+          path: '/zones-v2/door/new',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: DoorEditorPage()),
+        ),
+        GoRoute(
+          path: '/zones-v2/door/:id',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: DoorEditorPage(doorId: state.pathParameters['id'])),
+        ),
+        GoRoute(
+          path: '/zones-v2/calibration/:cameraId',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: CameraCalibrationPage(
+                  cameraId: state.pathParameters['cameraId'] ?? '',
+                  siteId: state.uri.queryParameters['site'] ?? '',
+                  cameraName: state.uri.queryParameters['name'] ?? '')),
+        ),
 
         // Intelligence & System
         GoRoute(
@@ -151,6 +189,11 @@ final GoRouter appRouter = GoRouter(
           path: '/security',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: SecurityPage()),
+        ),
+        GoRoute(
+          path: '/learning',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: LearningPage()),
         ),
       ],
     ),

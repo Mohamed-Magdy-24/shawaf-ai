@@ -164,6 +164,7 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
     _Dest('Sites', Icons.apartment_outlined, '/sites'),
     _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
+    _Dest('Zones & Doors', Icons.map_outlined, '/zones-v2'),
     _Dest('Safety Rules', Icons.health_and_safety_outlined,
         '/settings?tab=detection'),
     _Dest('Heatmap and Gates', Icons.blur_on_outlined,
@@ -173,6 +174,7 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('Diagnostics', Icons.monitor_heart_outlined, '/diagnostics'),
     _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
     _Dest('Security', Icons.shield_outlined, '/security'),
+    _Dest('Model Learning', Icons.psychology_outlined, '/learning'),
     _Dest('Settings', Icons.settings_outlined, '/settings'),
   ];
 

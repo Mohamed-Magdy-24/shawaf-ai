@@ -22,6 +22,13 @@ import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/security/domain/repositories/security_repository.dart';
 import '../../features/security/data/repositories/security_repository_impl.dart';
 import '../../features/security/presentation/cubit/security_cubit.dart';
+import '../../features/learning/domain/repositories/learning_repository.dart';
+import '../../features/learning/data/repositories/learning_repository_impl.dart';
+import '../../features/learning/presentation/cubit/learning_cubit.dart';
+import '../../features/zones/domain/repositories/zones_repository.dart';
+import '../../features/zones/data/repositories/zones_repository_impl.dart';
+import '../../features/zones/presentation/cubit/zones_cubit.dart';
+import '../../features/zones/presentation/cubit/camera_calibration_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
@@ -57,6 +64,8 @@ void setupServiceLocator() {
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
+  final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
+  final zonesRepo = ZonesRepositoryImpl(apiClient: sl<IApiClient>());
 
   sl.registerSingleton<IAuthRepository>(authRepo);
   sl.registerSingleton<ISiteRepository>(siteRepo);
@@ -65,6 +74,8 @@ void setupServiceLocator() {
   sl.registerSingleton<IEmployeeRepository>(employeeRepo);
   sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
   sl.registerSingleton<ISecurityRepository>(securityRepo);
+  sl.registerSingleton<ILearningRepository>(learningRepo);
+  sl.registerSingleton<IZonesRepository>(zonesRepo);
 
   // Legacy unified repository
   final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());
@@ -78,5 +89,8 @@ void setupServiceLocator() {
   sl.registerFactory<CameraManagementCubit>(() => CameraManagementCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<EmployeeCubit>(() => EmployeeCubit(repository: sl<IEmployeeRepository>()));
   sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
+  sl.registerFactory<LearningCubit>(() => LearningCubit(repository: sl<ILearningRepository>()));
+  sl.registerFactory<ZonesCubit>(() => ZonesCubit(repository: sl<IZonesRepository>()));
+  sl.registerFactory<CameraCalibrationCubit>(() => CameraCalibrationCubit(repository: sl<IZonesRepository>()));
   sl.registerFactory<ConnectivityCubit>(() => ConnectivityCubit());
 }
