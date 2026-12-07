@@ -76,6 +76,10 @@ func TestTopLevelRoutesRequireAuthentication(t *testing.T) {
 		"/api/v1/audit",
 		"/api/v1/security/summary",
 		"/api/v1/production/summary",
+		"/api/v1/learning/review-queue",
+		"/api/v1/learning/review-queue/x/decision",
+		"/api/v1/learning/review-queue/x/snapshot",
+		"/api/v1/learning/model-status",
 		"/api/v1/zones",
 		"/api/v1/dashboard/metrics",
 		"/api/v1/analytics/dashboard",
@@ -131,6 +135,26 @@ func TestSiteProductionRoutes(t *testing.T) {
 		"/api/v1/sites/s1/production/summary": http.StatusUnauthorized,
 		"/api/v1/sites/s1/production":         http.StatusNotFound,
 		"/api/v1/sites/s1/production/unknown": http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
+		}
+	}
+}
+
+// The learning routes answer only on their named paths: the queue, a queue
+// item's decision and snapshot, and the model status. Anything else under
+// the learning prefix is not a route.
+func TestLearningRoutes(t *testing.T) {
+	mux := newCharacterizationMux()
+	for path, want := range map[string]int{
+		"/api/v1/learning/review-queue":            http.StatusUnauthorized,
+		"/api/v1/learning/review-queue/x/decision": http.StatusUnauthorized,
+		"/api/v1/learning/review-queue/x/snapshot": http.StatusUnauthorized,
+		"/api/v1/learning/model-status":            http.StatusUnauthorized,
+		"/api/v1/learning/unknown":                 http.StatusNotFound,
 	} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

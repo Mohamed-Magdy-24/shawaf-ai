@@ -60,6 +60,8 @@ var topRoutes = []routeCase{
 	{"POST", "/api/v1/auth/logout"}, {"GET", "/api/v1/sites"}, {"POST", "/api/v1/sites"},
 	{"GET", "/api/v1/cameras"}, {"GET", "/api/v1/zones"}, {"GET", "/api/v1/dashboard/metrics"},
 	{"GET", "/api/v1/production/summary"},
+	{"GET", "/api/v1/learning/review-queue"}, {"POST", "/api/v1/learning/review-queue/x/decision"},
+	{"GET", "/api/v1/learning/review-queue/x/snapshot"}, {"GET", "/api/v1/learning/model-status"},
 	{"GET", "/api/v1/analytics/dashboard"}, {"GET", "/api/v1/reports/export"},
 	{"GET", "/api/v1/persons/x"}, {"GET", "/api/v1/violations"}, {"GET", "/api/v1/violations/x/snapshot"},
 	{"GET", "/api/v1/violations/x/clip"}, {"GET", "/api/v1/events"}, {"GET", "/api/v1/alerts/inbox"},
