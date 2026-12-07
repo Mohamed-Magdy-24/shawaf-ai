@@ -497,7 +497,20 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                         ),
                       ),
                       AppSpacing.hGap8,
-                      _buildClockBadge(),
+                      // The clock badge is fixed-width text: left inflexible it
+                      // overflows this row on narrow tiles at large text scales.
+                      // As a loose flex child it may give up space, and the
+                      // FittedBox scales it down whole (never up) instead of
+                      // clipping or wrapping it. The name pill keeps flex 1 and
+                      // ellipsizes first, as it already does by design.
+                      Flexible(
+                        flex: 3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: _buildClockBadge(),
+                        ),
+                      ),
                     ],
                   ),
                 ),

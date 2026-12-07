@@ -94,11 +94,26 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
                       child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _enlarge,
-                    child: Image.memory(state.data!,
-                        fit: BoxFit.contain,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, __, ___) => const Center(
-                            child: Text('Snapshot could not be decoded'))),
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      // Resize-decode to the size the preview actually shows
+                      // (layout size x pixel density), like the employee
+                      // photo — not the camera's full resolution. The
+                      // lightbox keeps the full-res decode for pinch zoom.
+                      final density = MediaQuery.devicePixelRatioOf(context);
+                      final w = constraints.maxWidth;
+                      final h = constraints.maxHeight;
+                      return Image.memory(state.data!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          cacheWidth: w.isFinite && w > 0
+                              ? (w * density).round()
+                              : null,
+                          cacheHeight: h.isFinite && h > 0
+                              ? (h * density).round()
+                              : null,
+                          errorBuilder: (_, __, ___) => const Center(
+                              child: Text('Snapshot could not be decoded')));
+                    }),
                   )),
                   Positioned(
                       top: 6,

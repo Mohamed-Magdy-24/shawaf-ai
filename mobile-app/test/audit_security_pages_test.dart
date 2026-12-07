@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
 import 'package:shawaf_ai_mobile/core/network/api_client.dart';
+import 'package:shawaf_ai_mobile/features/security/data/repositories/security_repository_impl.dart';
+import 'package:shawaf_ai_mobile/features/security/presentation/cubit/security_cubit.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/pages/security_page.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/audit_trail_page.dart';
 
@@ -86,7 +89,7 @@ void main() {
   });
 
   testWidgets('security page shows the server counters and the lockout rule', (t) async {
-    await _pump(t, const SecurityPage());
+    await _pump(t, BlocProvider<SecurityCubit>(create: (_) => SecurityCubit(repository: SecurityRepositoryImpl(apiClient: sl<IApiClient>())), child: const SecurityPage()));
     expect(find.descendant(of: find.byKey(const Key('sec-login-success')), matching: find.text('32')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('sec-login-failure')), matching: find.text('5')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('sec-locked')), matching: find.text('2')), findsOneWidget);
@@ -97,7 +100,7 @@ void main() {
     final api = _Api()..deny = true;
     if (sl.isRegistered<IApiClient>()) await sl.unregister<IApiClient>();
     sl.registerSingleton<IApiClient>(api);
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SecurityPage())));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: BlocProvider<SecurityCubit>(create: (_) => SecurityCubit(repository: SecurityRepositoryImpl(apiClient: api)), child: const SecurityPage()))));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('security-error')), findsOneWidget);
     expect(find.byKey(const Key('sec-login-success')), findsNothing);

@@ -86,7 +86,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                                       children: [
                                         WebRtcViewport(
                                           camera: activeCamera,
-                                          streamProfile: 'sub',
+                                          streamProfile: 'main',
                                           showBoundingBoxes: true,
                                           showTelemetryHud: true,
                                         ),

@@ -134,7 +134,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
                         child: WebRtcViewport(
                             key: _playerKey,
                             camera: cam,
-                            streamProfile: 'sub',
+                            streamProfile: 'main',
                             showBoundingBoxes: _overlayOn,
                             showTelemetryHud: true)))),
             const SizedBox(height: 16),
