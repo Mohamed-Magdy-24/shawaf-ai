@@ -166,7 +166,7 @@ func scanDoor(row interface {
 }) (ports.FloorDoor, error) {
 	var d ports.FloorDoor
 	var outer, inner, inside []byte
-	if err := row.Scan(&d.ID, &outer, &inner, &inside, &d.LoiterSec, &d.TailgateWindowSec, &d.BadgeControlled); err != nil {
+	if err := row.Scan(&d.ID, &d.Name, &outer, &inner, &inside, &d.LoiterSec, &d.TailgateWindowSec, &d.BadgeControlled); err != nil {
 		if err == sql.ErrNoRows {
 			return d, ports.ErrNotFound
 		}
@@ -189,7 +189,7 @@ func scanDoor(row interface {
 	return d, nil
 }
 
-const floorDoorColumns = `door_id, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled`
+const floorDoorColumns = `door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled`
 
 func (d *DB) ListFloorDoors(ctx context.Context, siteID string) ([]ports.FloorDoor, error) {
 	var out []ports.FloorDoor
@@ -227,9 +227,9 @@ func (d *DB) CreateFloorDoor(ctx context.Context, siteID string, door ports.Floo
 		if err != nil {
 			return err
 		}
-		res, err := tx.Exec(`INSERT INTO floor_doors (site_id, door_id, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now()) ON CONFLICT (site_id, door_id) DO NOTHING`,
-			siteID, door.ID, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
+		res, err := tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now()) ON CONFLICT (site_id, door_id) DO NOTHING`,
+			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
 		if err != nil {
 			return err
 		}
@@ -246,12 +246,12 @@ func (d *DB) PutFloorDoor(ctx context.Context, siteID string, door ports.FloorDo
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO floor_doors (site_id, door_id, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now())
-			ON CONFLICT (site_id, door_id) DO UPDATE SET outer_line=EXCLUDED.outer_line, inner_line=EXCLUDED.inner_line,
+		_, err = tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+			ON CONFLICT (site_id, door_id) DO UPDATE SET name=EXCLUDED.name, outer_line=EXCLUDED.outer_line, inner_line=EXCLUDED.inner_line,
 				inside_point=EXCLUDED.inside_point, loiter_sec=EXCLUDED.loiter_sec, tailgate_window_sec=EXCLUDED.tailgate_window_sec,
 				badge_controlled=EXCLUDED.badge_controlled, updated_at=now()`,
-			siteID, door.ID, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
+			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
 		return err
 	})
 }

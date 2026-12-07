@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/zonesv2"
 )
 
 // Zone Engine v2 payloads mirror ai-workers/worker/zones_v2 dataclasses
@@ -55,6 +56,7 @@ type lineSegmentJSON struct {
 
 type floorDoorJSON struct {
 	ID                string          `json:"id"`
+	Name              string          `json:"name"`
 	OuterLine         lineSegmentJSON `json:"outer_line"`
 	InnerLine         lineSegmentJSON `json:"inner_line"`
 	InsidePoint       [2]float64      `json:"inside_point"`
@@ -179,7 +181,7 @@ func zoneOut(z ports.FloorZone) map[string]interface{} {
 }
 
 func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
-	d := ports.FloorDoor{ID: in.ID, BadgeControlled: in.BadgeControlled}
+	d := ports.FloorDoor{ID: in.ID, Name: in.Name, BadgeControlled: in.BadgeControlled}
 	if pathID != "" {
 		if in.ID != "" && in.ID != pathID {
 			return d, "The id in the body does not match the id in the path."
@@ -188,6 +190,9 @@ func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
 	}
 	if !validLabelID(d.ID) {
 		return d, "A door id of 1-100 plain characters is required."
+	}
+	if len(d.Name) > 200 || !plainLabel(d.Name) {
+		return d, "Door name must be plain text of at most 200 characters."
 	}
 	d.OuterA, d.OuterB = floorPoint(in.OuterLine.A), floorPoint(in.OuterLine.B)
 	d.InnerA, d.InnerB = floorPoint(in.InnerLine.A), floorPoint(in.InnerLine.B)
@@ -218,6 +223,7 @@ func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
 func doorOut(d ports.FloorDoor) map[string]interface{} {
 	return map[string]interface{}{
 		"id":           d.ID,
+		"name":         d.Name,
 		"outer_line":   map[string]interface{}{"a": pointPair(d.OuterA), "b": pointPair(d.OuterB)},
 		"inner_line":   map[string]interface{}{"a": pointPair(d.InnerA), "b": pointPair(d.InnerB)},
 		"inside_point": pointPair(d.InsidePoint),
@@ -522,12 +528,54 @@ func (in *calibrationJSON) toCalibration(cameraID string) (ports.CameraCalibrati
 	return cal, ""
 }
 
+// calibrationGeometry recomputes the calibration's homography from its
+// stored correspondences with the worker's own algorithm (Hartley-
+// normalised DLT, domain/zonesv2) and summarises how well the matrix
+// reproduces the entered floor positions. ok is false when the stored
+// points cannot anchor a homography (fewer than four, identical,
+// collinear, or otherwise degenerate) — the calibration itself is still
+// served, with null geometry, never an error.
+func calibrationGeometry(cal ports.CameraCalibration) (zonesv2.Matrix3, float64, float64, bool) {
+	var h zonesv2.Matrix3
+	if len(cal.Correspondences) < zonesv2.MinCorrespondences {
+		return h, 0, 0, false
+	}
+	image := make([]ports.FloorPoint, len(cal.Correspondences))
+	floor := make([]ports.FloorPoint, len(cal.Correspondences))
+	for i, c := range cal.Correspondences {
+		image[i], floor[i] = c.Image, c.Floor
+	}
+	var err error
+	if h, err = zonesv2.EstimateHomography(image, floor); err != nil {
+		return h, 0, 0, false
+	}
+	rms, maxErr, err := zonesv2.Reprojection(h, cal.Correspondences)
+	if err != nil {
+		return h, 0, 0, false
+	}
+	return h, rms, maxErr, true
+}
+
 func calibrationOut(cal ports.CameraCalibration) map[string]interface{} {
 	pairs := make([]map[string]interface{}, 0, len(cal.Correspondences))
 	for _, c := range cal.Correspondences {
 		pairs = append(pairs, map[string]interface{}{"image": pointPair(c.Image), "floor": pointPair(c.Floor)})
 	}
-	return map[string]interface{}{"camera_id": cal.CameraID, "correspondences": pairs}
+	out := map[string]interface{}{
+		"camera_id": cal.CameraID, "correspondences": pairs,
+		"homography": nil, "reprojection": nil,
+	}
+	if h, rms, maxErr, ok := calibrationGeometry(cal); ok {
+		rows := make([][3]float64, 3)
+		for i := 0; i < 3; i++ {
+			rows[i] = h[i]
+		}
+		out["homography"] = rows
+		out["reprojection"] = map[string]interface{}{
+			"rms_m": rms, "max_m": maxErr, "points": len(cal.Correspondences),
+		}
+	}
+	return out
 }
 
 // decodeBody decodes a strict JSON body (unknown fields refused, size

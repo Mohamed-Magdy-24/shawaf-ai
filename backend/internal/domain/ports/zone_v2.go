@@ -41,9 +41,11 @@ type FloorZone struct {
 
 // FloorDoor is a dual-tripwire door on the floor plane, mirroring
 // worker.zones_v2.doors.Door: an outer and an inner line plus a point
-// known to be inside, which orients both lines.
+// known to be inside, which orients both lines. Name is the operator's
+// display label for the door; it plays no part in the crossing logic.
 type FloorDoor struct {
 	ID                string
+	Name              string
 	OuterA, OuterB    FloorPoint
 	InnerA, InnerB    FloorPoint
 	InsidePoint       FloorPoint
