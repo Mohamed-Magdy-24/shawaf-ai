@@ -47,7 +47,7 @@ class ScheduleWindow extends Equatable {
   factory ScheduleWindow.fromJson(Map<String, dynamic> j) => ScheduleWindow(
         days: j['days'] == null
             ? null
-            : {(for (final d in (j['days'] as List)) (d as num).toInt())},
+            : {for (final d in (j['days'] as List)) (d as num).toInt()},
         startMin: (j['start_min'] as num).toInt(),
         endMin: (j['end_min'] as num).toInt(),
       );
