@@ -22,6 +22,9 @@ import 'features/learning/domain/repositories/learning_repository.dart';
 import 'features/learning/presentation/cubit/learning_cubit.dart';
 import 'features/production/domain/repositories/production_repository.dart';
 import 'features/production/presentation/cubit/production_cubit.dart';
+import 'features/zones/domain/repositories/zones_repository.dart';
+import 'features/zones/presentation/cubit/zones_cubit.dart';
+import 'features/zones/presentation/cubit/camera_calibration_cubit.dart';
 import 'cubits/connectivity_cubit.dart';
 import 'repositories/surveillance_repository.dart';
 import 'services/api_service.dart';
@@ -141,6 +144,10 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
               create: (_) => LearningCubit(repository: sl<ILearningRepository>())),
           BlocProvider<ProductionCubit>(
               create: (_) => ProductionCubit(repository: sl<IProductionRepository>())),
+          BlocProvider<ZonesCubit>(
+              create: (_) => ZonesCubit(repository: sl<IZonesRepository>())),
+          BlocProvider<CameraCalibrationCubit>(
+              create: (_) => CameraCalibrationCubit(repository: sl<IZonesRepository>())),
           BlocProvider<ConnectivityCubit>(create: (_) => ConnectivityCubit()),
         ],
         child: widget.homeOverride != null
