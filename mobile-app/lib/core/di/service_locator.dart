@@ -19,6 +19,9 @@ import '../../features/cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../features/employees/domain/repositories/employee_repository.dart';
 import '../../features/employees/data/repositories/employee_repository_impl.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
+import '../../features/security/domain/repositories/security_repository.dart';
+import '../../features/security/data/repositories/security_repository_impl.dart';
+import '../../features/security/presentation/cubit/security_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
@@ -53,6 +56,7 @@ void setupServiceLocator() {
   final alertRepo = AlertRepositoryImpl(apiService: sl<ApiService>());
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
+  final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
 
   sl.registerSingleton<IAuthRepository>(authRepo);
   sl.registerSingleton<ISiteRepository>(siteRepo);
@@ -60,6 +64,7 @@ void setupServiceLocator() {
   sl.registerSingleton<ICameraRepository>(cameraRepo);
   sl.registerSingleton<IEmployeeRepository>(employeeRepo);
   sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
+  sl.registerSingleton<ISecurityRepository>(securityRepo);
 
   // Legacy unified repository
   final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());
@@ -72,5 +77,6 @@ void setupServiceLocator() {
   sl.registerFactory<CameraStreamCubit>(() => CameraStreamCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<CameraManagementCubit>(() => CameraManagementCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<EmployeeCubit>(() => EmployeeCubit(repository: sl<IEmployeeRepository>()));
+  sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
   sl.registerFactory<ConnectivityCubit>(() => ConnectivityCubit());
 }

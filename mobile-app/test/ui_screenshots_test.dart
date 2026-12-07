@@ -16,6 +16,9 @@ import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_cubit.dart';
+import 'package:shawaf_ai_mobile/features/security/domain/entities/security_summary.dart';
+import 'package:shawaf_ai_mobile/features/security/domain/repositories/security_repository.dart';
+import 'package:shawaf_ai_mobile/features/security/presentation/cubit/security_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -40,6 +43,26 @@ import 'package:shawaf_ai_mobile/features/security/presentation/pages/security_p
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/settings_page.dart';
 
 import 'cubits_test.dart';
+
+/// Seeded security counters for the SecurityPage screenshot, mirroring the
+/// fixtures the suite uses for the other migrated pages.
+const testSecuritySummary = SecuritySummary(
+  windowHours: 24,
+  loginSuccess: 32,
+  loginFailure: 5,
+  refreshTokenReuse: 1,
+  lastLoginFailureAt: '2026-12-01T07:35:51Z',
+  auditWriteFailures: 0,
+  accounts: SecurityAccounts(active: 3, admins: 1, disabled: 1, lockedNow: 2),
+  policy: SecurityPolicy(lockoutAfterFailedLogins: 5, lockoutMinutes: 15),
+);
+
+/// Serves the seeded security summary so the SecurityPage screenshot renders
+/// the same loaded state the other migrated pages get from their fake cubits.
+class FakeSecurityRepository implements ISecurityRepository {
+  @override
+  Future<SecuritySummary> getSecuritySummary() async => testSecuritySummary;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -367,6 +390,10 @@ void main() {
               BlocProvider<EmployeeCubit>(
                 create: (_) => EmployeeCubit(repository: repo)
                   ..emit(const EmployeeLoaded(employees: testEmployees, presence: [])),
+              ),
+              BlocProvider<SecurityCubit>(
+                create: (_) => SecurityCubit(repository: FakeSecurityRepository())
+                  ..emit(const SecurityLoaded(testSecuritySummary)),
               ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),
