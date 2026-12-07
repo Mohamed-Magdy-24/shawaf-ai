@@ -164,6 +164,7 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
     _Dest('Sites', Icons.apartment_outlined, '/sites'),
     _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
+    _Dest('Zones & Doors', Icons.map_outlined, '/zones-v2'),
     _Dest('Safety Rules', Icons.health_and_safety_outlined,
         '/settings?tab=detection'),
     _Dest('Heatmap and Gates', Icons.blur_on_outlined,
