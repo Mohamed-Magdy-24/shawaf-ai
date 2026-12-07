@@ -1,3 +1,5 @@
+> **Canonical copy:** This root `PROJECT_HANDOFF.md` is the canonical handoff of record (it tracks the working branch `main`). A second, older snapshot exists at `Industrial_AI_Surveillance_Project_Pack/PROJECT_HANDOFF.md` (last updated 2026-11-18, written against the retired `feature/wp2-production-rebuild` branch); it is kept for history only and is not the handoff of record.
+
 > NOTE (2026-11-24): the old demo data and the VERIFICATION_EVIDENCE reports referenced below were removed from the repo. Several of those numbers were produced by earlier automated builds and could not be re-verified. Treat this handoff as history, not proof. Current proof: `go test -race ./...` on real Postgres and `flutter test`.
 
 # PROJECT HANDOFF & CENTRAL STATUS REGISTER
