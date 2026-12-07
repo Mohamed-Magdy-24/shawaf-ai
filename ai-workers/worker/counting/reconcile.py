@@ -21,6 +21,7 @@ Fried Noodles 80 g 40, Supermi 48) and editable per SKU: pass an override
 table, or per-SKU entries in the snapshot, when a line runs something else.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -45,7 +46,10 @@ UNKNOWN_SKU = "unknown_sku"
 def normalise_sku(sku: str) -> str:
     """Normalise an operator-facing SKU label to its table key."""
     key = " ".join(str(sku).strip().lower().replace("_", " ").split())
-    key = key.replace("100 g", "100g").replace("80 g", "80g")
+    # Collapse spaced size suffixes generically ("70 g" -> "70g",
+    # "100 g" -> "100g", "56 g" -> "56g", ...) so every factory size
+    # label an operator might type resolves to its table key.
+    key = re.sub(r"(\d)\s+g\b", r"\1g", key)
     aliases = {
         "beef 70g": "beef",
         "jumbo 100g": "jumbo 100g",

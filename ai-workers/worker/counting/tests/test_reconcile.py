@@ -5,8 +5,10 @@ from worker.counting.reconcile import (
     BAGS_EXCEED_CAKES,
     NEGATIVE_WASTE,
     SKU_MIX_MISMATCH,
+    UNKNOWN_SKU,
     ProductionSnapshot,
     Reconciler,
+    normalise_sku,
 )
 
 
@@ -156,6 +158,47 @@ class ReconcilerTests(unittest.TestCase):
         )
         self.assertFalse(result.ok)
         self.assertIsNone(result.expected_bags_in_cartons)
+
+    def test_spaced_size_labels_resolve(self):
+        # Regression: normalise_sku used to collapse only "100 g"/"80 g",
+        # so spaced labels for the other factory sizes ("70 g", "56 g")
+        # missed their aliases and raised false UNKNOWN_SKU alerts.
+        self.assertEqual(normalise_sku("Beef 70 g"), "beef")
+        self.assertEqual(normalise_sku("Supermi 56 g"), "supermi")
+        self.assertEqual(normalise_sku("Jumbo 100 g"), "jumbo 100g")
+        self.assertEqual(normalise_sku("Fried Noodles 80 g"), "fried noodles 80g")
+
+    def test_beef_70g_spaced_label_no_unknown_sku(self):
+        # "Beef 70 g" as an operator would type it: 24 cartons x 40 = 960.
+        result = self.reconciler.reconcile(
+            ProductionSnapshot(
+                raw_cakes=1000,
+                raw_rejects=20,
+                bags=960,
+                packing_rejects=20,
+                cartons_sealed=24,
+                sku_mix={"Beef 70 g": 24},
+            )
+        )
+        self.assertNotIn(UNKNOWN_SKU, codes(result))
+        self.assertTrue(result.ok, result.alerts)
+        self.assertEqual(result.expected_bags_in_cartons, 960)
+
+    def test_supermi_56g_spaced_label_no_unknown_sku(self):
+        # "Supermi 56 g" as an operator would type it: 10 cartons x 48 = 480.
+        result = self.reconciler.reconcile(
+            ProductionSnapshot(
+                raw_cakes=520,
+                raw_rejects=20,
+                bags=480,
+                packing_rejects=20,
+                cartons_sealed=10,
+                sku_mix={"Supermi 56 g": 10},
+            )
+        )
+        self.assertNotIn(UNKNOWN_SKU, codes(result))
+        self.assertTrue(result.ok, result.alerts)
+        self.assertEqual(result.expected_bags_in_cartons, 480)
 
     def test_negative_inputs_rejected(self):
         with self.assertRaises(ValueError):
