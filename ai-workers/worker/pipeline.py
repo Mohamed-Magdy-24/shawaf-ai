@@ -3,6 +3,7 @@ import time
 import uuid
 import logging
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Optional, Tuple
 
@@ -41,6 +42,8 @@ from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, l
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
+from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines
+from worker.counting.snapshot_poster import poster_from_config
 
 class CameraPipeline:
     """
@@ -69,7 +72,9 @@ class CameraPipeline:
         safety_source: Optional[SafetyRulesSource] = None,
         keep_clear_source: Optional[KeepClearSource] = None,
         extra_models: Optional[ExtraModels] = None,
-        capability_reporter: Optional[ZoneActivityReporter] = None
+        capability_reporter: Optional[ZoneActivityReporter] = None,
+        production_counter: Optional[CameraProductionCounter] = None,
+        production_windows: Optional[ProductionWindows] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -145,6 +150,11 @@ class CameraPipeline:
         self.near_miss = NearMissMonitor()
         self.extra_models = extra_models
         self.capability_reporter = capability_reporter
+        # Production counting: None unless this camera is configured as a
+        # count point (PRODUCTION_LINES_JSON). The counter is fed in _detect;
+        # the shared windows object is polled per frame in process_frame.
+        self.production_counter = production_counter
+        self.production_windows = production_windows
         self._next_capability = 0.0
         self._ppe_signal = PpeSignalMonitor()
         self._factory_vote = SignalVote()
@@ -192,6 +202,11 @@ class CameraPipeline:
         self._vehicles = [d for d in detections if d.label.lower() in VEHICLE_LABELS]
         self.tracker.update(people)
         h, w = frame.shape[:2]
+        if self.production_counter is not None:
+            # Feed the production count points from the same detector output.
+            # The counter tracks items with its own tracker; the people
+            # tracker above is untouched.
+            self.production_counter.update(time.monotonic(), detections, w, h)
         self._who = {}
         if self.identity is not None and self.identity.active:
             now = time.monotonic()
@@ -368,6 +383,12 @@ class CameraPipeline:
         """
         if now_mono is None:
             now_mono = time.monotonic()
+
+        if self.production_windows is not None:
+            # Close a production accounting window when its cadence elapsed.
+            # Cheap when not due; the shared object closes under a lock, so
+            # exactly one camera performs the close per window.
+            self.production_windows.poll(now_mono, datetime.now(timezone.utc))
 
         generated_events: List[str] = []
         self.clips.feed(frame, now_mono)
@@ -597,6 +618,17 @@ class AIWorkerSupervisor:
         self.safety_source = SafetyRulesSource(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
         self.extra_models = load_extra_models()
         self.capability_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-capabilities", max_queue=2)
+        # Production counting (design doc s.4): one poster per worker, built
+        # exactly like the other edge reporters (disabled-safe: with no
+        # EDGED_HTTP_ADDR/token it simply never enables, and the windows
+        # object then closes windows locally, figures to the log). The whole
+        # feature is off unless PRODUCTION_LINES_JSON configures count lines.
+        self.production_poster = poster_from_config(config)
+        self.production_windows = ProductionWindows(
+            self.production_poster,
+            parse_production_lines(config.production_lines_json),
+            window_sec=config.production_window_sec,
+        )
         self.pipelines: Dict[str, CameraPipeline] = {}
         self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
         self._running = False
@@ -626,6 +658,8 @@ class AIWorkerSupervisor:
             safety_source=self.safety_source,
             extra_models=self.extra_models,
             capability_reporter=self.capability_reporter,
+            production_counter=self.production_windows.counter_for(camera_id),
+            production_windows=self.production_windows,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
@@ -673,6 +707,12 @@ class AIWorkerSupervisor:
         self._running = False
         for pipe in list(self.pipelines.values()):
             pipe.stop()
+        # Hand off the final, partial production window rather than losing
+        # the counts measured since the last cadence close.
+        try:
+            self.production_windows.close(time.monotonic(), datetime.now(timezone.utc))
+        except Exception as e:
+            logger.error("Failed to close the final production window: %s", e)
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             self._heartbeat_thread.join(timeout=2)
         if self.grpc_client:

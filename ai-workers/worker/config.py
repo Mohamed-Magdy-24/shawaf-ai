@@ -55,6 +55,12 @@ try:
         model_path: str = Field(default_factory=lambda: os.getenv("MODEL_PATH") or os.getenv("ONNX_MODEL_PATH", ""))
         ppe_model_path: str = Field(default_factory=lambda: os.getenv("PPE_MODEL_PATH", ""))
         shadow_mode: bool = Field(default_factory=lambda: os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes"))
+        # Production counting (design doc s.4): which cameras watch which count
+        # points, as JSON mapping camera id -> [{"role": ..., "line": [x1, y1, x2, y2]}]
+        # in normalised image coordinates. Empty (the default) disables production
+        # counting entirely; parsed by worker.counting.production.parse_production_lines.
+        production_lines_json: str = Field(default_factory=lambda: os.getenv("PRODUCTION_LINES_JSON", ""))
+        production_window_sec: float = Field(default_factory=lambda: float(os.getenv("PRODUCTION_WINDOW_SEC", "3600.0")))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -74,6 +80,8 @@ except ImportError:
             model_path: str = None,
             ppe_model_path: str = None,
             shadow_mode: bool = None,
+            production_lines_json: str = None,
+            production_window_sec: float = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -102,6 +110,8 @@ except ImportError:
                 self.shadow_mode = shadow_mode
             else:
                 self.shadow_mode = os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes")
+            self.production_lines_json = production_lines_json if production_lines_json is not None else os.getenv("PRODUCTION_LINES_JSON", "")
+            self.production_window_sec = float(production_window_sec) if production_window_sec is not None else float(os.getenv("PRODUCTION_WINDOW_SEC", "3600.0"))
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""

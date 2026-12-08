@@ -2,7 +2,8 @@
 
 Counting lines consume tracked points per frame, the reconciler consumes
 count snapshots, and the snapshot poster delivers closed windows to edged.
-Wiring to cameras and the live pipeline belongs to the pipeline layer.
+The pipeline layer (worker/counting/production.py) feeds the counters from
+the live detector output and closes the windows.
 """
 
 from worker.counting.line_counter import (
@@ -28,6 +29,13 @@ from worker.counting.snapshot_poster import (
     poster_from_config,
     validate_payload,
 )
+from worker.counting.production import (
+    ROLES,
+    CameraProductionCounter,
+    ProductionLineSpec,
+    ProductionWindows,
+    parse_production_lines,
+)
 
 __all__ = [
     "BAGS_PER_CARTON",
@@ -47,4 +55,9 @@ __all__ = [
     "normalise_sku",
     "poster_from_config",
     "validate_payload",
+    "ROLES",
+    "CameraProductionCounter",
+    "ProductionLineSpec",
+    "ProductionWindows",
+    "parse_production_lines",
 ]
