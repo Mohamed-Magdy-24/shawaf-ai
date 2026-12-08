@@ -42,7 +42,7 @@ from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, l
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
-from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines
+from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines, parse_window_sec
 from worker.counting.snapshot_poster import poster_from_config
 from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
 
@@ -655,7 +655,7 @@ class AIWorkerSupervisor:
         self.production_windows = ProductionWindows(
             self.production_poster,
             parse_production_lines(config.production_lines_json),
-            window_sec=config.production_window_sec,
+            window_sec=parse_window_sec(config.production_window_sec),
         )
         # Governed self-learning (design doc s.6): one review producer per
         # worker, shared by every camera pipeline (dedupe is keyed by

@@ -154,7 +154,11 @@ def scrub_credentials(text: str) -> str:
             return f"{prefix}***:***@"
         return f"{prefix}***@"
 
-    sanitized = re.sub(r'(rtsps?://)([^/@]+)@', _repl, str(text))
+    # The userinfo group is greedy up to the LAST '@' before the path: a
+    # password may itself contain '@' (rtsp://user:p@ss@host/...), and a
+    # group stopping at the first '@' would leave the password's tail —
+    # everything after that first '@' — sitting in the log in plaintext.
+    sanitized = re.sub(r'(rtsps?://)([^\s/]+)@', _repl, str(text))
     return re.sub(r'(rtsps?://[^\s?]+)\?[^\s]+', r'\1?REDACTED', sanitized)
 
 def validate_rtsp_url(url: str) -> bool:
