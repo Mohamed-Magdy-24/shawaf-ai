@@ -15,6 +15,10 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) async => [];
   @override
   Future<SurveillanceEvent> getAlert(String eventId) async => throw UnimplementedError();
+  @override
+  Future<String?> getViolationClipStreamUrl(String eventId) async => null;
+  @override
+  Future<List<int>?> getViolationClip(String eventId) async => null;
   bool shouldFail = false;
   String? token;
 

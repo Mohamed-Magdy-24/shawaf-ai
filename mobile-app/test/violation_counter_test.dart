@@ -31,6 +31,10 @@ class GatedRepo implements IAlertRepository {
   @override
   Future<SurveillanceEvent> getAlert(String id) async => data.firstWhere((e) => e.id == id);
   @override
+  Future<String?> getViolationClipStreamUrl(String eventId) async => null;
+  @override
+  Future<List<int>?> getViolationClip(String eventId) async => null;
+  @override
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
 }
 

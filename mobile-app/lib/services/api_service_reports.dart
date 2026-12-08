@@ -186,6 +186,46 @@ mixin _ApiReports on _ApiCore {
     return response.bodyBytes;
   }
 
+  /// Mints a short-lived media ticket for one evidence asset of a violation
+  /// (the ADR-017 ticket pattern, mirrored for media) and returns the
+  /// absolute URL of the asset with the ticket attached. A media element
+  /// cannot send an Authorization header, so the ticket in the URL is the
+  /// credential; it stays valid for the server's window (120 s) and may be
+  /// re-requested inside it. Throws on any failure — callers fall back to
+  /// the byte downloads above.
+  Future<String> mintViolationMediaTicket(String violationId, String kind) async {
+    final uri = Uri.parse(
+        '$baseUrl/api/v1/violations/${Uri.encodeComponent(violationId)}/media-ticket');
+    final response = await _client
+        .post(uri, headers: _headers(), body: jsonEncode({'kind': kind}))
+        .timeout(const Duration(seconds: 5));
+    if (response.statusCode != 200) {
+      throw Exception('Media ticket unavailable (HTTP ${response.statusCode})');
+    }
+    final body = jsonDecode(response.body);
+    final data = body is Map<String, dynamic>
+        ? (body['data'] as Map<String, dynamic>? ?? body)
+        : const <String, dynamic>{};
+    final path = data['url'] as String?;
+    if (path == null || path.isEmpty) {
+      throw Exception('Malformed media-ticket response: missing url field');
+    }
+    return '$baseUrl$path';
+  }
+
+  /// Whether a ticketed media URL currently answers, checked with a HEAD
+  /// request so no evidence bytes move. Every failure — expired ticket,
+  /// missing file, network — reads as false.
+  Future<bool> mediaUrlReachable(String url) async {
+    try {
+      final response =
+          await _client.head(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// One cross-camera incident (journey) with its stops and linked violations.
   Future<Map<String, dynamic>> getJourney(String siteId, String id) async {
     final uri = Uri.parse(

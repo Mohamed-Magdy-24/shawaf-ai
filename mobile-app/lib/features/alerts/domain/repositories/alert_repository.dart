@@ -13,6 +13,14 @@ abstract class IAlertRepository {
     String action,
     String note,
   );
+  /// Absolute URL that streams one violation's clip through a media ticket,
+  /// so the player needs no Authorization header. Null when the server
+  /// cannot issue a usable ticket right now — the caller then falls back
+  /// to [getViolationClip].
+  Future<String?> getViolationClipStreamUrl(String eventId);
+  /// The clip bytes through the authenticated download. Null while no clip
+  /// exists yet (still recording, or none was recorded).
+  Future<List<int>?> getViolationClip(String eventId);
   WebSocketChannel? connectWebSocket(
     String siteId,
     Function(SurveillanceEvent) onEvent,

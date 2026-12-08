@@ -19,6 +19,8 @@ import '../../../../models/models.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
+import '../cubit/violation_clip_cubit.dart';
+import '../../domain/repositories/alert_repository.dart';
 import '../widgets/alarm_verdict_card.dart';
 import '../widgets/clean_violations.dart';
 
