@@ -104,20 +104,33 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	found = err == nil && (role == "admin" || role == "operator")
 	if op.LockedUntil != nil && op.LockedUntil.After(time.Now()) {
 		// A lock stops guessing, but must not let a stranger lock the real
-		// owner out. The correct password from an address that already signed
-		// in to this account successfully still gets through; every other
-		// attempt is refused without checking the password further.
-		allowed := false
+		// owner out — nor confirm the account exists. Unknown usernames can
+		// never be locked, so answering LOGIN_LOCKED to a wrong password
+		// would be an existence oracle that undoes the dummy-hash work
+		// below. A wrong password gets the same generic 401 as any other
+		// bad sign-in; only a caller who proves the password learns about
+		// the lock — and the owner at an address that has signed in to this
+		// account before still gets through.
+		bypass := false
 		if found {
 			ok, vErr := crypto.VerifyPassword(req.Password, passwordHash)
 			if errors.Is(vErr, crypto.ErrBusy) {
 				s.writeLoginBusy(w)
 				return
 			}
-			allowed = vErr == nil && ok && s.credentials.HasSignedInFromIP(r.Context(), userID, clientIP)
+			if vErr == nil && ok {
+				if !s.credentials.HasSignedInFromIP(r.Context(), userID, clientIP) {
+					s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
+					return
+				}
+				bypass = true
+			}
 		}
-		if !allowed {
-			s.writeError(w, 429, "LOGIN_LOCKED", "Too many attempts. Try again in 15 minutes.", nil)
+		if !bypass {
+			s.LogAuditAction(r.Context(), "", userID, "LOGIN_FAILURE", "operators", map[string]interface{}{
+				"username": auditUser, "ip": clientIP, "reason": "account_locked",
+			})
+			http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 			return
 		}
 	}

@@ -241,6 +241,7 @@ func (s *Server) handleRegisterSiteCamera(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
+	s.LogAuditAction(r.Context(), siteID, claims.UserID, "CAMERA_CREATED", camID, map[string]interface{}{"camera_id": camID, "operator": claims.FullName})
 
 	liveStatus := "on_demand"
 	inference := map[string]interface{}{"status": "not_started", "note": "Saved as inventory only. Start inference explicitly for this camera."}

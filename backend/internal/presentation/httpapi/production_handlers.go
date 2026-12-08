@@ -170,6 +170,9 @@ func (s *Server) handleEdgeProductionSnapshot(w http.ResponseWriter, r *http.Req
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
+	if !enforceWorkerSiteScope(w, r, req.SiteID) {
+		return
+	}
 	err := s.production.RecordProductionSnapshot(r.Context(), req.SiteID, ports.ProductionCounts{
 		WindowStart: req.WindowStart, WindowEnd: req.WindowEnd,
 		RawCakes: req.RawCakes, RawRejects: req.RawRejects, Bags: req.Bags,
@@ -180,6 +183,14 @@ func (s *Server) handleEdgeProductionSnapshot(w http.ResponseWriter, r *http.Req
 		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
+	// A re-report replaces the stored window, so ingestion can rewrite up
+	// to 31 days of production accounting in one call, under a shared
+	// worker token. The audit entry is the only record that it happened.
+	s.LogAuditAction(r.Context(), req.SiteID, "edge-worker", "PRODUCTION_SNAPSHOT_INGESTED", req.SiteID, map[string]interface{}{
+		"window_start": req.WindowStart.UTC().Format(time.RFC3339), "window_end": req.WindowEnd.UTC().Format(time.RFC3339),
+		"raw_cakes": req.RawCakes, "raw_rejects": req.RawRejects, "bags": req.Bags,
+		"packing_rejects": req.PackingRejects, "cartons_sealed": req.CartonsSealed,
+	})
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"stored": true})
 }
 
