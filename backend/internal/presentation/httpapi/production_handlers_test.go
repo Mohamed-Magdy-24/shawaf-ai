@@ -128,6 +128,33 @@ func TestProductionSummaryRootRequiresAuthorizedSite(t *testing.T) {
 	}
 }
 
+func TestEdgeProductionSnapshotIngestionIsAudited(t *testing.T) {
+	// Ingestion replaces the stored window under a shared worker token, so
+	// the audit entry is the only record that a (re-)report happened.
+	f := &fakeProduction{}
+	audit := &fakeAuditStore{}
+	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	s.production = f
+	s.audit = audit
+	body := `{"site_id":"` + prodSite + `","window_start":"2026-12-07T06:00:00Z","window_end":"2026-12-07T07:00:00Z","raw_cakes":1000,"raw_rejects":20,"bags":960,"packing_rejects":20,"cartons_sealed":24,"sku_mix":{"Beef":24}}`
+	rec := httptest.NewRecorder()
+	s.handleEdgeProductionSnapshot(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+	if rec.Code != 200 || f.recorded == nil {
+		t.Fatalf("valid snapshot must be stored, got %d %s", rec.Code, rec.Body.String())
+	}
+	if len(audit.entries) != 1 {
+		t.Fatalf("exactly one audit entry must be written, got %d", len(audit.entries))
+	}
+	e := audit.entries[0]
+	if e.Action != "PRODUCTION_SNAPSHOT_INGESTED" || e.SiteID == nil || *e.SiteID != prodSite {
+		t.Fatalf("audit entry must name the action and site: %+v", e)
+	}
+	if !strings.Contains(string(e.DetailsJSON), `"window_start":"2026-12-07T06:00:00Z"`) ||
+		!strings.Contains(string(e.DetailsJSON), `"cartons_sealed":24`) {
+		t.Fatalf("audit entry must carry the window and counts: %s", e.DetailsJSON)
+	}
+}
+
 func TestEdgeProductionSnapshotValidates(t *testing.T) {
 	f := &fakeProduction{}
 	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
