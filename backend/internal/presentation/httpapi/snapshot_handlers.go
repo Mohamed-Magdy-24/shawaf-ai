@@ -31,18 +31,40 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 		http.NotFound(w, r)
 		return
 	}
+	// Identity comes from the Bearer claims, or — for media elements, which
+	// cannot attach an Authorization header — from a media ticket bound to
+	// exactly this asset (see media_ticket.go). A ticket request never falls
+	// back to claims, and every ticket failure is the same 404, so the
+	// response reveals nothing about which check failed.
+	var sites []string
+	var actorID, actorName string
+	if raw := r.URL.Query().Get(mediaTicketParam); raw != "" {
+		kind := mediaKindSnapshot
+		if clip {
+			kind = mediaKindClip
+		}
+		t, valid := s.mediaTicketStore().validate(raw)
+		if !valid || t.ViolationID != id || t.Kind != kind {
+			http.NotFound(w, r)
+			return
+		}
+		sites = []string{t.SiteID}
+		actorID = t.UserID
+	} else {
+		claims, ok := r.Context().Value("user_claims").(*UserClaims)
+		if !ok || claims == nil {
+			s.writeError(w, 403, "FORBIDDEN", "site access denied", nil)
+			return
+		}
+		sites = claims.SiteIDs
+		if claims.Role == "admin" {
+			sites = s.getActiveSiteIDs(r.Context())
+		}
+		actorID, actorName = claims.UserID, claims.FullName
+	}
 	if s.violations == nil {
 		s.writeError(w, 503, "DATABASE_UNAVAILABLE", "database unavailable", nil)
 		return
-	}
-	claims, ok := r.Context().Value("user_claims").(*UserClaims)
-	if !ok || claims == nil {
-		s.writeError(w, 403, "FORBIDDEN", "site access denied", nil)
-		return
-	}
-	sites := claims.SiteIDs
-	if claims.Role == "admin" {
-		sites = s.getActiveSiteIDs(r.Context())
 	}
 	for _, site := range sites {
 		path, err := s.violations.ViolationSnapshotPath(r.Context(), site, id)
@@ -85,8 +107,8 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 				kind = "clip"
 			}
 			w.Header().Set("Content-Disposition", `attachment; filename="violation-`+safeFileToken(id)+"-"+kind+filepath.Ext(full)+`"`)
-			s.LogAuditAction(r.Context(), site, claims.UserID, "VIOLATION_EVIDENCE_DOWNLOAD", "violations", map[string]interface{}{
-				"violation_id": id, "kind": kind, "operator": claims.FullName,
+			s.LogAuditAction(r.Context(), site, actorID, "VIOLATION_EVIDENCE_DOWNLOAD", "violations", map[string]interface{}{
+				"violation_id": id, "kind": kind, "operator": actorName,
 			})
 		}
 		if clip {
