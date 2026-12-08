@@ -6,6 +6,7 @@ from typing import List, Tuple, Optional, Dict
 import numpy as np
 
 from worker.inference import Detection
+from worker.path_ids import contained_path, require_path_id
 
 EVIDENCE_INK_BGR = (255, 255, 255)
 EVIDENCE_HALO_BGR = (0, 0, 0)
@@ -42,7 +43,14 @@ def check_bbox_intrusion(bbox: Tuple[float, float, float, float], polygon: List[
     return point_in_polygon(footpoint, polygon)
 
 def generate_relative_snapshot_path(site_id: str, event_id: str, dt: Optional[datetime] = None) -> str:
-    """Generates snapshot relative path strictly matching '<site_id>/<yyyy>/<mm>/<dd>/<event_id>.jpg'."""
+    """Generates snapshot relative path strictly matching '<site_id>/<yyyy>/<mm>/<dd>/<event_id>.jpg'.
+
+    Both ids become path segments verbatim, so each must be a single safe
+    segment (see worker.path_ids): a site id carrying a separator or '..'
+    would otherwise place evidence outside the snapshot base directory.
+    """
+    require_path_id(site_id, "site_id")
+    require_path_id(event_id, "event_id")
     if dt is None:
         dt = datetime.now(timezone.utc)
     return f"{site_id}/{dt.year:04d}/{dt.month:02d}/{dt.day:02d}/{event_id}.jpg"
@@ -70,7 +78,10 @@ def save_evidence_snapshot(
     unmarked frame next to it (see clean_frame_path). Returns the absolute path of saved image.
     """
     import cv2  # Lazy import to ensure portability across environments without opencv
-    full_path = os.path.normpath(os.path.join(base_dir, rel_path))
+    # Defence in depth for callers that build rel_path themselves: the
+    # resolved target (and the .clean.jpg sibling derived from it) must
+    # stay inside base_dir.
+    full_path = contained_path(base_dir, rel_path)
     os.makedirs(os.path.dirname(full_path), exist_ok=True)
 
     annotated = image_bgr.copy()

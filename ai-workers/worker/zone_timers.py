@@ -3,11 +3,14 @@
 Pure logic with no I/O, so it can be tested with a fake clock. It works at zone level: the numbers describe
 the place and the people currently in it by track number, never a named person's activity history.
 """
+import logging
 import threading
 import uuid
 from typing import Dict, List, Optional, Set
 from worker.tuning import tunable
-from worker.edge_http import http_get, http_post
+from worker.edge_http import http_get, http_post, is_permanent_rejection
+
+log = logging.getLogger(__name__)
 
 
 class ZoneTimer:
@@ -158,8 +161,13 @@ class ZoneActivityReporter:
                 item = self._queue[0]
             try:
                 self._post(self.url, self.token, item)
-            except Exception:
-                return  # keep it queued; the next submit retries
+            except Exception as exc:
+                if not is_permanent_rejection(exc):
+                    return  # keep it queued; the next submit retries
+                # edged refused this payload itself (4xx): it will never be
+                # accepted, so drop it and log — keeping it at the head
+                # would block every later payload until the queue overflows.
+                log.error("edge payload for %s dropped: edged permanently refused it (%s)", self.url, exc)
             with self._lock:
                 if self._queue and self._queue[0] is item:
                     self._queue.pop(0)

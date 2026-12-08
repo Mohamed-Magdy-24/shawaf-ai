@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Dict, List, Tuple
 
+from worker.path_ids import contained_path, require_path_id
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,6 +24,12 @@ class IncidentClips:
 
     @staticmethod
     def segment_rel(site_id: str, uid: str, camera: str, n: int) -> str:
+        # All three ids become path segments verbatim (see worker.path_ids):
+        # a separator or '..' in any of them would place the segment
+        # outside the clip base directory.
+        require_path_id(site_id, "site_id")
+        require_path_id(uid, "incident id")
+        require_path_id(camera, "camera_id")
         return "%s/incidents/%s/%s-%d.mp4" % (site_id, uid, camera, n)
 
     def add(self, uid: str, camera: str, rel: str) -> None:
@@ -36,13 +44,15 @@ class IncidentClips:
 
     def assemble(self, site_id: str, uid: str) -> str:
         """Returns the combined clip's relative path, or '' when there is nothing to join."""
+        require_path_id(site_id, "site_id")
+        require_path_id(uid, "incident id")
         with self._lock:
             segs = sorted(self._seg.pop(uid, []))
         files = [r for _, _, r in segs if os.path.isfile(os.path.join(self.base_dir, r))]
         if not files:
             return ""
         out_rel = "%s/incidents/%s/incident.mp4" % (site_id, uid)
-        out = os.path.join(self.base_dir, out_rel)
+        out = contained_path(self.base_dir, out_rel)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         if len(files) == 1:
             import shutil

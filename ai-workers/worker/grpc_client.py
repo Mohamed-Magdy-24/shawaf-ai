@@ -122,6 +122,10 @@ class EdgeIngestionClient:
     _RETRYABLE = (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.INTERNAL,
                   grpc.StatusCode.RESOURCE_EXHAUSTED)
     MAX_PENDING_EVENTS = 1000
+    # How many times the head event may make edged answer INTERNAL before it
+    # is dropped as poisoned (see _send_loop). Only INTERNAL counts: the other
+    # retryable codes blame the server or the network, not the event.
+    MAX_HEAD_ATTEMPTS = 10
 
     def submit_event_reliable(self, request) -> None:
         """Queues the event for delivery and returns at once (never blocks the frame loop)."""
@@ -141,6 +145,8 @@ class EdgeIngestionClient:
 
     def _send_loop(self):
         failures = 0
+        head_id = None
+        head_attempts = 0
         while True:
             with self._pending_cv:
                 while not self._pending and not self._closing:
@@ -148,9 +154,12 @@ class EdgeIngestionClient:
                 if self._closing:
                     return
                 request = self._pending.popleft()
+            if request.event_id != head_id:
+                head_id, head_attempts = request.event_id, 0
             try:
                 resp = self.submit_event(request)
                 failures = 0
+                head_id, head_attempts = None, 0
                 if not resp.accepted and not resp.duplicate:
                     logger.error("Event %s rejected by edged: %s", request.event_id, resp.status_message)
                 else:
@@ -161,6 +170,21 @@ class EdgeIngestionClient:
                     failures += 1
                     if failures % 3 == 0:
                         self._reconnect()
+                    if e.code() == grpc.StatusCode.INTERNAL:
+                        # INTERNAL is edged choking on this event, not an
+                        # outage: the same payload will fail forever, and
+                        # retrying it would starve every event queued
+                        # behind it. After MAX_HEAD_ATTEMPTS it is dropped
+                        # like a permanent refusal. The other retryable
+                        # codes never count towards the drop — a good event
+                        # must survive a long outage in the queue.
+                        head_attempts += 1
+                        if head_attempts >= self.MAX_HEAD_ATTEMPTS:
+                            logger.error("Event %s dropped after %d attempts: edged answered INTERNAL every time "
+                                         "(last: %s); a permanently failing event must not starve the queue",
+                                         request.event_id, head_attempts, e.details())
+                            head_id, head_attempts = None, 0
+                            continue
                     with self._pending_cv:
                         if len(self._pending) >= self.MAX_PENDING_EVENTS:
                             logger.error("Event queue full (%d): dropping oldest event %s", self.MAX_PENDING_EVENTS, request.event_id)
@@ -169,8 +193,10 @@ class EdgeIngestionClient:
                         self._pending_cv.wait(timeout=min(30.0, 0.5 * (2 ** min(failures, 6))))
                 else:
                     logger.error("Event %s dropped, edged refused it permanently [%s]", request.event_id, e.code())
+                    head_id, head_attempts = None, 0
             except Exception:
                 logger.exception("Event %s dropped after unexpected sender error", request.event_id)
+                head_id, head_attempts = None, 0
 
     def _reconnect(self):
         """Rebuilds the channel so a DNS change after an edged restart is picked up at once."""
