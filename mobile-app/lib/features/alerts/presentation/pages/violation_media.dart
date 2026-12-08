@@ -230,109 +230,122 @@ class SnapshotLightbox extends StatelessWidget {
       );
 }
 
-/// Loads the recorded clip for a violation through the authenticated API and plays it.
-class ViolationClip extends StatefulWidget {
+/// Plays the recorded clip for a violation. The clip streams from a
+/// ticketed URL when the server issues one (media tickets); when it cannot,
+/// the authenticated byte download plays instead, as it did before tickets.
+class ViolationClip extends StatelessWidget {
   final String eventId;
   const ViolationClip({super.key, required this.eventId});
+
   @override
-  State<ViolationClip> createState() => _ViolationClipState();
+  Widget build(BuildContext context) {
+    if (!sl.isRegistered<IAlertRepository>()) {
+      return const SizedBox(
+          width: double.infinity,
+          child: Padding(
+              padding: _emptyClipPadding,
+              child: Center(child: Text('Clip service not available'))));
+    }
+    return BlocProvider(
+      create: (_) => ViolationClipCubit(
+          repository: sl<IAlertRepository>(), eventId: eventId)
+        ..load(),
+      child: _ViolationClipView(eventId: eventId),
+    );
+  }
 }
 
 const double _clipPlayerHeight = 366;
 const double _emptyClipHeight = 120;
 const EdgeInsets _emptyClipPadding = EdgeInsets.symmetric(vertical: 32);
 
-class _ViolationClipState extends State<ViolationClip> {
-  Future<List<int>?>? _clip;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  void _load() {
-    _clip = sl.isRegistered<ApiService>()
-        ? sl<ApiService>().getViolationClip(widget.eventId)
-        : null;
-  }
+class _ViolationClipView extends StatelessWidget {
+  final String eventId;
+  const _ViolationClipView({required this.eventId});
 
   @override
   Widget build(BuildContext context) {
-    final clip = _clip;
+    final cubit = context.read<ViolationClipCubit>();
     return SizedBox(
       width: double.infinity,
-      child: clip == null
-          ? const Padding(padding: _emptyClipPadding, child: Center(child: Text('Clip service not available')))
-          : FutureBuilder<List<int>?>(
-              future: clip,
-              builder: (context, state) {
-                if (state.connectionState != ConnectionState.done) {
-                  return const SizedBox(height: _emptyClipHeight, child: Center(child: CircularProgressIndicator()));
-                }
-                Widget retry(String msg) => Padding(
-                    padding: _emptyClipPadding,
-                    child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(msg, textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: () => setState(_load),
-                          icon: const Icon(AppIcons.refresh, size: 14),
-                          label: const Text('Check again'),
-                        ),
-                      ]),
-                    ));
-                if (state.hasError) {
-                  return retry(
-                      'Clip could not be loaded. Check the connection.');
-                }
-                final data = state.data;
-                if (data == null) {
-                  return retry(
-                      'No clip yet. It is saved when the person leaves the zone (up to 90 s), '
-                      'and older alerts have none.');
-                }
-                return SizedBox(height: _clipPlayerHeight, child: Column(children: [
-                  Expanded(
-                      child: buildClipPlayer(
-                          Uint8List.fromList(data), widget.eventId,
-                          background: AppColors.surface)),
+      child: BlocBuilder<ViolationClipCubit, ViolationClipState>(
+        builder: (context, state) {
+          if (state is ViolationClipLoading) {
+            return const SizedBox(
+                height: _emptyClipHeight,
+                child: Center(child: CircularProgressIndicator()));
+          }
+          Widget retry(String msg) => Padding(
+              padding: _emptyClipPadding,
+              child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(msg, textAlign: TextAlign.center),
                   const SizedBox(height: 8),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    _EvidenceButton(
-                      key: const Key('clip-fullscreen'),
-                      icon: AppIcons.fullscreen,
-                      label: 'Full screen',
-                      onPressed: () async {
-                        if (!enterClipFullscreen(widget.eventId) && mounted) {
-                          AppToast.show(
-                              context, 'Full screen needs the web app.',
-                              icon: AppIcons.info);
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    _EvidenceButton(
-                      key: const Key('clip-download'),
-                      icon: AppIcons.download,
-                      label: 'Download',
-                      onPressed: () async {
-                        final api = sl<ApiService>();
-                        final bytes = await api.getViolationClip(widget.eventId,
-                            download: true);
-                        if (bytes == null) throw Exception('clip missing');
-                        final where = await api.saveExportFile(
-                            'violation-${widget.eventId}-clip.mp4', bytes);
-                        if (context.mounted) {
-                          AppToast.show(context, 'Clip downloaded: $where',
-                              icon: AppIcons.success);
-                        }
-                      },
-                    ),
-                  ]),
-                ]));
-              }),
+                  OutlinedButton.icon(
+                    onPressed: () => cubit.load(),
+                    icon: const Icon(AppIcons.refresh, size: 14),
+                    label: const Text('Check again'),
+                  ),
+                ]),
+              ));
+          if (state is ViolationClipError) {
+            return retry('Clip could not be loaded. Check the connection.');
+          }
+          if (state is ViolationClipUnavailable) {
+            return retry(
+                'No clip yet. It is saved when the person leaves the zone (up to 90 s), '
+                'and older alerts have none.');
+          }
+          final player = switch (state) {
+            ViolationClipStreaming(:final url) => buildClipPlayerFromUrl(
+                url,
+                eventId,
+                background: AppColors.surface,
+                onStreamError: cubit.onStreamFailed,
+              ),
+            ViolationClipBytes(:final bytes) =>
+              buildClipPlayer(bytes, eventId, background: AppColors.surface),
+            _ => const SizedBox.shrink(),
+          };
+          return SizedBox(
+              height: _clipPlayerHeight,
+              child: Column(children: [
+                Expanded(child: player),
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  _EvidenceButton(
+                    key: const Key('clip-fullscreen'),
+                    icon: AppIcons.fullscreen,
+                    label: 'Full screen',
+                    onPressed: () async {
+                      if (!enterClipFullscreen(eventId) && context.mounted) {
+                        AppToast.show(context, 'Full screen needs the web app.',
+                            icon: AppIcons.info);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _EvidenceButton(
+                    key: const Key('clip-download'),
+                    icon: AppIcons.download,
+                    label: 'Download',
+                    onPressed: () async {
+                      final api = sl<ApiService>();
+                      final bytes = await api.getViolationClip(eventId,
+                          download: true);
+                      if (bytes == null) throw Exception('clip missing');
+                      final where = await api.saveExportFile(
+                          'violation-$eventId-clip.mp4', bytes);
+                      if (context.mounted) {
+                        AppToast.show(context, 'Clip downloaded: $where',
+                            icon: AppIcons.success);
+                      }
+                    },
+                  ),
+                ]),
+              ]));
+        },
+      ),
     );
   }
 }

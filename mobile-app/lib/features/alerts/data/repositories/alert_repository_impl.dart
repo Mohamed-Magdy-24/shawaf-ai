@@ -69,5 +69,23 @@ class AlertRepositoryImpl implements IAlertRepository {
   }
 
   @override
+  Future<String?> getViolationClipStreamUrl(String eventId) async {
+    try {
+      final url = await _api.mintViolationMediaTicket(eventId, 'clip');
+      // A minted ticket proves nothing about the file: a violation whose
+      // clip is still recording mints fine and would 404 in the player.
+      // Probe with a HEAD request, so the caller only streams a URL that
+      // answers now; anything else takes the byte path, which can tell
+      // "no clip yet" apart from a real failure.
+      return await _api.mediaUrlReachable(url) ? url : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>?> getViolationClip(String eventId) => _api.getViolationClip(eventId);
+
+  @override
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
 }
