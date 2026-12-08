@@ -87,6 +87,7 @@ func TestTopLevelRoutesRequireAuthentication(t *testing.T) {
 		"/api/v1/persons/p1",
 		"/api/v1/violations",
 		"/api/v1/violations/v1",
+		"/api/v1/violations/v1/media-ticket",
 		"/api/v1/events",
 		"/api/v1/alerts/inbox",
 		"/api/v1/alerts/actions",
@@ -161,6 +162,37 @@ func TestLearningRoutes(t *testing.T) {
 		if rec.Code != want {
 			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
 		}
+	}
+}
+
+// Media tickets change exactly one thing for an anonymous caller: a GET for
+// a violation clip/snapshot that carries a media_ticket parameter is let
+// through the Bearer gate and answered by the handler's ticket validation
+// (404 for any value that is not a live ticket for that asset). Everything
+// else — the same routes without the parameter, the parameter on any other
+// action or method — still answers 401 like any anonymous request.
+func TestMediaTicketGateCharacterization(t *testing.T) {
+	mux := newCharacterizationMux()
+	const id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+	for path, want := range map[string]int{
+		"/api/v1/violations/" + id + "/clip?media_ticket=bogus":        http.StatusNotFound,
+		"/api/v1/violations/" + id + "/snapshot?media_ticket=bogus":    http.StatusNotFound,
+		"/api/v1/violations/" + id + "/clip":                           http.StatusUnauthorized,
+		"/api/v1/violations/" + id + "/snapshot":                       http.StatusUnauthorized,
+		"/api/v1/violations/" + id + "?media_ticket=bogus":             http.StatusUnauthorized,
+		"/api/v1/violations/" + id + "/acknowledge?media_ticket=bogus": http.StatusUnauthorized,
+		"/api/v1/events?media_ticket=bogus":                            http.StatusUnauthorized,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/violations/"+id+"/clip?media_ticket=bogus", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("POST clip with a media ticket: want 401 (gate is GET/HEAD only), got %d", rec.Code)
 	}
 }
 

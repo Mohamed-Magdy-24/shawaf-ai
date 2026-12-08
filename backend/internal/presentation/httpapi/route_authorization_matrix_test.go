@@ -64,7 +64,8 @@ var topRoutes = []routeCase{
 	{"GET", "/api/v1/learning/review-queue/x/snapshot"}, {"GET", "/api/v1/learning/model-status"},
 	{"GET", "/api/v1/analytics/dashboard"}, {"GET", "/api/v1/reports/export"},
 	{"GET", "/api/v1/persons/x"}, {"GET", "/api/v1/violations"}, {"GET", "/api/v1/violations/x/snapshot"},
-	{"GET", "/api/v1/violations/x/clip"}, {"GET", "/api/v1/events"}, {"GET", "/api/v1/alerts/inbox"},
+	{"GET", "/api/v1/violations/x/clip"}, {"POST", "/api/v1/violations/x/media-ticket"},
+	{"GET", "/api/v1/events"}, {"GET", "/api/v1/alerts/inbox"},
 	{"POST", "/api/v1/alerts/actions"}, {"POST", "/api/v1/webrtc/sdp"}, {"POST", "/api/v1/ws-ticket"},
 }
 
