@@ -43,7 +43,7 @@ class _CamerasPageState extends State<CamerasPage> {
     final site = siteState.selectedSite;
     final camState = context.watch<CameraStreamCubit>().state;
     final alertState = context.watch<AlertInboxCubit>().state;
-    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
+    final alertsByCamera = alertState.alertsByCameraId;
     final cams = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
     final streaming = cams.where((c) => c.healthStatus.toUpperCase() == 'STREAMING').toList();
     final shown = switch (_filter) { _Filter.all => cams, _Filter.streaming => streaming, _Filter.other => cams.where((c) => !streaming.contains(c)).toList() };
@@ -91,7 +91,7 @@ class _CamerasPageState extends State<CamerasPage> {
               for (var i = 0; i < shown.length; i++)
                 SizedBox(
                   width: (box.maxWidth - (box.maxWidth >= AppBreakpoints.compact ? 48 : 28) - 16 * (cols - 1)) / cols,
-                  child: Reveal(index: i + 2, child: _CameraCard(camera: shown[i], alerts: alerts.where((a) => a.cameraId == shown[i].id).toList(), onOpen: () => _openDrawer(context, shown[i], alerts.where((a) => a.cameraId == shown[i].id).toList()))),
+                  child: Reveal(index: i + 2, child: _CameraCard(camera: shown[i], alerts: alertsByCamera[shown[i].id] ?? const [], onOpen: () => _openDrawer(context, shown[i], alertsByCamera[shown[i].id] ?? const []))),
                 ),
             ]),
         ],
