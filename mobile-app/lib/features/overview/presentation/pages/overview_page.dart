@@ -57,7 +57,7 @@ class OverviewPage extends StatelessWidget {
             (!forSite ||
                 (overviewState is OverviewLoaded &&
                     (alertState is AlertInboxLoaded || alertState is AlertInboxDegradedOffline) &&
-                    _signature(snapshot!.alerts) != _signature(alertState.visibleAlerts))))) {
+                    _signature(snapshot.alerts) != _signature(alertState.visibleAlerts))))) {
       context.read<OverviewCubit>().load(site.id);
     }
 
@@ -65,9 +65,9 @@ class OverviewPage extends StatelessWidget {
     // answered, so a refresh never flashes zeros. A failed read answers the
     // way the page always answered one: empty figures, no invented error.
     final ready = overviewState is OverviewError || forSite;
-    final cams = forSite ? snapshot!.cameras : <Camera>[];
-    final alerts = forSite ? snapshot!.alerts : <SurveillanceEvent>[];
-    final staff = forSite ? snapshot!.presence.length : 0;
+    final cams = forSite ? snapshot.cameras : <Camera>[];
+    final alerts = forSite ? snapshot.alerts : <SurveillanceEvent>[];
+    final staff = forSite ? snapshot.presence.length : 0;
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
