@@ -58,7 +58,7 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
         IconButton(
             tooltip: 'Refresh health',
             onPressed: () => setState(() => _health = _fetch()),
-            icon: const Icon(Icons.refresh))
+            icon: const Icon(AppIcons.refresh))
       ]),
       body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
         FutureBuilder<Map<String, dynamic>>(

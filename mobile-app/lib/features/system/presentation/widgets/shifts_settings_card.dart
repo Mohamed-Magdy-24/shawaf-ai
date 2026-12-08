@@ -200,7 +200,7 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
                 IconButton(
                     key: ValueKey('shift-remove-$i'),
                     tooltip: 'Remove shift',
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => setState(() {
                           _rows.removeAt(i).dispose();
                           _note = null;
