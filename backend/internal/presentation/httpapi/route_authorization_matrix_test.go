@@ -52,6 +52,12 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/zones-v2"}, {"POST", p + "/zones-v2"}, {"GET", p + "/zones-v2/z1"}, {"PUT", p + "/zones-v2/z1"}, {"DELETE", p + "/zones-v2/z1"},
 		{"GET", p + "/doors"}, {"POST", p + "/doors"}, {"GET", p + "/doors/d1"}, {"PUT", p + "/doors/d1"}, {"DELETE", p + "/doors/d1"},
 		{"GET", p + "/cameras/cam1/calibration"}, {"PUT", p + "/cameras/cam1/calibration"}, {"DELETE", p + "/cameras/cam1/calibration"},
+		// governed person registry and the monthly person report
+		{"GET", p + "/person-registry"}, {"POST", p + "/person-registry"},
+		{"GET", p + "/person-registry/" + id}, {"PATCH", p + "/person-registry/" + id},
+		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/link"},
+		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/unlink"},
+		{"GET", p + "/person-reports/monthly"}, {"GET", p + "/person-reports/monthly/export"},
 	}
 }
 
@@ -172,6 +178,11 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"GET", "/api/v1/sites/" + site + "/feedback/export"},
 		{"POST", "/api/v1/sites/" + site + "/violations/clean"},
 		{"DELETE", "/api/v1/sites/" + site + "/violations/" + uuid.NewString()},
+		// Person enrollment photos and enroll-from-violation create
+		// biometric material: admin only, like employee photos.
+		{"POST", "/api/v1/sites/" + site + "/person-registry/enroll-from-violation"},
+		{"POST", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString() + "/photo"},
+		{"GET", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString() + "/photo"},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {
 			t.Errorf("site operator on admin-only route: %s %s returned %d, want 403", c.method, c.path, code)
