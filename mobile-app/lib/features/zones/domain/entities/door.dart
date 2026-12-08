@@ -13,9 +13,9 @@ const double kDefaultDoorTailgateWindowSec = 1.5;
 ///
 /// Crossing outer then inner, in that order, is an entry; inner then outer
 /// is an exit; crossing only the outer line and turning back is an approach
-/// and is never a violation. The [name] is a local display label only:
-/// the backend door payload has no name field, so it is never sent to or
-/// returned by the server; the engine works on [id] and geometry only.
+/// and is never a violation. The [name] is a display label persisted by
+/// the backend (migration 00035) and returned on reads; the engine works
+/// on [id] and geometry only.
 class Door extends Equatable {
   final String id;
   final String name;
@@ -52,11 +52,12 @@ class Door extends Equatable {
         badgeControlled: j['badge_controlled'] as bool? ?? false,
       );
 
-  // The backend door payload (floorDoorJSON) has no `name` field and the
-  // server decodes bodies strictly, so the display label is NOT sent —
-  // sending it (or the old `door_id` key) fails every write with a 400.
+  // The server decodes bodies strictly: keys must match floorDoorJSON
+  // exactly (`id`, never the old `door_id`). `name` is accepted and
+  // persisted since migration 00035.
   Map<String, dynamic> toJson() => {
         if (id.isNotEmpty) 'id': id,
+        'name': name,
         'outer_line': outerLine.toJson(),
         'inner_line': innerLine.toJson(),
         'inside_point': insidePoint.toJson(),
