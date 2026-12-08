@@ -61,6 +61,17 @@ try:
         # counting entirely; parsed by worker.counting.production.parse_production_lines.
         production_lines_json: str = Field(default_factory=lambda: os.getenv("PRODUCTION_LINES_JSON", ""))
         production_window_sec: float = Field(default_factory=lambda: float(os.getenv("PRODUCTION_WINDOW_SEC", "3600.0")))
+        # Governed self-learning (design doc s.6): queue uncertain and
+        # spot-checked detections for operator review, parsed by
+        # worker.learning. Off unless LEARNING_REVIEW_ENABLED is set.
+        learning_review_enabled: bool = Field(default_factory=lambda: os.getenv("LEARNING_REVIEW_ENABLED", "false").lower() in ("true", "1", "yes"))
+        learning_band_low: float = Field(default_factory=lambda: float(os.getenv("LEARNING_BAND_LOW", "0.35")))
+        learning_band_high: float = Field(default_factory=lambda: float(os.getenv("LEARNING_BAND_HIGH", "0.65")))
+        learning_class_bands_json: str = Field(default_factory=lambda: os.getenv("LEARNING_CLASS_BANDS_JSON", ""))
+        learning_spot_check_rate: float = Field(default_factory=lambda: float(os.getenv("LEARNING_SPOT_CHECK_RATE", "0.01")))
+        learning_dedupe_window_sec: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DEDUPE_WINDOW_SEC", "300.0")))
+        learning_spool_dir: str = Field(default_factory=lambda: os.getenv("LEARNING_SPOOL_DIR", ""))
+        learning_spool_max_items: int = Field(default_factory=lambda: int(os.getenv("LEARNING_SPOOL_MAX_ITEMS", "2000")))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -82,6 +93,14 @@ except ImportError:
             shadow_mode: bool = None,
             production_lines_json: str = None,
             production_window_sec: float = None,
+            learning_review_enabled: bool = None,
+            learning_band_low: float = None,
+            learning_band_high: float = None,
+            learning_class_bands_json: str = None,
+            learning_spot_check_rate: float = None,
+            learning_dedupe_window_sec: float = None,
+            learning_spool_dir: str = None,
+            learning_spool_max_items: int = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -112,6 +131,17 @@ except ImportError:
                 self.shadow_mode = os.getenv("SHADOW_MODE", "true").lower() in ("true", "1", "yes")
             self.production_lines_json = production_lines_json if production_lines_json is not None else os.getenv("PRODUCTION_LINES_JSON", "")
             self.production_window_sec = float(production_window_sec) if production_window_sec is not None else float(os.getenv("PRODUCTION_WINDOW_SEC", "3600.0"))
+            if learning_review_enabled is not None:
+                self.learning_review_enabled = learning_review_enabled
+            else:
+                self.learning_review_enabled = os.getenv("LEARNING_REVIEW_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.learning_band_low = float(learning_band_low) if learning_band_low is not None else float(os.getenv("LEARNING_BAND_LOW", "0.35"))
+            self.learning_band_high = float(learning_band_high) if learning_band_high is not None else float(os.getenv("LEARNING_BAND_HIGH", "0.65"))
+            self.learning_class_bands_json = learning_class_bands_json if learning_class_bands_json is not None else os.getenv("LEARNING_CLASS_BANDS_JSON", "")
+            self.learning_spot_check_rate = float(learning_spot_check_rate) if learning_spot_check_rate is not None else float(os.getenv("LEARNING_SPOT_CHECK_RATE", "0.01"))
+            self.learning_dedupe_window_sec = float(learning_dedupe_window_sec) if learning_dedupe_window_sec is not None else float(os.getenv("LEARNING_DEDUPE_WINDOW_SEC", "300.0"))
+            self.learning_spool_dir = learning_spool_dir if learning_spool_dir is not None else os.getenv("LEARNING_SPOOL_DIR", "")
+            self.learning_spool_max_items = int(learning_spool_max_items) if learning_spool_max_items is not None else int(os.getenv("LEARNING_SPOOL_MAX_ITEMS", "2000"))
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""
