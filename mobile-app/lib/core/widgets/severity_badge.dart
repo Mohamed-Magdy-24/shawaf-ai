@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -27,14 +28,14 @@ class SeverityBadge extends StatelessWidget {
         bg = AppColors.sev1RedGlow;
         fg = AppColors.sev1Red;
         border = AppColors.sev1RedSoft;
-        icon = isFireAlarm ? Icons.local_fire_department : Icons.warning_rounded;
+        icon = isFireAlarm ? AppIcons.critical : AppIcons.warningFilled;
         break;
       case 'SEV2':
       case 'HIGH':
         bg = AppColors.sev2AmberGlow;
         fg = AppColors.sev2Amber;
         border = AppColors.sev2AmberSoft;
-        icon = Icons.error_outline_rounded;
+        icon = AppIcons.errorRounded;
         break;
       case 'SEV3':
       case 'MEDIUM':
@@ -42,7 +43,7 @@ class SeverityBadge extends StatelessWidget {
         bg = AppColors.sev3BlueGlow;
         fg = AppColors.sev3Blue;
         border = AppColors.sev3BlueSoft;
-        icon = Icons.info_outline_rounded;
+        icon = AppIcons.infoRounded;
         break;
     }
 

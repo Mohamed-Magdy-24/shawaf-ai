@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
 import '../../constants/app_typography.dart';
@@ -35,7 +36,7 @@ class ErrorStateView extends StatelessWidget {
                 border: Border.all(color: AppColors.statusCritical.withValues(alpha: 0.4)),
               ),
               child: Icon(
-                Icons.warning_amber_rounded,
+                AppIcons.warning,
                 size: 40.0,
                 color: AppColors.statusCritical,
               ),
@@ -69,7 +70,7 @@ class ErrorStateView extends StatelessWidget {
                     backgroundColor: AppColors.surfaceRaised,
                     side: BorderSide(color: AppColors.borderStrong),
                   ),
-                  icon: const Icon(Icons.refresh, size: 18.0),
+                  icon: const Icon(AppIcons.refresh, size: 18.0),
                   label: const Text('Retry Connection'),
                 ),
               ),

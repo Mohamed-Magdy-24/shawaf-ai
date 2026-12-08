@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -15,7 +16,7 @@ class ErrorStateView extends StatelessWidget {
     required this.errorMessage,
     required this.onRetry,
     this.actionLabel = 'Try again',
-    this.icon = Icons.error_outline_rounded,
+    this.icon = AppIcons.errorRounded,
   });
 
   @override
@@ -53,7 +54,7 @@ class ErrorStateView extends StatelessWidget {
             AppSpacing.vGap20,
             AppButton(
               label: actionLabel,
-              icon: Icons.refresh,
+              icon: AppIcons.refresh,
               onPressed: onRetry,
               variant: ButtonVariant.primary,
             ),

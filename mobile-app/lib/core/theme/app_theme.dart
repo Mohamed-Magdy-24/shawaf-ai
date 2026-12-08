@@ -3,11 +3,13 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
 import 'app_effects.dart';
+import 'app_icons.dart';
 
 export 'app_colors.dart';
 export 'app_typography.dart';
 export 'app_spacing.dart';
 export 'app_effects.dart';
+export 'app_icons.dart';
 
 /// Central ThemeData composer for Shawaf AI (B2B SaaS Planner Design Language).
 class AppTheme {

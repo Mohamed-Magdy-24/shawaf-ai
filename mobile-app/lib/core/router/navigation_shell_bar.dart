@@ -124,8 +124,8 @@ class _FloatingBar extends StatelessWidget {
                     child: Row(children: [
                       Icon(
                           s.code == sites.selectedSite.code
-                              ? Icons.check_rounded
-                              : Icons.apartment_outlined,
+                              ? AppIcons.checkRounded
+                              : AppIcons.sites,
                           size: 16),
                       const SizedBox(width: 10),
                       Text('${s.code}  ${s.name}',
@@ -136,7 +136,7 @@ class _FloatingBar extends StatelessWidget {
                     key: const Key('add-site-pill'),
                     value: '__add',
                     child: Row(children: [
-                      const Icon(Icons.add, size: 16),
+                      const Icon(AppIcons.add, size: 16),
                       const SizedBox(width: 10),
                       Text('Add a site', style: AppTypography.bodyMedium)
                     ])),
@@ -149,13 +149,13 @@ class _FloatingBar extends StatelessWidget {
                   borderRadius: AppRadius.pillAll,
                   border: Border.all(color: AppColors.borderline)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.apartment_outlined,
+                Icon(AppIcons.sites,
                     size: 15, color: AppColors.textSecondary),
                 const SizedBox(width: 7),
                 Text(sites.selectedSite.code,
                     style: AppTypography.labelLarge
                         .copyWith(fontSize: 13, color: AppColors.ink)),
-                Icon(Icons.keyboard_arrow_down_rounded,
+                Icon(AppIcons.expandDown,
                     size: 16, color: AppColors.textMuted),
               ]),
             ),
@@ -194,7 +194,7 @@ class _FloatingBar extends StatelessWidget {
             color: moreActive ? AppColors.pillActiveBg : Colors.transparent,
             borderRadius: AppRadius.pillAll),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.more_horiz_rounded,
+          Icon(AppIcons.more,
               size: 16,
               color: moreActive
                   ? AppColors.pillActiveFg
@@ -256,7 +256,7 @@ class _FloatingBar extends StatelessWidget {
       child: IgnorePointer(
           child: ExcludeFocus(
               child: _RoundButton(
-                  icon: Icons.notifications_none_rounded,
+                  icon: AppIcons.notifications,
                   tooltip: '',
                   onTapWithOrigin: (_) {},
                   solid: true,
@@ -266,7 +266,7 @@ class _FloatingBar extends StatelessWidget {
     final themeBtn = _RoundButton(
       key: const Key('theme-toggle'),
       icon:
-          AppColors.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+          AppColors.dark ? AppIcons.lightMode : AppIcons.darkMode,
       tooltip: AppColors.dark ? 'Light theme' : 'Dark theme',
       onTapWithOrigin: ThemeReveal.toggleWithReveal,
     );
@@ -283,14 +283,14 @@ class _FloatingBar extends StatelessWidget {
         PopupMenuItem(
             value: '/cameras/add',
             child: Row(children: [
-              const Icon(Icons.add_a_photo_outlined, size: 17),
+              const Icon(AppIcons.addCamera, size: 17),
               const SizedBox(width: 12),
               Flexible(child: Text('Add camera', style: AppTypography.bodyMedium))
             ])),
         PopupMenuItem(
             value: '/employees/import',
             child: Row(children: [
-              const Icon(Icons.upload_file_outlined, size: 17),
+              const Icon(AppIcons.uploadFile, size: 17),
               const SizedBox(width: 12),
               Flexible(child: Text('Import employees', style: AppTypography.bodyMedium))
             ])),
@@ -298,7 +298,7 @@ class _FloatingBar extends StatelessWidget {
           PopupMenuItem(
               value: '/settings?tab=accounts&new=1',
               child: Row(children: [
-                const Icon(Icons.person_add_alt_outlined, size: 17),
+                const Icon(AppIcons.createAccount, size: 17),
                 const SizedBox(width: 12),
                 Flexible(child: Text('Create account', style: AppTypography.bodyMedium))
               ])),
@@ -311,7 +311,7 @@ class _FloatingBar extends StatelessWidget {
             borderRadius: AppRadius.pillAll,
             boxShadow: AppShadows.button),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.add_rounded, size: 18, color: AppColors.primaryTextOn),
+          Icon(AppIcons.addRounded, size: 18, color: AppColors.primaryTextOn),
           if (!compact) ...[
             const SizedBox(width: 6),
             Text('New',
@@ -375,10 +375,10 @@ class _FloatingBar extends StatelessWidget {
               borderRadius: AppRadius.pillAll,
               border: Border.all(color: AppColors.borderline)),
           child: medium
-              ? Icon(Icons.search_rounded,
+              ? Icon(AppIcons.search,
                   size: 18, color: AppColors.textSecondary)
               : Row(children: [
-                  Icon(Icons.search_rounded,
+                  Icon(AppIcons.search,
                       size: 16, color: AppColors.textMuted),
                   const SizedBox(width: 8),
                   Expanded(

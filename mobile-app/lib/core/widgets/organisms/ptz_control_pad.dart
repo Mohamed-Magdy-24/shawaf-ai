@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../theme/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
@@ -105,18 +106,18 @@ class _PTZControlPadState extends State<PTZControlPad> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildDirButton(icon: Icons.north_west, pan: -0.7, tilt: 0.7, label: 'UP_LEFT'),
+                  _buildDirButton(icon: AppIcons.ptzNorthWest, pan: -0.7, tilt: 0.7, label: 'UP_LEFT'),
                   const SizedBox(width: AppDimensions.spacing8),
-                  _buildDirButton(icon: Icons.north, pan: 0.0, tilt: 1.0, label: 'UP'),
+                  _buildDirButton(icon: AppIcons.ptzNorth, pan: 0.0, tilt: 1.0, label: 'UP'),
                   const SizedBox(width: AppDimensions.spacing8),
-                  _buildDirButton(icon: Icons.north_east, pan: 0.7, tilt: 0.7, label: 'UP_RIGHT'),
+                  _buildDirButton(icon: AppIcons.ptzNorthEast, pan: 0.7, tilt: 0.7, label: 'UP_RIGHT'),
                 ],
               ),
               const SizedBox(height: AppDimensions.spacing8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildDirButton(icon: Icons.west, pan: -1.0, tilt: 0.0, label: 'LEFT'),
+                  _buildDirButton(icon: AppIcons.ptzWest, pan: -1.0, tilt: 0.0, label: 'LEFT'),
                   const SizedBox(width: AppDimensions.spacing8),
                   Container(
                     width: 44.0,
@@ -127,22 +128,22 @@ class _PTZControlPadState extends State<PTZControlPad> {
                       border: Border.all(color: AppColors.borderline),
                     ),
                     child: Center(
-                      child: Icon(Icons.videocam, size: 20.0, color: AppColors.textSecondary),
+                      child: Icon(AppIcons.cameraFilled, size: 20.0, color: AppColors.textSecondary),
                     ),
                   ),
                   const SizedBox(width: AppDimensions.spacing8),
-                  _buildDirButton(icon: Icons.east, pan: 1.0, tilt: 0.0, label: 'RIGHT'),
+                  _buildDirButton(icon: AppIcons.ptzEast, pan: 1.0, tilt: 0.0, label: 'RIGHT'),
                 ],
               ),
               const SizedBox(height: AppDimensions.spacing8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildDirButton(icon: Icons.south_west, pan: -0.7, tilt: -0.7, label: 'DOWN_LEFT'),
+                  _buildDirButton(icon: AppIcons.ptzSouthWest, pan: -0.7, tilt: -0.7, label: 'DOWN_LEFT'),
                   const SizedBox(width: AppDimensions.spacing8),
-                  _buildDirButton(icon: Icons.south, pan: 0.0, tilt: -1.0, label: 'DOWN'),
+                  _buildDirButton(icon: AppIcons.ptzSouth, pan: 0.0, tilt: -1.0, label: 'DOWN'),
                   const SizedBox(width: AppDimensions.spacing8),
-                  _buildDirButton(icon: Icons.south_east, pan: 0.7, tilt: -0.7, label: 'DOWN_RIGHT'),
+                  _buildDirButton(icon: AppIcons.ptzSouthEast, pan: 0.7, tilt: -0.7, label: 'DOWN_RIGHT'),
                 ],
               ),
             ],
@@ -158,7 +159,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
                 onTap: () => _dispatchCommand(0.0, 0.0, -1.0, 'ZOOM_OUT'),
                 child: OutlinedButton.icon(
                   onPressed: () => _dispatchCommand(0.0, 0.0, -1.0, 'ZOOM_OUT'),
-                  icon: const Icon(Icons.zoom_out, size: 18.0),
+                  icon: const Icon(AppIcons.zoomOut, size: 18.0),
                   label: const Text('ZOOM -'),
                 ),
               ),
@@ -168,7 +169,7 @@ class _PTZControlPadState extends State<PTZControlPad> {
                 onTap: () => _dispatchCommand(0.0, 0.0, 1.0, 'ZOOM_IN'),
                 child: ElevatedButton.icon(
                   onPressed: () => _dispatchCommand(0.0, 0.0, 1.0, 'ZOOM_IN'),
-                  icon: const Icon(Icons.zoom_in, size: 18.0),
+                  icon: const Icon(AppIcons.zoomIn, size: 18.0),
                   label: const Text('ZOOM +'),
                 ),
               ),

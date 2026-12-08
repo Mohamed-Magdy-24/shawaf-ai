@@ -16,9 +16,9 @@ Future<void> showCommandPalette(BuildContext context, {required List<PaletteEntr
   final router = GoRouter.of(context);
   final all = <PaletteEntry>[
     ...pages,
-    for (final c in cameras) PaletteEntry(c.name, 'Camera', Icons.videocam_outlined, () => router.go('/cameras')),
+    for (final c in cameras) PaletteEntry(c.name, 'Camera', AppIcons.camera, () => router.go('/cameras')),
     for (final v in violations.take(30))
-      PaletteEntry(v.label, '${v.cameraName ?? v.cameraId} · ${v.state.toLowerCase()}', Icons.warning_amber_rounded, () => router.push('/alerts/${v.id}', extra: v)),
+      PaletteEntry(v.label, '${v.cameraName ?? v.cameraId} · ${v.state.toLowerCase()}', AppIcons.warning, () => router.push('/alerts/${v.id}', extra: v)),
   ];
   return showGeneralDialog<void>(
     context: context,
@@ -70,7 +70,7 @@ class _PaletteState extends State<_Palette> {
                   WidgetsBinding.instance.addPostFrameCallback((_) => shown.first.run());
                 },
                 style: AppTypography.bodyLarge,
-                decoration: InputDecoration(border: InputBorder.none, hintText: 'Search pages, cameras, violations', hintStyle: AppTypography.bodyLarge.copyWith(color: AppColors.textMuted), prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted)),
+                decoration: InputDecoration(border: InputBorder.none, hintText: 'Search pages, cameras, violations', hintStyle: AppTypography.bodyLarge.copyWith(color: AppColors.textMuted), prefixIcon: Icon(AppIcons.search, color: AppColors.textMuted)),
               ),
             ),
             Divider(height: 1, color: AppColors.borderline),

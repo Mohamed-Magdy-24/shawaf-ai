@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 
 import '../theme/app_colors.dart';
 
@@ -52,7 +53,7 @@ class _PasswordFieldState extends State<PasswordField> {
           key: const Key('password-visibility'),
           tooltip: _visible ? 'Hide password' : 'Show password',
           icon: Icon(
-            _visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            _visible ? AppIcons.visibilityOff : AppIcons.visibility,
             size: 20,
             color: AppColors.textSecondary,
           ),
