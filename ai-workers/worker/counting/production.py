@@ -44,6 +44,7 @@ Only counts leave this module: no track ids, no identity, no images.
 
 import json
 import logging
+import math
 import threading
 from dataclasses import dataclass
 from datetime import datetime
@@ -124,8 +125,20 @@ def _parse_spec(entry: object) -> Optional[ProductionLineSpec]:
     except (TypeError, ValueError):
         log.warning("production line for role %s ignored: deadband/max_jump must be numbers", role)
         return None
-    if deadband < 0 or max_jump <= 0:
-        log.warning("production line for role %s ignored: deadband must be >= 0 and max_jump > 0", role)
+    # JSON carries NaN/Infinity literals (Python's decoder accepts them) and
+    # NaN fails every range comparison below, so finiteness is checked
+    # explicitly: a non-finite tuning value must disable the line, never
+    # reach the LineCounter, where it would silently corrupt its counting.
+    if not math.isfinite(deadband) or not math.isfinite(max_jump) or deadband < 0 or max_jump <= 0:
+        log.warning("production line for role %s ignored: deadband/max_jump must be finite, deadband >= 0 and max_jump > 0", role)
+        return None
+    if deadband > 0.25 or max_jump > 2.0:
+        # Coordinates are normalised to 0..1: a deadband approaching the
+        # frame size can never commit a side, so the line would silently
+        # count zero forever, and a max_jump beyond the frame diagonal only
+        # disables teleport rejection. Both are configuration errors, not
+        # tuning, and disable the line like any other bad value.
+        log.warning("production line for role %s ignored: deadband/max_jump outside the usable range (deadband <= 0.25, max_jump <= 2.0)", role)
         return None
     return ProductionLineSpec(
         role=role,
@@ -134,6 +147,39 @@ def _parse_spec(entry: object) -> Optional[ProductionLineSpec]:
         deadband=deadband,
         max_jump=max_jump,
     )
+
+
+#: The production window cadence used when the configured one is unusable.
+DEFAULT_WINDOW_SEC = 3600.0
+
+#: The shortest cadence honoured: below this a window would close (and be
+#: posted) on essentially every frame, flooding edged with snapshots the
+#: backend accepts. A smaller configured value falls back to the default.
+MIN_WINDOW_SEC = 5.0
+
+
+def parse_window_sec(raw: object) -> float:
+    """The production window cadence in seconds (PRODUCTION_WINDOW_SEC).
+
+    Anything that is not a positive finite number falls back to the
+    one-hour default with a logged warning. The cadence is operator
+    configuration, and a typo must degrade counting to the default
+    cadence — never crash the worker at startup (ProductionWindows
+    refuses a non-positive window, and the supervisor builds it
+    unguarded) and never silently stop windows from closing (a NaN
+    cadence compares false against every elapsed time).
+    """
+    try:
+        value = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        value = math.nan
+    if not math.isfinite(value) or value < MIN_WINDOW_SEC:
+        log.warning(
+            "production window cadence %r is not a usable positive number (>= %.0f s); using %.0f s",
+            raw, MIN_WINDOW_SEC, DEFAULT_WINDOW_SEC,
+        )
+        return DEFAULT_WINDOW_SEC
+    return value
 
 
 def parse_production_lines(raw: object) -> Dict[str, List[ProductionLineSpec]]:
@@ -202,17 +248,23 @@ class CameraProductionCounter:
         item labels are tracked and counted."""
         if width <= 0 or height <= 0:
             return
-        items = [d for d in detections if str(d.label).lower() in self._classes]
+        # Lower each label and compute each foot point once per frame:
+        # the per-line fan-out below used to redo both for every line a
+        # detection matched, multiplying string and float work by the
+        # number of configured lines on every detected frame.
+        prepared = []
+        for d in detections:
+            label = str(d.label).lower()
+            if label in self._classes:
+                prepared.append((d, label, ((d.x1 + d.x2) / 2.0 / width, d.y2 / height)))
+        items = [d for d, _, _ in prepared]
         with self._lock:
             self._tracker.update(items)
             for spec, counter in self._entries:
                 tracks = {
-                    int(d.track_id): (
-                        str(d.label).lower(),
-                        ((d.x1 + d.x2) / 2.0 / width, d.y2 / height),
-                    )
-                    for d in items
-                    if str(d.label).lower() in spec.classes
+                    int(d.track_id): (label, point)
+                    for d, label, point in prepared
+                    if label in spec.classes
                 }
                 counter.update(now, tracks)
 
