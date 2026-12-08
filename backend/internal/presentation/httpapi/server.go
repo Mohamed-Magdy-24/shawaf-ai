@@ -69,6 +69,8 @@ type Server struct {
 	ingestionSvc      *application.IngestionService
 	go2rtcProxy       *go2rtc.Proxy
 	wsHub             *ws.Hub
+	mediaTickets      *mediaTicketStore
+	mediaTicketsOnce  sync.Once
 	jwtSecret         []byte
 	tokenSigningKey   []byte
 	sharedToken       string
@@ -166,6 +168,7 @@ func NewServer(
 		ingestionSvc:    ingestionSvc,
 		go2rtcProxy:     go2rtcProxy,
 		wsHub:           wsHub,
+		mediaTickets:    newMediaTicketStore(),
 		jwtSecret:       []byte(jwtSecret),
 		tokenSigningKey: []byte(tokenSigningKey),
 		sharedToken:     sharedToken,

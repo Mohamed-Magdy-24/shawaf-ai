@@ -34,6 +34,10 @@ func (s *Server) handleViolationItemSubRoutes(w http.ResponseWriter, r *http.Req
 		s.handleViolationClip(w, r, violationID)
 		return
 	}
+	if action == "media-ticket" {
+		s.handleMediaTicketMint(w, r, violationID)
+		return
+	}
 	switch action {
 	case "feedback":
 		s.handleViolationFeedback(w, r, violationID)

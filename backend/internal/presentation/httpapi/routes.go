@@ -33,7 +33,10 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/reports/export", s.authMiddleware(s.handleReportsExport))
 	mux.HandleFunc("/api/v1/persons/", s.authMiddleware(s.handlePersonProfile))
 	mux.HandleFunc("/api/v1/violations", s.authMiddleware(s.handleViolations))
-	mux.HandleFunc("/api/v1/violations/", s.authMiddleware(s.handleViolationItemSubRoutes))
+	// The gate lets a media_ticket query value reach the clip/snapshot actions
+	// without a Bearer header (media elements cannot send one); the handlers
+	// validate the ticket themselves. Everything else takes the Bearer path.
+	mux.HandleFunc("/api/v1/violations/", s.mediaTicketGate(s.handleViolationItemSubRoutes))
 
 	// Events & Alerts Inbox
 	mux.HandleFunc("/api/v1/events", s.authMiddleware(s.handleEvents))
