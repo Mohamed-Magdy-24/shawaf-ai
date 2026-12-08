@@ -1,3 +1,4 @@
+from worker.edge_http import EdgeHTTPError
 from worker.zone_timers import ZoneTimer, ZoneActivityReporter
 
 
@@ -73,6 +74,32 @@ def test_reporter_retries_failed_sends_and_never_grows_without_bound():
     fail[0] = False
     r.flush()
     assert [p["intervals"][0]["interval_id"] for p in sent] == ["2", "3", "4"]
+
+
+def test_reporter_drops_a_permanently_refused_payload_and_flows_on():
+    # A 4xx refusal (rotated token, tightened validation) is about this
+    # payload: keeping it at the head would block every later payload.
+    sent = []
+
+    def post(url, token, payload):
+        if payload["intervals"][0]["interval_id"] == "bad":
+            raise EdgeHTTPError(400, url)
+        sent.append(payload)
+
+    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post)
+    r.submit("cam", "zone-1", [{"interval_id": "bad"}])
+    r.submit("cam", "zone-1", [{"interval_id": "good"}])
+    assert [p["intervals"][0]["interval_id"] for p in sent] == ["good"]
+    assert r._queue == []
+
+
+def test_reporter_keeps_a_transiently_refused_payload_queued():
+    def post(url, token, payload):
+        raise EdgeHTTPError(503, url)
+
+    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post)
+    r.submit("cam", "zone-1", [{"interval_id": "later"}])
+    assert len(r._queue) == 1
 
 
 def test_reporter_is_off_without_zone_or_token():

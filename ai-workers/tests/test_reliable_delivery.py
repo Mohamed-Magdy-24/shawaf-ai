@@ -77,6 +77,29 @@ def test_queue_is_bounded_and_never_blocks_the_caller():
     c.close()
 
 
+def test_event_that_always_makes_edged_fail_internally_is_dropped():
+    # A payload edged chokes on (INTERNAL) would otherwise be retried at the
+    # head of the queue forever, starving every later safety event.
+    c = _Client([_Err(grpc.StatusCode.INTERNAL)] * 3)
+    c.MAX_HEAD_ATTEMPTS = 3
+    c.submit_event_reliable(_Req(1))
+    c.submit_event_reliable(_Req(2))
+    assert _wait(lambda: c.sent == ["e2"], seconds=15), "the poisoned head must be dropped so later events flow"
+    assert c.pending_event_count() == 0
+    c.close()
+
+
+def test_outage_failures_never_drop_the_head_event():
+    # UNAVAILABLE blames the server, not the event: even more consecutive
+    # failures than the poison cap must end in delivery once edged is back.
+    c = _Client([_Err(grpc.StatusCode.UNAVAILABLE)] * 3)
+    c.MAX_HEAD_ATTEMPTS = 3
+    c.submit_event_reliable(_Req(1))
+    assert _wait(lambda: c.sent == ["e1"], seconds=15)
+    assert c.pending_event_count() == 0
+    c.close()
+
+
 def test_order_is_kept():
     c = _Client([])
     for i in range(5):

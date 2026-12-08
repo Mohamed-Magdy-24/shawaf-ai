@@ -45,6 +45,31 @@ class TestSafetyRules(unittest.TestCase):
         path = generate_relative_snapshot_path("BNF", "evt-uuid-1234", dt)
         self.assertEqual(path, "BNF/2026/11/18/evt-uuid-1234.jpg")
 
+    def test_relative_snapshot_path_rejects_traversal_ids(self):
+        # Site ids arrive from the first authenticated control request and
+        # are otherwise unconstrained: one carrying a separator or '..'
+        # would place evidence outside the snapshot base directory.
+        dt = datetime(2026, 11, 18, 14, 0, 0, tzinfo=timezone.utc)
+        for site_id, event_id in (
+            ("../escape", "evt-1"), ("a/b", "evt-1"), ("a\\b", "evt-1"), ("", "evt-1"),
+            ("BNF", "../evt"), ("BNF", "a/b"), ("BNF", ""),
+        ):
+            with self.assertRaises(ValueError, msg=(site_id, event_id)):
+                generate_relative_snapshot_path(site_id, event_id, dt)
+
+    def test_save_evidence_snapshot_refuses_a_path_escaping_the_base(self):
+        import tempfile
+
+        import numpy as np
+
+        from worker.rules import save_evidence_snapshot
+
+        frame = np.zeros((8, 8, 3), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as base:
+            with self.assertRaises(ValueError):
+                save_evidence_snapshot(frame, base, "../escape.jpg")
+            self.assertFalse(os.path.exists(os.path.join(os.path.dirname(base), "escape.jpg")))
+
     def test_one_alert_per_track_per_episode(self):
         ev = IntrusionRuleEvaluator("BNF", "cam-01", "zone-01", self.polygon,
                                     cooldown_sec=60.0, episode_gap_sec=8.0, min_gap_sec=10.0)

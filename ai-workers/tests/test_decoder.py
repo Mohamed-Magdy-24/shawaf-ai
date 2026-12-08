@@ -19,6 +19,11 @@ class TestRTSPDecoderAndSanitization(unittest.TestCase):
         error_msg = "Connection failed to rtsp://operator:p@ssword!@factory.internal:8554/stream"
         scrubbed_err = scrub_credentials(error_msg)
         self.assertNotIn("p@ssword!", scrubbed_err)
+        # The userinfo match must run to the LAST '@' before the host: a
+        # first-'@' match leaves the password tail ("ssword!") in the log.
+        self.assertNotIn("ssword!", scrubbed_err)
+        self.assertNotIn("p@", scrubbed_err)
+        self.assertIn("rtsp://***:***@factory.internal:8554/stream", scrubbed_err)
 
     def test_rtsp_url_validation(self):
         # Valid URLs
