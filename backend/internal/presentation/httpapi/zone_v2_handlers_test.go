@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -310,6 +312,132 @@ func TestCameraCalibrationValidation(t *testing.T) {
 		s.handleCameraCalibration(rec, zoneAdminReq(http.MethodPut, bad), zoneSite, "cam1")
 		if rec.Code != 400 {
 			t.Fatalf("bad calibration accepted (%d): %s", rec.Code, bad)
+		}
+	}
+}
+
+func TestFloorDoorNameRoundTrip(t *testing.T) {
+	f := newFakeFloorPlan()
+	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	s.floorPlan = f
+	named := `{"id":"gate-a","name":"Main gate","outer_line":{"a":[0,0],"b":[2,0]},"inner_line":{"a":[0,0.8],"b":[2,0.8]},"inside_point":[1,2]}`
+	rec := httptest.NewRecorder()
+	s.handleFloorDoors(rec, zoneAdminReq(http.MethodPost, named), zoneSite, nil)
+	if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"name":"Main gate"`) {
+		t.Fatalf("create with name: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	s.handleFloorDoors(rec, zoneOperatorReq(http.MethodGet, ""), zoneSite, []string{"gate-a"})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":"Main gate"`) {
+		t.Fatalf("get must return the stored name: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	s.handleFloorDoors(rec, zoneOperatorReq(http.MethodGet, ""), zoneSite, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":"Main gate"`) {
+		t.Fatalf("list must return the stored name: %d %s", rec.Code, rec.Body.String())
+	}
+	renamed := `{"name":"North gate","outer_line":{"a":[0,0],"b":[2,0]},"inner_line":{"a":[0,0.8],"b":[2,0.8]},"inside_point":[1,2]}`
+	rec = httptest.NewRecorder()
+	s.handleFloorDoors(rec, zoneAdminReq(http.MethodPut, renamed), zoneSite, []string{"gate-a"})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":"North gate"`) || f.doors["gate-a"].Name != "North gate" {
+		t.Fatalf("put must replace the name: %d %s", rec.Code, rec.Body.String())
+	}
+	// No name is a valid door: the name comes back empty and the UI falls
+	// back to the id.
+	unnamed := `{"id":"gate-b","outer_line":{"a":[0,0],"b":[2,0]},"inner_line":{"a":[0,0.8],"b":[2,0.8]},"inside_point":[1,2]}`
+	rec = httptest.NewRecorder()
+	s.handleFloorDoors(rec, zoneAdminReq(http.MethodPost, unnamed), zoneSite, nil)
+	if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"name":""`) {
+		t.Fatalf("unnamed door: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, bad := range []string{
+		`{"id":"d2","name":"` + strings.Repeat("a", 201) + `","outer_line":{"a":[0,0],"b":[2,0]},"inner_line":{"a":[0,1],"b":[2,1]},"inside_point":[1,2]}`, // too long
+		`{"id":"d2","name":"gate <script>","outer_line":{"a":[0,0],"b":[2,0]},"inner_line":{"a":[0,1],"b":[2,1]},"inside_point":[1,2]}`,                    // not plain text
+	} {
+		rec = httptest.NewRecorder()
+		s.handleFloorDoors(rec, zoneAdminReq(http.MethodPost, bad), zoneSite, nil)
+		if rec.Code != 400 {
+			t.Fatalf("bad door name accepted (%d): %s", rec.Code, bad)
+		}
+	}
+}
+
+type calibrationResponse struct {
+	Calibration *struct {
+		CameraID        string         `json:"camera_id"`
+		Correspondences []struct{}     `json:"correspondences"`
+		Homography      *[3][3]float64 `json:"homography"`
+		Reprojection    *struct {
+			RMSM   float64 `json:"rms_m"`
+			MaxM   float64 `json:"max_m"`
+			Points int     `json:"points"`
+		} `json:"reprojection"`
+	} `json:"calibration"`
+}
+
+func TestCameraCalibrationReportsHomography(t *testing.T) {
+	f := newFakeFloorPlan()
+	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	s.floorPlan = f
+	// calibBody is an exact 0.05 scale (100 px -> 5 m, 80 px -> 4 m), so
+	// the server must report that homography with zero reprojection error.
+	for _, method := range []string{http.MethodPut, http.MethodGet} {
+		rec := httptest.NewRecorder()
+		if method == http.MethodPut {
+			s.handleCameraCalibration(rec, zoneAdminReq(method, calibBody), zoneSite, "cam1")
+		} else {
+			s.handleCameraCalibration(rec, zoneOperatorReq(method, ""), zoneSite, "cam1")
+		}
+		if rec.Code != 200 {
+			t.Fatalf("%s calibration: %d %s", method, rec.Code, rec.Body.String())
+		}
+		var resp calibrationResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("%s calibration: undecodable response: %v", method, err)
+		}
+		cal := resp.Calibration
+		if cal == nil || cal.Homography == nil || cal.Reprojection == nil {
+			t.Fatalf("%s calibration must carry homography and reprojection: %s", method, rec.Body.String())
+		}
+		want := [3][3]float64{{0.05, 0, 0}, {0, 0.05, 0}, {0, 0, 1}}
+		for i := 0; i < 3; i++ {
+			for j := 0; j < 3; j++ {
+				if math.Abs(cal.Homography[i][j]-want[i][j]) > 1e-9 {
+					t.Fatalf("%s calibration H[%d][%d] = %v, want %v", method, i, j, cal.Homography[i][j], want[i][j])
+				}
+			}
+		}
+		if cal.Reprojection.Points != 4 || cal.Reprojection.RMSM > 1e-9 || cal.Reprojection.MaxM > 1e-9 {
+			t.Fatalf("%s calibration reprojection = %+v, want 4 points with ~0 error", method, cal.Reprojection)
+		}
+	}
+}
+
+func TestCameraCalibrationDegenerateStoredHasNullGeometry(t *testing.T) {
+	f := newFakeFloorPlan()
+	s := NewServer(nil, nil, nil, nil, nil, "test_jwt_secret_32bytes_min_1234")
+	s.floorPlan = f
+	// Stored rows the write path would refuse today (too few points,
+	// collinear points) must still be served — with null geometry, not an
+	// error — so an operator can open and repair them.
+	f.cals["few"] = ports.CameraCalibration{CameraID: "few", Correspondences: []ports.FloorCorrespondence{
+		{Image: ports.FloorPoint{X: 0, Y: 0}, Floor: ports.FloorPoint{X: 0, Y: 0}},
+		{Image: ports.FloorPoint{X: 100, Y: 0}, Floor: ports.FloorPoint{X: 5, Y: 0}},
+		{Image: ports.FloorPoint{X: 0, Y: 80}, Floor: ports.FloorPoint{X: 0, Y: 4}},
+	}}
+	f.cals["flat"] = ports.CameraCalibration{CameraID: "flat", Correspondences: []ports.FloorCorrespondence{
+		{Image: ports.FloorPoint{X: 0, Y: 0}, Floor: ports.FloorPoint{X: 0, Y: 0}},
+		{Image: ports.FloorPoint{X: 50, Y: 0}, Floor: ports.FloorPoint{X: 2, Y: 0}},
+		{Image: ports.FloorPoint{X: 100, Y: 0}, Floor: ports.FloorPoint{X: 5, Y: 0}},
+		{Image: ports.FloorPoint{X: 150, Y: 0}, Floor: ports.FloorPoint{X: 7, Y: 0}},
+	}}
+	for _, cam := range []string{"few", "flat"} {
+		rec := httptest.NewRecorder()
+		s.handleCameraCalibration(rec, zoneOperatorReq(http.MethodGet, ""), zoneSite, cam)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"homography":null`) ||
+			!strings.Contains(rec.Body.String(), `"reprojection":null`) ||
+			!strings.Contains(rec.Body.String(), `"correspondences":[`) {
+			t.Fatalf("degenerate stored calibration %s must serve null geometry: %d %s", cam, rec.Code, rec.Body.String())
 		}
 	}
 }
