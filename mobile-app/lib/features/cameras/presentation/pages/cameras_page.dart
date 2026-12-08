@@ -43,7 +43,7 @@ class _CamerasPageState extends State<CamerasPage> {
     final site = siteState.selectedSite;
     final camState = context.watch<CameraStreamCubit>().state;
     final alertState = context.watch<AlertInboxCubit>().state;
-    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
+    final alertsByCamera = alertState.alertsByCameraId;
     final cams = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
     final streaming = cams.where((c) => c.healthStatus.toUpperCase() == 'STREAMING').toList();
     final shown = switch (_filter) { _Filter.all => cams, _Filter.streaming => streaming, _Filter.other => cams.where((c) => !streaming.contains(c)).toList() };
@@ -65,7 +65,7 @@ class _CamerasPageState extends State<CamerasPage> {
                   ]),
                 ]),
               ),
-              FilledButton.icon(key: const Key('add-camera'), onPressed: () => context.push('/cameras/add'), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Add camera')),
+              FilledButton.icon(key: const Key('add-camera'), onPressed: () => context.push('/cameras/add'), icon: const Icon(AppIcons.addRounded, size: 18), label: const Text('Add camera')),
             ]),
           ),
           const SizedBox(height: 16),
@@ -91,7 +91,7 @@ class _CamerasPageState extends State<CamerasPage> {
               for (var i = 0; i < shown.length; i++)
                 SizedBox(
                   width: (box.maxWidth - (box.maxWidth >= AppBreakpoints.compact ? 48 : 28) - 16 * (cols - 1)) / cols,
-                  child: Reveal(index: i + 2, child: _CameraCard(camera: shown[i], alerts: alerts.where((a) => a.cameraId == shown[i].id).toList(), onOpen: () => _openDrawer(context, shown[i], alerts.where((a) => a.cameraId == shown[i].id).toList()))),
+                  child: Reveal(index: i + 2, child: _CameraCard(camera: shown[i], alerts: alertsByCamera[shown[i].id] ?? const [], onOpen: () => _openDrawer(context, shown[i], alertsByCamera[shown[i].id] ?? const []))),
                 ),
             ]),
         ],
@@ -118,7 +118,7 @@ class _Empty extends StatelessWidget {
         padding: const EdgeInsets.all(40),
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.videocam_off_outlined, size: 38, color: AppColors.textDisabled),
+            Icon(AppIcons.cameraOff, size: 38, color: AppColors.textDisabled),
             const SizedBox(height: 12),
             Text('No cameras at $code yet', style: AppTypography.titleMedium),
             const SizedBox(height: 4),
@@ -175,7 +175,7 @@ class _CameraCard extends StatelessWidget {
         const SizedBox(height: 16),
         Row(children: [
           Expanded(
-            child: OutlinedButton.icon(key: Key('live-${camera.id}'), onPressed: () => context.push('/cameras/${camera.id}', extra: camera), icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Live view')),
+            child: OutlinedButton.icon(key: Key('live-${camera.id}'), onPressed: () => context.push('/cameras/${camera.id}', extra: camera), icon: const Icon(AppIcons.play, size: 18), label: const Text('Live view')),
           ),
         ]),
       ]),
@@ -223,7 +223,7 @@ class _CameraDetail extends StatelessWidget {
       ),
       const SizedBox(height: 14),
       Row(children: [
-        Expanded(child: FilledButton.icon(key: const Key('drawer-live'), onPressed: () { Navigator.of(context).pop(); context.push('/cameras/${camera.id}', extra: camera); }, icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('Live view'))),
+        Expanded(child: FilledButton.icon(key: const Key('drawer-live'), onPressed: () { Navigator.of(context).pop(); context.push('/cameras/${camera.id}', extra: camera); }, icon: const Icon(AppIcons.play, size: 18), label: const Text('Live view'))),
       ]),
       const SizedBox(height: 14),
       CameraAdminActions(camera: camera, onDeleted: () => Navigator.of(context).pop()),
@@ -239,7 +239,7 @@ class _CameraDetail extends StatelessWidget {
             dense: true,
             title: Text(e.label, style: AppTypography.titleSmall),
             subtitle: Text('${DateFormat('d MMM, HH:mm').format(e.occurredAt.toLocal())} · ${e.state.toLowerCase()}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: const Icon(AppIcons.chevronRightRounded),
             onTap: () { Navigator.of(context).pop(); context.push('/alerts/${e.id}', extra: e); },
           ),
     ]);
