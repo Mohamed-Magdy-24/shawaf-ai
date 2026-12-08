@@ -22,6 +22,9 @@ func (f *fakeStore) CreateOperator(_ context.Context, u, _ string) error {
 func (f *fakeStore) ResetOperatorPassword(context.Context, string, string) (int64, error) {
 	return 1, nil
 }
+func (f *fakeStore) OperatorUsername(context.Context, string) (string, error) {
+	return "operator-1", nil
+}
 func (f *fakeStore) ResetAdminPassword(context.Context, string, string) (int64, error) { return 1, nil }
 
 func TestCreateReportsTakenUsernameAndKeepsOtherErrorsGeneric(t *testing.T) {

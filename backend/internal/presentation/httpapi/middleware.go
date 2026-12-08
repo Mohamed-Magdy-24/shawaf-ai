@@ -275,6 +275,70 @@ func (s *Server) CORSMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// workerTokenEnvKeys are the environment variables that may carry the global
+// edge service token.
+var workerTokenEnvKeys = []string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"}
+
+// workerSiteTokenPrefix marks a per-site edge token variable:
+// EDGE_SITE_TOKEN_<site uuid with hyphens replaced by underscores>. A worker
+// at one plant holds only its own site's token, so extracting the secret
+// from one edge box no longer hands over write access to every site's
+// ingestion endpoints. Deployments that keep a single global token are
+// unaffected: the global token stays unbound.
+const workerSiteTokenPrefix = "EDGE_SITE_TOKEN_"
+
+// matchWorkerToken compares a presented bearer value against every accepted
+// edge service token in constant time. It returns the site the token is
+// bound to ("" for the global shared token) and whether anything matched.
+func (s *Server) matchWorkerToken(tokenStr string) (boundSite string, ok bool) {
+	if s.sharedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(s.sharedToken)) == 1 {
+		return "", true
+	}
+	for _, envKey := range workerTokenEnvKeys {
+		if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
+			return "", true
+		}
+	}
+	for _, kv := range os.Environ() {
+		key, envVal, found := strings.Cut(kv, "=")
+		if !found || envVal == "" || !strings.HasPrefix(key, workerSiteTokenPrefix) {
+			continue
+		}
+		parsed, err := uuid.Parse(strings.ReplaceAll(strings.TrimPrefix(key, workerSiteTokenPrefix), "_", "-"))
+		if err != nil {
+			continue
+		}
+		if subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
+			return parsed.String(), true
+		}
+	}
+	return "", false
+}
+
+// workerSiteScope returns the site a per-site worker token binds this
+// request to. The second result is false when the global token was
+// presented; the global token may ingest for any site.
+func workerSiteScope(r *http.Request) (string, bool) {
+	site, ok := r.Context().Value("worker_site_id").(string)
+	return site, ok && site != ""
+}
+
+// enforceWorkerSiteScope refuses an ingestion whose body names a site other
+// than the one the presented per-site token is bound to. It answers true
+// when the request may proceed.
+func enforceWorkerSiteScope(w http.ResponseWriter, r *http.Request, siteID string) bool {
+	bound, scoped := workerSiteScope(r)
+	if !scoped {
+		return true
+	}
+	parsed, err := uuid.Parse(siteID)
+	if err != nil || parsed.String() != bound {
+		http.Error(w, `{"error":"forbidden: worker token is scoped to another site"}`, http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // workerAuthMiddleware validates the service-to-service shared secret for edge ingestion
 func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -302,22 +366,13 @@ func (s *Server) workerAuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		valid := false
-		if s.sharedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(s.sharedToken)) == 1 {
-			valid = true
-		}
-		if !valid {
-			for _, envKey := range []string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
-				if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
-					valid = true
-					break
-				}
-			}
-		}
-
+		boundSite, valid := s.matchWorkerToken(tokenStr)
 		if !valid {
 			rejectWorkerToken(w, clientIP, `{"error":"unauthorized: invalid worker shared secret"}`)
 			return
+		}
+		if boundSite != "" {
+			r = r.WithContext(context.WithValue(r.Context(), "worker_site_id", boundSite))
 		}
 
 		next.ServeHTTP(w, r)
@@ -349,18 +404,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 		// ORDER 2 / ORDER 3 Security Hardening: The service token comes from config only and is scoped
 		// strictly to edge ingestion routes (workerAuthMiddleware). Any attempt to present the service token
 		// to operator or admin routes is strictly denied with HTTP 403 Forbidden.
-		isServiceToken := false
-		if s.sharedToken != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(s.sharedToken)) == 1 {
-			isServiceToken = true
-		}
-		if !isServiceToken {
-			for _, envKey := range []string{"EDGE_SERVICE_TOKEN", "EDGED_WORKER_SHARED_TOKEN", "WORKER_TOKEN", "SHARED_SECRET_TOKEN"} {
-				if envVal := os.Getenv(envKey); envVal != "" && subtle.ConstantTimeCompare([]byte(tokenStr), []byte(envVal)) == 1 {
-					isServiceToken = true
-					break
-				}
-			}
-		}
+		_, isServiceToken := s.matchWorkerToken(tokenStr)
 		if isServiceToken {
 			http.Error(w, `{"error":"forbidden: service token not permitted for operator or admin actions"}`, http.StatusForbidden)
 			return

@@ -204,6 +204,34 @@ class DeliveryTests(unittest.TestCase):
         starts = [call[2]["window_start"] for call in post.calls]
         self.assertEqual(starts, ["2026-12-07T08:00:00Z", "2026-12-07T08:00:00Z"])
 
+    def test_permanently_refused_head_is_dropped_and_later_windows_flow(self):
+        # A 4xx refusal is about this payload (rotated token, tightened
+        # validation): it must not wedge every later window behind it.
+        from worker.edge_http import EdgeHTTPError
+
+        delivered = []
+
+        def post(url, token, payload):
+            if payload["window_start"] == "2026-12-07T08:00:00Z":
+                raise EdgeHTTPError(400, url)
+            delivered.append(payload["window_start"])
+
+        poster = make_poster(post, attempts=3)
+        poster.submit(snapshot(), START, END)
+        poster.submit(snapshot(), START + timedelta(hours=1), END + timedelta(hours=1))
+        self.assertEqual(poster.pending, 0)
+        self.assertEqual(delivered, ["2026-12-07T09:00:00Z"])
+
+    def test_server_error_head_stays_queued_for_retry(self):
+        from worker.edge_http import EdgeHTTPError
+
+        def post(url, token, payload):
+            raise EdgeHTTPError(503, url)
+
+        poster = make_poster(post, attempts=1)
+        poster.submit(snapshot(), START, END)
+        self.assertEqual(poster.pending, 1)
+
     def test_bounded_queue_drops_oldest(self):
         post = RecordingPost(failures=100)
         poster = make_poster(post, attempts=1, max_queue=2)

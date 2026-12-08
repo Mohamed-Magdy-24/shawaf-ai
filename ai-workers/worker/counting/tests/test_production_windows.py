@@ -10,10 +10,12 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from worker.counting.production import (
+    DEFAULT_WINDOW_SEC,
     CameraProductionCounter,
     ProductionLineSpec,
     ProductionWindows,
     parse_production_lines,
+    parse_window_sec,
 )
 
 WALL0 = datetime(2026, 12, 7, 8, 0, tzinfo=timezone.utc)
@@ -102,6 +104,55 @@ class ParseProductionLinesTests(unittest.TestCase):
         self.assertEqual(parse_production_lines(None), {})
         self.assertEqual(parse_production_lines("{not json"), {})
         self.assertEqual(parse_production_lines('["not", "a", "map"]'), {})
+
+    def test_out_of_range_tuning_disables_the_line(self):
+        # Coordinates are normalised 0..1: a deadband near the frame size can
+        # never commit a side (the line silently counts zero forever) and a
+        # max_jump beyond the frame diagonal only disables teleport
+        # rejection. Both are configuration errors and disable the line.
+        for raw in (
+            {"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "deadband": 1.5}]},
+            {"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "max_jump": 9.0}]},
+        ):
+            self.assertEqual(parse_production_lines(raw), {}, raw)
+
+    def test_boundary_tuning_is_accepted(self):
+        raw = {"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "deadband": 0.25, "max_jump": 2.0}]}
+        self.assertEqual(len(parse_production_lines(raw)["cam-1"]), 1)
+
+    def test_non_finite_tuning_disables_the_line(self):
+        # Python's JSON decoder accepts NaN/Infinity literals, and NaN fails
+        # every range comparison — without an explicit finiteness check the
+        # value would reach the LineCounter and silently corrupt counting
+        # instead of disabling the line.
+        for raw in (
+            '{"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "deadband": NaN}]}',
+            '{"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "max_jump": NaN}]}',
+            '{"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "max_jump": Infinity}]}',
+            {"cam-1": [{"role": "bags", "line": [0, 0.5, 1, 0.5], "deadband": float("inf")}]},
+        ):
+            self.assertEqual(parse_production_lines(raw), {}, raw)
+
+
+class ParseWindowSecTests(unittest.TestCase):
+    def test_valid_cadence_passes_through(self):
+        self.assertEqual(parse_window_sec(3600.0), 3600.0)
+        self.assertEqual(parse_window_sec(60), 60.0)
+        self.assertEqual(parse_window_sec("120"), 120.0)
+
+    def test_unusable_cadence_falls_back_to_default(self):
+        # Zero/negative would make ProductionWindows raise inside the
+        # supervisor constructor and take the whole worker down; NaN would
+        # never let a window close. Both must degrade to the default.
+        for raw in (0, 0.0, -5, float("nan"), float("inf"), "abc", None, ""):
+            self.assertEqual(parse_window_sec(raw), DEFAULT_WINDOW_SEC, raw)
+
+    def test_tiny_positive_cadence_falls_back_to_default(self):
+        # A sub-second cadence would close (and POST) a window on
+        # essentially every frame, flooding edged with snapshots.
+        for raw in (0.001, 1, 4.9):
+            self.assertEqual(parse_window_sec(raw), DEFAULT_WINDOW_SEC, raw)
+        self.assertEqual(parse_window_sec(5), 5.0)
 
 
 class CameraProductionCounterTests(unittest.TestCase):

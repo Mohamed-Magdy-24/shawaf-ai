@@ -33,3 +33,18 @@ def test_segments_from_two_cameras_become_one_clip_in_time_order(tmp_path):
 def test_nothing_to_join_returns_empty(tmp_path):
     ic = IncidentClips(str(tmp_path)); ic.add("u2", "cam1", "s/incidents/u2/missing.mp4")
     assert ic.assemble("s", "u2") == ""
+
+
+def test_segment_rel_rejects_traversal_ids(tmp_path):
+    # Site/camera ids are interpolated into the segment path verbatim and
+    # neither is otherwise constrained: a separator or '..' would place
+    # the segment outside the clip base directory.
+    ic = IncidentClips(str(tmp_path))
+    for site_id, uid, camera in (
+        ("../s", "u1", "cam1"), ("s", "../u1", "cam1"), ("s", "u1", "../../cam"),
+        ("s", "u1", "a/b"), ("", "u1", "cam1"),
+    ):
+        with pytest.raises(ValueError):
+            ic.segment_rel(site_id, uid, camera, 0)
+    with pytest.raises(ValueError):
+        ic.assemble("../s", "u1")

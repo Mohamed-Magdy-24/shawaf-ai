@@ -71,6 +71,14 @@ func (d *DB) CreateOperator(ctx context.Context, user, hash string) error {
 	return nil
 }
 
+func (d *DB) OperatorUsername(ctx context.Context, id string) (string, error) {
+	var user string
+	if e := d.pool.QueryRowContext(ctx, `SELECT username FROM operators WHERE id=$1`, id).Scan(&user); e != nil {
+		return "", e
+	}
+	return user, nil
+}
+
 func (d *DB) ResetOperatorPassword(ctx context.Context, id, hash string) (int64, error) {
 	res, e := d.pool.ExecContext(ctx, `UPDATE operators SET password_hash=$1,credential_version=credential_version+1,failed_logins=0,locked_until=NULL,updated_at=NOW() WHERE id=$2`, hash, id)
 	if e != nil {

@@ -378,11 +378,24 @@ func TestLearningModelStatusPopulated(t *testing.T) {
 		`"last_retrain_at":"2026-12-06T21:00:00Z"`, `"state":"monitoring"`,
 		// confirmed pool = confirmed + corrected of the caller's sites only (site B excluded)
 		`"confirmed":2`, `"rejected":1`,
-		`"camera_id":"cam4"`, `"detected_at":"2026-12-07T06:30:00Z"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("model status must contain %s, got %s", want, body)
 		}
+	}
+	// Drift flags name cameras but carry no site, so a site-scoped operator
+	// must not receive them; an admin (all sites) still does.
+	if strings.Contains(body, `"camera_id":"cam4"`) {
+		t.Fatalf("operator must not receive unscoped drift flags, got %s", body)
+	}
+	adminReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	adminReq = adminReq.WithContext(context.WithValue(adminReq.Context(), "user_claims",
+		&UserClaims{UserID: "admin-1", FullName: "Admin", Role: "admin"}))
+	rec = httptest.NewRecorder()
+	s.handleLearningModelStatus(rec, adminReq)
+	if body = rec.Body.String(); !strings.Contains(body, `"camera_id":"cam4"`) ||
+		!strings.Contains(body, `"detected_at":"2026-12-07T06:30:00Z"`) {
+		t.Fatalf("admin must receive the drift flags, got %d %s", rec.Code, body)
 	}
 	rec = httptest.NewRecorder()
 	s.handleLearningModelStatus(rec, httptest.NewRequest(http.MethodPost, "/", nil))

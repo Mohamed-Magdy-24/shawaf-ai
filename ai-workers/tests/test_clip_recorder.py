@@ -61,6 +61,16 @@ class ClipRecorderTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.dir, "S/a.mp4")))
         self.assertTrue(os.path.exists(os.path.join(self.dir, "S/b.mp4")))
 
+    def test_encode_refuses_a_relative_path_escaping_the_base(self):
+        # A rel path carrying '..' must never become an ffmpeg/copy target
+        # outside the clip base directory.
+        rec = ClipRecorder(self.dir)
+        frame = cv2.imencode(".jpg", self._frame(0))[1].tobytes()
+        rec._encode([(0.0, frame)], ["../escape.mp4"])
+        escaped = os.path.join(os.path.dirname(self.dir), "escape.mp4")
+        self.assertFalse(os.path.exists(escaped))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "escape.mp4")))
+
     def test_retention_sweep_only_removes_old_clips(self):
         rec = ClipRecorder(self.dir, retention_days=1)
         old, new, snap = [os.path.join(self.dir, n) for n in ("old.mp4", "new.mp4", "snap.jpg")]

@@ -35,6 +35,7 @@ from worker.counting.production import (
     ProductionLineSpec,
     ProductionWindows,
     parse_production_lines,
+    parse_window_sec,
 )
 
 __all__ = [
@@ -60,4 +61,5 @@ __all__ = [
     "ProductionLineSpec",
     "ProductionWindows",
     "parse_production_lines",
+    "parse_window_sec",
 ]

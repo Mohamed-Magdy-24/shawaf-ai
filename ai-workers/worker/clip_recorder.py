@@ -18,6 +18,8 @@ from typing import Deque, List, Optional, Tuple
 import cv2
 import numpy as np
 
+from worker.path_ids import contained_path
+
 logger = logging.getLogger(__name__)
 
 
@@ -95,7 +97,15 @@ class ClipRecorder:
     def _encode(self, frames: List[Tuple[float, bytes]], rels: List[str]) -> None:
         if not frames or not rels:
             return
-        first = os.path.join(self.base_dir, rels[0])
+        try:
+            # Every destination is resolved against the base directory
+            # first: a relative path carrying '..' must never become an
+            # ffmpeg or copy target outside it.
+            first = contained_path(self.base_dir, rels[0])
+            extras = [contained_path(self.base_dir, extra) for extra in rels[1:]]
+        except ValueError as e:
+            logger.error("Clip encode refused: %s", e)
+            return
         os.makedirs(os.path.dirname(first), exist_ok=True)
         tmp = first + ".part.mp4"
         cmd = [self.ffmpeg_bin, "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(self.fps),
@@ -111,8 +121,7 @@ class ClipRecorder:
                 logger.error("Clip encode failed for %s: %s", rels[0], err)
                 return
             os.replace(tmp, first)
-            for extra in rels[1:]:
-                dst = os.path.join(self.base_dir, extra)
+            for dst in extras:
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(first, dst)
             logger.info("Clip saved %s (%d frames, %.1fs)", rels[0], len(frames), len(frames) / self.fps)

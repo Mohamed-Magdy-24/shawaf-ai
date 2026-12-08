@@ -18,6 +18,9 @@ type AccountStore interface {
 	CreateOperator(ctx context.Context, username, hash string) error
 	// ResetOperatorPassword returns the number of accounts changed.
 	ResetOperatorPassword(ctx context.Context, id, hash string) (int64, error)
+	// OperatorUsername returns the username of the account with this id, so a
+	// password reset can validate the new password against the real username.
+	OperatorUsername(ctx context.Context, id string) (string, error)
 	// ResetAdminPassword re-enables and resets the admin with that username.
 	ResetAdminPassword(ctx context.Context, username, hash string) (int64, error)
 }

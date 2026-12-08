@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Union
 
 from worker.counting.reconcile import ProductionSnapshot
-from worker.edge_http import http_post
+from worker.edge_http import http_post, is_permanent_rejection
 
 log = logging.getLogger(__name__)
 
@@ -267,6 +267,19 @@ class ProductionSnapshotPoster:
                 self._post(self.url, self.token, payload)
                 return True
             except Exception as exc:
+                if is_permanent_rejection(exc):
+                    # edged refused this payload itself (4xx): a rotated
+                    # token, a tightened validation rule. The same bytes
+                    # will never be accepted, so the window is dropped and
+                    # logged — keeping it at the head would wedge every
+                    # later window behind it until the queue overflows.
+                    log.error(
+                        "production snapshot for window %s..%s dropped: edged permanently refused it (%s)",
+                        payload.get("window_start"),
+                        payload.get("window_end"),
+                        exc,
+                    )
+                    return True
                 if attempt + 1 >= self._attempts:
                     log.warning(
                         "production snapshot for window %s..%s not delivered "
