@@ -180,7 +180,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
       return;
     }
     AppToast.show(context, 'حُفظ الباب «$name».',
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
     context.go('/zones-v2');
   }
 
@@ -211,7 +211,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
                 IconButton(
                   tooltip: 'عودة إلى الخريطة',
                   onPressed: () => context.go('/zones-v2'),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const Icon(AppIcons.back),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -228,7 +228,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        Icon(Icons.info_outline,
+                        Icon(AppIcons.info,
                             color: AppColors.textSecondary),
                         const SizedBox(width: AppSpacing.sm),
                         Text('كيف يعمل الباب؟',
@@ -346,7 +346,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Row(children: [
-                  Icon(Icons.info_outline, color: AppColors.crimson),
+                  Icon(AppIcons.info, color: AppColors.crimson),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(_error!,
@@ -360,7 +360,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
                 FilledButton.icon(
                   key: const Key('door-editor-save'),
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
+                  icon: const Icon(AppIcons.save),
                   label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ الباب'),
                 ),
                 const SizedBox(width: AppSpacing.sm),

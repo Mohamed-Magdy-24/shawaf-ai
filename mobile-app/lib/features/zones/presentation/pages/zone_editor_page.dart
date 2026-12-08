@@ -115,7 +115,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
       return;
     }
     AppToast.show(context, 'حُفظت المنطقة «$name».',
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
     context.go('/zones-v2');
   }
 
@@ -150,7 +150,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                 IconButton(
                   tooltip: 'عودة إلى الخريطة',
                   onPressed: () => context.go('/zones-v2'),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const Icon(AppIcons.back),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -210,7 +210,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                       ? null
                       : () => setState(
                           () => _points = [..._points]..removeLast()),
-                  icon: const Icon(Icons.undo),
+                  icon: const Icon(AppIcons.undo),
                   label: const Text('تراجع عن آخر رأس'),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -218,7 +218,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                   onPressed: _points.isEmpty
                       ? null
                       : () => setState(() => _points = []),
-                  icon: const Icon(Icons.clear),
+                  icon: const Icon(AppIcons.clear),
                   label: const Text('مسح الكل'),
                 ),
               ]),
@@ -274,7 +274,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Row(children: [
-                  Icon(Icons.info_outline, color: AppColors.crimson),
+                  Icon(AppIcons.info, color: AppColors.crimson),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(_error!,
@@ -288,7 +288,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                 FilledButton.icon(
                   key: const Key('zone-editor-save'),
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
+                  icon: const Icon(AppIcons.save),
                   label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ المنطقة'),
                 ),
                 const SizedBox(width: AppSpacing.sm),

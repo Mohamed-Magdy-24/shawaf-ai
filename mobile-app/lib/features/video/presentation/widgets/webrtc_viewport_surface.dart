@@ -40,7 +40,7 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
       case StreamViewState.accessDenied:
         return Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.lock_outline, color: AppColors.crimson, size: 28),
+          Icon(AppIcons.lock, color: AppColors.crimson, size: 28),
           const SizedBox(height: 8),
           const Text('Access denied'),
           const Text('Your account cannot view this video. Contact your IT admin.',
@@ -54,7 +54,7 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.videocam_off_outlined,
+                Icon(AppIcons.cameraOff,
                     color: AppColors.crimson, size: 28),
                 AppSpacing.vGap8,
                 Text(
@@ -79,7 +79,7 @@ extension _WebRtcViewportSurface on _WebRtcViewportState {
                 ),
                 AppSpacing.vGap12,
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.refresh, size: 12),
+                  icon: const Icon(AppIcons.refresh, size: 12),
                   label: const Text('Reconnect',
                       style: TextStyle(fontSize: 10)),
                   style: OutlinedButton.styleFrom(
