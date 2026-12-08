@@ -106,6 +106,11 @@ type DriftFlag struct {
 // LearningStore keeps the review queue inside each site's tenant scope and
 // the governed-loop record beside it.
 type LearningStore interface {
+	// InsertReviewItem stores one worker-reported review item under the
+	// site's tenant scope. The worker supplies the item id, so a retried
+	// delivery is a no-op: an id that already exists stores nothing twice
+	// and is not an error. An unknown site returns ErrNotFound.
+	InsertReviewItem(ctx context.Context, siteID string, item ReviewItem) error
 	// PendingReviewItems lists a site's pending items, oldest first, capped
 	// at limit, together with the site's total pending count.
 	PendingReviewItems(ctx context.Context, siteID string, limit int) ([]ReviewItem, int, error)

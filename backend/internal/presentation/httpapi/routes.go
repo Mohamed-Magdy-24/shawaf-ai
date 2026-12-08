@@ -58,6 +58,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/keep-clear", s.workerAuthMiddleware(s.handleEdgeKeepClear))
 	mux.HandleFunc("/api/v1/edge/gate-crossings", s.workerAuthMiddleware(s.handleEdgeGateCrossings))
 	mux.HandleFunc("/api/v1/edge/production-snapshots", s.workerAuthMiddleware(s.handleEdgeProductionSnapshot))
+	mux.HandleFunc("/api/v1/edge/learning-review-items", s.workerAuthMiddleware(s.handleEdgeLearningReviewItem))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
