@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../models/models.dart';
@@ -149,7 +150,7 @@ class _CameraWallPageState extends State<CameraWallPage> {
                               ready: false, child: SizedBox.shrink()))
                     else
                       EmptyStateView(
-                        icon: Icons.grid_view_rounded,
+                        icon: AppIcons.gridRounded,
                         title: 'No Cameras Available',
                         description:
                             'Attach cameras to populate the camera wall grid.',
@@ -353,7 +354,7 @@ class _CameraWallTileState extends State<_CameraWallTile> {
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.titleSmall)),
                       AppSpacing.hGap6,
-                      Icon(Icons.open_in_new,
+                      Icon(AppIcons.openExternal,
                           size: 12, color: AppColors.muted),
                     ],
                   ),
@@ -416,7 +417,7 @@ class _OffscreenViewportFrame extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 16.0 / 9.0,
           child: Center(
-            child: Icon(Icons.videocam_outlined,
+            child: Icon(AppIcons.camera,
                 size: 28, color: AppColors.muted),
           ),
         ),
