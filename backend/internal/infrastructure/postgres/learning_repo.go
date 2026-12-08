@@ -47,6 +47,40 @@ func scanReviewItem(sc rowScanner) (ports.ReviewItem, error) {
 	return it, nil
 }
 
+// InsertReviewItem stores one worker-reported review item under the
+// site's tenant scope, mirroring RecordProductionSnapshot: the insert
+// runs inside the site transaction so the row-level policy binds it to
+// the site. The worker supplies the item id and the insert ignores a
+// repeated id, so a retried delivery never stores an item twice. The
+// site must exist (the safety store's SetRule check): an unknown site
+// returns ports.ErrNotFound instead of a foreign-key failure.
+func (d *DB) InsertReviewItem(ctx context.Context, siteID string, item ports.ReviewItem) error {
+	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var one int
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM sites WHERE id=$1`, siteID).Scan(&one); err == sql.ErrNoRows {
+			return ports.ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		classes := item.CandidateClasses
+		if classes == nil {
+			classes = []string{}
+		}
+		raw, err := json.Marshal(classes)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO learning_review_items
+			(id, site_id, camera_id, camera_name, predicted_class, confidence, reason,
+			 snapshot_path, candidate_classes, detected_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			ON CONFLICT (id) DO NOTHING`,
+			item.ID, siteID, item.CameraID, item.CameraName, item.PredictedClass,
+			item.Confidence, item.Reason, item.SnapshotPath, raw, item.DetectedAt)
+		return err
+	})
+}
+
 func (d *DB) PendingReviewItems(ctx context.Context, siteID string, limit int) ([]ports.ReviewItem, int, error) {
 	var out []ports.ReviewItem
 	total := 0

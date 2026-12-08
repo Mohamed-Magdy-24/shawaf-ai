@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -312,6 +313,132 @@ func (s *Server) handleLearningSnapshot(w http.ResponseWriter, r *http.Request, 
 	w.Header().Set("Cache-Control", "private, no-cache")
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(evidenceWriteWindow))
 	http.ServeFile(w, r, full)
+}
+
+// Column widths and bounds from migration 00034, enforced at the door so
+// a report the table would refuse earns a 400 here instead of a failed
+// insert. The worker producer mirrors the same rules before sending.
+const (
+	maxReviewCameraIDLen   = 100 // camera_id VARCHAR(100)
+	maxReviewCameraNameLen = 200 // camera_name VARCHAR(200)
+	maxReviewClassLen      = 100 // predicted_class / corrected_class VARCHAR(100)
+	maxReviewCandidates    = 128 // candidate_classes entries
+)
+
+// handleEdgeLearningReviewItem receives one queued detection from the
+// learning producer (shared-secret auth): a low-confidence inference or
+// a spot-check sample, with its evidence snapshot path and the model's
+// other candidate classes. The worker supplies the item id, so a retry
+// after a lost answer is a no-op — the store ignores the repeated id
+// and the answer stays {"stored": true}. Like the production-snapshot
+// ingestion, the stored row is the record; no audit entry is written.
+func (s *Server) handleEdgeLearningReviewItem(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		return
+	}
+	if s.learning == nil {
+		http.Error(w, `{"error":"learning review ingestion unavailable"}`, http.StatusServiceUnavailable)
+		return
+	}
+	var req struct {
+		ID               string    `json:"id"`
+		SiteID           string    `json:"site_id"`
+		CameraID         string    `json:"camera_id"`
+		CameraName       string    `json:"camera_name"`
+		PredictedClass   string    `json:"predicted_class"`
+		Confidence       *float64  `json:"confidence"`
+		Reason           string    `json:"reason"`
+		SnapshotPath     string    `json:"snapshot_path"`
+		CandidateClasses []string  `json:"candidate_classes"`
+		DetectedAt       time.Time `json:"detected_at"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
+		return
+	}
+	if !validLearningReviewItem(req.ID, req.SiteID, req.CameraID, req.CameraName, req.PredictedClass,
+		req.Confidence, req.Reason, req.SnapshotPath, req.CandidateClasses, req.DetectedAt) {
+		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
+		return
+	}
+	err := s.learning.InsertReviewItem(r.Context(), req.SiteID, ports.ReviewItem{
+		ID: req.ID, SiteID: req.SiteID, CameraID: req.CameraID, CameraName: req.CameraName,
+		PredictedClass: req.PredictedClass, Confidence: req.Confidence, Reason: req.Reason,
+		SnapshotPath: req.SnapshotPath, CandidateClasses: req.CandidateClasses, DetectedAt: req.DetectedAt,
+	})
+	if errors.Is(err, ports.ErrNotFound) {
+		http.Error(w, `{"error":"site not found"}`, http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{"stored": true})
+}
+
+// validLearningReviewItem mirrors migration 00034's columns and CHECKs
+// plus the snapshot handler's containment rule: a stored snapshot path
+// is served only from inside the item's own tenant folder, so a path
+// outside "<site_id>/" could never be served and is refused here.
+func validLearningReviewItem(id, siteID, cameraID, cameraName, predictedClass string, confidence *float64, reason, snapshotPath string, candidates []string, detectedAt time.Time) bool {
+	if _, err := uuid.Parse(id); err != nil {
+		return false
+	}
+	if _, err := uuid.Parse(siteID); err != nil {
+		return false
+	}
+	// camera_id / camera_name carry only the columns' width limits: the
+	// producer's contract checks nothing more for them, and an ingestion
+	// door must never refuse a report the producer considers valid.
+	if len([]rune(cameraID)) > maxReviewCameraIDLen {
+		return false
+	}
+	if len([]rune(cameraName)) > maxReviewCameraNameLen {
+		return false
+	}
+	if predictedClass == "" || len([]rune(predictedClass)) > maxReviewClassLen || hasControlChars(predictedClass) {
+		return false
+	}
+	if confidence == nil || math.IsNaN(*confidence) || math.IsInf(*confidence, 0) || *confidence < 0 || *confidence > 1 {
+		return false
+	}
+	if reason != ports.ReviewReasonLowConfidence && reason != ports.ReviewReasonSpotCheck {
+		return false
+	}
+	if !validReviewSnapshotPath(snapshotPath, siteID) {
+		return false
+	}
+	if len(candidates) > maxReviewCandidates {
+		return false
+	}
+	for _, c := range candidates {
+		if c == "" || len([]rune(c)) > maxReviewClassLen || hasControlChars(c) {
+			return false
+		}
+	}
+	return !detectedAt.IsZero()
+}
+
+// validReviewSnapshotPath accepts "" (the producer stored no frame) or a
+// relative evidence path under the item's own site folder — the only
+// shape handleLearningSnapshot will ever serve.
+func validReviewSnapshotPath(path, siteID string) bool {
+	if path == "" {
+		return true
+	}
+	if strings.HasPrefix(path, "/") || strings.Contains(path, "\\") {
+		return false
+	}
+	for _, seg := range strings.Split(path, "/") {
+		if seg == ".." {
+			return false
+		}
+	}
+	return strings.HasPrefix(path, siteID+"/")
 }
 
 func strOrNil(v string) interface{} {

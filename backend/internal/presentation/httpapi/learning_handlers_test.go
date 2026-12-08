@@ -21,6 +21,28 @@ type fakeLearning struct {
 	state    ports.ModelState
 	hasState bool
 	drift    []ports.DriftFlag
+	// knownSites, when non-nil, bounds InsertReviewItem: a site outside
+	// the set is unknown and earns ErrNotFound, like the real store.
+	knownSites map[string]bool
+	inserted   []ports.ReviewItem
+}
+
+func (f *fakeLearning) InsertReviewItem(_ context.Context, siteID string, item ports.ReviewItem) error {
+	if f.knownSites != nil && !f.knownSites[siteID] {
+		return ports.ErrNotFound
+	}
+	for _, it := range f.items {
+		if it.ID == item.ID {
+			return nil // a repeated id stores nothing twice
+		}
+	}
+	item.SiteID = siteID
+	if item.Status == "" {
+		item.Status = ports.ReviewStatusPending
+	}
+	f.items = append(f.items, item)
+	f.inserted = append(f.inserted, item)
+	return nil
 }
 
 func (f *fakeLearning) PendingReviewItems(_ context.Context, siteID string, limit int) ([]ports.ReviewItem, int, error) {

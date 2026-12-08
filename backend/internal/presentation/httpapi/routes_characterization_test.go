@@ -118,6 +118,7 @@ func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
 		"/api/v1/edge/keep-clear",
 		"/api/v1/edge/gate-crossings",
 		"/api/v1/edge/production-snapshots",
+		"/api/v1/edge/learning-review-items",
 		"/api/v1/edge/heatmap",
 		"/api/v1/edge/heartbeat",
 	} {
