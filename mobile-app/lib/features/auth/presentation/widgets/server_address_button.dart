@@ -9,6 +9,7 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/config/server_settings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Shows the server this app talks to and lets the user change it. Used on phones and tablets,
 /// where there is no default server on the device itself.
@@ -47,7 +48,7 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
                 const SizedBox(height: 8),
                 TextButton.icon(
                   key: const Key('trust-certificate'),
-                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  icon: const Icon(AppIcons.verifiedUser, size: 18),
                   label: Text(localCaTrusted ? 'PC certificate installed. Replace' : 'Install PC certificate (.crt)'),
                   onPressed: () async {
                     final picked = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
@@ -89,7 +90,7 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
     return Center(
       child: TextButton.icon(
         onPressed: _edit,
-        icon: const Icon(Icons.dns_outlined, size: 18),
+        icon: const Icon(AppIcons.nvrs, size: 18),
         label: Text(
           has ? 'Server: ${AppConfig.apiBaseUrl}' : 'Set server address',
           style:

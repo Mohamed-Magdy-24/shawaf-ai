@@ -104,7 +104,7 @@ extension _AddCameraProbeView on _AddCameraPageState {
             child: Row(
               children: [
                 Icon(
-                  isOk ? Icons.check_circle_outline : Icons.cancel_outlined,
+                  isOk ? AppIcons.success : AppIcons.cancel,
                   size: 14,
                   color: isOk ? AppColors.emerald : AppColors.crimson,
                 ),
