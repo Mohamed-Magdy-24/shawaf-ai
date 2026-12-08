@@ -57,6 +57,7 @@ class Door extends Equatable {
   // sending it (or the old `door_id` key) fails every write with a 400.
   Map<String, dynamic> toJson() => {
         if (id.isNotEmpty) 'id': id,
+        'name': name,
         'outer_line': outerLine.toJson(),
         'inner_line': innerLine.toJson(),
         'inside_point': insidePoint.toJson(),
