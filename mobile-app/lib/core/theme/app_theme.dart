@@ -3,7 +3,6 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
 import 'app_effects.dart';
-import 'app_icons.dart';
 
 export 'app_colors.dart';
 export 'app_typography.dart';
