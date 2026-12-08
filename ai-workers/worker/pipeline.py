@@ -42,8 +42,9 @@ from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, l
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
 from worker.zone_timers import ZoneActivityReporter, ZoneTimer
-from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines
+from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines, parse_window_sec
 from worker.counting.snapshot_poster import poster_from_config
+from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
 
 class CameraPipeline:
     """
@@ -74,7 +75,8 @@ class CameraPipeline:
         extra_models: Optional[ExtraModels] = None,
         capability_reporter: Optional[ZoneActivityReporter] = None,
         production_counter: Optional[CameraProductionCounter] = None,
-        production_windows: Optional[ProductionWindows] = None
+        production_windows: Optional[ProductionWindows] = None,
+        learning_producer: Optional[LearningReviewProducer] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -155,6 +157,10 @@ class CameraPipeline:
         # the shared windows object is polled per frame in process_frame.
         self.production_counter = production_counter
         self.production_windows = production_windows
+        # Governed self-learning (design doc s.6): the supervisor's shared
+        # review producer, or None. observe() is a no-op unless the feature
+        # is enabled in config, so a default deployment behaves as before.
+        self.learning_producer = learning_producer
         self._next_capability = 0.0
         self._ppe_signal = PpeSignalMonitor()
         self._factory_vote = SignalVote()
@@ -207,6 +213,14 @@ class CameraPipeline:
             # The counter tracks items with its own tracker; the people
             # tracker above is untouched.
             self.production_counter.update(time.monotonic(), detections, w, h)
+        if self.learning_producer is not None:
+            # Feed the review-queue producer from the same finalized
+            # detections: uncertain-band and spot-checked items are queued
+            # with this frame saved as their evidence snapshot.
+            self.learning_producer.observe(
+                self.camera_id, "", detections, datetime.now(timezone.utc),
+                lambda item_id, det: self._save_review_snapshot(item_id, det, frame),
+            )
         self._who = {}
         if self.identity is not None and self.identity.active:
             now = time.monotonic()
@@ -220,6 +234,20 @@ class CameraPipeline:
                 logger.info("Incident %s closed (%s)", inc.incident_id, inc.end_reason)
         self._publish_overlay(people, w, h)
         return detections
+
+    def _save_review_snapshot(self, item_id: str, detection, frame) -> str:
+        """Persist the frame a queued review item refers to, exactly like
+        violation evidence: an annotated JPEG at the evidence-root-relative
+        path the item's snapshot_path names (the backend snapshot handler
+        serves it from inside the site's tenant folder)."""
+        rel_path = generate_relative_snapshot_path(self.config.site_id, item_id)
+        save_evidence_snapshot(
+            image_bgr=frame,
+            base_dir=self.config.snapshot_base_dir,
+            rel_path=rel_path,
+            detections=[detection]
+        )
+        return rel_path
 
     def _publish_overlay(self, people: List[Detection], w: int, h: int) -> None:
         poly = [[min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)] for x, y in self.restricted_polygon]
@@ -627,7 +655,15 @@ class AIWorkerSupervisor:
         self.production_windows = ProductionWindows(
             self.production_poster,
             parse_production_lines(config.production_lines_json),
-            window_sec=config.production_window_sec,
+            window_sec=parse_window_sec(config.production_window_sec),
+        )
+        # Governed self-learning (design doc s.6): one review producer per
+        # worker, shared by every camera pipeline (dedupe is keyed by
+        # camera). Off unless LEARNING_REVIEW_ENABLED is set; its poster
+        # spools durably and delivers to edged's learning ingestion
+        # endpoint (see worker.learning.review_poster).
+        self.learning_producer = learning_producer_from_config(
+            config, labels=list(getattr(detector, "labels", None) or [])
         )
         self.pipelines: Dict[str, CameraPipeline] = {}
         self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
@@ -660,6 +696,7 @@ class AIWorkerSupervisor:
             capability_reporter=self.capability_reporter,
             production_counter=self.production_windows.counter_for(camera_id),
             production_windows=self.production_windows,
+            learning_producer=self.learning_producer,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
@@ -713,6 +750,12 @@ class AIWorkerSupervisor:
             self.production_windows.close(time.monotonic(), datetime.now(timezone.utc))
         except Exception as e:
             logger.error("Failed to close the final production window: %s", e)
+        # Best-effort final delivery of queued review items; whatever is
+        # left stays in the spool and is reloaded on the next start.
+        try:
+            self.learning_producer.flush()
+        except Exception as e:
+            logger.error("Failed to flush learning review items: %s", e)
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             self._heartbeat_thread.join(timeout=2)
         if self.grpc_client:
