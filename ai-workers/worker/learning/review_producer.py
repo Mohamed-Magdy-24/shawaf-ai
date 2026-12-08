@@ -177,6 +177,11 @@ class LearningReviewProducer:
         self._labels = [str(l) for l in labels or ()]
         self._sampler = sampler if sampler is not None else random.Random().random
         self._last_queued: Dict[Tuple[str, str], datetime] = {}
+        # The map size at which the next expiry sweep runs. Starts at
+        # the cap; a sweep that cannot shrink the map (every key still
+        # inside its window) raises it, so the sweep stays amortised
+        # instead of rebuilding the whole map on every frame.
+        self._prune_threshold = _MAX_DEDUPE_KEYS
 
     # -- state ----------------------------------------------------------------
 
@@ -210,12 +215,24 @@ class LearningReviewProducer:
         return last is not None and (wall_now - last).total_seconds() < self._dedupe_window
 
     def _prune_dedupe(self, wall_now: datetime) -> None:
-        if len(self._last_queued) <= _MAX_DEDUPE_KEYS:
+        # Dropping an expired entry never changes a _deduped answer —
+        # an entry outside its window already reads as absent — so the
+        # sweep is pure memory hygiene and may be deferred freely. When
+        # every key is still inside its window (more distinct
+        # (camera, class) pairs than the cap: a few hundred cameras
+        # times the class list), expiry alone cannot shrink the map;
+        # the threshold then grows by another cap so observe() does not
+        # pay an O(n) rebuild on every frame for zero effect.
+        if len(self._last_queued) <= self._prune_threshold:
             return
         self._last_queued = {
             k: v for k, v in self._last_queued.items()
             if (wall_now - v).total_seconds() < self._dedupe_window
         }
+        if len(self._last_queued) > _MAX_DEDUPE_KEYS:
+            self._prune_threshold = len(self._last_queued) + _MAX_DEDUPE_KEYS
+        else:
+            self._prune_threshold = _MAX_DEDUPE_KEYS
 
     def observe(
         self,

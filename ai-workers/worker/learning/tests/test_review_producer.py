@@ -188,6 +188,26 @@ class DedupeTests(unittest.TestCase):
         self.assertEqual(producer.observe("cam-1", "", dets, T0), 1)
 
 
+class DedupePruneTests(unittest.TestCase):
+    def test_dedupe_answers_survive_the_prune_threshold(self):
+        # More distinct (camera, class) pairs than the prune cap, all
+        # still inside the window: expiry cannot shrink the map, and
+        # the dedupe answers must be exactly as if no sweep existed.
+        from worker.learning.review_producer import _MAX_DEDUPE_KEYS
+
+        poster = FakePoster()
+        producer = make_producer(poster, dedupe_window_sec=300)
+        total = _MAX_DEDUPE_KEYS + 5
+        for i in range(total):
+            self.assertEqual(producer.observe(f"cam-{i}", "", [det("bag", 0.5)], T0), 1)
+        # Nothing fresh was dropped by the sweep.
+        self.assertEqual(len(producer._last_queued), total)
+        # The oldest key is still inside its window: deduped.
+        self.assertEqual(producer.observe("cam-0", "", [det("bag", 0.5)], T0 + timedelta(seconds=299)), 0)
+        # Past the window it queues again.
+        self.assertEqual(producer.observe("cam-0", "", [det("bag", 0.5)], T0 + timedelta(seconds=300)), 1)
+
+
 class ItemContentTests(unittest.TestCase):
     def test_candidates_are_the_models_other_labels(self):
         poster = FakePoster()
