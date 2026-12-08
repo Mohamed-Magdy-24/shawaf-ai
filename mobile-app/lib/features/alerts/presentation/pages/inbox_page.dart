@@ -8,6 +8,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/degraded_banner.dart';
 import '../../../../core/widgets/empty_state_view.dart';
@@ -49,12 +50,12 @@ class _InboxPageState extends State<InboxPage> {
 
       if (mounted) {
         setState(() => _isExporting = false);
-        AppToast.show(context, 'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath', icon: Icons.check_circle_outline, duration: const Duration(seconds: 4));
+        AppToast.show(context, 'Export downloaded (${(bytes.length / 1024).toStringAsFixed(1)} KB): $savedPath', icon: AppIcons.success, duration: const Duration(seconds: 4));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
-        AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: Icons.error_outline);
+        AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: AppIcons.error);
       }
     }
   }
@@ -130,7 +131,7 @@ class _InboxPageState extends State<InboxPage> {
                     AppSpacing.vGap16,
                     filteredAlerts.isEmpty
                         ? EmptyStateView(
-                            icon: Icons.verified_user_outlined,
+                            icon: AppIcons.verifiedUser,
                             title: 'No violations recorded',
                             description: 'There are no stored violations for ${currentSite.code}. This does not confirm that its cameras are online.',
                             actionLabel: 'Refresh',
@@ -187,7 +188,7 @@ class _InboxPageState extends State<InboxPage> {
         Row(
           children: [
             OutlinedButton.icon(
-              icon: Icon(Icons.download, size: 14, color: AppColors.textPrimary),
+              icon: Icon(AppIcons.download, size: 14, color: AppColors.textPrimary),
               label: Text('Export CSV', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textPrimary)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.textPrimary,
@@ -200,7 +201,7 @@ class _InboxPageState extends State<InboxPage> {
             ),
             AppSpacing.hGap8,
             ElevatedButton.icon(
-              icon: Icon(Icons.table_view, size: 14, color: AppColors.primaryTextOn),
+              icon: Icon(AppIcons.tableView, size: 14, color: AppColors.primaryTextOn),
               label: Text('Export Excel', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.primaryTextOn)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -355,7 +356,7 @@ class _InboxPageState extends State<InboxPage> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.person_outline, size: 12, color: AppColors.cobalt),
+                                    Icon(AppIcons.person, size: 12, color: AppColors.cobalt),
                                     AppSpacing.hGap4,
                                     Text(
                                       a.employeeId ?? 'unidentified',
