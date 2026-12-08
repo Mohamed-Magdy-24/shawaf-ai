@@ -46,11 +46,34 @@ from worker.counting.production import CameraProductionCounter, ProductionWindow
 from worker.counting.snapshot_poster import poster_from_config
 from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
 
+# Pipeline decomposition: CameraPipeline keeps orchestration only. The
+# collaborators below own the responsibilities it used to carry itself —
+# zone state (zone_presence), identity matching (person_identity),
+# evidence capture (evidence_recorder), safety monitors
+# (safety_monitors), overlay publishing (overlay_publisher), detector
+# runs (detection_runner) and violation event emission
+# (violation_events). The names imported above that the pipeline no
+# longer uses directly stay importable from this module, as they were
+# before the decomposition.
+from worker.zone_presence import ZonePresence
+from worker.person_identity import IdentityBook, PersonIdentity, identity_fields, is_violating, role_of
+from worker.evidence_recorder import EvidenceRecorder
+from worker.safety_monitors import SafetyMonitors
+from worker.overlay_publisher import OverlayPublisher
+from worker.detection_runner import DetectionRunner
+from worker.violation_events import ViolationEvents
+
+
 class CameraPipeline:
     """
     Individual camera inference pipeline.
     Combines direct video decoding, multi-rate frame sampling, ONNX inference,
     intrusion & PPE rule evaluation, snapshot persistence, and gRPC event emission.
+
+    The pipeline orchestrates a set of focused collaborators (see the
+    imports above); its public surface — constructor, process_frame,
+    get_overlay, set_zone, set_track_hold, start/stop, get_health, and the
+    clips/identity/zone attributes other code reads — is unchanged.
     """
 
     def __init__(
@@ -82,13 +105,10 @@ class CameraPipeline:
             raise ValueError('worker has no site; a pipeline cannot start without one')
         self.camera_id = camera_id
         self.rtsp_url = rtsp_url
-        self.zone_id = zone_id
-        # Restricted zone in NORMALISED 0..1 coordinates, drawn by the operator and stored per
-        # camera in the database. Empty means no zone: no intrusion alerts are raised.
-        self.restricted_polygon = [tuple(pt) for pt in (restricted_polygon or [])]
         self.config = config
         self.detector = detector
         self.grpc_client = grpc_client
+        self._identity_book = IdentityBook(identity)
 
         # Decoders & Samplers
         self.decoder = RTSPStreamDecoder(
@@ -112,14 +132,7 @@ class CameraPipeline:
             cooldown_sec=config.cooldown_sec,
             min_gap_sec=min(tunable("INTRUSION_MIN_GAP_SEC", 10.0), config.cooldown_sec),
         )
-        self.clips = ClipRecorder(
-            base_dir=config.snapshot_base_dir,
-            ffmpeg_bin=config.ffmpeg_bin,
-            pre_roll_sec=config.clip_pre_roll_sec,
-            max_sec=config.clip_max_sec,
-            fps=config.clip_fps,
-            retention_days=config.clip_retention_days,
-        )
+        self._evidence = EvidenceRecorder(camera_id, config, incident_clips)
 
         self.ppe_compliance = ppe_detector or PPEComplianceDetector(
             site_id=config.site_id,
@@ -129,29 +142,17 @@ class CameraPipeline:
 
         self._running = False
         self._thread: Optional[threading.Thread] = None
-        # A track survives about 1.5 s without a detection, whatever the sample rate.
         self._sample_fps = config.sample_rate_fps
-        self.tracker = IoUTracker(max_missed=max(3, round(1.5 * config.sample_rate_fps)))
-        self.identity = identity  # None or switched off: the anonymous path below is unchanged
-        self._who: dict = {}
         self.incident_clips = incident_clips
-        self._incident_open_until = 0.0
-        self._ppe_clip_until = 0.0  # keep a helmet/vest clip recording until this monotonic time
-        self._overlay: Optional[dict] = None
-        self.zone_timer = ZoneTimer()
         self.zone_reporter = zone_reporter
         self.heat_reporter = heat_reporter
-        self.heatmap = HeatmapAccumulator()
         self.gate_reporter = gate_reporter
         self.gate_source = gate_source
-        self.gate = GateCounter()
         self.safety_reporter = safety_reporter
         self.safety_source = safety_source
-        self.fall = FallDetector()
-        self.fight = FightMonitor()
-        self.near_miss = NearMissMonitor()
         self.extra_models = extra_models
         self.capability_reporter = capability_reporter
+        self.keep_clear_source = keep_clear_source
         # Production counting: None unless this camera is configured as a
         # count point (PRODUCTION_LINES_JSON). The counter is fed in _detect;
         # the shared windows object is polled per frame in process_frame.
@@ -161,240 +162,147 @@ class CameraPipeline:
         # review producer, or None. observe() is a no-op unless the feature
         # is enabled in config, so a default deployment behaves as before.
         self.learning_producer = learning_producer
-        self._next_capability = 0.0
-        self._ppe_signal = PpeSignalMonitor()
-        self._factory_vote = SignalVote()
         self._vehicles: List[Detection] = []
-        self.keep_clear_source = keep_clear_source
-        self._keep_clear_area = None
-        self._keep_clear = None
-        self._first_seen: dict = {}  # track id -> monotonic time first seen, to know how long we have looked at someone
-        self._overlay_lock = threading.Lock()
+
+        # Collaborators (pipeline decomposition). Wiring only — each one
+        # owns the behaviour its module documents.
+        self._zone_presence = ZonePresence(camera_id, zone_id, restricted_polygon, zone_reporter)
+        self._person_identity = PersonIdentity(camera_id, self._identity_book, self._follow_incident)
+        self._safety = SafetyMonitors(
+            camera_id, extra_models, safety_source, safety_reporter, capability_reporter,
+            keep_clear_source, self.sampler, detector,
+        )
+        self._overlay_pub = OverlayPublisher(
+            camera_id, self._zone_presence, self._person_identity, self._safety,
+            self.intrusion_evaluator, heat_reporter, gate_reporter, gate_source,
+        )
+        self._runner = DetectionRunner(
+            camera_id, detector, config.sample_rate_fps,
+            production_counter=production_counter,
+            learning_producer=learning_producer,
+            review_snapshot_saver=self._evidence.save_review_snapshot,
+        )
+        self._events = ViolationEvents(
+            camera_id, config, detector, grpc_client,
+            self._evidence, self._person_identity, self._zone_presence,
+        )
+
+    # -- Shared state, exposed as attributes as before the decomposition --
+
+    def _book(self) -> IdentityBook:
+        book = self.__dict__.get("_identity_book")
+        if book is None:
+            book = IdentityBook()
+            self.__dict__["_identity_book"] = book
+        return book
+
+    @property
+    def identity(self) -> Optional[IdentityCoordinator]:
+        return self._book().coordinator
+
+    @identity.setter
+    def identity(self, value: Optional[IdentityCoordinator]) -> None:
+        self._book().coordinator = value
+
+    @property
+    def _who(self) -> dict:
+        return self._book().who
+
+    @_who.setter
+    def _who(self, value: dict) -> None:
+        self._book().who = value
+
+    @property
+    def _first_seen(self) -> dict:
+        return self._book().first_seen
+
+    @_first_seen.setter
+    def _first_seen(self, value: dict) -> None:
+        self._book().first_seen = value
+
+    @property
+    def zone_id(self) -> str:
+        return self._zone_presence.zone_id
+
+    @zone_id.setter
+    def zone_id(self, value: str) -> None:
+        self._zone_presence.zone_id = value
+
+    @property
+    def restricted_polygon(self) -> List[Tuple[float, float]]:
+        return self._zone_presence.polygon
+
+    @restricted_polygon.setter
+    def restricted_polygon(self, value) -> None:
+        self._zone_presence.polygon = [tuple(pt) for pt in (value or [])]
+
+    @property
+    def clips(self) -> ClipRecorder:
+        return self._evidence.clips
+
+    @property
+    def tracker(self) -> IoUTracker:
+        return self._runner.tracker
+
+    # -- Zone --
 
     def set_zone(self, polygon, zone_id: Optional[str] = None) -> None:
         """Replaces the restricted zone while the camera keeps running. Empty clears it."""
-        self._finish_zone_timer()  # a changed zone starts new timers; the old interval is saved first
-        self.restricted_polygon = [tuple(pt) for pt in (polygon or [])]
+        self._zone_presence.set_zone(polygon, zone_id)
         if zone_id is not None:
-            self.zone_id = zone_id
             self.intrusion_evaluator.zone_id = zone_id
 
     def _finish_zone_timer(self) -> None:
-        now = time.monotonic()
-        intervals = self.zone_timer.finish(now, time.time())
-        if self.zone_reporter is not None:
-            self.zone_reporter.submit(self.camera_id, self.zone_id, intervals)
-        self.zone_timer.reset()
-
-    def _role_of(self, track_id: int, now: float) -> str:
-        """worker = a face match to an enrolled employee (a lead to confirm). visitor = looked at for a while with
-        matching on and an enrolled gallery, and no match. person = we cannot tell (matching off, no enrolled faces, or too early)."""
-        who = self._who.get(track_id)
-        if who is not None and who.employee_id:
-            return "worker"
-        idn = self.identity
-        if (idn is not None and idn.active and idn.flags.face_matching and idn.engine is not None
-                and idn.engine.available and len(idn.gallery) and now - self._first_seen.get(track_id, now) >= 4.0):
-            return "visitor"
-        return "person"
+        self._zone_presence.finish()
 
     def _pixel_zone(self, w: int, h: int):
-        return [(x * w, y * h) for x, y in self.restricted_polygon]
+        return self._zone_presence.pixel_zone(w, h)
+
+    # -- Identity (thin delegates to the person_identity collaborator) --
+
+    def _role_of(self, track_id: int, now: float) -> str:
+        return role_of(self._book(), track_id, now)
+
+    def _identity_fields(self, track_id: int) -> dict:
+        return identity_fields(self._book(), track_id)
+
+    def _is_violating(self, track_id: int, alerted: set) -> bool:
+        return is_violating(self._book(), track_id, alerted)
+
+    def _lead_for(self, dets) -> Tuple[str, float]:
+        return self._person_identity.lead_for(dets)
+
+    def _follow_incident(self, journey_id: int, now: float) -> None:
+        self._evidence.follow_incident(self.identity, journey_id, now)
+
+    def _register_violation_segment(self, dets, clip_rel: str) -> None:
+        self._evidence.register_violation_segment(self.identity, self._who, dets, clip_rel)
+
+    # -- Detection & overlay --
 
     def _detect(self, frame: np.ndarray) -> List[Detection]:
         """Runs the detector, gives each person a track id and publishes the live overlay."""
-        detections = self.detector.detect(frame)
-        people = [d for d in detections if "person" in d.label.lower()]
-        self._vehicles = [d for d in detections if d.label.lower() in VEHICLE_LABELS]
-        self.tracker.update(people)
+        detections, people, self._vehicles = self._runner.detect(frame)
+        self._person_identity.observe(frame, people)
         h, w = frame.shape[:2]
-        if self.production_counter is not None:
-            # Feed the production count points from the same detector output.
-            # The counter tracks items with its own tracker; the people
-            # tracker above is untouched.
-            self.production_counter.update(time.monotonic(), detections, w, h)
-        if self.learning_producer is not None:
-            # Feed the review-queue producer from the same finalized
-            # detections: uncertain-band and spot-checked items are queued
-            # with this frame saved as their evidence snapshot.
-            self.learning_producer.observe(
-                self.camera_id, "", detections, datetime.now(timezone.utc),
-                lambda item_id, det: self._save_review_snapshot(item_id, det, frame),
-            )
-        self._who = {}
-        if self.identity is not None and self.identity.active:
-            now = time.monotonic()
-            for d in people:
-                crop = frame[max(int(d.y1), 0):max(int(d.y2), 0), max(int(d.x1), 0):max(int(d.x2), 0)]
-                who = self.identity.observe(self.camera_id, int(d.track_id), crop, now)
-                if who is not None:
-                    self._who[int(d.track_id)] = who
-                    self._follow_incident(who.journey_id, now)
-            for inc in self.identity.tick(now):
-                logger.info("Incident %s closed (%s)", inc.incident_id, inc.end_reason)
         self._publish_overlay(people, w, h)
         return detections
 
     def _save_review_snapshot(self, item_id: str, detection, frame) -> str:
-        """Persist the frame a queued review item refers to, exactly like
-        violation evidence: an annotated JPEG at the evidence-root-relative
-        path the item's snapshot_path names (the backend snapshot handler
-        serves it from inside the site's tenant folder)."""
-        rel_path = generate_relative_snapshot_path(self.config.site_id, item_id)
-        save_evidence_snapshot(
-            image_bgr=frame,
-            base_dir=self.config.snapshot_base_dir,
-            rel_path=rel_path,
-            detections=[detection]
-        )
-        return rel_path
+        return self._evidence.save_review_snapshot(item_id, detection, frame)
 
     def _publish_overlay(self, people: List[Detection], w: int, h: int) -> None:
-        poly = [[min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)] for x, y in self.restricted_polygon]
-        px_poly = self._pixel_zone(w, h)
-        now = time.monotonic()
-        has_zone = len(px_poly) >= 3
-        in_zone_ids = set()
-        for d in people:
-            tid = int(d.track_id)
-            self._first_seen.setdefault(tid, now)
-            if has_zone and check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly):
-                in_zone_ids.add(tid)
-        if len(self._first_seen) > 500:  # forget tracks that are long gone
-            self._first_seen = {t: v for t, v in self._first_seen.items() if now - v < 600 or t in in_zone_ids}
-        zone_state = None
-        if has_zone:
-            self.zone_timer.update(now, time.time(), in_zone_ids)
-            zone_state = self.zone_timer.snapshot(now)
-            if self.zone_reporter is not None and self.zone_id:
-                intervals = self.zone_timer.drain(now)
-                if intervals:
-                    self.zone_reporter.submit(self.camera_id, self.zone_id, intervals)
-        if self.heat_reporter is not None:
-            self.heatmap.add(now, [((d.x1 + d.x2) / 2 / w, d.y2 / h) for d in people])
-            batch = self.heatmap.take(now)
-            if batch:
-                self.heat_reporter.submit_payload({"camera_id": self.camera_id, **batch})
-        if self.gate_reporter is not None and self.gate_source is not None:
-            self.gate_source.poll(now)
-            self.gate.set_line(self.gate_source.line)
-            self.gate.update(now, {int(d.track_id): ((d.x1 + d.x2) / 2 / w, d.y2 / h) for d in people})
-            gb = self.gate.take(now)
-            if gb:
-                self.gate_reporter.submit_payload({"camera_id": self.camera_id, **gb})
-        if self.safety_reporter is not None and self.safety_source is not None:
-            self.safety_source.poll(now)
-            if self.safety_source.is_on("fall"):
-                boxes = {int(d.track_id): (d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people}
-                for _ in self.fall.update(now, boxes):
-                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "fall",
-                                                         "occurred_at_ms": int(time.time() * 1000)})
-            if self.safety_source.is_on("fight"):
-                fboxes = {int(d.track_id): (d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people}
-                if self.fight.update(now, fboxes):
-                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "fight",
-                                                         "occurred_at_ms": int(time.time() * 1000)})
-            if self.extra_models is not None and self.capability_reporter is not None and now >= self._next_capability:
-                self._next_capability = now + 60.0   # tell the server which model rules this worker can run
-                self.capability_reporter.submit_payload({"rules": self.extra_models.capabilities(coco_vehicles=bool(VEHICLE_LABELS & {str(x).lower() for x in (getattr(self.detector, 'labels', None) or [])}))})
-            if self.safety_source.is_on("near_miss"):
-                pb = [(d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in people]
-                vb = [(d.x1 / w, d.y1 / h, d.x2 / w, d.y2 / h) for d in self._vehicles]
-                if self.near_miss.update(now, pb, vb):
-                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "near_miss",
-                                                         "occurred_at_ms": int(time.time() * 1000)})
-            if self.keep_clear_source is not None:
-                self.keep_clear_source.poll(now)
-                area = self.keep_clear_source.area
-                if area != self._keep_clear_area:
-                    self._keep_clear_area = area
-                    self._keep_clear = KeepClearMonitor(area) if area else None
-                if self._keep_clear is not None and self.safety_source.is_on("blocked_exit"):
-                    feet = {int(d.track_id): ((d.x1 + d.x2) / 2 / w, d.y2 / h) for d in people}
-                    for _ in self._keep_clear.update(now, feet):
-                        self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "blocked_exit",
-                                                             "occurred_at_ms": int(time.time() * 1000)})
-        alerted = self.intrusion_evaluator.alerted_tracks()
-        items = []
-        for d in people:
-            tid = int(d.track_id)
-            items.append({
-                "role": self._role_of(tid, now),
-                "dwell_sec": self.zone_timer.dwell_of(tid, now) if tid in in_zone_ids else None,
-                "x1": min(max(d.x1 / w, 0.0), 1.0), "y1": min(max(d.y1 / h, 0.0), 1.0),
-                "x2": min(max(d.x2 / w, 0.0), 1.0), "y2": min(max(d.y2 / h, 0.0), 1.0),
-                "label": "person", "confidence": round(float(d.confidence), 3),
-                "track_id": int(d.track_id),
-                "violating": self._is_violating(int(d.track_id), alerted),
-                **self._identity_fields(int(d.track_id)),
-                "in_zone": check_bbox_intrusion((d.x1, d.y1, d.x2, d.y2), px_poly) if len(px_poly) >= 3 else False,
-            })
-        with self._overlay_lock:
-            self._overlay = {"captured_at_ms": int(time.time() * 1000), "frame_width": w, "frame_height": h,
-                             "zone_id": self.zone_id, "polygon": poly, "detections": items, "zone_timer": zone_state}
-
-    def _follow_incident(self, journey_id: int, now: float) -> None:
-        """While the followed person's incident is open, this camera records a segment of it."""
-        inc = self.identity.open_incident(journey_id)
-        if inc is None or self.incident_clips is None:
-            return
-        self._incident_open_until = now + 2.0
-        if not self.clips.recording:
-            rel = self.incident_clips.segment_rel(self.config.site_id, inc.uid, self.camera_id,
-                                                  self.incident_clips.count(inc.uid, self.camera_id))
-            self.clips.start(rel, time.monotonic())
-            self.incident_clips.add(inc.uid, self.camera_id, rel)
-
-    def _register_violation_segment(self, dets, clip_rel: str) -> None:
-        if self.identity is None or not self.identity.active or self.incident_clips is None:
-            return
-        for d in dets:
-            who = self._who.get(int(getattr(d, "track_id", -1)))
-            inc = self.identity.open_incident(who.journey_id) if who else None
-            if inc:
-                self.incident_clips.add(inc.uid, self.camera_id, clip_rel)
-                self._incident_open_until = time.monotonic() + 2.0
-
-    def _is_violating(self, track_id: int, alerted: set) -> bool:
-        """True while this person raised an alert here, or their journey has an open incident on any camera."""
-        if track_id in alerted:
-            return True
-        who = self._who.get(track_id)
-        return bool(who is not None and self.identity is not None and self.identity.open_incident(who.journey_id) is not None)
-
-    def _identity_fields(self, track_id: int) -> dict:
-        """Only present while an admin switch is on. A face match is a lead for a person to confirm."""
-        who = self._who.get(track_id)
-        if who is None:
-            return {}
-        out = {"journey_id": who.journey_id}
-        if who.employee_id:
-            out.update({"employee_id": who.employee_id, "identity_confidence": round(float(who.score), 3)})
-        return out
-
-    def _lead_for(self, dets) -> Tuple[str, float]:
-        """(employee_id, score) of the first matched person, or ("", 0.0). Only a lead to confirm."""
-        if self.identity is None or not self.identity.active:
-            return "", 0.0
-        for d in dets:
-            who = self._who.get(int(getattr(d, "track_id", -1)))
-            self.identity.violation(self.camera_id, int(getattr(d, "track_id", -1)), time.monotonic())
-            if who is not None and who.employee_id:
-                return who.employee_id, min(1.0, max(0.0, float(who.score)))  # float rounding can exceed 1
-        return "", 0.0
+        self._overlay_pub.publish(people, self._vehicles, w, h)
 
     def get_overlay(self) -> Optional[dict]:
         """Latest real detections for this camera, or None before the first inferred frame."""
-        with self._overlay_lock:
-            if self._overlay is None:
-                return None
-            out = dict(self._overlay)
-        out["age_ms"] = max(0, int(time.time() * 1000) - out["captured_at_ms"])
-        return out
+        return self._overlay_pub.get_overlay()
 
     def set_track_hold(self, seconds: float) -> None:
         """How long a person can vanish (occlusion, missed detection) and keep the same id. A Settings value."""
-        self.tracker.max_missed = max(1, round(float(seconds) * self._sample_fps))
+        self._runner.set_track_hold(seconds, self._sample_fps)
+
+    # -- Lifecycle --
 
     def start(self):
         """Starts stream decoder and processing thread."""
@@ -419,7 +327,7 @@ class CameraPipeline:
             self.production_windows.poll(now_mono, datetime.now(timezone.utc))
 
         generated_events: List[str] = []
-        self.clips.feed(frame, now_mono)
+        self._evidence.feed(frame, now_mono)
         cached_detections: Optional[List[Detection]] = None
 
         # 1. Intrusion Detection Rule (FR-AI-001 @ 2.0 FPS)
@@ -432,94 +340,17 @@ class CameraPipeline:
             # No zone drawn (fewer than 3 points) means no intrusion alerts at all.
             intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono) if len(self.restricted_polygon) >= 3 else []
             if intruders:
-                event_id = None
-                rel_path = generate_relative_snapshot_path(self.config.site_id, "placeholder")
-                # Temp event_id to generate final path
-                active_model_id = Path(self.config.model_path).stem if self.config.model_path else ""
-                active_model_version = getattr(self.detector, "model_version", "") or ""
-                temp_req = create_intrusion_event_request(
-                    site_id=self.config.site_id,
-                    camera_id=self.camera_id,
-                    zone_id=self.zone_id,
-                    intruders=intruders,
-                    snapshot_rel_path="",
-                    occurred_at_ms=timestamp_ms,
-                    model_id=active_model_id,
-                    model_version=active_model_version
-                )
-                event_id = temp_req.event_id
-                rel_path = generate_relative_snapshot_path(self.config.site_id, event_id)
-
-                # Persist evidence snapshot
-                save_evidence_snapshot(
-                    image_bgr=frame,
-                    base_dir=self.config.snapshot_base_dir,
-                    rel_path=rel_path,
-                    detections=intruders,
-                    polygon=self._pixel_zone(fw, fh)
-                )
-
-                req = create_intrusion_event_request(
-                    site_id=self.config.site_id,
-                    camera_id=self.camera_id,
-                    zone_id=self.zone_id,
-                    intruders=intruders,
-                    snapshot_rel_path=rel_path,
-                    occurred_at_ms=timestamp_ms,
-                    event_id=event_id,
-                    advisory=self.config.shadow_mode,
-                    model_id=active_model_id,
-                    model_version=active_model_version
-                )
-
-                lead_id, lead_score = self._lead_for(intruders)
-                if lead_id:
-                    req.employee_id = lead_id
-                    req.identity_score = lead_score
-                if self.grpc_client:
-                    try:
-                        self.grpc_client.submit_event_reliable(req)
-                        logger.info("Submitted intrusion alert [%s] for zone %s", event_id, self.zone_id)
-                    except Exception as e:
-                        logger.error("Failed to transmit intrusion event: %s", e)
-
-                if event_id:
-                    clip_rel = os.path.splitext(rel_path)[0] + ".mp4"
-                    self.clips.start(clip_rel, now_mono)
-                    self._register_violation_segment(intruders, clip_rel)
+                event_id = self._events.emit_intrusion(frame, intruders, timestamp_ms, now_mono)
                 generated_events.append(event_id)
-            if self.clips.recording:
-                self.clips.tick(now_mono, self.intrusion_evaluator.occupied(now_mono) or now_mono < self._incident_open_until or now_mono < self._ppe_clip_until)
+            if self._evidence.recording:
+                self._evidence.tick_intrusion(now_mono, self.intrusion_evaluator.occupied(now_mono))
 
         # 2a. Pretrained helmet and vest model (only when its files are installed and the site switched the rule on)
-        if (self.extra_models is not None and self.extra_models.ppe is not None and self.safety_reporter is not None
-                and self.safety_source is not None and self.safety_source.is_on("ppe_zone")
-                and self.sampler.should_sample("ppe_model", now_mono)):
-            try:
-                kind = self._ppe_signal.update(now_mono, self.extra_models.ppe.workers(frame))
-            except Exception as e:  # a model error must never stop the camera
-                logger.error("PPE model failed on a frame: %s", e)
-                kind = None
-            if kind:
-                self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "ppe_zone",
-                                                     "occurred_at_ms": int(time.time() * 1000)})
+        self._safety.run_ppe_model(frame, now_mono)
 
         # 2b. Factory violation detector (head cover, face mask, smoking, fire and smoke, helmet and vest).
         # Sampled slowly and only when the site switched a rule on that this model is trained for.
-        if (self.extra_models is not None and self.extra_models.factory is not None and self.safety_reporter is not None
-                and self.safety_source is not None):
-            can_run = runnable(self.extra_models.factory, self.safety_source.enabled)
-            if self.extra_models.ppe is not None:
-                can_run.discard("ppe_zone")   # the dedicated helmet and vest model already covers it
-            if can_run and self.sampler.should_sample("factory_model", now_mono):
-                try:
-                    raised = self._factory_vote.update(now_mono, active_kinds(self.extra_models.factory.detect(frame), can_run))
-                except Exception as e:  # a model error must never stop the camera
-                    logger.error("Factory model failed on a frame: %s", e)
-                    raised = []
-                for kind in raised:
-                    self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": kind,
-                                                         "occurred_at_ms": int(time.time() * 1000)})
+        self._safety.run_factory_model(frame, now_mono)
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
@@ -528,65 +359,11 @@ class CameraPipeline:
 
             violations = self.ppe_compliance.evaluate(cached_detections, now_mono)
             for v in violations:
-                active_model_id = Path(self.config.model_path).stem if self.config.model_path else ""
-                active_model_version = getattr(self.detector, "model_version", "") or ""
-                temp_req = create_ppe_violation_event_request(
-                    site_id=self.config.site_id,
-                    camera_id=self.camera_id,
-                    zone_id=self.zone_id,
-                    violation=v,
-                    snapshot_rel_path="",
-                    occurred_at_ms=timestamp_ms,
-                    model_id=active_model_id,
-                    model_version=active_model_version
-                )
-                event_id = temp_req.event_id
-                rel_path = generate_relative_snapshot_path(self.config.site_id, event_id)
-
-                # Persist evidence snapshot
-                all_dets = [v.person] + v.associated_equipment
-                save_evidence_snapshot(
-                    image_bgr=frame,
-                    base_dir=self.config.snapshot_base_dir,
-                    rel_path=rel_path,
-                    detections=all_dets
-                )
-
-                req = create_ppe_violation_event_request(
-                    site_id=self.config.site_id,
-                    camera_id=self.camera_id,
-                    zone_id=self.zone_id,
-                    violation=v,
-                    snapshot_rel_path=rel_path,
-                    occurred_at_ms=timestamp_ms,
-                    event_id=event_id,
-                    advisory=self.config.shadow_mode,
-                    model_id=active_model_id,
-                    model_version=active_model_version
-                )
-
-                lead_id, lead_score = self._lead_for([v.person])
-                if lead_id:
-                    req.employee_id = lead_id
-                    req.identity_score = lead_score
-                if self.grpc_client:
-                    try:
-                        self.grpc_client.submit_event_reliable(req)
-                        logger.info("Submitted PPE alert [%s] type=%s", event_id, v.violation_type)
-                    except Exception as e:
-                        logger.error("Failed to transmit PPE event: %s", e)
-
-                # A short video clip next to the snapshot (same path, .mp4), like intrusion evidence.
-                # One recorder: when a clip is already running this violation is covered by it.
-                if event_id and not self.clips.recording:
-                    self.clips.start(os.path.splitext(rel_path)[0] + ".mp4", now_mono)
-                    self._ppe_clip_until = now_mono + 10.0
-
+                event_id = self._events.emit_ppe(frame, v, timestamp_ms, now_mono)
                 generated_events.append(event_id)
 
         # Helmet and vest clips end on their own (the intrusion tick only runs while intrusion is sampled).
-        if self.clips.recording and now_mono >= self._ppe_clip_until and not self.intrusion_evaluator.occupied(now_mono) and now_mono >= self._incident_open_until:
-            self.clips.tick(now_mono, False)
+        self._evidence.housekeep(now_mono, self.intrusion_evaluator.occupied)
 
         return generated_events
 
@@ -611,16 +388,9 @@ class CameraPipeline:
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2)
         self._finish_zone_timer()
-        if self.heat_reporter is not None:
-            batch = self.heatmap.take(time.monotonic(), force=True)
-            if batch:
-                self.heat_reporter.submit_payload({"camera_id": self.camera_id, **batch})
-        if self.gate_reporter is not None:
-            gb = self.gate.take(time.monotonic(), force=True)
-            if gb:
-                self.gate_reporter.submit_payload({"camera_id": self.camera_id, **gb})
-        self.clips.finish()
-        self.clips.wait(15)
+        self._overlay_pub.flush()
+        self._evidence.finish()
+        self._evidence.wait(15)
         logger.info("Camera pipeline stopped for [%s]", self.camera_id)
 
 
