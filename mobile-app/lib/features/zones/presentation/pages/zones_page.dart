@@ -77,7 +77,7 @@ class ZonesPage extends StatelessWidget {
                       onPressed: loading
                           ? null
                           : () => context.read<ZonesCubit>().load(siteId),
-                      icon: const Icon(Icons.refresh),
+                      icon: const Icon(AppIcons.refresh),
                     ),
                   ]),
                   const SizedBox(height: 6),
@@ -185,12 +185,12 @@ class _ZonesSection extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _SectionHeader(
         title: 'المناطق',
-        icon: Icons.crop_free_outlined,
+        icon: AppIcons.cropFreeOutlined,
         action: canEdit
             ? FilledButton.icon(
                 key: const Key('zones-v2-add-zone'),
                 onPressed: () => context.go('/zones-v2/zone/new'),
-                icon: const Icon(Icons.add),
+                icon: const Icon(AppIcons.add),
                 label: const Text('منطقة جديدة'),
               )
             : null,
@@ -243,7 +243,7 @@ class _ZoneCard extends StatelessWidget {
           IconButton(
             tooltip: 'تعديل المنطقة',
             onPressed: () => context.go('/zones-v2/zone/${zone.id}'),
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppIcons.edit),
           ),
           IconButton(
             tooltip: 'حذف المنطقة',
@@ -261,11 +261,11 @@ class _ZoneCard extends StatelessWidget {
                 context,
                 message ?? 'حُذفت المنطقة «${zone.name}».',
                 icon: message == null
-                    ? Icons.check_circle_outline
-                    : Icons.info_outline,
+                    ? AppIcons.success
+                    : AppIcons.info,
               );
             },
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
           ),
         ],
       ]),
@@ -284,12 +284,12 @@ class _DoorsSection extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _SectionHeader(
         title: 'الأبواب',
-        icon: Icons.sensor_door_outlined,
+        icon: AppIcons.door,
         action: canEdit
             ? FilledButton.icon(
                 key: const Key('zones-v2-add-door'),
                 onPressed: () => context.go('/zones-v2/door/new'),
-                icon: const Icon(Icons.add),
+                icon: const Icon(AppIcons.add),
                 label: const Text('باب جديد'),
               )
             : null,
@@ -319,7 +319,7 @@ class _DoorCard extends StatelessWidget {
     return SoftCard(
       padding: AppSpacing.p16,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.sensor_door_outlined, color: AppColors.textSecondary),
+        Icon(AppIcons.door, color: AppColors.textSecondary),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -342,7 +342,7 @@ class _DoorCard extends StatelessWidget {
           IconButton(
             tooltip: 'تعديل الباب',
             onPressed: () => context.go('/zones-v2/door/${door.id}'),
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(AppIcons.edit),
           ),
           IconButton(
             tooltip: 'حذف الباب',
@@ -360,11 +360,11 @@ class _DoorCard extends StatelessWidget {
                 context,
                 message ?? 'حُذف الباب «${door.name}».',
                 icon: message == null
-                    ? Icons.check_circle_outline
-                    : Icons.info_outline,
+                    ? AppIcons.success
+                    : AppIcons.info,
               );
             },
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
           ),
         ],
       ]),
@@ -383,7 +383,7 @@ class _CalibrationsSection extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const _SectionHeader(
         title: 'معايرة الكاميرات',
-        icon: Icons.photo_camera_outlined,
+        icon: AppIcons.photoCamera,
       ),
       const SizedBox(height: AppSpacing.xs),
       Text(
@@ -418,8 +418,8 @@ class _CalibrationCard extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(
           status.hasHomography
-              ? Icons.check_circle_outline
-              : Icons.photo_camera_outlined,
+              ? AppIcons.success
+              : AppIcons.photoCamera,
           color: AppColors.textSecondary,
         ),
         const SizedBox(width: AppSpacing.md),

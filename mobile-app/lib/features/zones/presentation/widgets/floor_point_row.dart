@@ -100,7 +100,7 @@ class _FloorPointRowState extends State<FloorPointRow> {
         IconButton(
           tooltip: 'حذف النقطة',
           onPressed: widget.onRemove,
-          icon: const Icon(Icons.remove_circle_outline),
+          icon: const Icon(AppIcons.removeCircle),
         ),
     ]);
   }

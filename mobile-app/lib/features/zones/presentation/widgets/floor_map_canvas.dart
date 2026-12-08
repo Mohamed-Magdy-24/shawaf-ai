@@ -239,7 +239,7 @@ class _DoorChip extends StatelessWidget {
         border: Border.all(color: AppColors.borderSubtle),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.sensor_door_outlined,
+        Icon(AppIcons.door,
             size: AppSpacing.lg, color: AppColors.textSecondary),
         const SizedBox(width: AppSpacing.xs),
         Text(
