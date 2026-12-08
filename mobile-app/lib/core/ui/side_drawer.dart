@@ -68,7 +68,7 @@ Future<T?> showSideDrawer<T>(BuildContext context,
                                 key: const Key('drawer-close'),
                                 onPressed: () => Navigator.of(ctx).pop(),
                                 icon:
-                                    const Icon(Icons.close_rounded, size: 20)),
+                                    const Icon(AppIcons.closeRounded, size: 20)),
                           ]),
                     ),
                     Expanded(child: builder(ctx)),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -28,7 +29,7 @@ class DegradedBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            isOffline ? Icons.cloud_off : Icons.warning_amber_rounded,
+            isOffline ? AppIcons.offlineFilled : AppIcons.warning,
             size: 18,
             color: fg,
           ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/app_colors.dart';
 import '../../constants/app_dimensions.dart';
 import '../../constants/app_typography.dart';
@@ -16,7 +17,7 @@ class EmptyStateView extends StatelessWidget {
     super.key,
     this.title = 'No Incidents Found',
     this.explanation = 'Zero safety incidents match the selected site and filters.',
-    this.icon = Icons.check_circle_outline,
+    this.icon = AppIcons.success,
     this.ctaLabel,
     this.onCtaPressed,
   });
@@ -59,7 +60,7 @@ class EmptyStateView extends StatelessWidget {
               TouchTarget(
                 child: OutlinedButton.icon(
                   onPressed: onCtaPressed,
-                  icon: const Icon(Icons.refresh, size: 18.0),
+                  icon: const Icon(AppIcons.refresh, size: 18.0),
                   label: Text(ctaLabel!),
                 ),
               ),

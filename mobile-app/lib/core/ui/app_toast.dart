@@ -9,7 +9,7 @@ class AppToast {
   static OverlayEntry? _entry;
   static Timer? _timer;
 
-  static void show(BuildContext context, String message, {String? actionLabel, VoidCallback? onAction, IconData icon = Icons.check_rounded, Duration? duration}) {
+  static void show(BuildContext context, String message, {String? actionLabel, VoidCallback? onAction, IconData icon = AppIcons.checkRounded, Duration? duration}) {
     dismiss();
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;

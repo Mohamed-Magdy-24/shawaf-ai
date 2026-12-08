@@ -98,7 +98,7 @@ class _NavigationShellState extends State<NavigationShell> {
         ? 'Identified: $who, ID $id, $dept. ${e.ruleText ?? e.label} in $where. Clip and snapshot saved.'
         : '${events.length} violations identified (latest: $who, ID $id, $dept)';
     AppToast.show(context, text,
-        icon: Icons.badge_outlined,
+        icon: AppIcons.idBadge,
         actionLabel: 'View',
         duration: const Duration(seconds: 10),
         onAction: () => _openViolation(e));
@@ -115,7 +115,7 @@ class _NavigationShellState extends State<NavigationShell> {
         ? 'New violation: ${first.ruleText ?? what} on $where'
         : '${events.length} new violations (latest: $what on $cam)';
     AppToast.show(context, text,
-        icon: Icons.warning_amber_rounded,
+        icon: AppIcons.warning,
         actionLabel: 'View',
         duration: const Duration(seconds: 8),
         onAction: () => _openViolation(first));
@@ -150,33 +150,33 @@ class _NavigationShellState extends State<NavigationShell> {
   }
 
   static const _primary = <_Dest>[
-    _Dest('Overview', Icons.space_dashboard_outlined, '/overview'),
-    _Dest('Live', Icons.smart_display_outlined, '/live-control'),
-    _Dest('Violations', Icons.notifications_active_outlined, '/inbox'),
-    _Dest('Timeline', Icons.view_timeline_outlined, '/timeline'),
-    _Dest('Cameras', Icons.videocam_outlined, '/cameras'),
-    _Dest('Team', Icons.people_alt_outlined, '/employees'),
-    _Dest('Reports', Icons.insights_outlined, '/analytics'),
+    _Dest('Overview', AppIcons.overview, '/overview'),
+    _Dest('Live', AppIcons.live, '/live-control'),
+    _Dest('Violations', AppIcons.violations, '/inbox'),
+    _Dest('Timeline', AppIcons.timeline, '/timeline'),
+    _Dest('Cameras', AppIcons.camera, '/cameras'),
+    _Dest('Team', AppIcons.team, '/employees'),
+    _Dest('Reports', AppIcons.reports, '/analytics'),
   ];
   static const _more = <_Dest>[
-    _Dest('Camera Wall', Icons.grid_view_outlined, '/camera-wall'),
-    _Dest('Presence', Icons.how_to_reg_outlined, '/employees/presence'),
-    _Dest('NVRs', Icons.dns_outlined, '/nvrs'),
-    _Dest('Sites', Icons.apartment_outlined, '/sites'),
-    _Dest('Safety Zones', Icons.crop_square_rounded, '/zones'),
-    _Dest('Zones & Doors', Icons.map_outlined, '/zones-v2'),
-    _Dest('Safety Rules', Icons.health_and_safety_outlined,
+    _Dest('Camera Wall', AppIcons.cameraWall, '/camera-wall'),
+    _Dest('Presence', AppIcons.presence, '/employees/presence'),
+    _Dest('NVRs', AppIcons.nvrs, '/nvrs'),
+    _Dest('Sites', AppIcons.sites, '/sites'),
+    _Dest('Safety Zones', AppIcons.safetyZones, '/zones'),
+    _Dest('Zones & Doors', AppIcons.zonesDoors, '/zones-v2'),
+    _Dest('Safety Rules', AppIcons.safetyRules,
         '/settings?tab=detection'),
-    _Dest('Heatmap and Gates', Icons.blur_on_outlined,
+    _Dest('Heatmap and Gates', AppIcons.heatmap,
         '/analytics?section=heatmap'),
-    _Dest('Response and Uptime', Icons.timer_outlined,
+    _Dest('Response and Uptime', AppIcons.responseUptime,
         '/analytics?section=response'),
-    _Dest('Diagnostics', Icons.monitor_heart_outlined, '/diagnostics'),
-    _Dest('Audit Trail', Icons.history_edu_outlined, '/audit'),
-    _Dest('Production', Icons.factory_outlined, '/production'),
-    _Dest('Security', Icons.shield_outlined, '/security'),
-    _Dest('Model Learning', Icons.psychology_outlined, '/learning'),
-    _Dest('Settings', Icons.settings_outlined, '/settings'),
+    _Dest('Diagnostics', AppIcons.diagnostics, '/diagnostics'),
+    _Dest('Audit Trail', AppIcons.auditTrail, '/audit'),
+    _Dest('Production', AppIcons.production, '/production'),
+    _Dest('Security', AppIcons.security, '/security'),
+    _Dest('Model Learning', AppIcons.modelLearning, '/learning'),
+    _Dest('Settings', AppIcons.settings, '/settings'),
   ];
 
   /// Index into [_primary], or -1 when the current page lives in the More menu.
@@ -218,13 +218,13 @@ class _NavigationShellState extends State<NavigationShell> {
       pages: [
         for (final d in [..._primary, ..._more])
           PaletteEntry(d.label, 'Page', d.icon, () => router.go(d.path)),
-        PaletteEntry('Add camera', 'Action', Icons.add_a_photo_outlined,
+        PaletteEntry('Add camera', 'Action', AppIcons.addCamera,
             () => router.go('/cameras/add')),
         if (isAdminUser(context))
           PaletteEntry(
               'Create account',
               'Action',
-              Icons.person_add_alt_outlined,
+              AppIcons.createAccount,
               () => router.go('/settings?tab=accounts&new=1')),
       ],
       cameras: _cameras(context),
@@ -373,7 +373,7 @@ class _NavigationShellState extends State<NavigationShell> {
                                               : 0),
                                     // Team, Reports and every other page live behind "More" on a phone.
                                     const PillNavItem(
-                                        'More', Icons.apps_rounded),
+                                        'More', AppIcons.moreApps),
                                   ],
                                   selected: selected >= 0 && selected < 5
                                       ? selected

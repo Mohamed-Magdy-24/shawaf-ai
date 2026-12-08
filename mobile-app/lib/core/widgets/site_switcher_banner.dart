@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -49,7 +50,7 @@ class SiteSwitcherBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.factory_outlined, color: AppColors.primary, size: 20),
+              Icon(AppIcons.production, color: AppColors.primary, size: 20),
               AppSpacing.hGap8,
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),

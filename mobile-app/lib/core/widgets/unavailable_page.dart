@@ -18,7 +18,7 @@ class UnavailablePage extends StatelessWidget {
           SoftCard(
             padding: const EdgeInsets.all(24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline, size: 32, color: AppColors.textMuted),
+              Icon(AppIcons.info, size: 32, color: AppColors.textMuted),
               const SizedBox(height: 14),
               Text('Not available in this version', style: AppTypography.titleLarge),
               const SizedBox(height: 8),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_icons.dart';
 
 /// Refresh control that really awaits the reload: it spins and ignores taps
 /// while the reload runs, so the user always sees that the data is refreshing.
@@ -53,7 +54,7 @@ class _RefreshIconButtonState extends State<RefreshIconButton>
         onPressed: _busy ? null : _run,
         icon: RotationTransition(
           turns: _spin,
-          child: Icon(Icons.refresh, size: widget.size, color: widget.color),
+          child: Icon(AppIcons.refresh, size: widget.size, color: widget.color),
         ),
       );
 }

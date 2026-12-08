@@ -72,7 +72,7 @@ class _DeepLinkState<T> extends State<DeepLink<T>> {
   Widget _missing(BuildContext context) => Scaffold(
         backgroundColor: AppColors.canvas,
         body: EmptyStateView(
-          icon: Icons.search_off_rounded,
+          icon: AppIcons.searchOff,
           title: widget.notFoundTitle,
           description: 'It may belong to another site or no longer exist.',
           actionLabel: 'Back to overview',

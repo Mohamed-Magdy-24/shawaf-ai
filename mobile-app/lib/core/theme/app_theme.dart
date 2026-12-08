@@ -8,6 +8,7 @@ export 'app_colors.dart';
 export 'app_typography.dart';
 export 'app_spacing.dart';
 export 'app_effects.dart';
+export 'app_icons.dart';
 
 /// Central ThemeData composer for Shawaf AI (B2B SaaS Planner Design Language).
 class AppTheme {
