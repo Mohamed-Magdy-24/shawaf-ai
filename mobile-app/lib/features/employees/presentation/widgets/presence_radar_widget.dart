@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../models/models.dart';
 
@@ -22,7 +23,7 @@ class PresenceRadarWidget extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.radar_outlined, size: 48, color: AppColors.textMuted),
+              Icon(AppIcons.radar, size: 48, color: AppColors.textMuted),
               AppSpacing.vGap16,
               Text('No Real-Time Presence Detected',
                   style: AppTypography.titleMedium),
@@ -59,7 +60,7 @@ class PresenceRadarWidget extends StatelessWidget {
                   ),
                   child: Center(
                     child:
-                        Icon(Icons.person, color: AppColors.primary, size: 22),
+                        Icon(AppIcons.personFilled, color: AppColors.primary, size: 22),
                   ),
                 ),
                 AppSpacing.hGap12,

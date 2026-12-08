@@ -72,7 +72,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
       widget.onChanged?.call();
       _reload();
     } catch (_) {
-      if (mounted) AppToast.show(context, 'The photos could not be uploaded. Check your connection and try again.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'The photos could not be uploaded. Check your connection and try again.', icon: AppIcons.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -87,7 +87,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
       widget.onChanged?.call();
       if (mounted) _reload();
     } catch (_) {
-      if (mounted) AppToast.show(context, 'The photo could not be deleted.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'The photo could not be deleted.', icon: AppIcons.error);
     }
   }
 
@@ -103,9 +103,9 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
       if (!mounted) return;
       widget.onRenamed?.call(r.fullName, r.department);
       _reload();
-      AppToast.show(context, 'Saved.', icon: Icons.check_circle_outline);
+      AppToast.show(context, 'Saved.', icon: AppIcons.success);
     } catch (_) {
-      if (mounted) AppToast.show(context, 'The changes could not be saved. Check your connection and try again.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'The changes could not be saved. Check your connection and try again.', icon: AppIcons.error);
     }
   }
 
@@ -117,7 +117,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
       widget.onChanged?.call();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
-      if (mounted) AppToast.show(context, 'The employee could not be deleted.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'The employee could not be deleted.', icon: AppIcons.error);
     }
   }
 
@@ -151,14 +151,14 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
               child: OutlinedButton.icon(
                 key: const Key('edit-employee'),
                 onPressed: () => _edit(p.employee),
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                icon: const Icon(AppIcons.edit, size: 18),
                 label: const Text('Edit name and department'),
               ),
             ),
           ],
           const SizedBox(height: 22),
           if (snap.hasError)
-            _Note(icon: Icons.cloud_off_outlined, text: 'The record could not be loaded.', action: TextButton(onPressed: _reload, child: const Text('Retry')))
+            _Note(icon: AppIcons.offline, text: 'The record could not be loaded.', action: TextButton(onPressed: _reload, child: const Text('Retry')))
           else ...[
             if (widget.isAdmin) ...[
               _SectionTitle('Photos', trailing: p == null ? null : '${p.photos.length}/8'),
@@ -169,7 +169,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
                 OutlinedButton.icon(
                   key: const Key('add-photos'),
                   onPressed: _busy || loading || (p?.photos.length ?? 0) >= 8 ? null : _add,
-                  icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_a_photo_outlined, size: 18),
+                  icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(AppIcons.addCamera, size: 18),
                   label: Text(_busy ? 'Checking photos' : 'Add photos'),
                 ),
                 const SizedBox(width: 10),
@@ -183,7 +183,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
             if (loading)
               const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
             else if (p!.violations.isEmpty)
-              const _Note(icon: Icons.verified_outlined, text: 'No violations recorded for this person.')
+              const _Note(icon: AppIcons.verified, text: 'No violations recorded for this person.')
             else
               for (final v in p.violations) _ViolationRow(v: v, siteId: _site),
             if (widget.isAdmin && p != null && p.audit.isNotEmpty) ...[
@@ -197,7 +197,7 @@ class _EmployeeDrawerBodyState extends State<EmployeeDrawerBody> {
               OutlinedButton.icon(
                 key: const Key('delete-employee'),
                 onPressed: _removeEmployee,
-                icon: Icon(Icons.delete_outline, size: 18, color: AppColors.crimson),
+                icon: Icon(AppIcons.delete, size: 18, color: AppColors.crimson),
                 label: Text('Delete employee', style: TextStyle(color: AppColors.crimson)),
               ),
             ],
@@ -277,7 +277,7 @@ class _Photos extends StatelessWidget {
     if (loading) return const SizedBox(height: 96, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
     final photos = profile!.photos;
     if (photos.isEmpty) {
-      return const _Note(icon: Icons.face_retouching_off_outlined, text: 'No photos enrolled. Without a photo this person is shown as "person" when seen on camera.');
+      return const _Note(icon: AppIcons.faceOff, text: 'No photos enrolled. Without a photo this person is shown as "person" when seen on camera.');
     }
     return Wrap(spacing: 10, runSpacing: 10, children: [
       for (final p in photos)
@@ -303,7 +303,7 @@ class _Photos extends StatelessWidget {
                 key: Key('delete-photo-${p.id}'),
                 customBorder: const CircleBorder(),
                 onTap: () => onRemove(p),
-                child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close_rounded, size: 14)),
+                child: const Padding(padding: EdgeInsets.all(5), child: Icon(AppIcons.closeRounded, size: 14)),
               ),
             ),
           ),
@@ -324,7 +324,7 @@ class _UploadFeedback extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(v.ok ? Icons.check_circle_outline : Icons.error_outline, size: 16, color: v.ok ? AppColors.emerald : AppColors.crimson),
+                Icon(v.ok ? AppIcons.success : AppIcons.error, size: 16, color: v.ok ? AppColors.emerald : AppColors.crimson),
                 const SizedBox(width: 8),
                 Expanded(child: Text(v.ok ? '${v.name} added' : '${v.name}: ${v.reason ?? 'refused'}', style: AppTypography.bodySmall)),
               ]),
@@ -347,7 +347,7 @@ class _ViolationRow extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.elevated, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: AppColors.borderline)),
       child: Row(children: [
-        Icon(Icons.warning_amber_rounded, size: 20, color: AppColors.amber),
+        Icon(AppIcons.warning, size: 20, color: AppColors.amber),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -356,9 +356,9 @@ class _ViolationRow extends StatelessWidget {
             Text('${v.cameraName} · ${DateFormat('d MMM yyyy, HH:mm').format(v.createdAt.toLocal())}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
           ]),
         ),
-        if (v.hasClip) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(Icons.videocam_outlined, size: 18, color: AppColors.textMuted)),
+        if (v.hasClip) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(AppIcons.camera, size: 18, color: AppColors.textMuted)),
         Text(v.status.toLowerCase(), style: AppTypography.labelSmall.copyWith(color: AppColors.textSecondary)),
-        if (inc != null) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted)),
+        if (inc != null) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(AppIcons.chevronRight, size: 18, color: AppColors.textMuted)),
       ]),
     );
     if (inc == null) return row;
