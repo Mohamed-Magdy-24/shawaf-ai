@@ -3,6 +3,7 @@ import '../../../../core/ui/password_field.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 
 class LoginForm extends StatelessWidget {
@@ -43,7 +44,7 @@ class LoginForm extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.error_outline,
+                Icon(AppIcons.error,
                     color: AppColors.sev1Red, size: 18),
                 AppSpacing.hGap8,
                 Expanded(
@@ -69,7 +70,7 @@ class LoginForm extends StatelessWidget {
           decoration: InputDecoration(
             labelText: 'Username',
             prefixIcon:
-                Icon(Icons.person_outline, color: AppColors.textSecondary),
+                Icon(AppIcons.person, color: AppColors.textSecondary),
           ),
         ),
         AppSpacing.vGap16,
@@ -82,7 +83,7 @@ class LoginForm extends StatelessWidget {
           decoration: InputDecoration(
             labelText: 'Password',
             prefixIcon:
-                Icon(Icons.lock_outline, color: AppColors.textSecondary),
+                Icon(AppIcons.lock, color: AppColors.textSecondary),
           ),
         ),
         AppSpacing.vGap8,
@@ -103,7 +104,7 @@ class LoginForm extends StatelessWidget {
         AppSpacing.vGap16,
         AppButton(
           label: 'Sign in',
-          icon: Icons.login,
+          icon: AppIcons.login,
           isLoading: isLoading,
           onPressed: onSubmit,
         ),

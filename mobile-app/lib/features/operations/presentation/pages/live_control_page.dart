@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
@@ -53,7 +54,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     }
                     if (cameras.isEmpty) {
                       return EmptyStateView(
-                        icon: Icons.videocam_off_outlined,
+                        icon: AppIcons.cameraOff,
                         title: 'No Cameras Monitored',
                         description:
                             'No active RTSP feeds attached to $siteCode.',
@@ -218,13 +219,13 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
           AppButton(
             label: 'Camera wall',
             variant: ButtonVariant.outlined,
-            icon: Icons.grid_view_outlined,
+            icon: AppIcons.cameraWall,
             onPressed: () => context.go('/camera-wall'),
           ),
           AppButton(
             label: 'Add camera',
             variant: ButtonVariant.primary,
-            icon: Icons.add,
+            icon: AppIcons.add,
             onPressed: () => context.push('/cameras/add'),
           ),
         ],
@@ -293,7 +294,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             runSpacing: 8,
             children: [
               ElevatedButton.icon(
-                icon: Icon(Icons.fullscreen,
+                icon: Icon(AppIcons.fullscreen,
                     size: 16, color: AppColors.fixedInk),
                 label: const Text('Camera details'),
                 style: ElevatedButton.styleFrom(
@@ -313,7 +314,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     context.push('/cameras/${camera.id}', extra: camera),
               ),
               OutlinedButton.icon(
-                icon: Icon(Icons.emergency_recording,
+                icon: Icon(AppIcons.emergencyRecord,
                     size: 16, color: AppColors.onInk),
                 label: const Text('Zones'),
                 style: OutlinedButton.styleFrom(

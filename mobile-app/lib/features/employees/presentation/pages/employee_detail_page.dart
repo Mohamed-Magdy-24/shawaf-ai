@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../models/models.dart';
@@ -22,7 +23,7 @@ class EmployeeDetailPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(emp != null ? emp.fullName : 'Employee'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(AppIcons.back),
           onPressed: () => context.go('/employees'),
         ),
       ),
@@ -46,7 +47,7 @@ class EmployeeDetailPage extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: Icon(Icons.person,
+                        child: Icon(AppIcons.personFilled,
                             size: 36, color: AppColors.cobalt),
                       ),
                       AppSpacing.hGap16,

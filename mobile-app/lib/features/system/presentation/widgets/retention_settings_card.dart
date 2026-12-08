@@ -64,7 +64,7 @@ class _RetentionSettingsCardState extends State<RetentionSettingsCard> {
       await _api.put('/api/v1/sites/${widget.siteId}/retention', body: {'evidence_days': n});
       if (!mounted) return;
       setState(() => _saved = n);
-      AppToast.show(context, n == 0 ? 'Evidence is kept until you clean it' : 'Evidence older than $n days is deleted automatically', icon: Icons.check_circle_outline);
+      AppToast.show(context, n == 0 ? 'Evidence is kept until you clean it' : 'Evidence older than $n days is deleted automatically', icon: AppIcons.success);
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not save. Only the IT admin can change this.');
     } finally {

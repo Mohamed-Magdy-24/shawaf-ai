@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/severity_badge.dart';
 import '../../../../models/models.dart';
@@ -38,7 +39,7 @@ class AlertDetailPage extends StatelessWidget {
   void _execute(BuildContext context, String action) async {
     final note = noteController.text.trim();
     if ((action == 'DISMISS' || action == 'DISMISSED') && note.length < 10) {
-      AppToast.show(context, 'Add a note of at least 10 characters to dismiss.', icon: Icons.error_outline);
+      AppToast.show(context, 'Add a note of at least 10 characters to dismiss.', icon: AppIcons.error);
       return;
     }
 
@@ -55,12 +56,12 @@ class AlertDetailPage extends StatelessWidget {
             note,
           );
       if (success && context.mounted) {
-        AppToast.show(context, 'Alert transitioned to $action', icon: Icons.check_circle_outline);
+        AppToast.show(context, 'Alert transitioned to $action', icon: AppIcons.success);
         Navigator.of(context).pop();
       }
     } catch (e) {
       if (context.mounted) {
-        AppToast.show(context, 'Action failed. Check your connection and permissions, then retry.', icon: Icons.error_outline);
+        AppToast.show(context, 'Action failed. Check your connection and permissions, then retry.', icon: AppIcons.error);
       }
     }
   }
@@ -85,7 +86,7 @@ class AlertDetailPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Violation'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(AppIcons.back),
           onPressed: () => context.canPop() ? context.pop() : context.go('/inbox'),
         ),
         actions: [
@@ -93,7 +94,7 @@ class AlertDetailPage extends StatelessWidget {
             IconButton(
               key: const Key('delete-violation'),
               tooltip: 'Delete this violation',
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppIcons.delete),
               onPressed: () async {
                 if (await confirmAndDeleteViolation(context, event) && context.mounted) {
                   context.canPop() ? context.pop() : context.go('/inbox');
@@ -153,7 +154,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.business, size: 14, color: AppColors.textMuted),
+                          Icon(AppIcons.sitesFilled, size: 14, color: AppColors.textMuted),
                           AppSpacing.hGap4,
                           Text('Site: $siteDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -161,7 +162,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.videocam, size: 14, color: AppColors.cobalt),
+                          Icon(AppIcons.cameraFilled, size: 14, color: AppColors.cobalt),
                           AppSpacing.hGap4,
                           Text('Camera: $cameraDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -169,7 +170,7 @@ class AlertDetailPage extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.crop_free, size: 14, color: AppColors.textMuted),
+                          Icon(AppIcons.cropFree, size: 14, color: AppColors.textMuted),
                           AppSpacing.hGap4,
                           Text('Zone: $zoneDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                         ],
@@ -204,7 +205,7 @@ class AlertDetailPage extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.person_outline, size: 16, color: AppColors.cobalt),
+                          Icon(AppIcons.person, size: 16, color: AppColors.cobalt),
                           AppSpacing.hGap8,
                           Text(
                             '$personDisplayName (${isIdentified ? personDisplayId : 'ID Unknown'})',
@@ -232,7 +233,7 @@ class AlertDetailPage extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.camera_alt_outlined, color: AppColors.cobalt, size: 16),
+                          Icon(AppIcons.cameraAlt, color: AppColors.cobalt, size: 16),
                           AppSpacing.hGap8,
                           Text('Snapshot', style: AppTypography.titleSmall),
                         ],
@@ -260,7 +261,7 @@ class AlertDetailPage extends StatelessWidget {
                   AppSpacing.vGap16,
                   Row(
                     children: [
-                      Icon(Icons.videocam_outlined, color: AppColors.cobalt, size: 16),
+                      Icon(AppIcons.camera, color: AppColors.cobalt, size: 16),
                       AppSpacing.hGap8,
                       Text('Video clip (zone entry to exit)', style: AppTypography.titleSmall),
                     ],
@@ -307,7 +308,7 @@ class AlertDetailPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.timeline, color: AppColors.emerald, size: 16),
+                      Icon(AppIcons.timelineFilled, color: AppColors.emerald, size: 16),
                       AppSpacing.hGap8,
                       Text('History', style: AppTypography.titleSmall),
                     ],
@@ -486,7 +487,7 @@ class AlertDetailPage extends StatelessWidget {
             border: Border.all(color: statusColor, width: 1.5),
           ),
           child: Icon(
-            isComplete ? Icons.check : Icons.radio_button_unchecked,
+            isComplete ? AppIcons.check : AppIcons.radioUnchecked,
             size: 14,
             color: statusColor,
           ),

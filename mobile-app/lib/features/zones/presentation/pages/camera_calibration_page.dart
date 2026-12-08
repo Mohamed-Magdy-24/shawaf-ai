@@ -199,7 +199,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
       return;
     }
     AppToast.show(context, 'حُفظت المعايرة وحُسبت مصفوفة التحويل.',
-        icon: Icons.check_circle_outline);
+        icon: AppIcons.success);
   }
 
   @override
@@ -252,7 +252,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
           IconButton(
             tooltip: 'عودة إلى الخريطة',
             onPressed: () => context.go('/zones-v2'),
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(AppIcons.back),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -315,7 +315,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
             ),
             OutlinedButton.icon(
               onPressed: () => setState(() => _addRow()),
-              icon: const Icon(Icons.add),
+              icon: const Icon(AppIcons.add),
               label: const Text('إضافة نقطة'),
             ),
           ]),
@@ -326,7 +326,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
           ],
           if (_error != null) ...[
             Row(children: [
-              Icon(Icons.info_outline, color: AppColors.crimson),
+              Icon(AppIcons.info, color: AppColors.crimson),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(_error!,
@@ -340,7 +340,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
             FilledButton.icon(
               key: const Key('calibration-save'),
               onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_outlined),
+              icon: const Icon(AppIcons.save),
               label: Text(_saving ? 'جارٍ الحفظ…' : 'حفظ المعايرة وحساب التحويل'),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -424,14 +424,14 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(selected
-              ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked),
+              ? AppIcons.radioChecked
+              : AppIcons.radioUnchecked),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
               child:
                   Text('نقطة ${index + 1}', style: AppTypography.titleSmall)),
           if (row.isComplete)
-            Icon(Icons.check_circle_outline, color: AppColors.textSecondary),
+            Icon(AppIcons.success, color: AppColors.textSecondary),
           IconButton(
             tooltip: 'حذف النقطة',
             onPressed: () => setState(() {
@@ -441,7 +441,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
                 _selectedRowId = _rows.isEmpty ? null : _rows.first.id;
               }
             }),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
           ),
         ]),
         Row(children: [
@@ -534,7 +534,7 @@ class _ResultCard extends StatelessWidget {
       padding: AppSpacing.p16,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.check_circle_outline, color: AppColors.textSecondary),
+          Icon(AppIcons.success, color: AppColors.textSecondary),
           const SizedBox(width: AppSpacing.sm),
           Text('هذه الكاميرا مُعايرة', style: AppTypography.titleSmall),
         ]),

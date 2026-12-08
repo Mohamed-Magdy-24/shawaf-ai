@@ -8,6 +8,7 @@ import '../../../video/presentation/widgets/webrtc_viewport.dart';
 import '../widgets/camera_admin_actions.dart';
 import '../widgets/zone_editor.dart';
 import '../../../../core/ui/app_dialog.dart';
+import '../../../../core/theme/app_icons.dart';
 
 class CameraDetailPage extends StatefulWidget {
   final Camera? camera;
@@ -80,7 +81,7 @@ class _CameraDetailPageState extends State<CameraDetailPage> {
         appBar: AppBar(
             title: Text(cam?.name ?? 'Camera unavailable'),
             leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(AppIcons.back),
                 onPressed: () => _leave(() => context.go('/cameras')))),
         body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
           if (cam == null)

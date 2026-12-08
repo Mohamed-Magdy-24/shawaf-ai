@@ -119,7 +119,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
                       Text(_sectionInfo[key] ?? '', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
                     ]),
                   ),
-                  Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
+                  Icon(open ? AppIcons.collapseUp : AppIcons.expandDown, color: AppColors.textSecondary),
                 ]),
               ),
             ),
@@ -211,7 +211,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
       await api.saveExportFile(name, bytes);
       if (mounted) AppToast.show(context, 'Saved $name (${(bytes.length / 1024).toStringAsFixed(1)} KB)');
     } catch (_) {
-      if (mounted) AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: AppIcons.error);
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -293,8 +293,8 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
               ]),
             ),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              Tooltip(message: 'Plain text file (.csv). Opens in Excel, Notepad or any tool.', child: OutlinedButton.icon(key: const Key('export-csv'), onPressed: _exporting ? null : () => _export('csv'), icon: _exporting ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_rounded, size: 18), label: const Text('Export CSV (plain text)'))),
-              Tooltip(message: 'Excel workbook (.xlsx) with formatted columns.', child: OutlinedButton.icon(key: const Key('export-xlsx'), onPressed: _exporting ? null : () => _export('xlsx'), icon: const Icon(Icons.table_chart_outlined, size: 18), label: const Text('Export Excel (.xlsx)'))),
+              Tooltip(message: 'Plain text file (.csv). Opens in Excel, Notepad or any tool.', child: OutlinedButton.icon(key: const Key('export-csv'), onPressed: _exporting ? null : () => _export('csv'), icon: _exporting ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(AppIcons.downloadRounded, size: 18), label: const Text('Export CSV (plain text)'))),
+              Tooltip(message: 'Excel workbook (.xlsx) with formatted columns.', child: OutlinedButton.icon(key: const Key('export-xlsx'), onPressed: _exporting ? null : () => _export('xlsx'), icon: const Icon(AppIcons.tableChart, size: 18), label: const Text('Export Excel (.xlsx)'))),
             ]),
           ]),
         ),
@@ -311,7 +311,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             alignment: Alignment.centerLeft,
             child: ActionChip(
               key: const Key('reports-back'),
-              avatar: const Icon(Icons.arrow_back_rounded, size: 16),
+              avatar: const Icon(AppIcons.backRounded, size: 16),
               label: Text('Days of ${DateFormat('d MMM').format(_focus!.start)} to ${DateFormat('d MMM').format(_focus!.end)}. Back to ${_group.name}s'),
               onPressed: () { setState(() => _focus = null); _load(); },
             ),

@@ -48,7 +48,7 @@ class SecurityPage extends StatelessWidget {
       children: [
         Row(children: [
           Expanded(child: Text('Security', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
-          IconButton(key: const Key('security-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<SecurityCubit>().load(), icon: const Icon(Icons.refresh)),
+          IconButton(key: const Key('security-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<SecurityCubit>().load(), icon: const Icon(AppIcons.refresh)),
         ]),
         const SizedBox(height: 6),
         Text('Sign-in activity for the last ${d?.windowHours ?? 24} hours and the state of the accounts, read from the server.',

@@ -56,7 +56,7 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
     final where = await api.saveExportFile(name, data);
     if (mounted) {
       AppToast.show(context, 'Snapshot downloaded: $where',
-          icon: Icons.check_circle_outline);
+          icon: AppIcons.success);
     }
   }
 
@@ -121,13 +121,13 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
                       child: Row(children: [
                         _EvidenceButton(
                             key: const Key('snapshot-enlarge'),
-                            icon: Icons.open_in_full,
+                            icon: AppIcons.openInFull,
                             label: 'ENLARGE',
                             onPressed: () async => _enlarge()),
                         const SizedBox(width: 6),
                         _EvidenceButton(
                             key: const Key('snapshot-download'),
-                            icon: Icons.download,
+                            icon: AppIcons.download,
                             label: 'Download',
                             onPressed: _download),
                       ])),
@@ -159,7 +159,7 @@ class _EvidenceButtonState extends State<_EvidenceButton> {
       if (mounted) {
         AppToast.show(context,
             '${widget.label[0]}${widget.label.substring(1).toLowerCase()} failed. Check the connection and try again.',
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -209,7 +209,7 @@ class SnapshotLightbox extends StatelessWidget {
                   child: Row(children: [
                     _EvidenceButton(
                         key: const Key('lightbox-download'),
-                        icon: Icons.download,
+                        icon: AppIcons.download,
                         label: 'Download',
                         onPressed: onDownload),
                     const SizedBox(width: 6),
@@ -220,7 +220,7 @@ class SnapshotLightbox extends StatelessWidget {
                           backgroundColor: Colors.black,
                           foregroundColor: Colors.white,
                           side: const BorderSide(color: Colors.white)),
-                      icon: const Icon(Icons.close, size: 14),
+                      icon: const Icon(AppIcons.close, size: 14),
                       label: const Text('Close (Esc)'),
                     ),
                   ])),
@@ -278,7 +278,7 @@ class _ViolationClipState extends State<ViolationClip> {
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: () => setState(_load),
-                          icon: const Icon(Icons.refresh, size: 14),
+                          icon: const Icon(AppIcons.refresh, size: 14),
                           label: const Text('Check again'),
                         ),
                       ]),
@@ -302,20 +302,20 @@ class _ViolationClipState extends State<ViolationClip> {
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     _EvidenceButton(
                       key: const Key('clip-fullscreen'),
-                      icon: Icons.fullscreen,
+                      icon: AppIcons.fullscreen,
                       label: 'Full screen',
                       onPressed: () async {
                         if (!enterClipFullscreen(widget.eventId) && mounted) {
                           AppToast.show(
                               context, 'Full screen needs the web app.',
-                              icon: Icons.info_outline);
+                              icon: AppIcons.info);
                         }
                       },
                     ),
                     const SizedBox(width: 6),
                     _EvidenceButton(
                       key: const Key('clip-download'),
-                      icon: Icons.download,
+                      icon: AppIcons.download,
                       label: 'Download',
                       onPressed: () async {
                         final api = sl<ApiService>();
@@ -326,7 +326,7 @@ class _ViolationClipState extends State<ViolationClip> {
                             'violation-${widget.eventId}-clip.mp4', bytes);
                         if (context.mounted) {
                           AppToast.show(context, 'Clip downloaded: $where',
-                              icon: Icons.check_circle_outline);
+                              icon: AppIcons.success);
                         }
                       },
                     ),

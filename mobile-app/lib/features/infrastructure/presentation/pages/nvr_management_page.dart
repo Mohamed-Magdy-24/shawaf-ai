@@ -78,9 +78,9 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
       await api.delete('/api/v1/sites/$site/nvrs/$nvrId');
       if (!mounted) return;
       setState(() => _load(site));
-      AppToast.show(context, 'NVR deleted.', icon: Icons.check_circle_outline);
+      AppToast.show(context, 'NVR deleted.', icon: AppIcons.success);
     } catch (e) {
-      if (mounted) AppToast.show(context, 'The NVR could not be deleted. It may still have cameras linked to it.', icon: Icons.error_outline);
+      if (mounted) AppToast.show(context, 'The NVR could not be deleted. It may still have cameras linked to it.', icon: AppIcons.error);
     }
   }
 
@@ -199,7 +199,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                             IconButton(
                                 tooltip: 'Refresh inventory',
                                 onPressed: () => setState(() => _load(site)),
-                                icon: const Icon(Icons.refresh))
+                                icon: const Icon(AppIcons.refresh))
                           ]),
                       AppSpacing.vGap20,
                       AppCard(

@@ -8,6 +8,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../models/models.dart';
 import '../../../cameras/domain/repositories/camera_repository.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
@@ -543,7 +544,7 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     ),
                     if (widget.onToggleFullscreen != null)
                       IconButton(
-                        icon: Icon(Icons.fullscreen,
+                        icon: Icon(AppIcons.fullscreen,
                             size: 16, color: AppColors.ink),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),

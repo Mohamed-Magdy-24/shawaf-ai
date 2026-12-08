@@ -104,7 +104,7 @@ class _IncidentPageState extends State<IncidentPage> {
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   child: data == null
-                      ? Container(color: AppColors.canvas, child: Icon(Icons.person_outline, color: AppColors.textMuted))
+                      ? Container(color: AppColors.canvas, child: Icon(AppIcons.person, color: AppColors.textMuted))
                       : Image.memory(Uint8List.fromList(data), key: const Key('incident-identity-photo'), fit: BoxFit.cover, cacheWidth: 168, gaplessPlayback: true),
                 );
               },
@@ -190,7 +190,7 @@ class _IncidentPageState extends State<IncidentPage> {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.videocam_outlined, size: 18, color: AppColors.textMuted),
+              leading: Icon(AppIcons.camera, size: 18, color: AppColors.textMuted),
               title: Text('${j['camera_name'] ?? j['camera_id']}', style: AppTypography.bodyMedium),
               subtitle: Text('${_fmt(_t(j['first_seen']))} to ${_fmt(_t(j['last_seen']))}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
             ),
@@ -205,7 +205,7 @@ class _IncidentPageState extends State<IncidentPage> {
               key: Key('incident-violation-${v['id']}'),
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.amber),
+              leading: Icon(AppIcons.warning, size: 18, color: AppColors.amber),
               title: Text('${v['type']}'.replaceAll('_', ' ').toLowerCase(), style: AppTypography.bodyMedium),
               subtitle: Text('${v['camera_id']} · ${_fmt(_t(v['created_at']))}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
               onTap: () => context.push('/alerts/${v['id']}'),

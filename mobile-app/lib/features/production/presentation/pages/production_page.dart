@@ -37,9 +37,9 @@ class ProductionPage extends StatelessWidget {
 
   Widget _skuRow(SkuProduction sku) {
     final (icon, label) = switch (sku.reconciliation) {
-      SkuReconciliation.reconciled => (Icons.check_circle_outline, 'Reconciled'),
-      SkuReconciliation.mismatch => (Icons.warning_amber_outlined, 'Mismatch'),
-      SkuReconciliation.unknown => (Icons.help_outline, 'Not reported'),
+      SkuReconciliation.reconciled => (AppIcons.success, 'Reconciled'),
+      SkuReconciliation.mismatch => (AppIcons.warningOutlined, 'Mismatch'),
+      SkuReconciliation.unknown => (AppIcons.help, 'Not reported'),
     };
     final delta = sku.bagsDelta;
     return Padding(
@@ -89,7 +89,7 @@ class ProductionPage extends StatelessWidget {
       children: [
         Row(children: [
           Expanded(child: Text('Production', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
-          IconButton(key: const Key('production-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<ProductionCubit>().load(), icon: const Icon(Icons.refresh)),
+          IconButton(key: const Key('production-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<ProductionCubit>().load(), icon: const Icon(AppIcons.refresh)),
         ]),
         const SizedBox(height: 6),
         Text(
@@ -164,7 +164,7 @@ class ProductionPage extends StatelessWidget {
               if (d.mismatchCount > 0) ...[
                 const SizedBox(height: 12),
                 Row(children: [
-                  Icon(Icons.warning_amber_outlined, size: 18, color: AppColors.crimson),
+                  Icon(AppIcons.warningOutlined, size: 18, color: AppColors.crimson),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Text(

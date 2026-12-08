@@ -69,7 +69,7 @@ class _AuditTrailPageState extends State<AuditTrailPage> {
       children: [
         Row(children: [
           Expanded(child: Text('Audit trail', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
-          IconButton(key: const Key('audit-refresh'), tooltip: 'Refresh', onPressed: _loading ? null : () => _load(reset: true), icon: const Icon(Icons.refresh)),
+          IconButton(key: const Key('audit-refresh'), tooltip: 'Refresh', onPressed: _loading ? null : () => _load(reset: true), icon: const Icon(AppIcons.refresh)),
         ]),
         const SizedBox(height: 6),
         Text('Every sign-in and every change recorded by the server. Records are append-only: they cannot be edited or deleted.',

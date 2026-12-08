@@ -52,11 +52,11 @@ Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e
   try {
     await (api ?? sl<ApiService>()).deleteViolation(site, e.id);
   } catch (err) {
-    if (context.mounted) AppToast.show(context, _message(err), icon: Icons.info_outline);
+    if (context.mounted) AppToast.show(context, _message(err), icon: AppIcons.info);
     return false;
   }
   inbox.removeLocally([e.id]);
-  if (context.mounted) AppToast.show(context, 'Violation deleted', icon: Icons.check_circle_outline);
+  if (context.mounted) AppToast.show(context, 'Violation deleted', icon: AppIcons.success);
   return true;
 }
 
@@ -69,7 +69,7 @@ class CleanViolationsButton extends StatelessWidget {
     return OutlinedButton.icon(
       key: const Key('clean-violations'),
       onPressed: () => showCleanViolationsDialog(context),
-      icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+      icon: const Icon(AppIcons.clean, size: 16),
       label: const Text('Clean'),
     );
   }
@@ -116,9 +116,9 @@ Future<void> showCleanViolationsDialog(BuildContext context, {ApiService? api}) 
     if (context.mounted) {
       final n = (r['violations'] as num?)?.toInt() ?? 0;
       final f = (r['files_removed'] as num?)?.toInt() ?? 0;
-      AppToast.show(context, n == 0 ? 'Nothing to delete' : 'Deleted $n violation${n == 1 ? '' : 's'} and $f file${f == 1 ? '' : 's'}', icon: Icons.check_circle_outline);
+      AppToast.show(context, n == 0 ? 'Nothing to delete' : 'Deleted $n violation${n == 1 ? '' : 's'} and $f file${f == 1 ? '' : 's'}', icon: AppIcons.success);
     }
   } catch (err) {
-    if (context.mounted) AppToast.show(context, _message(err), icon: Icons.info_outline);
+    if (context.mounted) AppToast.show(context, _message(err), icon: AppIcons.info);
   }
 }
