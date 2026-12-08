@@ -4,6 +4,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
@@ -188,7 +189,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
               ),
             ),
             child: Icon(
-              isUnidentified ? Icons.no_accounts : Icons.person,
+              isUnidentified ? AppIcons.noAccounts : AppIcons.personFilled,
               size: 32,
               color: isRepeatOffender ? AppColors.sev1Red : AppColors.primary,
             ),

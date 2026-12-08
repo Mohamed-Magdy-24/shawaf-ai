@@ -130,7 +130,7 @@ class _TrendsCardState extends State<TrendsCard> {
       if (mounted) {
         AppToast.show(context,
             'Export failed. Check your connection and permissions, then retry.',
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -208,7 +208,7 @@ class _TrendsCardState extends State<TrendsCard> {
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.download_rounded, size: 18),
+                    : const Icon(AppIcons.downloadRounded, size: 18),
                 label: const Text('Export CSV'),
               ),
             ]),

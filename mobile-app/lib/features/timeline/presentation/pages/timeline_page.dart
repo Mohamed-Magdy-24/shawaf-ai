@@ -85,7 +85,7 @@ class _TimelinePageState extends State<TimelinePage> {
         height: 220,
         child: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.view_timeline_outlined, size: 34, color: AppColors.textDisabled),
+            Icon(AppIcons.timeline, size: 34, color: AppColors.textDisabled),
             const SizedBox(height: 12),
             Text(title, style: AppTypography.titleMedium),
             const SizedBox(height: 4),

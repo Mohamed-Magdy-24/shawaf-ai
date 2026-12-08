@@ -71,10 +71,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
                         }
                       } on ServerException catch (e) {
                         if (ctx.mounted) {
-                          AppToast.show(ctx, e.statusCode == 409 ? 'That employee ID is already in use at this site. Edit the existing employee instead.' : 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);
+                          AppToast.show(ctx, e.statusCode == 409 ? 'That employee ID is already in use at this site. Edit the existing employee instead.' : 'Enrollment failed. Check the fields and connection.', icon: AppIcons.error);
                         }
                       } catch (_) {
-                        if (ctx.mounted) AppToast.show(ctx, 'Enrollment failed. Check the fields and connection.', icon: Icons.error_outline);
+                        if (ctx.mounted) AppToast.show(ctx, 'Enrollment failed. Check the fields and connection.', icon: AppIcons.error);
                       }
                     },
               child: const Text('Enroll'),
@@ -128,7 +128,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (context.mounted) AppToast.show(context, 'Imported $n records. Existing IDs and invalid rows were skipped.');
                     } catch (_) {
-                      if (ctx.mounted) AppToast.show(ctx, 'Import failed. Check the CSV columns and connection.', icon: Icons.error_outline);
+                      if (ctx.mounted) AppToast.show(ctx, 'Import failed. Check the CSV columns and connection.', icon: AppIcons.error);
                     }
                   },
             child: const Text('Import'),
@@ -174,9 +174,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
               ]),
             ),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              OutlinedButton.icon(key: const Key('import-employees'), onPressed: () => _import(context, site.id, department: _dept, known: depts), icon: const Icon(Icons.upload_file_outlined, size: 18), label: Text(_dept == null ? 'Import from Excel / CSV' : 'Import into $_dept')),
+              OutlinedButton.icon(key: const Key('import-employees'), onPressed: () => _import(context, site.id, department: _dept, known: depts), icon: const Icon(AppIcons.uploadFile, size: 18), label: Text(_dept == null ? 'Import from Excel / CSV' : 'Import into $_dept')),
               const SizedBox(width: 8),
-              FilledButton.icon(key: const Key('enroll-employee'), onPressed: () => _enroll(context, site.id), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('Enroll')),
+              FilledButton.icon(key: const Key('enroll-employee'), onPressed: () => _enroll(context, site.id), icon: const Icon(AppIcons.addPerson, size: 18), label: const Text('Enroll')),
             ]),
           ]),
         ),
@@ -190,7 +190,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
               child: TextField(
                 key: const Key('team-search'),
                 onChanged: (v) => setState(() => _q = v),
-                decoration: InputDecoration(hintText: 'Search name or ID', prefixIcon: const Icon(Icons.search_rounded, size: 18), isDense: true, border: OutlineInputBorder(borderRadius: AppRadius.pillAll, borderSide: BorderSide(color: AppColors.borderline))),
+                decoration: InputDecoration(hintText: 'Search name or ID', prefixIcon: const Icon(AppIcons.search, size: 18), isDense: true, border: OutlineInputBorder(borderRadius: AppRadius.pillAll, borderSide: BorderSide(color: AppColors.borderline))),
               ),
             ),
             FilterPill(label: 'All', count: list.length, active: _dept == null, onTap: () => setState(() => _dept = null)),
@@ -204,7 +204,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
           ErrorStateView(errorMessage: emp.message, onRetry: () => context.read<EmployeeCubit>().load(site.id))
         else if (list.isEmpty)
           SoftCard(padding: const EdgeInsets.all(40), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.people_outline, size: 38, color: AppColors.textDisabled),
+            Icon(AppIcons.people, size: 38, color: AppColors.textDisabled),
             const SizedBox(height: 12),
             Text('Nobody enrolled at ${site.code} yet', style: AppTypography.titleMedium),
             const SizedBox(height: 14),
@@ -257,7 +257,7 @@ class _Person extends StatelessWidget {
             ]),
           ]),
         ),
-        Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        Icon(AppIcons.chevronRightRounded, color: AppColors.textMuted),
       ]),
     );
   }

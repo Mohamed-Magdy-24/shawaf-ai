@@ -1,19 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/entities/zone.dart';
+import '../../../../core/theme/app_icons.dart';
 
 /// Presentation mapping for zone types: an icon and an Arabic label each.
 /// Types are told apart by icon + label + stroke style on the map — never
 /// by colour; the theme's single chromatic token stays reserved for live
 /// violation marks.
 IconData zoneTypeIcon(ZoneType type) => switch (type) {
-      ZoneType.smokingAllowed => Icons.smoking_rooms_outlined,
-      ZoneType.smokingForbidden => Icons.smoke_free_outlined,
-      ZoneType.restrictedEntry => Icons.block_outlined,
-      ZoneType.ppeRequired => Icons.health_and_safety_outlined,
-      ZoneType.vehicleOnly => Icons.local_shipping_outlined,
-      ZoneType.pedestrianWalkway => Icons.directions_walk_outlined,
-      ZoneType.loiteringWatch => Icons.timer_outlined,
+      ZoneType.smokingAllowed => AppIcons.smokingAllowed,
+      ZoneType.smokingForbidden => AppIcons.smokingForbidden,
+      ZoneType.restrictedEntry => AppIcons.blocked,
+      ZoneType.ppeRequired => AppIcons.safetyRules,
+      ZoneType.vehicleOnly => AppIcons.vehicle,
+      ZoneType.pedestrianWalkway => AppIcons.pedestrian,
+      ZoneType.loiteringWatch => AppIcons.responseUptime,
     };
 
 String zoneTypeLabel(ZoneType type) => switch (type) {

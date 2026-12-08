@@ -53,8 +53,8 @@ class _LearningPageState extends State<LearningPage> {
         if (state is LearningLoaded && state.notice != null) {
           AppToast.show(context, state.notice!,
               icon: state.notice!.startsWith('Decision recorded')
-                  ? Icons.check_circle_outline
-                  : Icons.error_outline);
+                  ? AppIcons.success
+                  : AppIcons.error);
         }
       },
       child: Builder(builder: (context) {
@@ -88,7 +88,7 @@ class _LearningPageState extends State<LearningPage> {
                 onPressed: loading
                     ? null
                     : () => context.read<LearningCubit>().load(),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(AppIcons.refresh),
               ),
             ]),
             const SizedBox(height: 6),
@@ -105,8 +105,8 @@ class _LearningPageState extends State<LearningPage> {
                 selected: _tab,
                 label: (i) => i == 0 ? 'Review queue' : 'Model status',
                 icon: (i) => i == 0
-                    ? Icons.rate_review_outlined
-                    : Icons.fact_check_outlined,
+                    ? AppIcons.reviewQueue
+                    : AppIcons.factCheck,
                 onChanged: (i) => setState(() => _tab = i),
               ),
             ),

@@ -72,14 +72,14 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) {
         AppToast.show(context,
             'Account updated. Existing sessions for changed accounts are invalidated.',
-            icon: Icons.check_circle_outline);
+            icon: AppIcons.success);
       }
       return true;
     } catch (e) {
       if (mounted) {
         AppToast.show(context,
             'Account change failed. Check the details, permissions and connection.',
-            icon: Icons.error_outline);
+            icon: AppIcons.error);
       }
       return false;
     } finally {
@@ -219,9 +219,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         key: const Key('settings-refresh'),
                         onPressed: () {
                           context.read<SiteCubit>().loadSites(preferredSiteCode: site?.code);
-                          AppToast.show(context, 'Refreshing sites and data', icon: Icons.refresh_rounded);
+                          AppToast.show(context, 'Refreshing sites and data', icon: AppIcons.refreshRounded);
                         },
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        icon: const Icon(AppIcons.refreshRounded, size: 18),
                         label: const Text('Refresh sites and data'))),
               ])),
           const SizedBox(height: 16),
@@ -273,7 +273,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       final ok = await showAppDialog<bool>(
                                           context: context,
                                           builder: (ctx) => AlertDialog(
-                                                icon: const Icon(Icons.block),
+                                                icon: const Icon(AppIcons.blockFilled),
                                                 title: Text(
                                                     'Disable ${a['username']}?'),
                                                 content: const Text(
@@ -314,7 +314,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                     final ok = await showAppDialog<bool>(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
-                                              icon: const Icon(Icons.delete_outline),
+                                              icon: const Icon(AppIcons.delete),
                                               title: Text('Delete ${a['username']}?'),
                                               content: const Text(
                                                   'The account is removed for good and signed out at once. Past audit entries stay. To keep the account, choose Disable instead.'),
@@ -365,7 +365,7 @@ class _SettingsPageState extends State<SettingsPage> {
         final st = context.watch<SiteCubit>().state;
         final id = st is SiteLoaded ? st.selectedSite.id : null;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _link(context, Icons.crop_square_rounded, 'Safety zones', 'Draw and edit the zones cameras watch', '/zones'),
+          _link(context, AppIcons.safetyZones, 'Safety zones', 'Draw and edit the zones cameras watch', '/zones'),
           const SizedBox(height: 16),
           KeepClearCard(key: ValueKey('walkway-$id'), siteId: id),
           const SizedBox(height: 16),
@@ -374,12 +374,12 @@ class _SettingsPageState extends State<SettingsPage> {
       });
 
   Widget _systemTab() => Builder(builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _link(context, Icons.videocam_outlined, 'Cameras', 'Add, edit and test cameras', '/cameras'),
-        _link(context, Icons.dns_outlined, 'NVRs', 'Recorders and their channels', '/nvrs'),
-        _link(context, Icons.apartment_outlined, 'Sites', 'Sites and facilities', '/sites'),
-        _link(context, Icons.monitor_heart_outlined, 'Diagnostics', 'Measured system status', '/diagnostics'),
-        _link(context, Icons.history_edu_outlined, 'Audit trail', 'Who did what, and when', '/audit'),
-        _link(context, Icons.shield_outlined, 'Security', 'Sign-in protection and sessions', '/security'),
+        _link(context, AppIcons.camera, 'Cameras', 'Add, edit and test cameras', '/cameras'),
+        _link(context, AppIcons.nvrs, 'NVRs', 'Recorders and their channels', '/nvrs'),
+        _link(context, AppIcons.sites, 'Sites', 'Sites and facilities', '/sites'),
+        _link(context, AppIcons.diagnostics, 'Diagnostics', 'Measured system status', '/diagnostics'),
+        _link(context, AppIcons.auditTrail, 'Audit trail', 'Who did what, and when', '/audit'),
+        _link(context, AppIcons.security, 'Security', 'Sign-in protection and sessions', '/security'),
       ]));
 
   Widget _link(BuildContext context, IconData icon, String title, String sub, String path) => Padding(
@@ -395,7 +395,7 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 2),
               Text(sub, style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
             ])),
-            Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            Icon(AppIcons.chevronRightRounded, color: AppColors.textMuted),
           ])));
 
   @override

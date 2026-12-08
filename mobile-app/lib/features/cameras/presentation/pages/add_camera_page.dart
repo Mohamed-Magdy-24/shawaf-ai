@@ -9,6 +9,7 @@ import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -250,10 +251,10 @@ class _AddCameraPageState extends State<AddCameraPage> {
         backgroundColor: AppColors.canvas,
         appBar: AppBar(
           title: const Text('Add camera'),
-          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.canPop() ? context.pop() : context.go('/overview')),
+          leading: IconButton(icon: const Icon(AppIcons.back), onPressed: () => context.canPop() ? context.pop() : context.go('/overview')),
         ),
         body: EmptyStateView(
-          icon: Icons.domain_add_outlined,
+          icon: AppIcons.addSite,
           title: 'Create a site first',
           description: 'A camera belongs to a site. Create your site on the Overview page, then add the camera here.',
           actionLabel: 'Go to Overview',
@@ -266,7 +267,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
       appBar: AppBar(
         title: const Text('Add camera'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(AppIcons.back),
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/cameras'),
         ),
@@ -291,7 +292,7 @@ class _AddCameraPageState extends State<AddCameraPage> {
                           borderRadius: AppSpacing.roundedXs,
                           border: Border.all(color: AppColors.borderline),
                         ),
-                        child: Icon(Icons.videocam_outlined,
+                        child: Icon(AppIcons.camera,
                             color: AppColors.cobalt, size: 20),
                       ),
                       AppSpacing.hGap12,

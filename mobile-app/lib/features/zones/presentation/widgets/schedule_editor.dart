@@ -60,7 +60,7 @@ class ScheduleEditor extends StatelessWidget {
           const ScheduleWindow(
               startMin: kDefaultWindowStartMin, endMin: kDefaultWindowEndMin),
         ]),
-        icon: const Icon(Icons.add),
+        icon: const Icon(AppIcons.add),
         label: const Text('إضافة نافذة زمنية'),
       ),
     ]);
@@ -130,7 +130,7 @@ class _ScheduleWindowRowState extends State<_ScheduleWindowRow> {
           IconButton(
             tooltip: 'حذف النافذة',
             onPressed: widget.onRemove,
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
           ),
         ]),
         Row(children: [

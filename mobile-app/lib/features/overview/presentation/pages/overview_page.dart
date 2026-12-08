@@ -69,11 +69,11 @@ class OverviewPage extends StatelessWidget {
       final stats = Reveal(
         index: 2,
         child: Column(children: [
-          _Stat(icon: Icons.videocam_outlined, label: 'Cameras streaming', trailing: ProgressRing(value: cams.isEmpty ? null : streaming / cams.length, centerText: cams.isEmpty ? '–' : '${(streaming * 100 / cams.length).round()}%', size: 54), onTap: () => context.go('/cameras'), child: Row(children: [CountUp(value: streaming, style: AppTypography.displayLarge.copyWith(fontSize: 30)), Text(' / ${cams.length}', style: AppTypography.titleLarge.copyWith(color: AppColors.textMuted))])),
+          _Stat(icon: AppIcons.camera, label: 'Cameras streaming', trailing: ProgressRing(value: cams.isEmpty ? null : streaming / cams.length, centerText: cams.isEmpty ? '–' : '${(streaming * 100 / cams.length).round()}%', size: 54), onTap: () => context.go('/cameras'), child: Row(children: [CountUp(value: streaming, style: AppTypography.displayLarge.copyWith(fontSize: 30)), Text(' / ${cams.length}', style: AppTypography.titleLarge.copyWith(color: AppColors.textMuted))])),
           const SizedBox(height: 14),
-          _Stat(icon: Icons.notifications_active_outlined, label: 'Awaiting review', child: CountUp(value: open.length, style: AppTypography.displayLarge.copyWith(fontSize: 30, color: open.isEmpty ? AppColors.ink : AppColors.sev1Red)), onTap: () => context.go('/inbox')),
+          _Stat(icon: AppIcons.violations, label: 'Awaiting review', child: CountUp(value: open.length, style: AppTypography.displayLarge.copyWith(fontSize: 30, color: open.isEmpty ? AppColors.ink : AppColors.sev1Red)), onTap: () => context.go('/inbox')),
           const SizedBox(height: 14),
-          _Stat(icon: Icons.badge_outlined, label: 'Staff identified', child: CountUp(value: staff, style: AppTypography.displayLarge.copyWith(fontSize: 30)), onTap: () => context.go('/employees/presence')),
+          _Stat(icon: AppIcons.idBadge, label: 'Staff identified', child: CountUp(value: staff, style: AppTypography.displayLarge.copyWith(fontSize: 30)), onTap: () => context.go('/employees/presence')),
         ]),
       );
       final next = Reveal(index: 3, child: _NextUp(event: open.isEmpty ? null : open.first, more: math.max(0, open.length - 1)));
@@ -226,7 +226,7 @@ class _NextUp extends StatelessWidget {
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Next up', style: AppTypography.bodyMedium.copyWith(color: AppColors.onInk70)),
               const SizedBox(height: 22),
-              Icon(Icons.check_circle_outline, color: AppColors.onInk, size: 30),
+              Icon(AppIcons.success, color: AppColors.onInk, size: 30),
               const SizedBox(height: 12),
               Text('All clear', style: AppTypography.headlineMedium.copyWith(color: AppColors.onInk)),
               const SizedBox(height: 4),
@@ -251,7 +251,7 @@ class _NextUp extends StatelessWidget {
                     key: const Key('next-up-review'),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(color: AppColors.onInk, borderRadius: AppRadius.pillAll),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: AppColors.fixedInk)), const SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.fixedInk)]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Review', style: AppTypography.labelLarge.copyWith(color: AppColors.fixedInk)), const SizedBox(width: 6), Icon(AppIcons.forwardRounded, size: 16, color: AppColors.fixedInk)]),
                   ),
                 ),
               ),

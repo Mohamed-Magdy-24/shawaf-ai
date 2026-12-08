@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 
@@ -51,7 +52,7 @@ class SitesFacilitiesPage extends StatelessWidget {
                                         border: Border.all(
                                             color: AppColors.borderline),
                                       ),
-                                      child: Icon(Icons.factory_outlined,
+                                      child: Icon(AppIcons.production,
                                           color: AppColors.cobalt, size: 20),
                                     ),
                                     AppSpacing.hGap12,

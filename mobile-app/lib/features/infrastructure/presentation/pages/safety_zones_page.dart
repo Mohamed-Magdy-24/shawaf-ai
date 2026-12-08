@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/reveal.dart';
@@ -91,7 +92,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                       if (!draft.isValid) {
                         AppToast.show(ctx,
                             'Give the zone a name and at least one active day.',
-                            icon: Icons.info_outline);
+                            icon: AppIcons.info);
                         return;
                       }
                       Navigator.of(ctx).pop(true);
@@ -110,7 +111,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
     } catch (e) {
       if (mounted)
         AppToast.show(context, 'Rules were not saved: $e',
-            icon: Icons.info_outline);
+            icon: AppIcons.info);
     }
   }
 
@@ -132,7 +133,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
             appBar: AppBar(title: const Text('Saved zones'), actions: [
               IconButton(
                   tooltip: 'Reload saved zones',
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(AppIcons.refresh),
                   onPressed: () => setState(() => _load(site)))
             ]),
             body: FutureBuilder<List<SavedZone>>(
@@ -142,7 +143,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                     return const Center(child: CircularProgressIndicator());
                   if (snap.hasError) {
                     return EmptyStateView(
-                        icon: Icons.info_outline,
+                        icon: AppIcons.info,
                         title: 'Zones could not be loaded',
                         description:
                             'The server did not return the saved zones. Nothing was changed.',
@@ -152,7 +153,7 @@ class _SafetyZonesPageState extends State<SafetyZonesPage> {
                   final zones = snap.data ?? const <SavedZone>[];
                   if (zones.isEmpty) {
                     return const EmptyStateView(
-                        icon: Icons.crop_square,
+                        icon: AppIcons.safetyZonesSquare,
                         title: 'No zones saved yet',
                         description:
                             'Open a camera, press Draw restricted zone, place the corners, name the zone and save it.');

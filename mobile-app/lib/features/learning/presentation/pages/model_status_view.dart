@@ -57,19 +57,19 @@ class ModelStatusView extends StatelessWidget {
   (IconData, String) get _candidateStatus {
     switch (status.candidateStatus) {
       case 'training':
-        return (Icons.hourglass_top_outlined, 'Training');
+        return (AppIcons.training, 'Training');
       case 'evaluating':
-        return (Icons.fact_check_outlined, 'Evaluating on the gold set');
+        return (AppIcons.factCheck, 'Evaluating on the gold set');
       case 'gate_passed':
-        return (Icons.check_circle_outline, 'Passed the gold gate');
+        return (AppIcons.success, 'Passed the gold gate');
       case 'gate_failed':
-        return (Icons.cancel_outlined, 'Failed the gold gate');
+        return (AppIcons.cancel, 'Failed the gold gate');
       case 'promoted':
-        return (Icons.verified_outlined, 'Promoted to production');
+        return (AppIcons.verified, 'Promoted to production');
       case 'rejected':
-        return (Icons.block_outlined, 'Rejected');
+        return (AppIcons.blocked, 'Rejected');
       default:
-        return (Icons.help_outline, status.candidateStatus ?? 'Unknown');
+        return (AppIcons.help, status.candidateStatus ?? 'Unknown');
     }
   }
 
@@ -77,13 +77,13 @@ class ModelStatusView extends StatelessWidget {
     switch (status.rollbackState) {
       case 'monitoring':
         return (
-          Icons.visibility_outlined,
+          AppIcons.visibility,
           'Monitoring the first 24 hours after promotion'
         );
       case 'rolled_back':
-        return (Icons.undo_outlined, 'Rolled back automatically');
+        return (AppIcons.undoOutlined, 'Rolled back automatically');
       default:
-        return (Icons.shield_outlined, 'No rollback');
+        return (AppIcons.security, 'No rollback');
     }
   }
 
@@ -94,10 +94,10 @@ class ModelStatusView extends StatelessWidget {
       child: Row(children: [
         Icon(
           metric.passed == true
-              ? Icons.check_circle_outline
+              ? AppIcons.success
               : metric.passed == false
-                  ? Icons.cancel_outlined
-                  : Icons.help_outline,
+                  ? AppIcons.cancel
+                  : AppIcons.help,
           size: 18,
           color: AppColors.ink,
         ),
@@ -107,7 +107,7 @@ class ModelStatusView extends StatelessWidget {
               style: AppTypography.bodyLarge),
         ),
         if (metric.safety) ...[
-          _pill(Icons.health_and_safety_outlined, 'Safety class'),
+          _pill(AppIcons.safetyRules, 'Safety class'),
           AppSpacing.hGap8,
         ],
         Text('P ${pct(metric.precision)} · R ${pct(metric.recall)}',
@@ -133,12 +133,12 @@ class ModelStatusView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _card('Production model', Icons.verified_outlined, [
+        _card('Production model', AppIcons.verified, [
           Row(children: [
             Text(status.productionVersion ?? 'No model reported',
                 style: AppTypography.displayLarge.copyWith(fontSize: 28)),
             AppSpacing.hGap12,
-            _pill(Icons.check_circle_outline, 'In production', active: true),
+            _pill(AppIcons.success, 'In production', active: true),
           ]),
           if (_time(status.productionDeployedAt) != null) ...[
             AppSpacing.vGap8,
@@ -147,7 +147,7 @@ class ModelStatusView extends StatelessWidget {
           ],
         ]),
         AppSpacing.vGap16,
-        _card('Candidate model', Icons.science_outlined, [
+        _card('Candidate model', AppIcons.candidateModel, [
           if (status.candidateVersion == null)
             Text(
                 'No candidate yet. The next scheduled retrain produces one, and it is evaluated before anything changes in production.',
@@ -167,14 +167,14 @@ class ModelStatusView extends StatelessWidget {
           ],
         ]),
         AppSpacing.vGap16,
-        _card('Gold-set gate', Icons.fact_check_outlined, [
+        _card('Gold-set gate', AppIcons.factCheck, [
           Row(children: [
             Icon(
               gate.passed == true
-                  ? Icons.check_circle_outline
+                  ? AppIcons.success
                   : gate.passed == false
-                      ? Icons.cancel_outlined
-                      : Icons.hourglass_top_outlined,
+                      ? AppIcons.cancel
+                      : AppIcons.training,
               size: 18,
               color: AppColors.ink,
             ),
@@ -204,7 +204,7 @@ class ModelStatusView extends StatelessWidget {
           ),
         ]),
         AppSpacing.vGap16,
-        _card('Retraining and rollback', Icons.autorenew_outlined, [
+        _card('Retraining and rollback', AppIcons.autoRenew, [
           Text(
             status.lastRetrainAt == null
                 ? 'No retrain recorded yet.'
@@ -226,7 +226,7 @@ class ModelStatusView extends StatelessWidget {
           ],
         ]),
         AppSpacing.vGap16,
-        _card('Drift watch', Icons.insights_outlined, [
+        _card('Drift watch', AppIcons.reports, [
           if (status.driftFlags.isEmpty)
             Text(
                 'No camera drift flagged. Confidence distributions match their baselines.',
@@ -238,7 +238,7 @@ class ModelStatusView extends StatelessWidget {
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.videocam_outlined,
+                      Icon(AppIcons.camera,
                           size: 18, color: AppColors.ink),
                       AppSpacing.hGap8,
                       Expanded(
@@ -252,7 +252,7 @@ class ModelStatusView extends StatelessWidget {
                                     style: AppTypography.bodySmall),
                             ]),
                       ),
-                      _pill(Icons.insights_outlined, 'Drift suspected'),
+                      _pill(AppIcons.reports, 'Drift suspected'),
                     ]),
               ),
         ]),

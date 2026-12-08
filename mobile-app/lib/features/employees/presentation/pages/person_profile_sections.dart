@@ -37,7 +37,7 @@ extension _PersonProfileSections on _PersonProfilePageState {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.location_on_outlined,
+                                    Icon(AppIcons.location,
                                         size: 12, color: AppColors.cobalt),
                                     AppSpacing.hGap4,
                                     Text(s,
@@ -75,7 +75,7 @@ extension _PersonProfileSections on _PersonProfilePageState {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.videocam_outlined,
+                                    Icon(AppIcons.camera,
                                         size: 12, color: AppColors.emerald),
                                     AppSpacing.hGap4,
                                     Text(c,

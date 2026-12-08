@@ -81,7 +81,7 @@ class _ViolationsPageState extends State<ViolationsPage> {
         child: AdaptiveHeader(
           trailingWidth: isAdminUser(context) ? 320 : 200,
           lead: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [const CleanViolationsButton(), if (isAdminUser(context)) const SizedBox(width: 10), Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? Icons.view_kanban_outlined : Icons.table_rows_outlined, onChanged: (v) => setState(() => _view = v))]),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [const CleanViolationsButton(), if (isAdminUser(context)) const SizedBox(width: 10), Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? AppIcons.kanbanView : AppIcons.tableRows, onChanged: (v) => setState(() => _view = v))]),
         ),
       ),
       if (day != null)
@@ -91,7 +91,7 @@ class _ViolationsPageState extends State<ViolationsPage> {
             alignment: Alignment.centerLeft,
             child: InputChip(
               key: const Key('day-filter'),
-              avatar: const Icon(Icons.event_rounded, size: 16),
+              avatar: const Icon(AppIcons.event, size: 16),
               label: Text(_dayError ?? (_dayEvents == null ? 'Loading ${DateFormat('EEE d MMM').format(DateTime.parse(day))}…' : '${DateFormat('EEE d MMM').format(DateTime.parse(day))}: ${_dayEvents!.length} violation${_dayEvents!.length == 1 ? '' : 's'}')),
               onDeleted: () => context.go('/inbox'),
               deleteButtonTooltipMessage: 'Show all days',
@@ -110,10 +110,10 @@ class _Col {
 }
 
 const _cols = <_Col>[
-  _Col('NEW', 'New', '', Icons.inbox_outlined),
-  _Col('ACKNOWLEDGED', 'Acknowledged', 'ACKNOWLEDGE', Icons.visibility_outlined),
-  _Col('RESOLVED', 'Resolved', 'RESOLVE', Icons.check_circle_outline),
-  _Col('DISMISSED', 'Dismissed', 'DISMISS', Icons.block_outlined),
+  _Col('NEW', 'New', '', AppIcons.inbox),
+  _Col('ACKNOWLEDGED', 'Acknowledged', 'ACKNOWLEDGE', AppIcons.visibility),
+  _Col('RESOLVED', 'Resolved', 'RESOLVE', AppIcons.success),
+  _Col('DISMISSED', 'Dismissed', 'DISMISS', AppIcons.blocked),
 ];
 
 bool _canMove(String from, String to) {
@@ -191,7 +191,7 @@ class _BoardState extends State<_Board> {
 
   Future<void> _drop(SurveillanceEvent e, _Col to, String siteId) async {
     if (!_canMove(_stateOf(e), to.state)) {
-      AppToast.show(context, 'A ${_stateOf(e).toLowerCase()} violation cannot move to ${to.title.toLowerCase()}', icon: Icons.info_outline);
+      AppToast.show(context, 'A ${_stateOf(e).toLowerCase()} violation cannot move to ${to.title.toLowerCase()}', icon: AppIcons.info);
       return;
     }
     final note = await _askNote('Move to ${to.title}');
@@ -213,7 +213,7 @@ class _BoardState extends State<_Board> {
           _pending.remove(it.event.id);
         } catch (_) {
           _pending.remove(it.event.id);
-          if (mounted) AppToast.show(context, 'Could not move that violation. Check permissions and retry.', icon: Icons.error_outline);
+          if (mounted) AppToast.show(context, 'Could not move that violation. Check permissions and retry.', icon: AppIcons.error);
         }
       }
       if (mounted) setState(() {});
@@ -322,8 +322,8 @@ class _CardBody extends StatelessWidget {
         Row(children: [
           Icon(
               event.severity.toUpperCase().contains('1') || event.severity.toUpperCase() == 'CRITICAL'
-                  ? Icons.priority_high_rounded // critical: filled mark, distinct shape
-                  : Icons.circle_outlined, // lower severity: hollow ring
+                  ? AppIcons.priorityHigh // critical: filled mark, distinct shape
+                  : AppIcons.circle, // lower severity: hollow ring
               size: 12,
               color: AppColors.ink),
           const SizedBox(width: 8),
@@ -335,12 +335,12 @@ class _CardBody extends StatelessWidget {
           Text(event.zoneName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 10),
         Row(children: [
-          Icon(Icons.schedule_rounded, size: 13, color: AppColors.textMuted),
+          Icon(AppIcons.scheduleRounded, size: 13, color: AppColors.textMuted),
           const SizedBox(width: 5),
           Text(time, style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
           const Spacer(),
           if (event.metadata['confidence_known'] == true) Text('${(event.confidence * 100).round()}%', style: AppTypography.labelSmall.copyWith(color: AppColors.textMuted)),
-          if (onDelete != null) InkResponse(key: Key('delete-${event.id}'), onTap: onDelete, radius: 16, child: Padding(padding: const EdgeInsets.only(left: 10), child: Icon(Icons.delete_outline, size: 16, color: AppColors.textMuted))),
+          if (onDelete != null) InkResponse(key: Key('delete-${event.id}'), onTap: onDelete, radius: 16, child: Padding(padding: const EdgeInsets.only(left: 10), child: Icon(AppIcons.delete, size: 16, color: AppColors.textMuted))),
         ]),
       ]),
     );

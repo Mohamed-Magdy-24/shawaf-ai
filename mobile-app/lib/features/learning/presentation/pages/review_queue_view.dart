@@ -26,7 +26,7 @@ class ReviewQueueView extends StatelessWidget {
       return SoftCard(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Row(children: [
-          Icon(Icons.check_circle_outline, color: AppColors.textMuted),
+          Icon(AppIcons.success, color: AppColors.textMuted),
           AppSpacing.hGap12,
           Expanded(
             child: Text(

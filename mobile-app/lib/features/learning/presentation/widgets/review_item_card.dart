@@ -81,18 +81,18 @@ class ReviewItemCard extends StatelessWidget {
             child: Text(_classLabel, style: AppTypography.titleMedium),
           ),
           if (item.confidence != null)
-            _chip(Icons.percent_outlined,
+            _chip(AppIcons.confidence,
                 '${(item.confidence! * 100).round()}% confidence'),
         ]),
         AppSpacing.vGap8,
         Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
           if (item.reason == ReviewReason.spotCheck)
-            _chip(Icons.fact_check_outlined, 'Spot check')
+            _chip(AppIcons.factCheck, 'Spot check')
           else
-            _chip(Icons.help_outline, 'Low confidence'),
+            _chip(AppIcons.help, 'Low confidence'),
           if (item.cameraName != null)
-            _chip(Icons.videocam_outlined, item.cameraName!),
-          if (_timeLabel != null) _chip(Icons.schedule_outlined, _timeLabel!),
+            _chip(AppIcons.camera, item.cameraName!),
+          if (_timeLabel != null) _chip(AppIcons.schedule, _timeLabel!),
         ]),
         AppSpacing.vGap16,
         Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
@@ -101,14 +101,14 @@ class ReviewItemCard extends StatelessWidget {
             onPressed: disabled
                 ? null
                 : () => onDecision(ReviewVerdict.correct),
-            icon: const Icon(Icons.check, size: 18),
+            icon: const Icon(AppIcons.check, size: 18),
             label: const Text('Confirm'),
           ),
           OutlinedButton.icon(
             key: Key('review-reject-${item.id}'),
             onPressed:
                 disabled ? null : () => onDecision(ReviewVerdict.wrong),
-            icon: const Icon(Icons.close, size: 18),
+            icon: const Icon(AppIcons.close, size: 18),
             label: const Text('Reject'),
           ),
           OutlinedButton.icon(
@@ -116,7 +116,7 @@ class ReviewItemCard extends StatelessWidget {
             onPressed: disabled || item.candidateClasses.isEmpty
                 ? null
                 : () => _correctClass(context),
-            icon: const Icon(Icons.edit_outlined, size: 18),
+            icon: const Icon(AppIcons.edit, size: 18),
             label: const Text('Correct class'),
           ),
         ]),
@@ -173,8 +173,8 @@ class _CorrectClassDialogState extends State<_CorrectClassDialog> {
                     child: Row(children: [
                       Icon(
                         _selected == option
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
+                            ? AppIcons.radioChecked
+                            : AppIcons.radioUnchecked,
                         size: 20,
                         color: AppColors.ink,
                       ),

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
@@ -88,10 +89,10 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
             backgroundColor: AppColors.canvas,
             appBar: AppBar(
               title: const Text('Import employees'),
-              leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/employees')),
+              leading: IconButton(icon: const Icon(AppIcons.back), onPressed: () => context.go('/employees')),
             ),
             body: EmptyStateView(
-              icon: Icons.domain_add_outlined,
+              icon: AppIcons.addSite,
               title: 'Create a site first',
               description: 'Employees belong to a site. Create your site on the Overview page, then import them here.',
               actionLabel: 'Go to Overview',
@@ -105,7 +106,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
           appBar: AppBar(
             title: Text('Import employees · $siteCode'),
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(AppIcons.back),
               onPressed: () => context.go('/employees'),
             ),
           ),
@@ -262,7 +263,7 @@ class _EmployeeImportPageState extends State<EmployeeImportPage> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.check_circle_outline,
+                                  Icon(AppIcons.success,
                                       color: AppColors.emerald, size: 20),
                                   AppSpacing.hGap8,
                                   Text(
