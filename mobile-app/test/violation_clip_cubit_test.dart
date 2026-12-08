@@ -7,7 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 /// In-memory repository for the clip cubit: each stream-url call consumes
 /// the next scripted answer, so mint / re-mint sequences are exact.
 class FakeClipRepository implements IAlertRepository {
-  final List<String?> streamAnswers = [];
+  List<String?> streamAnswers = [];
   bool streamThrows = false;
   int streamCalls = 0;
   List<int>? clipBytes;
