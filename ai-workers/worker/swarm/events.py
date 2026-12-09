@@ -31,6 +31,11 @@ Envelope rules:
   vector is kept). Either may be absent: the coordinator's documented
   null-embedding behaviour then falls back to topology + time + floor
   proximity under stricter gates (see coordinator.py).
+- ``person_id`` is the enrolled-registry identity the edge attributor
+  attached to this sighting (worker.persons — governed, manual
+  enrollment only), when it could. It never influences merging; it is
+  how an operator's track designation (see designation.py) recognises
+  the person it was asked to follow.
 
 Kinds: ``sighting`` (a local track observed by one camera), ``violation``
 (a rule fired for a local track, zone-scoped, persons only) and
@@ -126,6 +131,7 @@ class SwarmEvent:
     point_id: Optional[str] = None
     evidence_ref: Optional[str] = None
     model_version: Optional[str] = None
+    person_id: Optional[str] = None
     schema_version: int = SCHEMA_VERSION
 
     def to_dict(self) -> Dict[str, object]:
@@ -150,6 +156,7 @@ class SwarmEvent:
             "point_id": self.point_id,
             "evidence_ref": self.evidence_ref,
             "model_version": self.model_version,
+            "person_id": self.person_id,
         }
 
 
@@ -193,7 +200,7 @@ def event_from_dict(data: object) -> Optional[SwarmEvent]:
         log.warning("swarm event ignored: %s", exc)
         return None
     optional_ids: Dict[str, Optional[str]] = {}
-    for key in ("zone_id", "embedding_ref", "sku", "line_id", "point_id", "evidence_ref", "model_version"):
+    for key in ("zone_id", "embedding_ref", "sku", "line_id", "point_id", "evidence_ref", "model_version", "person_id"):
         value = data.get(key)
         if value is not None and not isinstance(value, str):
             log.warning("swarm event ignored: %s must be a string or null: %r", key, value)

@@ -48,6 +48,12 @@ agent's cameras are planned onto the least-loaded live agent. A dead
 agent's in-flight events are safe by construction: event ids are the
 idempotency key, so the replacement agent re-emitting them changes
 nothing (ingest reports them as duplicates).
+
+Designated-person tracking (designation.py) rides on top of ingest: an
+operator may designate one identity — by registry person_id or by
+global id — and every later sighting of it (followed through merges)
+emits a PositionUpdate for the UI's live trail. Designation never
+changes a merge decision; it only observes them.
 """
 
 import logging
@@ -56,9 +62,11 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
 from worker.swarm.config import SwarmConfig
+from worker.swarm.designation import PositionUpdate, TrackDesignation
 from worker.swarm.events import (
     KIND_CROSSING,
     SUBJECT_CARTON,
+    SUBJECT_PERSON,
     SwarmEvent,
     embedding_similarity,
     event_from_dict,
@@ -186,6 +194,13 @@ class Coordinator:
         self._merges: Dict[str, MergeRecord] = {}
         self._identity_seq = 0
         self._merge_seq = 0
+        # Designated-person tracking (designation.py): operator state,
+        # deliberately not part of the event store — a designation is
+        # time-boxed and re-issued by the UI after a restart.
+        self._designation: Optional[TrackDesignation] = None
+        self._designated_root: Optional[str] = None  # root identity a person_id target resolved to
+        self._position_updates: List[PositionUpdate] = []
+        self.on_position_update: List = []  # callbacks(PositionUpdate), e.g. a UI bridge
 
     # ------------------------------------------------------------------
     # Construction / restore
@@ -238,7 +253,81 @@ class Coordinator:
 
     def ingest(self, event: SwarmEvent) -> IngestResult:
         with self._lock:
-            return self._ingest(event, write=True)
+            result = self._ingest(event, write=True)
+            if not result.duplicate and result.global_id is not None:
+                self._note_designated(event, result.global_id)
+            return result
+
+    # ------------------------------------------------------------------
+    # Designated-person tracking (see designation.py)
+    # ------------------------------------------------------------------
+    def designate(self, designation: TrackDesignation) -> None:
+        """Follow one identity (registry person or appearance cluster).
+
+        Replaces any current designation — an operator tracks one
+        person at a time, and a stale trail for the previous target
+        would be worse than none.
+        """
+        with self._lock:
+            self._designation = designation
+            self._designated_root = None
+
+    def clear_designation(self) -> None:
+        with self._lock:
+            self._designation = None
+            self._designated_root = None
+
+    @property
+    def designation(self) -> Optional[TrackDesignation]:
+        return self._designation
+
+    def take_position_updates(self) -> List[PositionUpdate]:
+        """Drain the position updates emitted since the last call."""
+        with self._lock:
+            updates, self._position_updates = self._position_updates, []
+            return updates
+
+    def _note_designated(self, event: SwarmEvent, global_id: str) -> None:
+        """Emit a PositionUpdate when this sighting is the designated person.
+
+        Called only from live ingest (never during a restore replay).
+        Identities are compared through link resolution, so a merge
+        that absorbs the designated identity moves the trail to the
+        survivor instead of ending it.
+        """
+        designation = self._designation
+        if designation is None or event.subject_kind != SUBJECT_PERSON:
+            return
+        if not designation.live_at(event.observed_at):
+            return
+        root = self._resolve(global_id)
+        matched = False
+        if designation.global_id is not None:
+            matched = root == self._resolve(designation.global_id)
+        else:
+            if event.person_id is not None and event.person_id == designation.person_id:
+                self._designated_root = root
+                matched = True
+            elif self._designated_root is not None:
+                matched = root == self._resolve(self._designated_root)
+        if not matched:
+            return
+        update = PositionUpdate(
+            designation_id=designation.designation_id,
+            global_id=root,
+            camera_id=event.camera_id,
+            observed_at=event.observed_at,
+            floor_position=event.floor_position,
+            ptz_capable=self._topology.ptz_capable(event.camera_id),
+            person_id=designation.person_id or event.person_id,
+        )
+        self._position_updates.append(update)
+        del self._position_updates[:-500]  # a trail is a live view, not an archive
+        for callback in self.on_position_update:
+            try:
+                callback(update)
+            except Exception:
+                pass
 
     def _ingest(self, event: SwarmEvent, write: bool) -> IngestResult:
         if event.event_id in self._events or (write and self._store.has_event(event.event_id)):
