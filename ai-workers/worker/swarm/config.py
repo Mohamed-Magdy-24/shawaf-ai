@@ -145,4 +145,14 @@ def coordinator_from_config(config: object):
     settings = parse_swarm_settings(getattr(config, "swarm_config_json", ""))
     store_dir = getattr(config, "swarm_store_dir", "") or ""
     store = FolderEventStore(store_dir) if store_dir else InMemoryEventStore()
+    if store.events():
+        # A store that already holds events belongs to a previous run of
+        # this worker (a restart, or a replacement agent taking over):
+        # rebuild the coordinator by replaying it, so identities and
+        # counts survive and re-emitted events land as duplicates. The
+        # plain constructor would treat the stored ids as duplicates
+        # without ever loading the state behind them (see
+        # Coordinator.restore).
+        log.info("swarm: restoring coordinator state from the event store")
+        return Coordinator.restore(settings=settings, topology=topology, store=store)
     return Coordinator(settings=settings, topology=topology, store=store)

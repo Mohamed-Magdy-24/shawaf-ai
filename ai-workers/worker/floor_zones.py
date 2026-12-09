@@ -49,7 +49,7 @@ that vanishes simply stops being fed, like the legacy zone timer.
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -135,10 +135,13 @@ class FloorZoneEvaluator:
                 self.camera_id,
             )
             return True
+        # The homography is recorded before the empty-plan check: the
+        # zone engine needs zones or doors to run, but the projection
+        # (floor_point_for) only needs the calibration.
+        self._homography = homography
         if not plan.zones and not plan.doors:
             log.info("zones v2: floor plan is empty; legacy zone path stays in charge")
             return True
-        self._homography = homography
         self._engine = plan.zone_engine()
         self._doors = plan.door_machines()
         self._restricted_ids = plan.restricted_zone_ids()
@@ -209,6 +212,30 @@ class FloorZoneEvaluator:
             zone_events=zone_events, door_events=door_events,
             occupied=occupied,
         )
+
+    def floor_point_for(self, detection) -> Optional[Tuple[float, float]]:
+        """The floor position of one detection, or None.
+
+        The projection half of `evaluate` without the zone/door
+        machines: consumers that need positions but not membership —
+        the swarm bridge's floor-point provider — read them here, so
+        the foot-point rule lives in exactly one place. Available
+        whenever this camera has a usable calibration, even when the
+        plan carries no zones or doors for the engine to run; None
+        when the camera is uncalibrated or the detection's foot point
+        sits on the horizon line.
+        """
+        self.refresh()
+        if self._homography is None:
+            return None
+        try:
+            point = bbox_floor_point(
+                self._homography,
+                (detection.x1, detection.y1, detection.x2, detection.y2),
+            )
+        except ValueError:
+            return None
+        return (float(point[0]), float(point[1]))
 
     def is_inside(self, track_id: int, zone_id: str) -> bool:
         """Confirmed membership lookup (observability and tests)."""
