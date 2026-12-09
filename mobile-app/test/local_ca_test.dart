@@ -29,7 +29,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('a real certificate authority is accepted, saved and applied', () async {
-    expect(await trustCaPem(_pem), isNull);
+    expect(await trustCaPem(_pem, confirmedFingerprint: caFingerprintOf(_pem)!), isNull);
     expect(localCaTrusted, isTrue);
     expect((await SharedPreferences.getInstance()).getString('server_ca_pem'), isNotNull);
     await forgetLocalCa();
@@ -37,14 +37,14 @@ void main() {
   });
 
   test('anything else is refused with a reason and nothing is saved', () async {
-    expect(await trustCaPem('hello'), contains('not a certificate'));
-    expect(await trustCaPem('-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----'), isNotNull);
+    expect(await trustCaPem('hello', confirmedFingerprint: caFingerprintOf(_pem)!), contains('not a certificate'));
+    expect(await trustCaPem('-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----', confirmedFingerprint: caFingerprintOf(_pem)!), isNotNull);
     expect(localCaTrusted, isFalse);
     expect((await SharedPreferences.getInstance()).getString('server_ca_pem'), isNull);
   });
 
   test('a saved authority is loaded again at start', () async {
-    await trustCaPem(_pem);
+    await trustCaPem(_pem, confirmedFingerprint: caFingerprintOf(_pem)!);
     await forgetLocalCa();
     SharedPreferences.setMockInitialValues({'server_ca_pem': _pem});
     await installLocalCaTrust();
