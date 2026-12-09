@@ -52,7 +52,25 @@ type FloorDoor struct {
 	LoiterSec         float64
 	TailgateWindowSec float64
 	BadgeControlled   bool
+	// Kind is what the door is for: DoorKindEntrance (default),
+	// DoorKindRestricted or DoorKindDwell (migration 00037). Dwell doors
+	// open a dwell episode on entry and close it on exit.
+	Kind string
+	// DwellThresholdMin is a dwell door's flagged stay length, in
+	// minutes. Nil on non-dwell doors and on dwell doors an operator has
+	// not set a threshold for (the handlers refuse the latter).
+	DwellThresholdMin *int
+	// DwellAlertInbox asks for an inbox alert when a dwell stay passes
+	// the threshold; off means over-threshold stays are report-only.
+	DwellAlertInbox bool
 }
+
+// Door kinds (floor_doors.kind, migration 00037).
+const (
+	DoorKindEntrance   = "entrance"
+	DoorKindRestricted = "restricted"
+	DoorKindDwell      = "dwell"
+)
 
 // FloorCorrespondence pairs one image pixel position with the floor
 // position it shows. A camera calibration needs at least four of them,

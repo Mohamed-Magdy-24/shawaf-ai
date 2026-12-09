@@ -24,17 +24,53 @@ var ErrPersonExists = errors.New("person business id already enrolled in this si
 
 // Person is one enrolled registry entry. The face embedding is not part of
 // the struct: it is stored sealed, is write-only through the API, and only
-// its presence is ever reported (HasEmbedding).
+// its presence is ever reported (HasEmbedding). ViolationCount is the
+// person's all-time attributed-violation count, filled by the store's
+// person reads (0 when a read does not compute it).
 type Person struct {
-	ID           string
-	SiteID       string
+	ID             string
+	SiteID         string
+	BusinessID     string
+	FullName       string
+	PhotoID        string // "" until a photo is enrolled
+	HasEmbedding   bool
+	EnrolledBy     string
+	ViolationCount int
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// RegistryEmbedding is one person's sealed face embedding, served only to
+// the site's edge agents by the registry sync (never to operators): the
+// sync handler opens EmbeddingEnc and re-encodes the vector for the wire.
+type RegistryEmbedding struct {
+	PersonID     string // registry id (UUID)
 	BusinessID   string
 	FullName     string
-	PhotoID      string // "" until a photo is enrolled
-	HasEmbedding bool
-	EnrolledBy   string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	EmbeddingEnc string
+}
+
+// PersonDwellSummary is one person's dwell totals across the site's dwell
+// doors: how often, how long in total, how often over a door's threshold,
+// and the single longest stay.
+type PersonDwellSummary struct {
+	Visits        int
+	TotalSec      int64
+	OverThreshold int
+	LongestSec    int64
+}
+
+// PersonDwellEpisode is one completed dwell episode of one person, with
+// the door's display name resolved from the floor plan ("" when the door
+// no longer exists).
+type PersonDwellEpisode struct {
+	ID            string
+	DoorID        string
+	DoorName      string
+	EnteredAt     time.Time
+	ExitedAt      time.Time
+	DurationSec   int
+	OverThreshold bool
 }
 
 // ViolationAttribution is the identity state of one violation: who it is
@@ -68,7 +104,12 @@ type DwellEpisode struct {
 
 // PersonMonthRow is one person's month: violation totals by type with
 // first/last timestamps, and the dwell summary over the same window.
+// PersonID and PhotoID identify the registry row behind the business id
+// so the UI can open the person's record (and show their photo) straight
+// from a report row.
 type PersonMonthRow struct {
+	PersonID           string
+	PhotoID            string
 	BusinessID         string
 	FullName           string
 	Total              int
@@ -157,4 +198,21 @@ type PersonRegistryStore interface {
 	// episodes over [from, to). Persons are ordered by violation total
 	// descending (repeat offenders first), then name.
 	MonthlyPersonReport(ctx context.Context, siteID string, from, to time.Time) (MonthlyPersonReport, error)
+	// ListRegistryEmbeddings returns the sealed face embedding of every
+	// enrolled person in the site who has one, ordered by business id.
+	// It exists for the edge registry sync only; operator reads never see
+	// embedding material, sealed or otherwise.
+	ListRegistryEmbeddings(ctx context.Context, siteID string) ([]RegistryEmbedding, error)
+	// DeleteRegistryPerson removes one enrollment and everything that
+	// names it: the stored photos go with the row, violation attributions
+	// to the person are cleared (the violations themselves stay, back to
+	// unknown), and the person's dwell episodes are deleted with them —
+	// removal means the system no longer knows this person at all. A
+	// missing person (or site) returns ErrNotFound. The removed entry is
+	// returned for the audit record.
+	DeleteRegistryPerson(ctx context.Context, siteID, personID string) (Person, error)
+	// PersonDwell returns one person's dwell totals and their most recent
+	// completed episodes (newest first, capped). An unknown business id
+	// returns ErrNotFound.
+	PersonDwell(ctx context.Context, siteID, businessID string) (PersonDwellSummary, []PersonDwellEpisode, error)
 }
