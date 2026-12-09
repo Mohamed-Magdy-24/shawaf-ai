@@ -49,6 +49,7 @@ class ViolationEvents:
         person_identity: PersonIdentity,
         zone_presence: ZonePresence,
         person_attributor: Optional[PersonAttributor] = None,
+        swarm_feed=None,
     ):
         self.camera_id = camera_id
         self.config = config
@@ -58,6 +59,24 @@ class ViolationEvents:
         self.person_identity = person_identity
         self.zone_presence = zone_presence
         self.person_attributor = person_attributor
+
+        # Swarm adoption (design doc s.5): the coordinator bridge, or
+        # None. Consulted once per emitted violation, after the gRPC
+        # submission, so the coordinator's episode counts are built from
+        # exactly the violations the backend received. The bridge never
+        # raises; with no bridge the paths are byte-identical.
+        self.swarm_feed = swarm_feed
+
+    def _note_swarm_violation(self, event_id: str, detections) -> None:
+        if self.swarm_feed is None or not event_id:
+            return
+        for detection in detections:
+            self.swarm_feed.note_violation(
+                self.camera_id,
+                event_id,
+                int(getattr(detection, "track_id", -1)),
+                self.zone_presence.zone_id,
+            )
 
     def _model(self):
         active_model_id = Path(self.config.model_path).stem if self.config.model_path else ""
@@ -117,6 +136,8 @@ class ViolationEvents:
                 event_id, self.camera_id, frame, intruders,
                 datetime.now(timezone.utc),
             )
+
+        self._note_swarm_violation(event_id, intruders)
 
         if event_id:
             clip_rel = os.path.splitext(rel_path)[0] + ".mp4"
@@ -178,6 +199,8 @@ class ViolationEvents:
                 event_id, self.camera_id, frame, [v.person],
                 datetime.now(timezone.utc),
             )
+
+        self._note_swarm_violation(event_id, [v.person])
 
         # A short video clip next to the snapshot (same path, .mp4), like intrusion evidence.
         # One recorder: when a clip is already running this violation is covered by it.

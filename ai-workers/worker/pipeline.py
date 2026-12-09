@@ -51,6 +51,7 @@ from worker.persons.registry import registry_cache_from_config as person_registr
 from worker.floor_zones import FloorEvaluation, FloorZoneEvaluator
 from worker.zones_sync.client import FloorPlanStore, zones_cache_from_config
 from worker.zones_sync.plan import FloorPlan
+from worker.swarm.adoption import SwarmBridge, bridge_from_config as swarm_bridge_from_config
 
 # Pipeline decomposition: CameraPipeline keeps orchestration only. The
 # collaborators below own the responsibilities it used to carry itself —
@@ -107,7 +108,8 @@ class CameraPipeline:
         production_windows: Optional[ProductionWindows] = None,
         learning_producer: Optional[LearningReviewProducer] = None,
         person_attributor: Optional[PersonAttributor] = None,
-        floor_zones: Optional[FloorZoneEvaluator] = None
+        floor_zones: Optional[FloorZoneEvaluator] = None,
+        swarm_feed: Optional[SwarmBridge] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -183,6 +185,11 @@ class CameraPipeline:
         # legacy image-space polygon; when absent or inactive the frame
         # path is exactly the pre-adoption one.
         self.floor_zones = floor_zones
+        # Edge-agent swarm (design doc s.5): the supervisor's shared
+        # coordinator bridge, or None. Fed first sightings from _detect
+        # and violations from the event emitter; the bridge never raises,
+        # so a default deployment behaves exactly as before.
+        self._swarm_feed = swarm_feed
         self._vehicles: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
@@ -207,6 +214,7 @@ class CameraPipeline:
             camera_id, config, detector, grpc_client,
             self._evidence, self._person_identity, self._zone_presence,
             person_attributor=person_attributor,
+            swarm_feed=swarm_feed,
         )
 
     # -- Shared state, exposed as attributes as before the decomposition --
@@ -338,6 +346,10 @@ class CameraPipeline:
         """Runs the detector, gives each person a track id and publishes the live overlay."""
         detections, people, self._vehicles = self._runner.detect(frame)
         self._person_identity.observe(frame, people)
+        if self._swarm_feed is not None:
+            # First sightings only (the bridge tracks generations), so
+            # this costs one embedding per new track, not per frame.
+            self._swarm_feed.observe_camera(self.camera_id, frame, people, self._vehicles)
         h, w = frame.shape[:2]
         self._publish_overlay(people, w, h)
         return detections
@@ -487,10 +499,30 @@ class AIWorkerSupervisor:
         # object then closes windows locally, figures to the log). The whole
         # feature is off unless PRODUCTION_LINES_JSON configures count lines.
         self.production_poster = poster_from_config(config)
+        production_lines = parse_production_lines(config.production_lines_json)
+        # Per-camera floor evaluators by camera id, registered as
+        # pipelines are created; the swarm bridge's floor-point provider
+        # reads the registry (see _swarm_floor_point). Stays empty
+        # unless zones v2 builds evaluators.
+        self._floor_evaluators: Dict[str, FloorZoneEvaluator] = {}
+        # Edge-agent swarm (design doc s.5): one coordinator bridge per
+        # worker, shared by every camera pipeline. None unless
+        # SWARM_ENABLED is set and a topology is configured; the bridge
+        # shares the identity coordinator's appearance embedder (embed()
+        # is a pure function of the crop) and feeds the production
+        # windows their deduplicated carton figure through the counting
+        # package's seams. Built before the windows so both can be wired
+        # in one place.
+        self.swarm_bridge = swarm_bridge_from_config(
+            config, embedder=self.coordinator.embedder, lines_by_camera=production_lines,
+            floor_point=self._swarm_floor_point,
+        )
         self.production_windows = ProductionWindows(
             self.production_poster,
-            parse_production_lines(config.production_lines_json),
+            production_lines,
             window_sec=parse_window_sec(config.production_window_sec),
+            crossing_listener=self.swarm_bridge.note_crossing if self.swarm_bridge is not None else None,
+            carton_counts=self.swarm_bridge if self.swarm_bridge is not None else None,
         )
         # Governed self-learning (design doc s.6): one review producer per
         # worker, shared by every camera pipeline (dedupe is keyed by
@@ -539,6 +571,7 @@ class AIWorkerSupervisor:
         self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
+        self._swarm_thread: Optional[threading.Thread] = None
 
     def _on_floor_plan_swap(self, plan: FloorPlan) -> None:
         """Hands the plan's dwell-kind doors to the dwell tracker.
@@ -566,6 +599,21 @@ class AIWorkerSupervisor:
         loitering pass through it as the no-ops they are.
         """
         self.dwell_tracker.observe(event, wall_at)
+
+    def _swarm_floor_point(self, camera_id: str, detection):
+        """The swarm bridge's floor-point provider.
+
+        Routes one detection to its camera's floor evaluator and
+        returns the evaluator's projection. None whenever the camera
+        has no evaluator (zones v2 off) — and the evaluator itself
+        returns None when the camera is uncalibrated — so the bridge
+        then emits the sighting without a floor position, exactly as
+        before this wiring existed.
+        """
+        evaluator = self._floor_evaluators.get(camera_id)
+        if evaluator is None:
+            return None
+        return evaluator.floor_point_for(detection)
 
     def add_camera_pipeline(
         self,
@@ -599,9 +647,12 @@ class AIWorkerSupervisor:
                 FloorZoneEvaluator(camera_id, self.zones_store, door_event_sink=self._feed_dwell)
                 if self.zones_cache is not None else None
             ),
+            swarm_feed=self.swarm_bridge,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
+        if pipe.floor_zones is not None:
+            self._floor_evaluators[camera_id] = pipe.floor_zones
         pipe.set_track_hold(self.track_hold_sec)
         self.pipelines[camera_id] = pipe
         return pipe
@@ -633,7 +684,20 @@ class AIWorkerSupervisor:
             self._heartbeat_thread = threading.Thread(target=self._heartbeat_loop, daemon=True, name="heartbeat-supervisor")
             self._heartbeat_thread.start()
 
+        if self.swarm_bridge is not None:
+            # The coordinator's failover clock (design doc s.5.4):
+            # heartbeat every heartbeat_interval_sec, independent of the
+            # gRPC heartbeat above — liveness in the shared store is what
+            # a replacement agent reads, gRPC or not.
+            self._swarm_thread = threading.Thread(target=self._swarm_loop, daemon=True, name="swarm-supervisor")
+            self._swarm_thread.start()
+
         logger.info("AIWorkerSupervisor started with %d camera pipelines.", len(self.pipelines))
+
+    def _swarm_loop(self):
+        while self._running:
+            self.swarm_bridge.tick(time.time(), tuple(self.pipelines.keys()))
+            time.sleep(self.swarm_bridge.heartbeat_interval_sec)
 
     def _heartbeat_loop(self):
         while self._running:
@@ -687,6 +751,8 @@ class AIWorkerSupervisor:
             logger.error("Failed to stop the person attributor: %s", e)
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             self._heartbeat_thread.join(timeout=2)
+        if self._swarm_thread and self._swarm_thread.is_alive():
+            self._swarm_thread.join(timeout=2)
         if self.grpc_client:
             self.grpc_client.close()
         logger.info("AIWorkerSupervisor shutdown complete.")
