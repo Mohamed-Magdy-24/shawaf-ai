@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"sort"
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
-	"github.com/lib/pq"
 )
 
 var _ ports.LearningStore = (*DB)(nil)
@@ -241,11 +241,12 @@ func (d *DB) ModelState(ctx context.Context) (ports.ModelState, bool, error) {
 	return st, true, nil
 }
 
-// InsertDriftFlag stores one producer-reported drift flag. The flag
-// table is global (migration 00034), so the insert runs on the pool; the
-// site is checked first so a flag for an unknown site earns ErrNotFound
-// instead of a foreign-key failure, and the producer-supplied id makes a
-// retried delivery a no-op.
+// InsertDriftFlag stores one producer-reported drift flag. Since
+// migration 00038 the flag table carries site_id and forces row-level
+// security, so the insert runs inside the flag's own site transaction;
+// the site is checked first so a flag for an unknown site earns
+// ErrNotFound instead of a foreign-key failure, and the producer-supplied
+// id makes a retried delivery a no-op.
 func (d *DB) InsertDriftFlag(ctx context.Context, flag ports.DriftFlag) error {
 	var one int
 	if err := d.pool.QueryRowContext(ctx, `SELECT 1 FROM sites WHERE id=$1`, flag.SiteID).Scan(&one); err == sql.ErrNoRows {
@@ -253,34 +254,62 @@ func (d *DB) InsertDriftFlag(ctx context.Context, flag ports.DriftFlag) error {
 	} else if err != nil {
 		return err
 	}
-	_, err := d.pool.ExecContext(ctx, `INSERT INTO learning_drift_flags
-		(id, site_id, camera_id, camera_name, reason, detected_at)
-		VALUES ($1,$2,$3,$4,$5,$6)
-		ON CONFLICT (id) DO NOTHING`,
-		flag.ID, flag.SiteID, flag.CameraID, flag.CameraName, flag.Reason, flag.DetectedAt)
-	return err
+	return d.WithSiteTx(ctx, flag.SiteID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO learning_drift_flags
+			(id, site_id, camera_id, camera_name, reason, detected_at)
+			VALUES ($1,$2,$3,$4,$5,$6)
+			ON CONFLICT (id) DO NOTHING`,
+			flag.ID, flag.SiteID, flag.CameraID, flag.CameraName, flag.Reason, flag.DetectedAt)
+		return err
+	})
 }
 
 // ActiveDriftFlags lists unresolved drift flags scoped to the given
-// sites, newest first. Unscoped flags (recorded before migration 00038,
-// site unknown) are included only for admin callers — see the port.
+// sites, newest first. The table forces row-level security (migration
+// 00038), so the read visits each site inside its own RLS context — the
+// same pattern the retrain counter uses — and merges the results.
+// includeUnscoped is retained for the port contract but can no longer
+// surface rows: a flag with no recorded site predates site scoping, and
+// the isolation policy keeps such rows invisible to the runtime role, so
+// an unscoped flag can never cross tenants through this store.
 func (d *DB) ActiveDriftFlags(ctx context.Context, siteIDs []string, includeUnscoped bool) ([]ports.DriftFlag, error) {
-	rows, err := d.pool.QueryContext(ctx, `SELECT id, COALESCE(site_id::text, ''), camera_id, camera_name, reason, detected_at
-		FROM learning_drift_flags
-		WHERE resolved_at IS NULL
-		  AND (site_id = ANY($1::uuid[]) OR ($2 AND site_id IS NULL))
-		ORDER BY detected_at DESC`, pq.Array(siteIDs), includeUnscoped)
+	out := []ports.DriftFlag{}
+	if len(siteIDs) == 0 {
+		return out, nil
+	}
+	tx, err := d.pool.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []ports.DriftFlag{}
-	for rows.Next() {
-		var f ports.DriftFlag
-		if err := rows.Scan(&f.ID, &f.SiteID, &f.CameraID, &f.CameraName, &f.Reason, &f.DetectedAt); err != nil {
+	defer tx.Rollback()
+	for _, siteID := range siteIDs {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config('app.site_id', $1, true)`, siteID); err != nil {
 			return nil, err
 		}
-		out = append(out, f)
+		rows, err := tx.QueryContext(ctx, `SELECT id, COALESCE(site_id::text, ''), camera_id, camera_name, reason, detected_at
+			FROM learning_drift_flags
+			WHERE resolved_at IS NULL
+			ORDER BY detected_at DESC`)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var f ports.DriftFlag
+			if err := rows.Scan(&f.ID, &f.SiteID, &f.CameraID, &f.CameraName, &f.Reason, &f.DetectedAt); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out = append(out, f)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
 	}
-	return out, rows.Err()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.site_id', '', true)`); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].DetectedAt.After(out[j].DetectedAt) })
+	return out, nil
 }

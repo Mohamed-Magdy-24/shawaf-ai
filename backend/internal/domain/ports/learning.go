@@ -145,8 +145,11 @@ type LearningStore interface {
 	// is a no-op. An unknown site returns ErrNotFound.
 	InsertDriftFlag(ctx context.Context, flag DriftFlag) error
 	// ActiveDriftFlags lists unresolved drift flags, newest first,
-	// scoped to siteIDs. Flags with no recorded site are included only
-	// when includeUnscoped is set (admin callers): an unscoped flag names
-	// a camera whose site is unknown and must never cross tenants.
+	// scoped to siteIDs. Since migration 00038 the flag table forces
+	// row-level security, so flags with no recorded site are not visible
+	// to the runtime role at all; includeUnscoped is retained for the
+	// handler contract (admin callers) but cannot surface such rows —
+	// an unscoped flag names a camera whose site is unknown and must
+	// never cross tenants.
 	ActiveDriftFlags(ctx context.Context, siteIDs []string, includeUnscoped bool) ([]DriftFlag, error)
 }

@@ -30,7 +30,11 @@
 --   served across tenants.
 -- The loop tables are global like learning_model_state (models are not
 -- per-site), so they carry no row-level policy; access is through the
--- store, behind the worker-token and operator routes. The one widening
+-- store, behind the worker-token and operator routes. The exception is
+-- learning_drift_flags: gaining site_id makes it a tenant table, so it
+-- takes the standard tenant treatment below (forced row-level security
+-- with the site isolation policy, the same shape as 00034) and the store
+-- reads and writes it inside each site's RLS context. The one widening
 -- against 00034: app_runtime gains INSERT/UPDATE on learning_model_state,
 -- because promotion, gate recording and rollback are state transitions
 -- the API itself now performs — always through the governed endpoints in
@@ -82,6 +86,18 @@ ALTER TABLE learning_drift_flags
     ADD COLUMN IF NOT EXISTS site_id UUID REFERENCES sites(id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_learning_drift_flags_site_active
     ON learning_drift_flags (site_id, detected_at DESC) WHERE resolved_at IS NULL;
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['learning_drift_flags'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_site_isolation_policy', t);
+    EXECUTE format($p$CREATE POLICY %I ON %I FOR ALL TO app_runtime
+        USING (site_id = NULLIF(current_setting('app.site_id', true), '')::uuid)
+        WITH CHECK (site_id = NULLIF(current_setting('app.site_id', true), '')::uuid)$p$, t || '_site_isolation_policy', t);
+  END LOOP;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON learning_retrain_jobs, learning_model_versions TO app_runtime;
 GRANT SELECT, INSERT ON learning_gate_evaluations TO app_runtime;
 GRANT INSERT, UPDATE ON learning_model_state TO app_runtime;
