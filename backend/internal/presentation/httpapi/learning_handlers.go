@@ -262,6 +262,9 @@ func (s *Server) handleLearningDecision(w http.ResponseWriter, r *http.Request, 
 	s.LogAuditAction(r.Context(), item.SiteID, claims.UserID, "LEARNING_REVIEW_DECISION", "learning", map[string]interface{}{
 		"item_id": itemID, "verdict": verdict, "status": status, "corrected_class": correctedClass, "operator": claims.FullName,
 	})
+	// A recorded decision grows the feedback pool; when one class's pool
+	// crosses the retrain threshold the trigger enqueues a retrain job.
+	s.maybeTriggerRetrain(r)
 	s.writeJSON(w, http.StatusOK, reviewDecisionJSON(decided))
 }
 
@@ -539,30 +542,36 @@ func (s *Server) handleLearningModelStatus(w http.ResponseWriter, r *http.Reques
 			"passed": gatePassed, "evaluated_at": timeOrNil(state.GoldGateEvaluatedAt), "classes": classes,
 		}
 		out["last_retrain_at"] = timeOrNil(state.LastRetrainAt)
+		var baselineRate interface{}
+		if state.RollbackBaselineRate != nil {
+			baselineRate = *state.RollbackBaselineRate
+		}
 		out["rollback"] = map[string]interface{}{
 			"state": strOrNil(state.RollbackState), "detail": strOrNil(state.RollbackDetail),
+			"previous_version": strOrNil(state.PreviousVersion),
+			"baseline_rate":    baselineRate, "baseline_sample": state.RollbackBaselineSample,
 		}
 	}
-	// Drift flags name cameras (id + display name), but learning_drift_flags
-	// carries no site_id, so unlike the feedback pool above they cannot be
-	// scoped to the caller's sites. Until the training pipeline records a
-	// site with each flag, they are served to admins only: an operator
-	// scoped to one site must not learn another site's camera inventory
-	// from this endpoint.
-	if claims := requestClaims(r); claims != nil && claims.Role == "admin" {
-		flags, err := s.learning.ActiveDriftFlags(ctx)
-		if err != nil {
-			s.fail(w, http.StatusInternalServerError, "Could not read the drift flags.", err)
-			return
-		}
-		drift := make([]interface{}, 0, len(flags))
-		for _, f := range flags {
-			drift = append(drift, map[string]interface{}{
-				"camera_id": f.CameraID, "camera_name": f.CameraName, "reason": f.Reason,
-				"detected_at": f.DetectedAt.UTC().Format(time.RFC3339),
-			})
-		}
-		out["drift_flags"] = drift
+	// Drift flags name cameras (id + display name) and, since migration
+	// 00038, record the site each camera belongs to: the flags are scoped
+	// to the caller's sites exactly like the feedback pool above. (The
+	// security pass served them to admins only while the table carried
+	// no site_id and the flags could not be scoped at all.) Flags from
+	// before 00038 have no recorded site and stay admin-only — an
+	// unscoped flag must never cross tenants.
+	claims := requestClaims(r)
+	flags, err := s.learning.ActiveDriftFlags(ctx, s.learningSites(r), claims != nil && claims.Role == "admin")
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not read the drift flags.", err)
+		return
 	}
+	drift := make([]interface{}, 0, len(flags))
+	for _, f := range flags {
+		drift = append(drift, map[string]interface{}{
+			"site_id": strOrNil(f.SiteID), "camera_id": f.CameraID, "camera_name": f.CameraName,
+			"reason": f.Reason, "detected_at": f.DetectedAt.UTC().Format(time.RFC3339),
+		})
+	}
+	out["drift_flags"] = drift
 	s.writeJSON(w, http.StatusOK, out)
 }

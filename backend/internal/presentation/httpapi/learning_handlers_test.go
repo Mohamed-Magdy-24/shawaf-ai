@@ -112,8 +112,35 @@ func (f *fakeLearning) ModelState(context.Context) (ports.ModelState, bool, erro
 	return f.state, f.hasState, nil
 }
 
-func (f *fakeLearning) ActiveDriftFlags(context.Context) ([]ports.DriftFlag, error) {
-	return f.drift, nil
+func (f *fakeLearning) InsertDriftFlag(_ context.Context, flag ports.DriftFlag) error {
+	if f.knownSites != nil && !f.knownSites[flag.SiteID] {
+		return ports.ErrNotFound
+	}
+	for _, existing := range f.drift {
+		if existing.ID == flag.ID && flag.ID != "" {
+			return nil // a repeated id stores nothing twice
+		}
+	}
+	f.drift = append(f.drift, flag)
+	return nil
+}
+
+func (f *fakeLearning) ActiveDriftFlags(_ context.Context, siteIDs []string, includeUnscoped bool) ([]ports.DriftFlag, error) {
+	out := []ports.DriftFlag{}
+	for _, flag := range f.drift {
+		if flag.SiteID == "" {
+			if includeUnscoped {
+				out = append(out, flag)
+			}
+			continue
+		}
+		for _, sid := range siteIDs {
+			if flag.SiteID == sid {
+				out = append(out, flag)
+			}
+		}
+	}
+	return out, nil
 }
 
 const (
@@ -361,7 +388,11 @@ func TestLearningModelStatusPopulated(t *testing.T) {
 			{ID: learnItem3, SiteID: learnSiteA, Status: ports.ReviewStatusRejected},
 			{ID: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", SiteID: learnSiteB, Status: ports.ReviewStatusConfirmed},
 		},
-		drift: []ports.DriftFlag{{CameraID: "cam4", CameraName: "Fryer exit", Reason: "confidence distribution shifted", DetectedAt: driftAt}},
+		drift: []ports.DriftFlag{
+			{CameraID: "cam4", CameraName: "Fryer exit", Reason: "confidence distribution shifted", DetectedAt: driftAt},
+			{ID: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", SiteID: learnSiteA, CameraID: "cam9", CameraName: "Packing line", Reason: "mean confidence fell", DetectedAt: driftAt},
+			{ID: "ffffffff-ffff-4fff-8fff-ffffffffffff", SiteID: learnSiteB, CameraID: "camB", CameraName: "Other site", Reason: "mean confidence fell", DetectedAt: driftAt},
+		},
 	}
 	s := learningServer(f)
 	rec := httptest.NewRecorder()
@@ -383,10 +414,17 @@ func TestLearningModelStatusPopulated(t *testing.T) {
 			t.Fatalf("model status must contain %s, got %s", want, body)
 		}
 	}
-	// Drift flags name cameras but carry no site, so a site-scoped operator
-	// must not receive them; an admin (all sites) still does.
+	// Drift flags are scoped to the caller's sites (migration 00038): the
+	// operator receives their own site's flag, never another site's, and
+	// never a legacy flag with no recorded site; an admin receives all.
 	if strings.Contains(body, `"camera_id":"cam4"`) {
 		t.Fatalf("operator must not receive unscoped drift flags, got %s", body)
+	}
+	if strings.Contains(body, `"camera_id":"camB"`) {
+		t.Fatalf("operator must not receive another site's drift flags, got %s", body)
+	}
+	if !strings.Contains(body, `"camera_id":"cam9"`) || !strings.Contains(body, `"site_id":"`+learnSiteA+`"`) {
+		t.Fatalf("operator must receive their own site's drift flags, got %s", body)
 	}
 	adminReq := httptest.NewRequest(http.MethodGet, "/", nil)
 	adminReq = adminReq.WithContext(context.WithValue(adminReq.Context(), "user_claims",

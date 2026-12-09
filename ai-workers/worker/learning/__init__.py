@@ -15,6 +15,23 @@ from worker.learning.review_poster import (
     poster_from_config,
     validate_payload,
 )
+from worker.learning.drift import (
+    DRIFT_PATH,
+    CameraDriftTracker,
+    DriftFlag,
+    DriftMonitor,
+    DriftPoster,
+    monitor_from_config,
+    poster_from_config as drift_poster_from_config,
+)
+from worker.learning.gold_gate import (
+    GATE_PATH,
+    SAFETY_CLASSES,
+    evaluate as evaluate_gold,
+    gate_classes,
+    gate_verdict,
+    submit_gate_evaluation,
+)
 from worker.learning.review_producer import (
     DEFAULT_BAND,
     DEFAULT_DEDUPE_WINDOW_SEC,
@@ -28,6 +45,19 @@ from worker.learning.review_producer import (
 )
 
 __all__ = [
+    "DRIFT_PATH",
+    "GATE_PATH",
+    "SAFETY_CLASSES",
+    "CameraDriftTracker",
+    "DriftFlag",
+    "DriftMonitor",
+    "DriftPoster",
+    "drift_poster_from_config",
+    "evaluate_gold",
+    "gate_classes",
+    "gate_verdict",
+    "monitor_from_config",
+    "submit_gate_evaluation",
     "DEFAULT_BAND",
     "DEFAULT_DEDUPE_WINDOW_SEC",
     "DEFAULT_SPOT_CHECK_RATE",

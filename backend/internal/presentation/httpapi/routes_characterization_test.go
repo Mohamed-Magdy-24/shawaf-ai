@@ -120,6 +120,11 @@ func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
 		"/api/v1/edge/gate-crossings",
 		"/api/v1/edge/production-snapshots",
 		"/api/v1/edge/learning-review-items",
+		"/api/v1/edge/learning/drift-flags",
+		"/api/v1/edge/learning/retrain-check",
+		"/api/v1/edge/learning/retrain-jobs/x/claim",
+		"/api/v1/edge/learning/gate-evaluations",
+		"/api/v1/edge/learning/rollback-check",
 		"/api/v1/edge/person-registry",
 		"/api/v1/edge/zones-v2",
 		"/api/v1/edge/heatmap",
@@ -159,6 +164,9 @@ func TestLearningRoutes(t *testing.T) {
 		"/api/v1/learning/review-queue/x/decision": http.StatusUnauthorized,
 		"/api/v1/learning/review-queue/x/snapshot": http.StatusUnauthorized,
 		"/api/v1/learning/model-status":            http.StatusUnauthorized,
+		"/api/v1/learning/retrain-jobs":            http.StatusUnauthorized,
+		"/api/v1/learning/models/promote":          http.StatusUnauthorized,
+		"/api/v1/learning/models/rollback":         http.StatusUnauthorized,
 		"/api/v1/learning/unknown":                 http.StatusNotFound,
 	} {
 		rec := httptest.NewRecorder()
