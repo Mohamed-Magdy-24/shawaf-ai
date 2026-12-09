@@ -25,17 +25,23 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
     final controller = TextEditingController(
         text: AppConfig.hasRuntimeServer ? AppConfig.apiBaseUrl : '');
     String? error;
+    // A certificate the user picked but has not confirmed yet. Nothing is trusted
+    // until its fingerprint is shown and the user confirms it matches the PC.
+    String? pendingPem;
+    String? pendingFingerprint;
+    bool fingerprintConfirmed = false;
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
           title: const Text('Server address'),
-          content: Column(
+          content: SingleChildScrollView(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                    'The address of the Shawaf PC on your network. Type just the PC address (for example 192.168.1.20) for the secure console on port ${ServerSettings.secureProxyPort}, or add a port for plain http (192.168.1.20:8080).'),
+                    'The address of the Shawaf PC on your network. Type just the PC address (for example 192.168.1.20) for the secure console on port ${ServerSettings.secureProxyPort}. With a port (for example 192.168.1.20:8444) the app uses https once the PC certificate below is installed; plain http needs the option at the bottom.'),
                 const SizedBox(height: 12),
                 TextField(
                   controller: controller,
@@ -46,20 +52,119 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
                       InputDecoration(labelText: 'Server', errorText: error),
                 ),
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  key: const Key('trust-certificate'),
-                  icon: const Icon(AppIcons.verifiedUser, size: 18),
-                  label: Text(localCaTrusted ? 'PC certificate installed. Replace' : 'Install PC certificate (.crt)'),
-                  onPressed: () async {
-                    final picked = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
-                    final bytes = picked?.files.single.bytes;
-                    if (bytes == null) return;
-                    final problem = await trustCaPem(utf8.decode(bytes, allowMalformed: true));
-                    if (!ctx.mounted) return;
-                    setLocal(() => error = problem ?? 'Certificate installed. Save the address to continue.');
-                  },
+                if (pendingFingerprint == null) ...[
+                  TextButton.icon(
+                    key: const Key('trust-certificate'),
+                    icon: const Icon(AppIcons.verifiedUser, size: 18),
+                    label: Text(localCaTrusted
+                        ? 'PC certificate installed. Replace'
+                        : 'Install PC certificate (.crt)'),
+                    onPressed: () async {
+                      final picked = await FilePicker.platform
+                          .pickFiles(type: FileType.any, withData: true);
+                      final bytes = picked?.files.single.bytes;
+                      if (bytes == null) return;
+                      final pem = utf8.decode(bytes, allowMalformed: true);
+                      final fingerprint = caFingerprintOf(pem);
+                      if (!ctx.mounted) return;
+                      setLocal(() {
+                        if (fingerprint == null) {
+                          error =
+                              'That file could not be read as a certificate.';
+                        } else {
+                          pendingPem = pem;
+                          pendingFingerprint = fingerprint;
+                          fingerprintConfirmed = false;
+                          error = null;
+                        }
+                      });
+                    },
+                  ),
+                  if (localCaTrusted) ...[
+                    Text(
+                      'Installed certificate SHA-256: ${localCaFingerprint ?? ''}',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.textSecondary),
+                    ),
+                    TextButton(
+                      key: const Key('forget-certificate'),
+                      onPressed: () async {
+                        await forgetLocalCa();
+                        ServerSettings.setCaPinned(false);
+                        if (!ctx.mounted) return;
+                        setLocal(() =>
+                            error = 'Certificate removed. This phone no longer pins the PC certificate.');
+                      },
+                      child: const Text('Remove installed certificate'),
+                    ),
+                  ],
+                ] else ...[
+                  Text(
+                    'Check this fingerprint against the one shown on the Shawaf PC before trusting it:',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    pendingFingerprint!,
+                    style: AppTypography.bodySmall,
+                  ),
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: fingerprintConfirmed,
+                        onChanged: (v) => setLocal(
+                            () => fingerprintConfirmed = v ?? false),
+                      ),
+                      const Expanded(
+                        child: Text(
+                            'It matches the fingerprint on the Shawaf PC'),
+                      ),
+                    ],
+                  ),
+                  TextButton(
+                    key: const Key('confirm-certificate'),
+                    onPressed: fingerprintConfirmed
+                        ? () async {
+                            final problem = await trustCaPem(pendingPem!,
+                                confirmedFingerprint: pendingFingerprint!);
+                            if (!ctx.mounted) return;
+                            setLocal(() {
+                              if (problem == null) {
+                                ServerSettings.setCaPinned(true);
+                                pendingPem = null;
+                                pendingFingerprint = null;
+                                error =
+                                    'Certificate installed. Save the address to continue.';
+                              } else {
+                                error = problem;
+                              }
+                            });
+                          }
+                        : null,
+                    child: const Text('Trust this certificate'),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Switch(
+                      key: const Key('allow-cleartext'),
+                      value: ServerSettings.allowCleartext,
+                      onChanged: (v) async {
+                        await ServerSettings.saveAllowCleartext(v);
+                        if (!ctx.mounted) return;
+                        setLocal(() {});
+                      },
+                    ),
+                    const Expanded(
+                      child: Text('Allow plain http (less secure)'),
+                    ),
+                  ],
                 ),
-              ]),
+              ],
+            ),
+          ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -71,8 +176,9 @@ class _ServerAddressButtonState extends State<ServerAddressButton> {
                 if (ok) {
                   Navigator.pop(ctx, true);
                 } else {
-                  setLocal(() =>
-                      error = 'Enter a server address like 192.168.1.20:8080');
+                  setLocal(() => error = ServerSettings.allowCleartext
+                      ? 'Enter a server address like 192.168.1.20:8080'
+                      : 'Enter a secure (https) server address; plain http is turned off above');
                 }
               },
               child: const Text('Save'),

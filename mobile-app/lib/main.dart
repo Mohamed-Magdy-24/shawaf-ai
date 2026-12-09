@@ -53,7 +53,7 @@ Future<void> main() async {
     return true;
   };
   await installLocalCaTrust();
-  await ServerSettings.load();
+  await ServerSettings.load(caPinned: localCaFingerprint != null);
   setupServiceLocator();
   runApp(const ShawafAiApp());
 }
