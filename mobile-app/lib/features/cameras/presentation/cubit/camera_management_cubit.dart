@@ -54,7 +54,7 @@ class CameraManagementCubit extends Cubit<CameraManagementState> {
       final nvrs = await _repository.getNVRs(siteId);
       emit(CameraManagementLoaded(cameras: cameras, nvrs: nvrs));
     } catch (e) {
-      emit(CameraManagementError(e.toString()));
+      emit(CameraManagementError(e.toString().replaceAll('Exception: ', '')));
     }
   }
 
@@ -99,21 +99,21 @@ class CameraManagementCubit extends Cubit<CameraManagementState> {
     String? onvifHost,
     List<Map<String, dynamic>>? zones,
   }) async {
-    try {
-      final cam = await _repository.registerCamera(
-        siteId,
-        name: name,
-        rtspUrl: rtspUrl,
-        fpsTarget: fpsTarget,
-        nvrId: nvrId,
-        onvifHost: onvifHost,
-        zones: zones,
-      );
-      await load(siteId);
-      return cam;
-    } catch (e) {
-      emit(CameraManagementError(e.toString()));
-      rethrow;
-    }
+    // No error state is emitted here on purpose: the add-camera form
+    // catches what registration throws and shows its own message, and
+    // flipping the management page to its error state would throw away
+    // the loaded camera list over a form error. load() below carries
+    // its own error state for the reload.
+    final cam = await _repository.registerCamera(
+      siteId,
+      name: name,
+      rtspUrl: rtspUrl,
+      fpsTarget: fpsTarget,
+      nvrId: nvrId,
+      onvifHost: onvifHost,
+      zones: zones,
+    );
+    await load(siteId);
+    return cam;
   }
 }
