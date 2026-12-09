@@ -65,6 +65,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/violation-attributions", s.workerAuthMiddleware(s.handleEdgeViolationAttribution))
 	mux.HandleFunc("/api/v1/edge/dwell-episodes", s.workerAuthMiddleware(s.handleEdgeDwellEpisode))
 	mux.HandleFunc("/api/v1/edge/person-registry", s.workerAuthMiddleware(s.handleEdgePersonRegistry))
+	mux.HandleFunc("/api/v1/edge/zones-v2", s.workerAuthMiddleware(s.handleEdgeZonesV2))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
