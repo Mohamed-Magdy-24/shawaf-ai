@@ -10,8 +10,11 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
+import '../../../../models/models.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/entities/operations_snapshot.dart';
+import '../cubit/operations_cubit.dart';
 import '../../../../core/ui/load_gate.dart';
 import '../../../video/presentation/widgets/webrtc_viewport.dart';
 
@@ -27,6 +30,14 @@ class LiveControlRoomPage extends StatefulWidget {
 }
 
 class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
+  /// The id-name-rate signature of a camera list. The page compares it
+  /// with the cameras the cameras feature's own cubit holds so a change
+  /// there (an edit or delete from the admin actions, a registration on
+  /// the Cameras page) refreshes this page's snapshot, exactly as it did
+  /// when the page read that cubit directly.
+  static String _signature(List<Camera> cameras) =>
+      cameras.map((c) => '${c.id}:${c.name}:${c.fpsSummary}').join(',');
+
   int _selectedCameraIndex = 0;
 
   @override
@@ -45,11 +56,47 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
               children: Reveal.stagger([
                 _buildHeader(context, siteCode),
                 AppSpacing.vGap20,
-                BlocBuilder<CameraStreamCubit, CameraStreamState>(
-                  builder: (context, camState) {
-                    final cameras =
-                        camState is CameraStreamLoaded ? camState.cameras : [];
-                    if (camState is CameraStreamInitial || camState is CameraStreamLoading) {
+                Builder(
+                  builder: (context) {
+                    final opsState = context.watch<OperationsCubit>().state;
+                    final camState = context.watch<CameraStreamCubit>().state;
+
+                    OperationsSnapshot? snapshot;
+                    if (opsState is OperationsLoaded) snapshot = opsState.snapshot;
+                    if (opsState is OperationsLoading) snapshot = opsState.snapshot;
+                    final forSite =
+                        site != null && snapshot != null && snapshot.siteId == site.id;
+
+                    // The camera list the cameras feature's cubit holds,
+                    // watched only as a change signal: null while that
+                    // cubit has no settled list to compare against.
+                    List<Camera>? streamCameras;
+                    if (camState is CameraStreamLoaded) streamCameras = camState.cameras;
+                    if (camState is CameraStreamEmpty) streamCameras = const [];
+
+                    // First visit, a site switch and a changed camera list
+                    // each (re)load the snapshot; a load already in flight
+                    // is left alone, and after a failure the cubit itself
+                    // refuses to retry the same site.
+                    if (site != null &&
+                        (opsState is OperationsInitial ||
+                            opsState is OperationsError ||
+                            (opsState is! OperationsLoading &&
+                                (!forSite ||
+                                    (opsState is OperationsLoaded &&
+                                        streamCameras != null &&
+                                        _signature(snapshot.cameras) !=
+                                            _signature(streamCameras)))))) {
+                      context.read<OperationsCubit>().load(site.id);
+                    }
+
+                    // Nothing is built until the snapshot for this site
+                    // has answered, so a refresh never flashes the empty
+                    // state. A failed read answers the way the page always
+                    // answered one: the empty state, no invented error.
+                    final cameras = forSite ? snapshot.cameras : const <Camera>[];
+                    if (!forSite &&
+                        (opsState is OperationsInitial || opsState is OperationsLoading)) {
                       return const SizedBox(height: 280, child: LoadGate(ready: false, child: SizedBox.shrink()));
                     }
                     if (cameras.isEmpty) {
@@ -233,7 +280,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
     );
   }
 
-  Widget _buildDarkEmphasisCard(BuildContext context, dynamic camera) {
+  Widget _buildDarkEmphasisCard(BuildContext context, Camera camera) {
     return AppCard(
       isDark: true,
       padding: AppSpacing.p20,
@@ -339,7 +386,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
     );
   }
 
-  Widget _buildCameraSwitcherCard(List<dynamic> cameras, int activeIndex) {
+  Widget _buildCameraSwitcherCard(List<Camera> cameras, int activeIndex) {
     return AppCard(
       padding: AppSpacing.p16,
       child: Column(
