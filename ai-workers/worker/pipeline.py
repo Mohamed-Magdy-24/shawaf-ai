@@ -46,8 +46,11 @@ from worker.counting.production import CameraProductionCounter, ProductionWindow
 from worker.counting.snapshot_poster import poster_from_config
 from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
 from worker.persons.attribution import PersonAttributor, attributor_from_config as person_attributor_from_config
-from worker.persons.dwell import DwellTracker, tracker_from_config as dwell_tracker_from_config
+from worker.persons.dwell import DwellTracker, DwellDoorConfig, parse_dwell_doors, tracker_from_config as dwell_tracker_from_config
 from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
+from worker.floor_zones import FloorEvaluation, FloorZoneEvaluator
+from worker.zones_sync.client import FloorPlanStore, zones_cache_from_config
+from worker.zones_sync.plan import FloorPlan
 
 # Pipeline decomposition: CameraPipeline keeps orchestration only. The
 # collaborators below own the responsibilities it used to carry itself —
@@ -103,7 +106,8 @@ class CameraPipeline:
         production_counter: Optional[CameraProductionCounter] = None,
         production_windows: Optional[ProductionWindows] = None,
         learning_producer: Optional[LearningReviewProducer] = None,
-        person_attributor: Optional[PersonAttributor] = None
+        person_attributor: Optional[PersonAttributor] = None,
+        floor_zones: Optional[FloorZoneEvaluator] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -172,6 +176,13 @@ class CameraPipeline:
         # and it is a no-op unless PERSONS_ENABLED is set and face models
         # are installed — a default deployment behaves exactly as before.
         self.person_attributor = person_attributor
+        # Zone Engine v2 live adoption: the supervisor's per-camera floor
+        # evaluator, or None. When present AND active for this camera
+        # (synced plan + usable calibration), the intrusion step below
+        # evaluates tracked people on the floor plane instead of the
+        # legacy image-space polygon; when absent or inactive the frame
+        # path is exactly the pre-adoption one.
+        self.floor_zones = floor_zones
         self._vehicles: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
@@ -289,6 +300,38 @@ class CameraPipeline:
     def _register_violation_segment(self, dets, clip_rel: str) -> None:
         self._evidence.register_violation_segment(self.identity, self._who, dets, clip_rel)
 
+    # -- Floor-plane zones (Zone Engine v2) --
+
+    def _evaluate_floor(self, detections: List[Detection], now_mono: float) -> Optional[FloorEvaluation]:
+        """
+        Runs the floor-plane evaluation for this frame, or returns None
+        when zones v2 is not in charge of this camera (no evaluator
+        wired, or the evaluator is inactive: no synced plan yet, an
+        empty plan, or no usable calibration for this camera) — the
+        caller then falls back to the legacy image-space evaluation,
+        unchanged. Zone and door events are logged here; the door
+        events have already reached the evaluator's sink (the dwell
+        tracker) inside `evaluate`.
+        """
+        if self.floor_zones is None:
+            return None
+        people = [d for d in detections if "person" in d.label.lower() and d.track_id >= 0]
+        result = self.floor_zones.evaluate(people, now_mono, datetime.now(timezone.utc))
+        if not result.active:
+            return None
+        for event in result.zone_events:
+            logger.info(
+                "Zone v2: track %s %s zone %s on camera %s",
+                event.track_id, event.kind, event.zone_id, self.camera_id,
+            )
+        for event in result.door_events:
+            logger.info(
+                "Zone v2: track %s %s at door %s on camera %s%s",
+                event.track_id, event.kind, event.door_id, self.camera_id,
+                " (tailgate)" if event.tailgate else "",
+            )
+        return result
+
     # -- Detection & overlay --
 
     def _detect(self, frame: np.ndarray) -> List[Detection]:
@@ -348,13 +391,24 @@ class CameraPipeline:
 
             fh, fw = frame.shape[:2]
             self.intrusion_evaluator.polygon = self._pixel_zone(fw, fh)
-            # No zone drawn (fewer than 3 points) means no intrusion alerts at all.
-            intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono) if len(self.restricted_polygon) >= 3 else []
+            floor = self._evaluate_floor(cached_detections, now_mono)
+            if floor is not None:
+                # Zone Engine v2 is in charge for this camera: intruders
+                # are the people whose entry into a restricted_entry
+                # floor zone was confirmed on this frame (one emission
+                # per episode), and they take the same emission path.
+                intruders = floor.intruders
+            elif len(self.restricted_polygon) >= 3:
+                # No zone drawn (fewer than 3 points) means no intrusion alerts at all.
+                intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono)
+            else:
+                intruders = []
             if intruders:
                 event_id = self._events.emit_intrusion(frame, intruders, timestamp_ms, now_mono)
                 generated_events.append(event_id)
             if self._evidence.recording:
-                self._evidence.tick_intrusion(now_mono, self.intrusion_evaluator.occupied(now_mono))
+                occupied = floor.occupied if floor is not None else self.intrusion_evaluator.occupied(now_mono)
+                self._evidence.tick_intrusion(now_mono, occupied)
 
         # 2a. Pretrained helmet and vest model (only when its files are installed and the site switched the rule on)
         self._safety.run_ppe_model(frame, now_mono)
@@ -464,10 +518,54 @@ class AIWorkerSupervisor:
             config, registry=self.person_registry
         )
         self.dwell_tracker: DwellTracker = dwell_tracker_from_config(config)
+        # Zone Engine v2 live adoption: one floor-plan store + sync per
+        # worker, shared by every camera pipeline. Both are inert
+        # unless ZONES_V2_ENABLED is set (the cache builder returns
+        # None): no sync thread, nothing fetched, no evaluator built,
+        # and every camera keeps the legacy image-space zone path. The
+        # dwell tracker's door set starts as the PERSONS_DWELL_DOORS_JSON
+        # configuration; each applied plan then merges in the doors the
+        # operator marked kind=dwell on the floor map (see
+        # _on_floor_plan_swap).
+        self._dwell_config_doors = parse_dwell_doors(config.persons_dwell_doors_json or "")
+        self.zones_store = FloorPlanStore()
+        self.zones_cache = zones_cache_from_config(
+            config,
+            store=self.zones_store,
+            camera_ids=lambda: list(self.pipelines),
+            on_swap=self._on_floor_plan_swap,
+        )
         self.pipelines: Dict[str, CameraPipeline] = {}
         self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
         self._running = False
         self._heartbeat_thread: Optional[threading.Thread] = None
+
+    def _on_floor_plan_swap(self, plan: FloorPlan) -> None:
+        """Hands the plan's dwell-kind doors to the dwell tracker.
+
+        The tracker's set becomes the JSON-configured doors merged
+        with the plan's dwell doors (the plan wins per door id: the
+        floor map is where the operator marks doors now). A dwell door
+        without a positive threshold never qualifies — the same rule
+        the backend enforces on write. Runs on the sync thread; the
+        tracker only swaps a dict.
+        """
+        derived: Dict[str, DwellDoorConfig] = {}
+        for spec in plan.doors:
+            door_config = spec.dwell_door_config()
+            if door_config is not None:
+                derived[spec.door_id] = door_config
+        if derived:
+            self.dwell_tracker.set_doors({**self._dwell_config_doors, **derived})
+
+    def _feed_dwell(self, event, wall_at: datetime) -> None:
+        """The door-event sink every camera evaluator feeds: the dwell tracker.
+
+        The tracker itself decides what matters (dwell doors only,
+        entry/exit only, nothing while disabled); approaches and
+        loitering pass through it as the no-ops they are.
+        """
+        self.dwell_tracker.observe(event, wall_at)
 
     def add_camera_pipeline(
         self,
@@ -497,6 +595,10 @@ class AIWorkerSupervisor:
             production_windows=self.production_windows,
             learning_producer=self.learning_producer,
             person_attributor=self.person_attributor,
+            floor_zones=(
+                FloorZoneEvaluator(camera_id, self.zones_store, door_event_sink=self._feed_dwell)
+                if self.zones_cache is not None else None
+            ),
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
@@ -522,6 +624,8 @@ class AIWorkerSupervisor:
         self._running = True
         if self.person_registry_cache is not None:
             self.person_registry_cache.start()
+        if self.zones_cache is not None:
+            self.zones_cache.start()
         for pipe in list(self.pipelines.values()):
             pipe.start()
 
@@ -567,6 +671,11 @@ class AIWorkerSupervisor:
                 self.person_registry_cache.stop()
             except Exception as e:
                 logger.error("Failed to stop the person registry sync: %s", e)
+        if self.zones_cache is not None:
+            try:
+                self.zones_cache.stop()
+            except Exception as e:
+                logger.error("Failed to stop the floor plan sync: %s", e)
         try:
             self.dwell_tracker.close_all(datetime.now(timezone.utc))
             self.dwell_tracker.stop()
