@@ -166,7 +166,9 @@ func scanDoor(row interface {
 }) (ports.FloorDoor, error) {
 	var d ports.FloorDoor
 	var outer, inner, inside []byte
-	if err := row.Scan(&d.ID, &d.Name, &outer, &inner, &inside, &d.LoiterSec, &d.TailgateWindowSec, &d.BadgeControlled); err != nil {
+	var threshold sql.NullInt64
+	if err := row.Scan(&d.ID, &d.Name, &outer, &inner, &inside, &d.LoiterSec, &d.TailgateWindowSec, &d.BadgeControlled,
+		&d.Kind, &threshold, &d.DwellAlertInbox); err != nil {
 		if err == sql.ErrNoRows {
 			return d, ports.ErrNotFound
 		}
@@ -186,10 +188,32 @@ func scanDoor(row interface {
 	d.OuterA, d.OuterB = pointFromJSON(ol.A), pointFromJSON(ol.B)
 	d.InnerA, d.InnerB = pointFromJSON(il.A), pointFromJSON(il.B)
 	d.InsidePoint = pointFromJSON(ip)
+	if threshold.Valid {
+		v := int(threshold.Int64)
+		d.DwellThresholdMin = &v
+	}
 	return d, nil
 }
 
-const floorDoorColumns = `door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled`
+const floorDoorColumns = `door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, kind, dwell_threshold_min, dwell_alert_inbox`
+
+// doorKindArgs flattens a door's kind fields for the INSERTs: the kind
+// defaults to entrance, and the dwell settings are stored only on dwell
+// doors (the handlers enforce the same rule on the way in).
+func doorKindArgs(d ports.FloorDoor) (string, interface{}, bool) {
+	kind := d.Kind
+	if kind == "" {
+		kind = ports.DoorKindEntrance
+	}
+	if kind != ports.DoorKindDwell {
+		return kind, nil, false
+	}
+	var threshold interface{}
+	if d.DwellThresholdMin != nil {
+		threshold = *d.DwellThresholdMin
+	}
+	return kind, threshold, d.DwellAlertInbox
+}
 
 func (d *DB) ListFloorDoors(ctx context.Context, siteID string) ([]ports.FloorDoor, error) {
 	var out []ports.FloorDoor
@@ -227,9 +251,10 @@ func (d *DB) CreateFloorDoor(ctx context.Context, siteID string, door ports.Floo
 		if err != nil {
 			return err
 		}
-		res, err := tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now()) ON CONFLICT (site_id, door_id) DO NOTHING`,
-			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
+		kind, threshold, alertInbox := doorKindArgs(door)
+		res, err := tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, kind, dwell_threshold_min, dwell_alert_inbox, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now()) ON CONFLICT (site_id, door_id) DO NOTHING`,
+			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled, kind, threshold, alertInbox)
 		if err != nil {
 			return err
 		}
@@ -246,12 +271,14 @@ func (d *DB) PutFloorDoor(ctx context.Context, siteID string, door ports.FloorDo
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+		kind, threshold, alertInbox := doorKindArgs(door)
+		_, err = tx.Exec(`INSERT INTO floor_doors (site_id, door_id, name, outer_line, inner_line, inside_point, loiter_sec, tailgate_window_sec, badge_controlled, kind, dwell_threshold_min, dwell_alert_inbox, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now())
 			ON CONFLICT (site_id, door_id) DO UPDATE SET name=EXCLUDED.name, outer_line=EXCLUDED.outer_line, inner_line=EXCLUDED.inner_line,
 				inside_point=EXCLUDED.inside_point, loiter_sec=EXCLUDED.loiter_sec, tailgate_window_sec=EXCLUDED.tailgate_window_sec,
-				badge_controlled=EXCLUDED.badge_controlled, updated_at=now()`,
-			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled)
+				badge_controlled=EXCLUDED.badge_controlled, kind=EXCLUDED.kind, dwell_threshold_min=EXCLUDED.dwell_threshold_min,
+				dwell_alert_inbox=EXCLUDED.dwell_alert_inbox, updated_at=now()`,
+			siteID, door.ID, door.Name, outer, inner, inside, door.LoiterSec, door.TailgateWindowSec, door.BadgeControlled, kind, threshold, alertInbox)
 		return err
 	})
 }

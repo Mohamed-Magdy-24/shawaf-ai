@@ -75,9 +75,15 @@ func (s *Server) handleMonthlyPersonReport(w http.ResponseWriter, r *http.Reques
 func monthlyReportJSON(rep ports.MonthlyPersonReport) map[string]interface{} {
 	persons := make([]interface{}, 0, len(rep.Persons))
 	for _, p := range rep.Persons {
+		var photoID interface{}
+		if p.PhotoID != "" {
+			photoID = p.PhotoID
+		}
 		persons = append(persons, map[string]interface{}{
+			"person_id":   p.PersonID,
 			"business_id": p.BusinessID,
 			"full_name":   p.FullName,
+			"photo_id":    photoID,
 			"total":       p.Total,
 			"by_type":     p.ByType,
 			"first_at":    timeOrNil(p.FirstAt),

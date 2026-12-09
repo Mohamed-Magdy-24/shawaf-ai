@@ -49,14 +49,16 @@ func personJSON(p ports.Person) map[string]interface{} {
 		photoID = p.PhotoID
 	}
 	return map[string]interface{}{
-		"id":            p.ID,
-		"business_id":   p.BusinessID,
-		"full_name":     p.FullName,
-		"photo_id":      photoID,
-		"has_embedding": p.HasEmbedding,
-		"enrolled_by":   p.EnrolledBy,
-		"created_at":    p.CreatedAt.UTC().Format(time.RFC3339),
-		"updated_at":    p.UpdatedAt.UTC().Format(time.RFC3339),
+		"id":              p.ID,
+		"site_id":         p.SiteID,
+		"business_id":     p.BusinessID,
+		"full_name":       p.FullName,
+		"photo_id":        photoID,
+		"has_embedding":   p.HasEmbedding,
+		"violation_count": p.ViolationCount,
+		"enrolled_by":     p.EnrolledBy,
+		"created_at":      p.CreatedAt.UTC().Format(time.RFC3339),
+		"updated_at":      p.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -147,9 +149,22 @@ func (s *Server) handleSitePersonRegistry(w http.ResponseWriter, r *http.Request
 			s.handleGetPerson(w, r, siteID, personID)
 		case http.MethodPatch:
 			s.handleUpdatePerson(w, r, siteID, personID, claims)
+		case http.MethodDelete:
+			s.handleDeletePerson(w, r, siteID, personID, claims)
 		default:
-			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "GET or PATCH required", nil)
+			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "GET, PATCH or DELETE required", nil)
 		}
+	case len(rest) == 2 && rest[1] == "dwell":
+		personID := rest[0]
+		if _, err := uuid.Parse(personID); err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_ID", "The person id is not valid.", nil)
+			return
+		}
+		if r.Method != http.MethodGet {
+			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "GET required", nil)
+			return
+		}
+		s.handlePersonDwell(w, r, siteID, personID)
 	case len(rest) == 2 && rest[1] == "photo":
 		personID := rest[0]
 		if _, err := uuid.Parse(personID); err != nil {
@@ -350,6 +365,72 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request, site
 		"person_id": personID, "business_id": person.BusinessID, "fields": fields, "operator": claims.FullName,
 	})
 	s.writeJSON(w, http.StatusOK, personJSON(person))
+}
+
+// handleDeletePerson removes one enrollment. Admin-only, like every
+// biometric write in the platform: removal destroys biometric material
+// and unwinds the person's attributions and dwell record with it (the
+// store does all of it in one transaction), and it is audited.
+func (s *Server) handleDeletePerson(w http.ResponseWriter, r *http.Request, siteID, personID string, claims *UserClaims) {
+	if claims.Role != "admin" {
+		s.writeError(w, http.StatusForbidden, "ADMIN_ONLY", "Only an administrator can do this.", nil)
+		return
+	}
+	person, err := s.personRegistry.DeleteRegistryPerson(r.Context(), siteID, personID)
+	if errors.Is(err, ports.ErrNotFound) {
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "person not found", nil)
+		return
+	}
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not remove the person.", err)
+		return
+	}
+	s.LogAuditAction(r.Context(), siteID, claims.UserID, "PERSON_REMOVED", "person", map[string]interface{}{
+		"person_id": personID, "business_id": person.BusinessID, "operator": claims.FullName,
+	})
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{"deleted": true})
+}
+
+// handlePersonDwell serves one person's dwell record: the totals and
+// the individual completed episodes at the site's dwell doors, newest
+// first. Episodes exist only as entry/exit pairs — there is no live
+// "still inside" state to report, by construction (door crossings only).
+func (s *Server) handlePersonDwell(w http.ResponseWriter, r *http.Request, siteID, personID string) {
+	person, err := s.personRegistry.FindRegistryPerson(r.Context(), siteID, personID)
+	if errors.Is(err, ports.ErrNotFound) {
+		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "person not found", nil)
+		return
+	}
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not read the person.", err)
+		return
+	}
+	summary, episodes, err := s.personRegistry.PersonDwell(r.Context(), siteID, person.BusinessID)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not read the dwell history.", err)
+		return
+	}
+	out := make([]interface{}, 0, len(episodes))
+	for _, ep := range episodes {
+		out = append(out, map[string]interface{}{
+			"id":             ep.ID,
+			"door_id":        ep.DoorID,
+			"door_name":      ep.DoorName,
+			"entered_at":     ep.EnteredAt.UTC().Format(time.RFC3339),
+			"exited_at":      ep.ExitedAt.UTC().Format(time.RFC3339),
+			"duration_sec":   ep.DurationSec,
+			"over_threshold": ep.OverThreshold,
+		})
+	}
+	s.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"summary": map[string]interface{}{
+			"visits":         summary.Visits,
+			"total_sec":      summary.TotalSec,
+			"over_threshold": summary.OverThreshold,
+			"longest_sec":    summary.LongestSec,
+		},
+		"episodes": out,
+	})
 }
 
 // handleEnrollFromViolation enrolls the person behind one violation: the
