@@ -72,6 +72,24 @@ try:
         learning_dedupe_window_sec: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DEDUPE_WINDOW_SEC", "300.0")))
         learning_spool_dir: str = Field(default_factory=lambda: os.getenv("LEARNING_SPOOL_DIR", ""))
         learning_spool_max_items: int = Field(default_factory=lambda: int(os.getenv("LEARNING_SPOOL_MAX_ITEMS", "2000")))
+        # Governed person identity (PERSON_IDENTITY_AND_REPORTS): manual
+        # enrollment only, face matching against the site's enrolled
+        # registry (held in memory only), snapshot-level violation
+        # attribution and dwell episodes, all in worker.persons. Off
+        # unless PERSONS_ENABLED is set; dwell has its own switch.
+        persons_enabled: bool = Field(default_factory=lambda: os.getenv("PERSONS_ENABLED", "false").lower() in ("true", "1", "yes"))
+        persons_face_model_dir: str = Field(default_factory=lambda: os.getenv("PERSONS_FACE_MODEL_DIR", ""))
+        persons_match_threshold: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MATCH_THRESHOLD", "0.35")))
+        persons_match_margin: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MATCH_MARGIN", "0.05")))
+        persons_min_face_px: int = Field(default_factory=lambda: int(os.getenv("PERSONS_MIN_FACE_PX", "48")))
+        persons_min_det_score: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MIN_DET_SCORE", "0.8")))
+        persons_min_sharpness: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MIN_SHARPNESS", "40.0")))
+        persons_registry_poll_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_REGISTRY_POLL_SEC", "60.0")))
+        persons_spool_dir: str = Field(default_factory=lambda: os.getenv("PERSONS_SPOOL_DIR", ""))
+        persons_spool_max_items: int = Field(default_factory=lambda: int(os.getenv("PERSONS_SPOOL_MAX_ITEMS", "2000")))
+        persons_dwell_enabled: bool = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes"))
+        persons_dwell_doors_json: str = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_DOORS_JSON", ""))
+        persons_dwell_max_open_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0")))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -101,6 +119,19 @@ except ImportError:
             learning_dedupe_window_sec: float = None,
             learning_spool_dir: str = None,
             learning_spool_max_items: int = None,
+            persons_enabled: bool = None,
+            persons_face_model_dir: str = None,
+            persons_match_threshold: float = None,
+            persons_match_margin: float = None,
+            persons_min_face_px: int = None,
+            persons_min_det_score: float = None,
+            persons_min_sharpness: float = None,
+            persons_registry_poll_sec: float = None,
+            persons_spool_dir: str = None,
+            persons_spool_max_items: int = None,
+            persons_dwell_enabled: bool = None,
+            persons_dwell_doors_json: str = None,
+            persons_dwell_max_open_sec: float = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -142,6 +173,25 @@ except ImportError:
             self.learning_dedupe_window_sec = float(learning_dedupe_window_sec) if learning_dedupe_window_sec is not None else float(os.getenv("LEARNING_DEDUPE_WINDOW_SEC", "300.0"))
             self.learning_spool_dir = learning_spool_dir if learning_spool_dir is not None else os.getenv("LEARNING_SPOOL_DIR", "")
             self.learning_spool_max_items = int(learning_spool_max_items) if learning_spool_max_items is not None else int(os.getenv("LEARNING_SPOOL_MAX_ITEMS", "2000"))
+            if persons_enabled is not None:
+                self.persons_enabled = persons_enabled
+            else:
+                self.persons_enabled = os.getenv("PERSONS_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.persons_face_model_dir = persons_face_model_dir if persons_face_model_dir is not None else os.getenv("PERSONS_FACE_MODEL_DIR", "")
+            self.persons_match_threshold = float(persons_match_threshold) if persons_match_threshold is not None else float(os.getenv("PERSONS_MATCH_THRESHOLD", "0.35"))
+            self.persons_match_margin = float(persons_match_margin) if persons_match_margin is not None else float(os.getenv("PERSONS_MATCH_MARGIN", "0.05"))
+            self.persons_min_face_px = int(persons_min_face_px) if persons_min_face_px is not None else int(os.getenv("PERSONS_MIN_FACE_PX", "48"))
+            self.persons_min_det_score = float(persons_min_det_score) if persons_min_det_score is not None else float(os.getenv("PERSONS_MIN_DET_SCORE", "0.8"))
+            self.persons_min_sharpness = float(persons_min_sharpness) if persons_min_sharpness is not None else float(os.getenv("PERSONS_MIN_SHARPNESS", "40.0"))
+            self.persons_registry_poll_sec = float(persons_registry_poll_sec) if persons_registry_poll_sec is not None else float(os.getenv("PERSONS_REGISTRY_POLL_SEC", "60.0"))
+            self.persons_spool_dir = persons_spool_dir if persons_spool_dir is not None else os.getenv("PERSONS_SPOOL_DIR", "")
+            self.persons_spool_max_items = int(persons_spool_max_items) if persons_spool_max_items is not None else int(os.getenv("PERSONS_SPOOL_MAX_ITEMS", "2000"))
+            if persons_dwell_enabled is not None:
+                self.persons_dwell_enabled = persons_dwell_enabled
+            else:
+                self.persons_dwell_enabled = os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.persons_dwell_doors_json = persons_dwell_doors_json if persons_dwell_doors_json is not None else os.getenv("PERSONS_DWELL_DOORS_JSON", "")
+            self.persons_dwell_max_open_sec = float(persons_dwell_max_open_sec) if persons_dwell_max_open_sec is not None else float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0"))
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""

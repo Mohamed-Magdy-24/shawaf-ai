@@ -15,6 +15,15 @@ Two relations:
   inside the window after crossing the upstream point is the same carton;
   outside it, it is not — however similar it looks.
 
+Plus one capability map, carried for the tracking feature
+(designation.py): ``cameras`` records per-camera capabilities — today
+only ``ptz`` (the camera can pan/tilt/zoom under ONVIF control). The
+flag is a **passthrough**: it travels from configuration to position
+updates so the UI can offer zoom where a camera supports it. Nothing
+here moves a camera — the worker's camera layer is an RTSP pull
+decoder with no ONVIF control path, so PTZ actuation is adoption work
+for the camera layer, not something this package fakes.
+
 Parsed from SWARM_TOPOLOGY_JSON in the counting package's fail-off voice:
 malformed entries are skipped with a warning, a malformed document yields
 an empty topology, and an empty topology disables merging (the
@@ -50,6 +59,7 @@ class CameraTopology:
         self,
         overlaps: Optional[Set[Tuple[str, str]]] = None,
         conveyor_links: Optional[List[ConveyorLink]] = None,
+        camera_ptz: Optional[Dict[str, bool]] = None,
     ) -> None:
         self._overlaps: Set[Tuple[str, str]] = set()
         for a, b in overlaps or ():
@@ -58,6 +68,7 @@ class CameraTopology:
         self._links: Dict[Tuple[str, str], ConveyorLink] = {}
         for link in conveyor_links or ():
             self._links[(link.from_point, link.to_point)] = link
+        self._camera_ptz: Dict[str, bool] = dict(camera_ptz or {})
 
     def __bool__(self) -> bool:
         return bool(self._overlaps or self._links)
@@ -82,6 +93,15 @@ class CameraTopology:
 
     def links_into(self, to_point: str) -> List[ConveyorLink]:
         return [link for link in self._links.values() if link.to_point == to_point]
+
+    def ptz_capable(self, camera_id: str) -> bool:
+        """True when configuration declares this camera PTZ-capable.
+
+        A passthrough of the deployment's camera inventory — the
+        coordinator reports it on position updates; nothing in the
+        worker acts on it (no ONVIF control path exists yet).
+        """
+        return bool(self._camera_ptz.get(camera_id, False))
 
     @property
     def overlap_pairs(self) -> Set[Tuple[str, str]]:
@@ -125,7 +145,8 @@ def parse_swarm_topology(raw: object) -> CameraTopology:
         {"overlaps": [["cam-4", "cam-7"], ...],
          "conveyor_links": [{"line_id": "line-1", "from_point": "P1",
                              "to_point": "P2", "transit_min_sec": 20,
-                             "transit_max_sec": 45}, ...]}
+                             "transit_max_sec": 45}, ...],
+         "cameras": {"cam-4": {"ptz": true}, ...}}
 
     Accepts the raw JSON string or an already-decoded dict. Anything
     malformed yields fewer (or no) relations and a logged warning: swarm
@@ -163,4 +184,14 @@ def parse_swarm_topology(raw: object) -> CameraTopology:
         log.warning("swarm topology: conveyor_links must be a list; ignored")
         raw_links = []
     links = [link for link in (_parse_link(e) for e in raw_links) if link is not None]
-    return CameraTopology(overlaps=overlaps, conveyor_links=links)
+    camera_ptz: Dict[str, bool] = {}
+    raw_cameras = data.get("cameras") or {}
+    if not isinstance(raw_cameras, dict):
+        log.warning("swarm topology: cameras must be an object; ignored")
+        raw_cameras = {}
+    for camera_id, entry in raw_cameras.items():
+        if isinstance(camera_id, str) and camera_id and isinstance(entry, dict):
+            camera_ptz[camera_id] = entry.get("ptz") is True
+        else:
+            log.warning("swarm topology: camera entry ignored: %r", camera_id)
+    return CameraTopology(overlaps=overlaps, conveyor_links=links, camera_ptz=camera_ptz)

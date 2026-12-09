@@ -1,5 +1,6 @@
 import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -14,6 +15,7 @@ from worker.grpc_client import (
 )
 from worker.inference import ONNXDetector
 from worker.person_identity import PersonIdentity
+from worker.persons.attribution import PersonAttributor
 from worker.ppe_detector import PPEViolation
 from worker.zone_presence import ZonePresence
 
@@ -29,6 +31,12 @@ class ViolationEvents:
 
     Extracted from CameraPipeline (pipeline decomposition); request
     fields, logging and submission behaviour are unchanged.
+
+    Governed person identity (PERSON_IDENTITY_AND_REPORTS): when an
+    attributor is wired in, it is consulted once per emitted event —
+    after the gRPC submission, on the evidence frame — to name the
+    enrolled person behind the violation. With no attributor the
+    emission paths are exactly as before.
     """
 
     def __init__(
@@ -40,6 +48,7 @@ class ViolationEvents:
         evidence: EvidenceRecorder,
         person_identity: PersonIdentity,
         zone_presence: ZonePresence,
+        person_attributor: Optional[PersonAttributor] = None,
     ):
         self.camera_id = camera_id
         self.config = config
@@ -48,6 +57,7 @@ class ViolationEvents:
         self.evidence = evidence
         self.person_identity = person_identity
         self.zone_presence = zone_presence
+        self.person_attributor = person_attributor
 
     def _model(self):
         active_model_id = Path(self.config.model_path).stem if self.config.model_path else ""
@@ -97,6 +107,16 @@ class ViolationEvents:
                 logger.info("Submitted intrusion alert [%s] for zone %s", event_id, self.zone_presence.zone_id)
             except Exception as e:
                 logger.error("Failed to transmit intrusion event: %s", e)
+
+        if self.person_attributor is not None and event_id:
+            # Name the enrolled person behind this violation, if their
+            # face is usable in the evidence frame. Runs after the event
+            # is away, on the snapshot only — never per frame — and
+            # never raises.
+            self.person_attributor.attribute_event(
+                event_id, self.camera_id, frame, intruders,
+                datetime.now(timezone.utc),
+            )
 
         if event_id:
             clip_rel = os.path.splitext(rel_path)[0] + ".mp4"
@@ -149,6 +169,15 @@ class ViolationEvents:
                 logger.info("Submitted PPE alert [%s] type=%s", event_id, v.violation_type)
             except Exception as e:
                 logger.error("Failed to transmit PPE event: %s", e)
+
+        if self.person_attributor is not None and event_id:
+            # Same snapshot-level attribution as the intrusion path:
+            # the violating person only, after the event has been
+            # submitted.
+            self.person_attributor.attribute_event(
+                event_id, self.camera_id, frame, [v.person],
+                datetime.now(timezone.utc),
+            )
 
         # A short video clip next to the snapshot (same path, .mp4), like intrusion evidence.
         # One recorder: when a clip is already running this violation is covered by it.

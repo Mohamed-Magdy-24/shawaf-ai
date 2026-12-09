@@ -9,6 +9,7 @@ and are exactly reversible.
 """
 
 from worker.swarm.config import SwarmConfig, coordinator_from_config, parse_swarm_settings
+from worker.swarm.designation import PositionUpdate, TrackDesignation
 from worker.swarm.coordinator import (
     AgentStatus,
     Coordinator,
@@ -46,6 +47,7 @@ __all__ = [
     "KIND_SIGHTING",
     "KIND_VIOLATION",
     "MergeRecord",
+    "PositionUpdate",
     "ReassignmentPlan",
     "SCHEMA_VERSION",
     "SUBJECT_CARTON",
@@ -54,6 +56,7 @@ __all__ = [
     "SwarmConfig",
     "SwarmCounts",
     "SwarmEvent",
+    "TrackDesignation",
     "coordinator_from_config",
     "event_from_dict",
     "parse_swarm_settings",
