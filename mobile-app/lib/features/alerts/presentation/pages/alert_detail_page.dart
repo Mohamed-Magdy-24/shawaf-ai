@@ -23,6 +23,7 @@ import '../cubit/violation_clip_cubit.dart';
 import '../../domain/repositories/alert_repository.dart';
 import '../widgets/alarm_verdict_card.dart';
 import '../widgets/clean_violations.dart';
+import '../../../persons/presentation/widgets/assign_person_sheet.dart';
 
 part 'violation_media.dart';
 
@@ -218,6 +219,22 @@ class AlertDetailPage extends StatelessWidget {
                         ],
                       ),
                     ),
+                  ),
+                  AppSpacing.vGap12,
+                  // Registry identity: the governed person record behind
+                  // this violation, or the assign/enroll actions while
+                  // the person is unknown.
+                  ViolationIdentityActions(
+                    event: event,
+                    onAttributed: () {
+                      AppToast.show(context, 'Person attributed. The violation now carries their record.',
+                          icon: AppIcons.success);
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/inbox');
+                      }
+                    },
                   ),
                 ],
               ),

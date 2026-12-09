@@ -37,6 +37,12 @@ import '../../features/zones/presentation/pages/zones_page.dart';
 import '../../features/zones/presentation/pages/zone_editor_page.dart';
 import '../../features/zones/presentation/pages/door_editor_page.dart';
 import '../../features/zones/presentation/pages/camera_calibration_page.dart';
+import '../../features/persons/domain/entities/person.dart';
+import '../../features/persons/presentation/pages/persons_page.dart';
+import '../../features/persons/presentation/pages/person_form_page.dart';
+import '../../features/persons/presentation/pages/person_detail_page.dart';
+import '../../features/persons/presentation/pages/person_reports_page.dart';
+import '../../features/persons/presentation/pages/person_track_page.dart';
 import '../../models/models.dart';
 import 'navigation_shell.dart';
 
@@ -108,6 +114,16 @@ final GoRouter appRouter = GoRouter(
           path: '/employees/presence',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: EmployeePresencePage()),
+        ),
+        GoRoute(
+          path: '/persons',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: PersonsPage()),
+        ),
+        GoRoute(
+          path: '/persons/reports',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: PersonReportsPage()),
         ),
 
         // Infrastructure
@@ -207,6 +223,31 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/employees/import',
       builder: (context, state) => const EmployeeImportPage(),
+    ),
+    GoRoute(
+      path: '/persons/new',
+      builder: (context, state) => const PersonFormPage(),
+    ),
+    GoRoute(
+      path: '/persons/:id/edit',
+      builder: (context, state) => PersonFormPage(
+        personId: state.pathParameters['id'] ?? '',
+        existing: state.extra as Person?,
+      ),
+    ),
+    GoRoute(
+      path: '/persons/:id/track',
+      builder: (context, state) => PersonTrackPage(
+        personId: state.pathParameters['id'] ?? '',
+        seed: state.extra as Person?,
+      ),
+    ),
+    GoRoute(
+      path: '/persons/:id',
+      builder: (context, state) => PersonDetailPage(
+        personId: state.pathParameters['id'] ?? '',
+        seed: state.extra as Person?,
+      ),
     ),
     GoRoute(
       path: '/incident/:site/:id',

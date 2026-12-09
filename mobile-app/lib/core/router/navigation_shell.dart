@@ -176,6 +176,8 @@ class _NavigationShellState extends State<NavigationShell> {
     _Dest('Production', AppIcons.production, '/production'),
     _Dest('Security', AppIcons.security, '/security'),
     _Dest('Model Learning', AppIcons.modelLearning, '/learning'),
+    _Dest('Persons', AppIcons.idBadge, '/persons'),
+    _Dest('Person Reports', AppIcons.tableChart, '/persons/reports'),
     _Dest('Settings', AppIcons.settings, '/settings'),
   ];
 
