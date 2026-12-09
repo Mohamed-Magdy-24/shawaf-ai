@@ -28,6 +28,9 @@ function Invoke-Compose {
 }
 $aliases = @{ EDGED_JWT_SECRET='JWT_SECRET'; EDGED_TOKEN_SIGNING_KEY='TOKEN_SIGNING_KEY'; EDGED_ENCRYPTION_KEY='ENCRYPTION_KEY' }
 foreach ($key in $aliases.Keys) { if (-not $values[$key] -and $values[$aliases[$key]]) { $values[$key]=$values[$aliases[$key]]; $changed[$key]=$true } }
+# Direct-HTTPS settings for edged (not secrets): appended empty so they are discoverable in .env.
+# enable-server-tls.ps1 fills them in once the local CA exists; empty means the TLS listener stays off.
+foreach ($key in @('EDGED_TLS_CERT_FILE','EDGED_TLS_KEY_FILE')) { if (-not $values.ContainsKey($key)) { $values[$key]=''; $changed[$key]=$true } }
 foreach ($key in @('POSTGRES_SUPER_PASSWORD','POSTGRES_MIGRATOR_PASSWORD','POSTGRES_RUNTIME_PASSWORD','EDGED_JWT_SECRET','EDGED_TOKEN_SIGNING_KEY','EDGED_ENCRYPTION_KEY','EDGED_VIDEO_GRANT_SECRET','EDGE_SERVICE_TOKEN')) { Assert-Secret $key $values[$key] }
 foreach ($key in @('WORKER_CONTROL_TOKEN','POSTGRES_DISPATCHER_PASSWORD')) { if (-not $values[$key]) { $values[$key]=New-LocalSecret; $changed[$key]=$true }; Assert-Secret $key $values[$key] }
 if ($values.WORKER_CONTROL_TOKEN -eq $values.EDGE_SERVICE_TOKEN) { throw 'Worker control must use an independent token.' }
