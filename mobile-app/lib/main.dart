@@ -21,6 +21,8 @@ import 'features/overview/presentation/cubit/overview_cubit.dart';
 import 'features/persons/domain/repositories/person_repository.dart';
 import 'features/persons/presentation/cubit/persons_cubit.dart';
 import 'features/persons/presentation/cubit/person_reports_cubit.dart';
+import 'features/operations/domain/repositories/operations_repository.dart';
+import 'features/operations/presentation/cubit/operations_cubit.dart';
 import 'features/security/domain/repositories/security_repository.dart';
 import 'features/security/presentation/cubit/security_cubit.dart';
 import 'features/learning/domain/repositories/learning_repository.dart';
@@ -149,6 +151,8 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
               create: (_) => PersonsCubit(repository: sl<IPersonRepository>())),
           BlocProvider<PersonReportsCubit>(
               create: (_) => PersonReportsCubit(repository: sl<IPersonRepository>())),
+          BlocProvider<OperationsCubit>(
+              create: (_) => OperationsCubit(repository: sl<IOperationsRepository>())),
           BlocProvider<SecurityCubit>(
               create: (_) => SecurityCubit(repository: sl<ISecurityRepository>())),
           BlocProvider<LearningCubit>(

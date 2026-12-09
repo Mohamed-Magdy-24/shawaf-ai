@@ -25,6 +25,9 @@ import 'package:shawaf_ai_mobile/features/production/presentation/cubit/producti
 import 'package:shawaf_ai_mobile/features/overview/domain/entities/overview_snapshot.dart';
 import 'package:shawaf_ai_mobile/features/overview/domain/repositories/overview_repository.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/cubit/overview_cubit.dart';
+import 'package:shawaf_ai_mobile/features/operations/domain/entities/operations_snapshot.dart';
+import 'package:shawaf_ai_mobile/features/operations/domain/repositories/operations_repository.dart';
+import 'package:shawaf_ai_mobile/features/operations/presentation/cubit/operations_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -113,6 +116,22 @@ const testOverviewSnapshot = OverviewSnapshot(
 class FakeOverviewRepository implements IOverviewRepository {
   @override
   Future<OverviewSnapshot> getOverview(String siteId) async => testOverviewSnapshot;
+}
+
+/// Fallback operations snapshot served by the fake operations repository.
+/// The harness seeds the OperationsCubit's loaded state from the shared
+/// fixtures (see buildHarness), so this only answers if a page ever asks
+/// the repository directly.
+const testOperationsSnapshot = OperationsSnapshot(
+  siteId: '11111111-1111-1111-1111-111111111111',
+  cameras: [],
+);
+
+/// Serves the seeded operations snapshot so the operations pages render
+/// the same loaded state the other migrated pages get from their fake cubits.
+class FakeOperationsRepository implements IOperationsRepository {
+  @override
+  Future<OperationsSnapshot> getOperations(String siteId) async => testOperationsSnapshot;
 }
 
 void main() {
@@ -457,6 +476,13 @@ void main() {
                     alerts: testAlerts,
                     cameras: testCameras,
                     presence: const [],
+                  ))),
+              ),
+              BlocProvider<OperationsCubit>(
+                create: (_) => OperationsCubit(repository: FakeOperationsRepository())
+                  ..emit(OperationsLoaded(OperationsSnapshot(
+                    siteId: testSites[0].id,
+                    cameras: testCameras,
                   ))),
               ),
               BlocProvider<ConnectivityCubit>(
