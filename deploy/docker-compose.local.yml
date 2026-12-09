@@ -216,6 +216,13 @@ services:
       EDGE_SERVICE_TOKEN: ${EDGE_SERVICE_TOKEN}
       EDGED_HTTP_ADDR: ${EDGED_HTTP_ADDR:-:8080}
       HTTP_PORT: ${HTTP_PORT:-:8080}
+      # Direct HTTPS on edged itself (the Caddy proxy keeps 8443 for the web console). Empty
+      # file settings mean no TLS listener; enable-server-tls.ps1 fills them in after it makes
+      # the local CA in ../certs. A bad pair never stops the HTTP listener: edged logs an
+      # [HTTPS] ERROR and keeps serving (see backend/cmd/edged/tls_server.go).
+      EDGED_HTTPS_ADDR: ${EDGED_HTTPS_ADDR:-:8443}
+      EDGED_TLS_CERT_FILE: ${EDGED_TLS_CERT_FILE:-}
+      EDGED_TLS_KEY_FILE: ${EDGED_TLS_KEY_FILE:-}
       EDGED_GRPC_ADDR: ${EDGED_GRPC_ADDR:-:50051}
       GRPC_PORT: ${GRPC_PORT:-:50051}
       EDGED_JWT_SECRET: ${EDGED_JWT_SECRET:?Set EDGED_JWT_SECRET in your local environment}
@@ -243,6 +250,10 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:50051:50051"
+      # The app's direct TLS address. Loopback until enable-lan-access.ps1 sets EDGED_TLS_BIND
+      # to the LAN address (it also opens the firewall). Host port differs from the proxy's
+      # 8443 so both secure doors can run side by side during the move to TLS.
+      - "${EDGED_TLS_BIND:-127.0.0.1}:${EDGED_TLS_HOST_PORT:-8444}:8443"
     # Runs as an unprivileged user. evidence-init gives that user the evidence volume first.
     user: "10001:10001"
     depends_on:
@@ -252,6 +263,10 @@ services:
         condition: service_completed_successfully
     volumes:
       - evidence_data:/var/lib/surveillance/evidence
+      # Operator certificates for the HTTPS listener (same mount the production overlay uses).
+      # The directory may hold only public material plus the two key files; edged reads it
+      # read-only and the keys stay 0600 on the host.
+      - ../certs:/certs:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
       interval: 5s
