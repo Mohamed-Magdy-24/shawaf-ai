@@ -22,6 +22,9 @@ type Config struct {
 	DatabaseURL            string
 	DBMaxOpenConns         int
 	HTTPAddr               string
+	HTTPSAddr              string
+	TLSCertFile            string
+	TLSKeyFile             string
 	GRPCAddr               string
 	Go2RTCInternalURL      string
 	JWTSecret              string
@@ -143,6 +146,9 @@ func Load() (*Config, error) {
 		}
 	}
 	httpAddr := getEnvFirst([]string{"EDGED_HTTP_ADDR", "HTTP_PORT"}, ":8080")
+	httpsAddr := getEnvFirst([]string{"EDGED_HTTPS_ADDR"}, ":8443")
+	tlsCertFile := getEnvFirst([]string{"EDGED_TLS_CERT_FILE"}, "")
+	tlsKeyFile := getEnvFirst([]string{"EDGED_TLS_KEY_FILE"}, "")
 	grpcAddr := getEnvFirst([]string{"EDGED_GRPC_ADDR", "GRPC_PORT"}, ":50051")
 	go2rtcURL := getEnvFirst([]string{"GO2RTC_INTERNAL_URL", "GO2RTC_URL"}, "")
 	if go2rtcURL == "" {
@@ -202,6 +208,9 @@ func Load() (*Config, error) {
 		DatabaseURL:            dbURL,
 		DBMaxOpenConns:         maxConns,
 		HTTPAddr:               httpAddr,
+		HTTPSAddr:              httpsAddr,
+		TLSCertFile:            tlsCertFile,
+		TLSKeyFile:             tlsKeyFile,
 		GRPCAddr:               grpcAddr,
 		Go2RTCInternalURL:      go2rtcURL,
 		JWTSecret:              jwtSecret,
