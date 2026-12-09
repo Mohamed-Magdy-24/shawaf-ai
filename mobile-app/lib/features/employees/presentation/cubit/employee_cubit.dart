@@ -1,6 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
-import '../../../../core/errors/exceptions.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/employee_repository.dart';
 
@@ -53,34 +52,29 @@ class EmployeeCubit extends Cubit<EmployeeState> {
       final presence = await _repository.getEmployeePresence(siteId);
       emit(EmployeeLoaded(employees: employees, presence: presence));
     } catch (e) {
-      emit(EmployeeError(e.toString()));
+      emit(EmployeeError(e.toString().replaceAll('Exception: ', '')));
     }
   }
 
+  /// Enrolls one employee, then reloads the list. No error state is
+  /// emitted here on purpose: a duplicate id is a form problem, not a
+  /// page failure — the enroll form catches what this throws (including
+  /// the 409 ServerException) and shows its own message, and flipping
+  /// the page to its error state would throw away the loaded list over
+  /// a form error. load() above carries the error state for the reload.
   Future<Employee> enrollEmployee(
       String siteId, Map<String, dynamic> payload) async {
-    try {
-      final emp = await _repository.registerEmployee(siteId, payload);
-      await load(siteId);
-      return emp;
-    } on ServerException catch (e) {
-      // A duplicate id is a form problem, not a page failure: keep the list.
-      if (e.statusCode != 409) emit(EmployeeError(e.toString()));
-      rethrow;
-    } catch (e) {
-      emit(EmployeeError(e.toString()));
-      rethrow;
-    }
+    final emp = await _repository.registerEmployee(siteId, payload);
+    await load(siteId);
+    return emp;
   }
 
+  /// Imports employees in bulk, then reloads the list. Same contract as
+  /// [enrollEmployee]: both import callers catch and show their own
+  /// message, so no error state is emitted from here.
   Future<int> bulkImport(String siteId, String csvOrJson) async {
-    try {
-      final count = await _repository.importEmployees(siteId, csvOrJson);
-      await load(siteId);
-      return count;
-    } catch (e) {
-      emit(EmployeeError(e.toString()));
-      rethrow;
-    }
+    final count = await _repository.importEmployees(siteId, csvOrJson);
+    await load(siteId);
+    return count;
   }
 }

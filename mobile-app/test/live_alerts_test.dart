@@ -63,7 +63,9 @@ void main() {
     await cubit.loadAlerts('s');
     repo.fail = true;
     await cubit.refreshSilently('s');
-    expect(cubit.state, isA<AlertInboxLoaded>());
+    // A failed silent refresh keeps the cached data but marks it stale.
+    expect(cubit.state, isA<AlertInboxDegradedOffline>());
+    expect((cubit.state as AlertInboxDegradedOffline).cachedAlerts.map((e) => e.id), ['a']);
     repo.fail = false;
     repo.data = [ev('a', state: 'ACKNOWLEDGED')];
     await cubit.refreshSilently('s');
