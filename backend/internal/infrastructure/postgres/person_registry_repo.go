@@ -16,12 +16,14 @@ import (
 var _ ports.PersonRegistryStore = (*DB)(nil)
 
 const personColumns = `id, site_id, business_id, full_name, COALESCE(photo_evidence_id::text, ''),
-	face_embedding_enc IS NOT NULL, enrolled_by, created_at, updated_at`
+	face_embedding_enc IS NOT NULL, enrolled_by,
+	(SELECT COUNT(*) FROM violations v WHERE v.site_id = persons.site_id AND v.person_id = persons.business_id),
+	created_at, updated_at`
 
 func scanPerson(sc rowScanner) (ports.Person, error) {
 	var p ports.Person
 	err := sc.Scan(&p.ID, &p.SiteID, &p.BusinessID, &p.FullName, &p.PhotoID,
-		&p.HasEmbedding, &p.EnrolledBy, &p.CreatedAt, &p.UpdatedAt)
+		&p.HasEmbedding, &p.EnrolledBy, &p.ViolationCount, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
@@ -327,10 +329,10 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 		Persons: []ports.PersonMonthRow{}, UnknownByType: map[string]int{}, UnknownDwell: []ports.UnknownDwellCluster{}}
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT v.person_id, COALESCE(p.full_name, ''), v.type, COUNT(*),
-			MIN(v.created_at), MAX(v.created_at)
+			MIN(v.created_at), MAX(v.created_at), COALESCE(p.id::text, ''), COALESCE(p.photo_evidence_id::text, '')
 			FROM violations v LEFT JOIN persons p ON p.site_id = v.site_id AND p.business_id = v.person_id
 			WHERE v.site_id=$1 AND v.created_at >= $2 AND v.created_at < $3
-			GROUP BY v.person_id, p.full_name, v.type`, siteID, from, to)
+			GROUP BY v.person_id, p.full_name, v.type, p.id, p.photo_evidence_id`, siteID, from, to)
 		if err != nil {
 			return err
 		}
@@ -338,10 +340,10 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 		byPerson := map[string]*ports.PersonMonthRow{}
 		for rows.Next() {
 			var personID sql.NullString
-			var fullName, vtype string
+			var fullName, vtype, registryID, photoID string
 			var count int
 			var first, last time.Time
-			if err := rows.Scan(&personID, &fullName, &vtype, &count, &first, &last); err != nil {
+			if err := rows.Scan(&personID, &fullName, &vtype, &count, &first, &last, &registryID, &photoID); err != nil {
 				return err
 			}
 			if !personID.Valid || personID.String == "" || personID.String == "unidentified" || fullName == "" {
@@ -354,7 +356,7 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 			}
 			row, ok := byPerson[personID.String]
 			if !ok {
-				row = &ports.PersonMonthRow{BusinessID: personID.String, FullName: fullName, ByType: map[string]int{}}
+				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: personID.String, FullName: fullName, ByType: map[string]int{}}
 				byPerson[personID.String] = row
 			}
 			row.Total += count
@@ -412,12 +414,12 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 			if !ok {
 				// Dwell-only person: enrolled (episodes are validated
 				// against the registry at ingestion), named from it.
-				var name string
-				if err := tx.QueryRowContext(ctx, `SELECT full_name FROM persons
-					WHERE site_id=$1 AND business_id=$2`, siteID, a.personID).Scan(&name); err != nil {
+				var name, registryID, photoID string
+				if err := tx.QueryRowContext(ctx, `SELECT full_name, id::text, COALESCE(photo_evidence_id::text, '') FROM persons
+					WHERE site_id=$1 AND business_id=$2`, siteID, a.personID).Scan(&name, &registryID, &photoID); err != nil {
 					return err
 				}
-				row = &ports.PersonMonthRow{BusinessID: a.personID, FullName: name, ByType: map[string]int{}}
+				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: a.personID, FullName: name, ByType: map[string]int{}}
 				byPerson[a.personID] = row
 			}
 			row.DwellVisits += a.visits
@@ -451,4 +453,102 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 		return rep.UnknownDwell[i].ClusterRef < rep.UnknownDwell[j].ClusterRef
 	})
 	return rep, nil
+}
+
+// personDwellEpisodeCap bounds one person's dwell history read: the
+// detail screen shows recent stays, and the monthly report carries the
+// full month's totals, so the episode list itself stays small.
+const personDwellEpisodeCap = 200
+
+func (d *DB) ListRegistryEmbeddings(ctx context.Context, siteID string) ([]ports.RegistryEmbedding, error) {
+	out := []ports.RegistryEmbedding{}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT id::text, business_id, full_name, face_embedding_enc
+			FROM persons WHERE site_id=$1 AND face_embedding_enc IS NOT NULL
+			ORDER BY business_id`, siteID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e ports.RegistryEmbedding
+			if err := rows.Scan(&e.PersonID, &e.BusinessID, &e.FullName, &e.EmbeddingEnc); err != nil {
+				return err
+			}
+			out = append(out, e)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (d *DB) DeleteRegistryPerson(ctx context.Context, siteID, personID string) (ports.Person, error) {
+	var out ports.Person
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		p, err := scanPerson(tx.QueryRowContext(ctx, `SELECT `+personColumns+`
+			FROM persons WHERE site_id=$1 AND id=$2`, siteID, personID))
+		if err == sql.ErrNoRows {
+			return ports.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		out = p
+		// The registry row goes first in spirit: its photos cascade with
+		// it (fk_persons_photo / person_photos.person_id), and what named
+		// the person elsewhere is unwound in the same transaction — the
+		// violations return to unknown, the dwell record goes with them.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM dwell_episodes
+			WHERE site_id=$1 AND person_id=$2`, siteID, p.BusinessID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE violations
+			SET person_id=NULL, person_match_confidence=NULL, person_match_source=NULL
+			WHERE site_id=$1 AND person_id=$2`, siteID, p.BusinessID); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM persons WHERE site_id=$1 AND id=$2`, siteID, personID)
+		return err
+	})
+	return out, err
+}
+
+func (d *DB) PersonDwell(ctx context.Context, siteID, businessID string) (ports.PersonDwellSummary, []ports.PersonDwellEpisode, error) {
+	var summary ports.PersonDwellSummary
+	episodes := []ports.PersonDwellEpisode{}
+	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		var one int
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM persons WHERE site_id=$1 AND business_id=$2`,
+			siteID, businessID).Scan(&one); err == sql.ErrNoRows {
+			return ports.ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(duration_sec),0),
+			COALESCE(SUM(CASE WHEN over_threshold THEN 1 ELSE 0 END),0), COALESCE(MAX(duration_sec),0)
+			FROM dwell_episodes WHERE site_id=$1 AND person_id=$2`, siteID, businessID).Scan(
+			&summary.Visits, &summary.TotalSec, &summary.OverThreshold, &summary.LongestSec); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT e.id::text, e.door_id, COALESCE(fd.name, ''), e.entered_at, e.exited_at,
+			e.duration_sec, e.over_threshold
+			FROM dwell_episodes e
+			LEFT JOIN floor_doors fd ON fd.site_id = e.site_id AND fd.door_id = e.door_id
+			WHERE e.site_id=$1 AND e.person_id=$2
+			ORDER BY e.entered_at DESC LIMIT $3`, siteID, businessID, personDwellEpisodeCap)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var ep ports.PersonDwellEpisode
+			if err := rows.Scan(&ep.ID, &ep.DoorID, &ep.DoorName, &ep.EnteredAt, &ep.ExitedAt,
+				&ep.DurationSec, &ep.OverThreshold); err != nil {
+				return err
+			}
+			episodes = append(episodes, ep)
+		}
+		return rows.Err()
+	})
+	return summary, episodes, err
 }

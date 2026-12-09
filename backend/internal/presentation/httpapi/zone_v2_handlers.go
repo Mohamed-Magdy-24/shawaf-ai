@@ -63,6 +63,12 @@ type floorDoorJSON struct {
 	LoiterSec         *float64        `json:"loiter_sec"`
 	TailgateWindowSec *float64        `json:"tailgate_window_sec"`
 	BadgeControlled   bool            `json:"badge_controlled"`
+	// Kind and the dwell settings (migration 00037). Kind defaults to
+	// entrance when absent, so door bodies written before kinds existed
+	// keep decoding exactly as they did.
+	Kind              string `json:"kind"`
+	DwellThresholdMin *int   `json:"dwell_threshold_min"`
+	DwellAlertInbox   bool   `json:"dwell_alert_inbox"`
 }
 
 type correspondenceJSON struct {
@@ -214,6 +220,29 @@ func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
 	if in.TailgateWindowSec != nil {
 		d.TailgateWindowSec = *in.TailgateWindowSec
 	}
+	// Kind and dwell settings. An absent kind is an entrance door (every
+	// door saved before 00037). The dwell settings mean something only
+	// on a dwell door: on any other kind they are cleared, never stored,
+	// so a door's kind alone decides whether they apply; a dwell door
+	// without a positive threshold is refused — a threshold-less dwell
+	// door could never flag a stay, which is the door's whole purpose.
+	d.Kind = in.Kind
+	if d.Kind == "" {
+		d.Kind = ports.DoorKindEntrance
+	}
+	switch d.Kind {
+	case ports.DoorKindEntrance, ports.DoorKindRestricted:
+		d.DwellThresholdMin = nil
+		d.DwellAlertInbox = false
+	case ports.DoorKindDwell:
+		if in.DwellThresholdMin == nil || *in.DwellThresholdMin <= 0 {
+			return d, "A dwell door needs a positive dwell_threshold_min."
+		}
+		d.DwellThresholdMin = in.DwellThresholdMin
+		d.DwellAlertInbox = in.DwellAlertInbox
+	default:
+		return d, "Unknown door kind."
+	}
 	if d.LoiterSec < 0 || d.LoiterSec > 86400 || d.TailgateWindowSec < 0 || d.TailgateWindowSec > 3600 {
 		return d, "loiter_sec and tailgate_window_sec must be non-negative."
 	}
@@ -221,7 +250,11 @@ func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
 }
 
 func doorOut(d ports.FloorDoor) map[string]interface{} {
-	return map[string]interface{}{
+	kind := d.Kind
+	if kind == "" {
+		kind = ports.DoorKindEntrance
+	}
+	out := map[string]interface{}{
 		"id":           d.ID,
 		"name":         d.Name,
 		"outer_line":   map[string]interface{}{"a": pointPair(d.OuterA), "b": pointPair(d.OuterB)},
@@ -229,7 +262,17 @@ func doorOut(d ports.FloorDoor) map[string]interface{} {
 		"inside_point": pointPair(d.InsidePoint),
 		"loiter_sec":   d.LoiterSec, "tailgate_window_sec": d.TailgateWindowSec,
 		"badge_controlled": d.BadgeControlled,
+		"kind":             kind,
 	}
+	if kind == ports.DoorKindDwell {
+		var threshold interface{}
+		if d.DwellThresholdMin != nil {
+			threshold = *d.DwellThresholdMin
+		}
+		out["dwell_threshold_min"] = threshold
+		out["dwell_alert_inbox"] = d.DwellAlertInbox
+	}
+	return out
 }
 
 // handleFloorZones serves /api/v1/sites/{site}/zones-v2[/{zone_id}].
