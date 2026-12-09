@@ -88,11 +88,26 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
       _known = {..._known, ...alerts.map((e) => e.id)};
       _cache = alerts;
       if (newlyIdentified.isNotEmpty && !_identified.isClosed) _identified.add(newlyIdentified);
-      if (changed) emit(alerts.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(alerts));
+      if (changed) {
+        emit(alerts.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(alerts));
+      } else if (state is AlertInboxDegradedOffline) {
+        // The poll answers again, so the inbox is no longer degraded.
+        emit(alerts.isEmpty ? const AlertInboxEmpty() : AlertInboxLoaded(alerts));
+      }
       final news = fresh.where((e) => e.state.toUpperCase() == 'NEW').toList();
       if (news.isNotEmpty && !_newAlerts.isClosed) _newAlerts.add(news);
-    } catch (_) {
-      // Keep showing the last good data; the manual refresh path reports errors.
+    } catch (e) {
+      // Keep showing the last good data — but say that it is stale: a
+      // failed poll moves a loaded inbox to its degraded state once
+      // instead of leaving old data on screen dressed as fresh.
+      // loadAlerts remains the path that reports a failure when there
+      // is no cache to fall back on.
+      if (_cache.isNotEmpty && state is AlertInboxLoaded) {
+        emit(AlertInboxDegradedOffline(
+          cachedAlerts: _cache,
+          error: e.toString().replaceAll('Exception: ', ''),
+        ));
+      }
     } finally {
       _refreshing = false;
     }

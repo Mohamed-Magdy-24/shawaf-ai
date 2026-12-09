@@ -25,7 +25,11 @@ class AuthCubit extends Cubit<AuthState> {
       final token = await _repository.restoreSession();
       if (token == null || token.isEmpty) return;
       emit(AuthAuthenticated(token: token, username: user, role: role));
-    } catch (_) {}
+    } catch (_) {
+      // A remembered session that cannot be restored leaves the app
+      // signed out: the defined end state, not a silent swallow.
+      emit(const AuthUnauthenticated());
+    }
   }
 
   Future<bool> login(String username, String password, {bool remember = false}) async {
