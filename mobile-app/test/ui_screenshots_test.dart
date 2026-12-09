@@ -22,6 +22,9 @@ import 'package:shawaf_ai_mobile/features/security/presentation/cubit/security_c
 import 'package:shawaf_ai_mobile/features/production/domain/entities/production_summary.dart';
 import 'package:shawaf_ai_mobile/features/production/domain/repositories/production_repository.dart';
 import 'package:shawaf_ai_mobile/features/production/presentation/cubit/production_cubit.dart';
+import 'package:shawaf_ai_mobile/features/overview/domain/entities/overview_snapshot.dart';
+import 'package:shawaf_ai_mobile/features/overview/domain/repositories/overview_repository.dart';
+import 'package:shawaf_ai_mobile/features/overview/presentation/cubit/overview_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -92,6 +95,24 @@ const testProductionSummary = ProductionSummary(
 class FakeProductionRepository implements IProductionRepository {
   @override
   Future<ProductionSummary> getProductionSummary() async => testProductionSummary;
+}
+
+/// Fallback overview snapshot served by the fake overview repository. The
+/// harness seeds the OverviewCubit's loaded state from the shared fixtures
+/// (see buildHarness), so this only answers if the page ever asks the
+/// repository directly.
+const testOverviewSnapshot = OverviewSnapshot(
+  siteId: '11111111-1111-1111-1111-111111111111',
+  alerts: [],
+  cameras: [],
+  presence: [],
+);
+
+/// Serves the seeded overview snapshot so the OverviewPage screenshot renders
+/// the same loaded state the other migrated pages get from their fake cubits.
+class FakeOverviewRepository implements IOverviewRepository {
+  @override
+  Future<OverviewSnapshot> getOverview(String siteId) async => testOverviewSnapshot;
 }
 
 void main() {
@@ -428,6 +449,15 @@ void main() {
               BlocProvider<ProductionCubit>(
                 create: (_) => ProductionCubit(repository: FakeProductionRepository())
                   ..emit(const ProductionLoaded(testProductionSummary)),
+              ),
+              BlocProvider<OverviewCubit>(
+                create: (_) => OverviewCubit(repository: FakeOverviewRepository())
+                  ..emit(OverviewLoaded(OverviewSnapshot(
+                    siteId: testSites[0].id,
+                    alerts: testAlerts,
+                    cameras: testCameras,
+                    presence: const [],
+                  ))),
               ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),

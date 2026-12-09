@@ -13,16 +13,22 @@ import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
-import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
-import '../../../employees/presentation/cubit/employee_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
 import '../../../timeline/presentation/widgets/timeline_board.dart';
+import '../../domain/entities/overview_snapshot.dart';
+import '../cubit/overview_cubit.dart';
 
 /// Overview: hero violation count with an hourly sparkline, stat cards, today's timeline board
 /// and a dark "Next up" card. Everything shown is read from the backend through the cubits.
 class OverviewPage extends StatelessWidget {
   const OverviewPage({super.key});
+
+  /// The id-and-state signature AlertInboxCubit keeps for its own change
+  /// detection. The page compares it with the snapshot it renders so a
+  /// changed inbox (the shell polls it every few seconds) refreshes the
+  /// overview, exactly as it did when the page read the inbox directly.
+  static String _signature(List<SurveillanceEvent> alerts) => alerts.map((e) => '${e.id}:${e.state}').join(',');
 
   @override
   Widget build(BuildContext context) {
@@ -33,14 +39,35 @@ class OverviewPage extends StatelessWidget {
       return ListView.builder(padding: const EdgeInsets.all(24), itemCount: 3, itemBuilder: (_, __) => const ShimmerSkeletonCard());
     }
     final site = siteState.selectedSite;
+    final overviewState = context.watch<OverviewCubit>().state;
     final alertState = context.watch<AlertInboxCubit>().state;
-    final camState = context.watch<CameraStreamCubit>().state;
-    final empState = context.watch<EmployeeCubit>().state;
     final auth = context.watch<AuthCubit>().state;
 
-    final cams = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
-    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
-    final staff = empState is EmployeeLoaded ? empState.presence.length : 0;
+    OverviewSnapshot? snapshot;
+    if (overviewState is OverviewLoaded) snapshot = overviewState.snapshot;
+    if (overviewState is OverviewLoading) snapshot = overviewState.snapshot;
+    final forSite = snapshot != null && snapshot.siteId == site.id;
+
+    // First visit, a site switch and a changed inbox each (re)load the
+    // snapshot; a load already in flight is left alone, and after a
+    // failure the cubit itself refuses to retry the same site.
+    if (overviewState is OverviewInitial ||
+        overviewState is OverviewError ||
+        (overviewState is! OverviewLoading &&
+            (!forSite ||
+                (overviewState is OverviewLoaded &&
+                    (alertState is AlertInboxLoaded || alertState is AlertInboxDegradedOffline) &&
+                    _signature(snapshot.alerts) != _signature(alertState.visibleAlerts))))) {
+      context.read<OverviewCubit>().load(site.id);
+    }
+
+    // Nothing of the numbers is built until the snapshot for this site has
+    // answered, so a refresh never flashes zeros. A failed read answers the
+    // way the page always answered one: empty figures, no invented error.
+    final ready = overviewState is OverviewError || forSite;
+    final cams = forSite ? snapshot.cameras : <Camera>[];
+    final alerts = forSite ? snapshot.alerts : <SurveillanceEvent>[];
+    final staff = forSite ? snapshot.presence.length : 0;
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -61,9 +88,7 @@ class OverviewPage extends StatelessWidget {
     final name = auth is AuthAuthenticated ? auth.username : '';
     final greeting = now.hour < 12 ? 'Good morning' : now.hour < 18 ? 'Good afternoon' : 'Good evening';
 
-    // Nothing of the numbers is built until every source has answered, so a refresh never flashes zeros.
-    final pending = alertState is AlertInboxInitial || alertState is AlertInboxLoading || camState is CameraStreamInitial || camState is CameraStreamLoading || empState is EmployeeInitial || empState is EmployeeLoading;
-    return LoadGate(ready: !pending, child: LayoutBuilder(builder: (context, box) {
+    return LoadGate(ready: ready, child: LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= AppBreakpoints.medium;
       final hero = Reveal(index: 1, child: _Hero(total: todayEv.length, yesterday: yEv, hourly: hourly));
       final stats = Reveal(

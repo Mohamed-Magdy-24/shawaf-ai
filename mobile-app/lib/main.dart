@@ -16,6 +16,8 @@ import 'features/employees/domain/repositories/employee_repository.dart';
 import 'features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'features/employees/presentation/cubit/employee_cubit.dart';
+import 'features/overview/domain/repositories/overview_repository.dart';
+import 'features/overview/presentation/cubit/overview_cubit.dart';
 import 'features/security/domain/repositories/security_repository.dart';
 import 'features/security/presentation/cubit/security_cubit.dart';
 import 'features/learning/domain/repositories/learning_repository.dart';
@@ -138,6 +140,8 @@ class _ShawafAiAppState extends State<ShawafAiApp> with WidgetsBindingObserver {
                   repository: sl.isRegistered<IEmployeeRepository>()
                       ? sl<IEmployeeRepository>()
                       : _repo)),
+          BlocProvider<OverviewCubit>(
+              create: (_) => OverviewCubit(repository: sl<IOverviewRepository>())),
           BlocProvider<SecurityCubit>(
               create: (_) => SecurityCubit(repository: sl<ISecurityRepository>())),
           BlocProvider<LearningCubit>(
