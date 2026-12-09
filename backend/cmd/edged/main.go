@@ -45,6 +45,9 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "reset-admin" {
 		os.Exit(resetAdmin())
 	}
+	if len(os.Args) >= 2 && os.Args[1] == "gen-local-ca" {
+		os.Exit(genLocalCA(os.Args[2:]))
+	}
 	log.Println("=================================================================")
 	log.Println("   SHAWAF AI — Industrial Surveillance Edge Daemon (edged)")
 	log.Println("   Architecture: On-Premises Multi-Site Edge with RLS Isolation")
@@ -155,6 +158,10 @@ func main() {
 		}
 	}()
 
+	// 9b. HTTPS listener (opt-in via EDGED_TLS_CERT_FILE/EDGED_TLS_KEY_FILE). Plain HTTP
+	// keeps serving either way during the migration to TLS; see tls_server.go.
+	httpsServer := startTLSListener(cfg, apiServer.Handler(mux))
+
 	// 10. Graceful Shutdown
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
@@ -166,6 +173,11 @@ func main() {
 
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Printf("[Shutdown] HTTP server forced shutdown: %v", err)
+	}
+	if httpsServer != nil {
+		if err := httpsServer.Shutdown(shutdownCtx); err != nil {
+			log.Printf("[Shutdown] HTTPS server forced shutdown: %v", err)
+		}
 	}
 
 	log.Println("[Shutdown] Shawaf AI Edge Daemon stopped safely.")

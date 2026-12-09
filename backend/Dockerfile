@@ -18,7 +18,7 @@ WORKDIR /app
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /bin/edged /app/edged
 
-EXPOSE 8080 50051
+EXPOSE 8080 8443 50051
 
 USER 10001:10001
 ENTRYPOINT ["/app/edged"]
