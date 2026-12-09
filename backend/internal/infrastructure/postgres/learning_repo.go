@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/lib/pq"
 )
 
 var _ ports.LearningStore = (*DB)(nil)
@@ -177,17 +178,21 @@ func (d *DB) ReviewCounts(ctx context.Context, siteID string) (ports.ReviewCount
 func (d *DB) ModelState(ctx context.Context) (ports.ModelState, bool, error) {
 	var st ports.ModelState
 	var productionDeployed, candidateTrained, gateEvaluated, lastRetrain sql.NullTime
-	var productionVersion, candidateVersion, candidateStatus, rollbackState, rollbackDetail sql.NullString
+	var productionVersion, candidateVersion, candidateStatus, rollbackState, rollbackDetail, previousVersion sql.NullString
 	var gatePassed sql.NullBool
+	var baselineRate sql.NullFloat64
+	var baselineSample sql.NullInt64
 	var gateClasses []byte
 	err := d.pool.QueryRowContext(ctx, `SELECT production_version, production_deployed_at,
 		candidate_version, candidate_status, candidate_trained_at,
 		gold_gate_passed, gold_gate_evaluated_at, gold_gate_classes,
-		last_retrain_at, rollback_state, rollback_detail
+		last_retrain_at, rollback_state, rollback_detail,
+		previous_version, rollback_baseline_rate, rollback_baseline_sample
 		FROM learning_model_state WHERE id`).Scan(&productionVersion, &productionDeployed,
 		&candidateVersion, &candidateStatus, &candidateTrained,
 		&gatePassed, &gateEvaluated, &gateClasses,
-		&lastRetrain, &rollbackState, &rollbackDetail)
+		&lastRetrain, &rollbackState, &rollbackDetail,
+		&previousVersion, &baselineRate, &baselineSample)
 	if err == sql.ErrNoRows {
 		return st, false, nil
 	}
@@ -215,6 +220,12 @@ func (d *DB) ModelState(ctx context.Context) (ports.ModelState, bool, error) {
 		t := lastRetrain.Time
 		st.LastRetrainAt = &t
 	}
+	st.PreviousVersion = previousVersion.String
+	if baselineRate.Valid {
+		v := baselineRate.Float64
+		st.RollbackBaselineRate = &v
+	}
+	st.RollbackBaselineSample = int(baselineSample.Int64)
 	if gatePassed.Valid {
 		b := gatePassed.Bool
 		st.GoldGatePassed = &b
@@ -230,9 +241,35 @@ func (d *DB) ModelState(ctx context.Context) (ports.ModelState, bool, error) {
 	return st, true, nil
 }
 
-func (d *DB) ActiveDriftFlags(ctx context.Context) ([]ports.DriftFlag, error) {
-	rows, err := d.pool.QueryContext(ctx, `SELECT camera_id, camera_name, reason, detected_at
-		FROM learning_drift_flags WHERE resolved_at IS NULL ORDER BY detected_at DESC`)
+// InsertDriftFlag stores one producer-reported drift flag. The flag
+// table is global (migration 00034), so the insert runs on the pool; the
+// site is checked first so a flag for an unknown site earns ErrNotFound
+// instead of a foreign-key failure, and the producer-supplied id makes a
+// retried delivery a no-op.
+func (d *DB) InsertDriftFlag(ctx context.Context, flag ports.DriftFlag) error {
+	var one int
+	if err := d.pool.QueryRowContext(ctx, `SELECT 1 FROM sites WHERE id=$1`, flag.SiteID).Scan(&one); err == sql.ErrNoRows {
+		return ports.ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	_, err := d.pool.ExecContext(ctx, `INSERT INTO learning_drift_flags
+		(id, site_id, camera_id, camera_name, reason, detected_at)
+		VALUES ($1,$2,$3,$4,$5,$6)
+		ON CONFLICT (id) DO NOTHING`,
+		flag.ID, flag.SiteID, flag.CameraID, flag.CameraName, flag.Reason, flag.DetectedAt)
+	return err
+}
+
+// ActiveDriftFlags lists unresolved drift flags scoped to the given
+// sites, newest first. Unscoped flags (recorded before migration 00038,
+// site unknown) are included only for admin callers — see the port.
+func (d *DB) ActiveDriftFlags(ctx context.Context, siteIDs []string, includeUnscoped bool) ([]ports.DriftFlag, error) {
+	rows, err := d.pool.QueryContext(ctx, `SELECT id, COALESCE(site_id::text, ''), camera_id, camera_name, reason, detected_at
+		FROM learning_drift_flags
+		WHERE resolved_at IS NULL
+		  AND (site_id = ANY($1::uuid[]) OR ($2 AND site_id IS NULL))
+		ORDER BY detected_at DESC`, pq.Array(siteIDs), includeUnscoped)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +277,7 @@ func (d *DB) ActiveDriftFlags(ctx context.Context) ([]ports.DriftFlag, error) {
 	out := []ports.DriftFlag{}
 	for rows.Next() {
 		var f ports.DriftFlag
-		if err := rows.Scan(&f.CameraID, &f.CameraName, &f.Reason, &f.DetectedAt); err != nil {
+		if err := rows.Scan(&f.ID, &f.SiteID, &f.CameraID, &f.CameraName, &f.Reason, &f.DetectedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, f)

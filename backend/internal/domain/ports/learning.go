@@ -92,11 +92,25 @@ type ModelState struct {
 	LastRetrainAt        *time.Time
 	RollbackState        string
 	RollbackDetail       string
+	// PreviousVersion is the production version the current one replaced
+	// — the rollback target (migration 00038). RollbackBaselineRate is
+	// the operator false-alarm rate measured over the 24 h before the
+	// current production model was promoted, over RollbackBaselineSample
+	// verdicts; the rollback watch compares the live rate against it.
+	PreviousVersion        string
+	RollbackBaselineRate   *float64
+	RollbackBaselineSample int
 }
 
 // DriftFlag is one camera whose confidence distribution shifted. It is
 // flagged for recalibration before its inferences poison the feedback pool.
+// SiteID records the site the camera belongs to (migration 00038): the
+// drift producer reports it with every flag, and model-status scopes the
+// flags it serves to the caller's sites. Flags recorded before 00038 have
+// no site; they stay visible to admins only.
 type DriftFlag struct {
+	ID         string
+	SiteID     string
 	CameraID   string
 	CameraName string
 	Reason     string
@@ -126,6 +140,13 @@ type LearningStore interface {
 	// ModelState returns the governed-loop record; false when the training
 	// pipeline has never recorded one.
 	ModelState(ctx context.Context) (ModelState, bool, error)
-	// ActiveDriftFlags lists unresolved drift flags, newest first.
-	ActiveDriftFlags(ctx context.Context) ([]DriftFlag, error)
+	// InsertDriftFlag stores one drift flag reported by the drift
+	// producer. The producer supplies the flag id, so a retried delivery
+	// is a no-op. An unknown site returns ErrNotFound.
+	InsertDriftFlag(ctx context.Context, flag DriftFlag) error
+	// ActiveDriftFlags lists unresolved drift flags, newest first,
+	// scoped to siteIDs. Flags with no recorded site are included only
+	// when includeUnscoped is set (admin callers): an unscoped flag names
+	// a camera whose site is unknown and must never cross tenants.
+	ActiveDriftFlags(ctx context.Context, siteIDs []string, includeUnscoped bool) ([]DriftFlag, error)
 }
