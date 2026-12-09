@@ -90,6 +90,14 @@ try:
         persons_dwell_enabled: bool = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes"))
         persons_dwell_doors_json: str = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_DOORS_JSON", ""))
         persons_dwell_max_open_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0")))
+        # Zone Engine v2 live adoption: the pipeline consumes the site's
+        # floor plan (zones/doors/calibrations) from edged and evaluates
+        # tracked people on the floor plane instead of the legacy
+        # image-space polygon, per calibrated camera (worker.zones_sync
+        # + worker.floor_zones). Off unless ZONES_V2_ENABLED is set;
+        # with it off, no sync runs and no evaluator exists.
+        zones_v2_enabled: bool = Field(default_factory=lambda: os.getenv("ZONES_V2_ENABLED", "false").lower() in ("true", "1", "yes"))
+        zones_sync_poll_sec: float = Field(default_factory=lambda: float(os.getenv("ZONES_SYNC_POLL_SEC", "60.0")))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -132,6 +140,8 @@ except ImportError:
             persons_dwell_enabled: bool = None,
             persons_dwell_doors_json: str = None,
             persons_dwell_max_open_sec: float = None,
+            zones_v2_enabled: bool = None,
+            zones_sync_poll_sec: float = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -192,6 +202,11 @@ except ImportError:
                 self.persons_dwell_enabled = os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes")
             self.persons_dwell_doors_json = persons_dwell_doors_json if persons_dwell_doors_json is not None else os.getenv("PERSONS_DWELL_DOORS_JSON", "")
             self.persons_dwell_max_open_sec = float(persons_dwell_max_open_sec) if persons_dwell_max_open_sec is not None else float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0"))
+            if zones_v2_enabled is not None:
+                self.zones_v2_enabled = zones_v2_enabled
+            else:
+                self.zones_v2_enabled = os.getenv("ZONES_V2_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.zones_sync_poll_sec = float(zones_sync_poll_sec) if zones_sync_poll_sec is not None else float(os.getenv("ZONES_SYNC_POLL_SEC", "60.0"))
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""
