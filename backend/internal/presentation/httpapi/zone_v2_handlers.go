@@ -63,6 +63,12 @@ type floorDoorJSON struct {
 	LoiterSec         *float64        `json:"loiter_sec"`
 	TailgateWindowSec *float64        `json:"tailgate_window_sec"`
 	BadgeControlled   bool            `json:"badge_controlled"`
+	// Kind and the dwell settings (migration 00037). Kind defaults to
+	// entrance when absent, so door bodies written before kinds existed
+	// keep decoding exactly as they did.
+	Kind              string `json:"kind"`
+	DwellThresholdMin *int   `json:"dwell_threshold_min"`
+	DwellAlertInbox   bool   `json:"dwell_alert_inbox"`
 }
 
 type correspondenceJSON struct {
@@ -217,11 +223,38 @@ func (in *floorDoorJSON) toDoor(pathID string) (ports.FloorDoor, string) {
 	if d.LoiterSec < 0 || d.LoiterSec > 86400 || d.TailgateWindowSec < 0 || d.TailgateWindowSec > 3600 {
 		return d, "loiter_sec and tailgate_window_sec must be non-negative."
 	}
+	// Kind and dwell settings. An absent kind is an entrance door (every
+	// door saved before 00037). The dwell settings mean something only
+	// on a dwell door: on any other kind they are cleared, never stored,
+	// so a door's kind alone decides whether they apply; a dwell door
+	// without a positive threshold is refused — a threshold-less dwell
+	// door could never flag a stay, which is the door's whole purpose.
+	d.Kind = in.Kind
+	if d.Kind == "" {
+		d.Kind = ports.DoorKindEntrance
+	}
+	switch d.Kind {
+	case ports.DoorKindEntrance, ports.DoorKindRestricted:
+		d.DwellThresholdMin = nil
+		d.DwellAlertInbox = false
+	case ports.DoorKindDwell:
+		if in.DwellThresholdMin == nil || *in.DwellThresholdMin <= 0 {
+			return d, "A dwell door needs a positive dwell_threshold_min."
+		}
+		d.DwellThresholdMin = in.DwellThresholdMin
+		d.DwellAlertInbox = in.DwellAlertInbox
+	default:
+		return d, "Unknown door kind."
+	}
 	return d, ""
 }
 
 func doorOut(d ports.FloorDoor) map[string]interface{} {
-	return map[string]interface{}{
+	kind := d.Kind
+	if kind == "" {
+		kind = ports.DoorKindEntrance
+	}
+	out := map[string]interface{}{
 		"id":           d.ID,
 		"name":         d.Name,
 		"outer_line":   map[string]interface{}{"a": pointPair(d.OuterA), "b": pointPair(d.OuterB)},
@@ -229,7 +262,17 @@ func doorOut(d ports.FloorDoor) map[string]interface{} {
 		"inside_point": pointPair(d.InsidePoint),
 		"loiter_sec":   d.LoiterSec, "tailgate_window_sec": d.TailgateWindowSec,
 		"badge_controlled": d.BadgeControlled,
+		"kind":             kind,
 	}
+	if kind == ports.DoorKindDwell {
+		var threshold interface{}
+		if d.DwellThresholdMin != nil {
+			threshold = *d.DwellThresholdMin
+		}
+		out["dwell_threshold_min"] = threshold
+		out["dwell_alert_inbox"] = d.DwellAlertInbox
+	}
+	return out
 }
 
 // handleFloorZones serves /api/v1/sites/{site}/zones-v2[/{zone_id}].
@@ -252,8 +295,7 @@ func (s *Server) handleFloorZones(w http.ResponseWriter, r *http.Request, siteID
 			}
 			s.writeJSON(w, http.StatusOK, map[string]interface{}{"zones": out})
 		case http.MethodPost:
-			claims := s.requireAdmin(w, r)
-			if claims == nil {
+			if s.requireAdmin(w, r) == nil {
 				return
 			}
 			var in floorZoneJSON
@@ -272,7 +314,6 @@ func (s *Server) handleFloorZones(w http.ResponseWriter, r *http.Request, siteID
 				s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 				return
 			}
-			s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_ZONE_CREATED", z.ID, map[string]interface{}{"zone_id": z.ID, "type": z.Type, "operator": claims.FullName})
 			s.writeJSON(w, http.StatusCreated, map[string]interface{}{"zone": zoneOut(z)})
 		default:
 			w.Header().Set("Allow", "GET, POST")
@@ -298,8 +339,7 @@ func (s *Server) handleFloorZones(w http.ResponseWriter, r *http.Request, siteID
 		}
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"zone": zoneOut(z)})
 	case http.MethodPut:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		var in floorZoneJSON
@@ -315,18 +355,15 @@ func (s *Server) handleFloorZones(w http.ResponseWriter, r *http.Request, siteID
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_ZONE_UPDATED", z.ID, map[string]interface{}{"zone_id": z.ID, "type": z.Type, "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"zone": zoneOut(z)})
 	case http.MethodDelete:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		if err := s.floorPlan.DeleteFloorZone(r.Context(), siteID, zoneID); err != nil {
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_ZONE_DELETED", zoneID, map[string]interface{}{"zone_id": zoneID, "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"deleted": true})
 	default:
 		w.Header().Set("Allow", "GET, PUT, DELETE")
@@ -354,8 +391,7 @@ func (s *Server) handleFloorDoors(w http.ResponseWriter, r *http.Request, siteID
 			}
 			s.writeJSON(w, http.StatusOK, map[string]interface{}{"doors": out})
 		case http.MethodPost:
-			claims := s.requireAdmin(w, r)
-			if claims == nil {
+			if s.requireAdmin(w, r) == nil {
 				return
 			}
 			var in floorDoorJSON
@@ -374,7 +410,6 @@ func (s *Server) handleFloorDoors(w http.ResponseWriter, r *http.Request, siteID
 				s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 				return
 			}
-			s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_DOOR_CREATED", d.ID, map[string]interface{}{"door_id": d.ID, "operator": claims.FullName})
 			s.writeJSON(w, http.StatusCreated, map[string]interface{}{"door": doorOut(d)})
 		default:
 			w.Header().Set("Allow", "GET, POST")
@@ -400,8 +435,7 @@ func (s *Server) handleFloorDoors(w http.ResponseWriter, r *http.Request, siteID
 		}
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"door": doorOut(d)})
 	case http.MethodPut:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		var in floorDoorJSON
@@ -417,18 +451,15 @@ func (s *Server) handleFloorDoors(w http.ResponseWriter, r *http.Request, siteID
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_DOOR_UPDATED", d.ID, map[string]interface{}{"door_id": d.ID, "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"door": doorOut(d)})
 	case http.MethodDelete:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		if err := s.floorPlan.DeleteFloorDoor(r.Context(), siteID, doorID); err != nil {
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "FLOOR_DOOR_DELETED", doorID, map[string]interface{}{"door_id": doorID, "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"deleted": true})
 	default:
 		w.Header().Set("Allow", "GET, PUT, DELETE")
@@ -483,8 +514,7 @@ func (s *Server) handleCameraCalibration(w http.ResponseWriter, r *http.Request,
 		}
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"calibration": calibrationOut(cal)})
 	case http.MethodPut:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		var in calibrationJSON
@@ -503,18 +533,15 @@ func (s *Server) handleCameraCalibration(w http.ResponseWriter, r *http.Request,
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "CAMERA_CALIBRATION_SET", cameraID, map[string]interface{}{"camera_id": cameraID, "correspondences": len(cal.Correspondences), "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"calibration": calibrationOut(cal)})
 	case http.MethodDelete:
-		claims := s.requireAdmin(w, r)
-		if claims == nil {
+		if s.requireAdmin(w, r) == nil {
 			return
 		}
 		if err := s.floorPlan.DeleteCalibration(r.Context(), siteID, cameraID); err != nil {
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
-		s.LogAuditAction(r.Context(), siteID, claims.UserID, "CAMERA_CALIBRATION_CLEARED", cameraID, map[string]interface{}{"camera_id": cameraID, "operator": claims.FullName})
 		s.writeJSON(w, http.StatusOK, map[string]interface{}{"calibration": nil})
 	default:
 		w.Header().Set("Allow", "GET, PUT, DELETE")

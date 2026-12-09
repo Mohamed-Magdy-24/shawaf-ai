@@ -55,6 +55,7 @@ func siteRoutes(site string) []routeCase {
 		// governed person registry and the monthly person report
 		{"GET", p + "/person-registry"}, {"POST", p + "/person-registry"},
 		{"GET", p + "/person-registry/" + id}, {"PATCH", p + "/person-registry/" + id},
+		{"GET", p + "/person-registry/" + id + "/dwell"},
 		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/link"},
 		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/unlink"},
 		{"GET", p + "/person-reports/monthly"}, {"GET", p + "/person-reports/monthly/export"},
@@ -183,6 +184,9 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		{"POST", "/api/v1/sites/" + site + "/person-registry/enroll-from-violation"},
 		{"POST", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString() + "/photo"},
 		{"GET", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString() + "/photo"},
+		// Removing an enrollment destroys biometric material with it:
+		// admin only as well.
+		{"DELETE", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString()},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {
 			t.Errorf("site operator on admin-only route: %s %s returned %d, want 403", c.method, c.path, code)
