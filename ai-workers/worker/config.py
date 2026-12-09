@@ -109,6 +109,17 @@ try:
         swarm_topology_json: str = Field(default_factory=lambda: os.getenv("SWARM_TOPOLOGY_JSON", ""))
         swarm_config_json: str = Field(default_factory=lambda: os.getenv("SWARM_CONFIG_JSON", ""))
         swarm_store_dir: str = Field(default_factory=lambda: os.getenv("SWARM_STORE_DIR", ""))
+        # Drift watch (design doc s.6): per-camera confidence-distribution
+        # monitoring in worker.learning.drift; a shifted camera is flagged
+        # WITH its site (migration 00038) for recalibration. Off unless
+        # LEARNING_DRIFT_ENABLED is set.
+        learning_drift_enabled: bool = Field(default_factory=lambda: os.getenv("LEARNING_DRIFT_ENABLED", "false").lower() in ("true", "1", "yes"))
+        learning_drift_mean_shift: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DRIFT_MEAN_SHIFT", "0.15")))
+        learning_drift_low_conf_shift: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DRIFT_LOW_CONF_SHIFT", "0.20")))
+        learning_drift_low_conf_threshold: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DRIFT_LOW_CONF_THRESHOLD", "0.5")))
+        learning_drift_baseline_samples: int = Field(default_factory=lambda: int(os.getenv("LEARNING_DRIFT_BASELINE_SAMPLES", "200")))
+        learning_drift_window_samples: int = Field(default_factory=lambda: int(os.getenv("LEARNING_DRIFT_WINDOW_SAMPLES", "100")))
+        learning_drift_cooldown_sec: float = Field(default_factory=lambda: float(os.getenv("LEARNING_DRIFT_COOLDOWN_SEC", "3600.0")))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -157,6 +168,13 @@ except ImportError:
             swarm_topology_json: str = None,
             swarm_config_json: str = None,
             swarm_store_dir: str = None,
+            learning_drift_enabled: bool = None,
+            learning_drift_mean_shift: float = None,
+            learning_drift_low_conf_shift: float = None,
+            learning_drift_low_conf_threshold: float = None,
+            learning_drift_baseline_samples: int = None,
+            learning_drift_window_samples: int = None,
+            learning_drift_cooldown_sec: float = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -229,6 +247,16 @@ except ImportError:
             self.swarm_topology_json = swarm_topology_json if swarm_topology_json is not None else os.getenv("SWARM_TOPOLOGY_JSON", "")
             self.swarm_config_json = swarm_config_json if swarm_config_json is not None else os.getenv("SWARM_CONFIG_JSON", "")
             self.swarm_store_dir = swarm_store_dir if swarm_store_dir is not None else os.getenv("SWARM_STORE_DIR", "")
+            if learning_drift_enabled is not None:
+                self.learning_drift_enabled = learning_drift_enabled
+            else:
+                self.learning_drift_enabled = os.getenv("LEARNING_DRIFT_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.learning_drift_mean_shift = float(learning_drift_mean_shift) if learning_drift_mean_shift is not None else float(os.getenv("LEARNING_DRIFT_MEAN_SHIFT", "0.15"))
+            self.learning_drift_low_conf_shift = float(learning_drift_low_conf_shift) if learning_drift_low_conf_shift is not None else float(os.getenv("LEARNING_DRIFT_LOW_CONF_SHIFT", "0.20"))
+            self.learning_drift_low_conf_threshold = float(learning_drift_low_conf_threshold) if learning_drift_low_conf_threshold is not None else float(os.getenv("LEARNING_DRIFT_LOW_CONF_THRESHOLD", "0.5"))
+            self.learning_drift_baseline_samples = int(learning_drift_baseline_samples) if learning_drift_baseline_samples is not None else int(os.getenv("LEARNING_DRIFT_BASELINE_SAMPLES", "200"))
+            self.learning_drift_window_samples = int(learning_drift_window_samples) if learning_drift_window_samples is not None else int(os.getenv("LEARNING_DRIFT_WINDOW_SAMPLES", "100"))
+            self.learning_drift_cooldown_sec = float(learning_drift_cooldown_sec) if learning_drift_cooldown_sec is not None else float(os.getenv("LEARNING_DRIFT_COOLDOWN_SEC", "3600.0"))
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""
