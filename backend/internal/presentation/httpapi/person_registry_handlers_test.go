@@ -34,6 +34,7 @@ type fakePersonRegistry struct {
 	photos     map[string]fakePersonPhoto
 	violations map[string]*fakeViolation
 	episodes   map[string]ports.DwellEpisode // episode id
+	embeddings map[string]string             // site|registry id -> sealed embedding
 }
 
 type fakePersonPhoto struct {
@@ -56,6 +57,7 @@ func newFakePersonRegistry(sites ...string) *fakePersonRegistry {
 		photos:     map[string]fakePersonPhoto{},
 		violations: map[string]*fakeViolation{},
 		episodes:   map[string]ports.DwellEpisode{},
+		embeddings: map[string]string{},
 	}
 	for _, s := range sites {
 		f.knownSites[s] = true
@@ -78,14 +80,30 @@ func (f *fakePersonRegistry) CreateRegistryPerson(_ context.Context, siteID stri
 	p.CreatedAt = time.Now().UTC()
 	p.UpdatedAt = p.CreatedAt
 	f.persons[siteID+"|"+p.ID] = p
+	if embeddingEnc != "" {
+		f.embeddings[siteID+"|"+p.ID] = embeddingEnc
+	}
 	return p, nil
+}
+
+// withCount mirrors the store's person reads: the attributed-violation
+// count for the person's business id in their site.
+func (f *fakePersonRegistry) withCount(p ports.Person) ports.Person {
+	n := 0
+	for _, v := range f.violations {
+		if v.attr.SiteID == p.SiteID && v.attr.PersonID == p.BusinessID && p.BusinessID != "" {
+			n++
+		}
+	}
+	p.ViolationCount = n
+	return p
 }
 
 func (f *fakePersonRegistry) ListRegistryPersons(_ context.Context, siteID string) ([]ports.Person, error) {
 	out := []ports.Person{}
 	for _, p := range f.persons {
 		if p.SiteID == siteID {
-			out = append(out, p)
+			out = append(out, f.withCount(p))
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].FullName < out[j].FullName })
@@ -97,7 +115,7 @@ func (f *fakePersonRegistry) FindRegistryPerson(_ context.Context, siteID, perso
 	if !ok {
 		return ports.Person{}, ports.ErrNotFound
 	}
-	return p, nil
+	return f.withCount(p), nil
 }
 
 func (f *fakePersonRegistry) FindRegistryPersonByBusinessID(_ context.Context, siteID, businessID string) (ports.Person, error) {
@@ -119,6 +137,11 @@ func (f *fakePersonRegistry) UpdateRegistryPerson(_ context.Context, siteID, per
 	}
 	if embeddingEnc != nil {
 		p.HasEmbedding = *embeddingEnc != ""
+		if *embeddingEnc != "" {
+			f.embeddings[siteID+"|"+personID] = *embeddingEnc
+		} else {
+			delete(f.embeddings, siteID+"|"+personID)
+		}
 	}
 	p.UpdatedAt = time.Now().UTC()
 	f.persons[siteID+"|"+personID] = p
@@ -218,9 +241,13 @@ func (f *fakePersonRegistry) MonthlyPersonReport(_ context.Context, siteID strin
 	rep := ports.MonthlyPersonReport{SiteID: siteID, From: from, To: to,
 		Persons: []ports.PersonMonthRow{}, UnknownByType: map[string]int{}, UnknownDwell: []ports.UnknownDwellCluster{}}
 	names := map[string]string{}
+	registryIDs := map[string]string{}
+	photoIDs := map[string]string{}
 	for _, p := range f.persons {
 		if p.SiteID == siteID {
 			names[p.BusinessID] = p.FullName
+			registryIDs[p.BusinessID] = p.ID
+			photoIDs[p.BusinessID] = p.PhotoID
 		}
 	}
 	byPerson := map[string]*ports.PersonMonthRow{}
@@ -236,7 +263,7 @@ func (f *fakePersonRegistry) MonthlyPersonReport(_ context.Context, siteID strin
 		}
 		row, ok := byPerson[v.attr.PersonID]
 		if !ok {
-			row = &ports.PersonMonthRow{BusinessID: v.attr.PersonID, FullName: name, ByType: map[string]int{}}
+			row = &ports.PersonMonthRow{PersonID: registryIDs[v.attr.PersonID], PhotoID: photoIDs[v.attr.PersonID], BusinessID: v.attr.PersonID, FullName: name, ByType: map[string]int{}}
 			byPerson[v.attr.PersonID] = row
 		}
 		row.Total++
@@ -257,7 +284,7 @@ func (f *fakePersonRegistry) MonthlyPersonReport(_ context.Context, siteID strin
 		if ep.PersonID != "" {
 			row, ok := byPerson[ep.PersonID]
 			if !ok {
-				row = &ports.PersonMonthRow{BusinessID: ep.PersonID, FullName: names[ep.PersonID], ByType: map[string]int{}}
+				row = &ports.PersonMonthRow{PersonID: registryIDs[ep.PersonID], PhotoID: photoIDs[ep.PersonID], BusinessID: ep.PersonID, FullName: names[ep.PersonID], ByType: map[string]int{}}
 				byPerson[ep.PersonID] = row
 			}
 			row.DwellVisits++
