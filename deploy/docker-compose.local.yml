@@ -52,6 +52,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00033_floor_zones_v2.sql:/docker-entrypoint-initdb.d/04zzzzzz-floor-zones-v2.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00034_learning_review.sql:/docker-entrypoint-initdb.d/04zzzzzzz-learning-review.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00035_floor_door_names.sql:/docker-entrypoint-initdb.d/04zzzzzzzz-floor-door-names.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00036_person_registry.sql:/docker-entrypoint-initdb.d/04zzzzzzzzz-person-registry.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

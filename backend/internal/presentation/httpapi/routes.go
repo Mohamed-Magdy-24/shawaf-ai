@@ -62,6 +62,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/edge/gate-crossings", s.workerAuthMiddleware(s.handleEdgeGateCrossings))
 	mux.HandleFunc("/api/v1/edge/production-snapshots", s.workerAuthMiddleware(s.handleEdgeProductionSnapshot))
 	mux.HandleFunc("/api/v1/edge/learning-review-items", s.workerAuthMiddleware(s.handleEdgeLearningReviewItem))
+	mux.HandleFunc("/api/v1/edge/violation-attributions", s.workerAuthMiddleware(s.handleEdgeViolationAttribution))
+	mux.HandleFunc("/api/v1/edge/dwell-episodes", s.workerAuthMiddleware(s.handleEdgeDwellEpisode))
 	mux.HandleFunc("/api/v1/edge/heatmap", s.workerAuthMiddleware(s.handleEdgeHeatmap))
 	mux.HandleFunc("/api/v1/edge/heartbeat", s.workerAuthMiddleware(s.handleEdgeHeartbeat))
 }
@@ -142,6 +144,16 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 		case "persons":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handlePersonProfile(w, r)
+			})(w, r)
+			return
+		case "person-registry":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleSitePersonRegistry(w, r, siteID, parts)
+			})(w, r)
+			return
+		case "person-reports":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleSitePersonReports(w, r, siteID, parts)
 			})(w, r)
 			return
 		case "dashboard":

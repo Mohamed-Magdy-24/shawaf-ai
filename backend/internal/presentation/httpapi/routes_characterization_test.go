@@ -14,6 +14,7 @@ var siteSubResources = []string{
 	"zone-throughput", "camera-uptime", "response-stats", "safety", "gate-counts", "zone-activity", "ws-ticket",
 	"ws-events", "events", "incidents", "cameras", "worker-runtime", "active-streams", "nvrs", "employees",
 	"journeys", "identity-settings", "presence", "alerts", "embeddings", "zones-v2", "doors",
+	"person-registry", "person-reports",
 }
 
 func newCharacterizationMux() *http.ServeMux {
