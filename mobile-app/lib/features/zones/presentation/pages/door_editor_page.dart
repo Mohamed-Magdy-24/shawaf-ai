@@ -35,6 +35,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
       TextEditingController(text: '$kDefaultDoorLoiterSec');
   final TextEditingController _tailgate =
       TextEditingController(text: '$kDefaultDoorTailgateWindowSec');
+  final TextEditingController _dwellMin = TextEditingController();
   _DoorPart _part = _DoorPart.outer;
   FloorPoint? _outerA;
   FloorPoint? _outerB;
@@ -42,6 +43,8 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
   FloorPoint? _innerB;
   FloorPoint? _inside;
   bool _badgeControlled = false;
+  DoorKind _kind = DoorKind.entrance;
+  bool _dwellAlert = false;
   String? _populatedKey;
   bool _notFound = false;
   bool _saving = false;
@@ -52,6 +55,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
     _name.dispose();
     _loiter.dispose();
     _tailgate.dispose();
+    _dwellMin.dispose();
     super.dispose();
   }
 
@@ -75,6 +79,10 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
         _badgeControlled = door.badgeControlled;
         _loiter.text = '${door.loiterSec}';
         _tailgate.text = '${door.tailgateWindowSec}';
+        _kind = door.kind;
+        _dwellAlert = door.dwellAlertInbox;
+        _dwellMin.text =
+            door.dwellThresholdMin == null ? '' : '${door.dwellThresholdMin}';
         return;
       }
     }
@@ -141,6 +149,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
     final name = _name.text.trim();
     final loiter = double.tryParse(_loiter.text.trim());
     final tailgate = double.tryParse(_tailgate.text.trim());
+    final dwellMin = int.tryParse(_dwellMin.text.trim());
     String? error;
     if (name.isEmpty) {
       error = 'أعطِ الباب اسمًا.';
@@ -150,6 +159,8 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
       error = 'زمن التوقف يجب أن يكون رقمًا صفرًا أو أكثر (بالثانية).';
     } else if (tailgate == null || tailgate < 0) {
       error = 'نافذة التتابع يجب أن تكون رقمًا صفرًا أو أكثر (بالثانية).';
+    } else if (_kind == DoorKind.dwell && (dwellMin == null || dwellMin <= 0)) {
+      error = 'باب المكوث يحتاج حدّ مكوث أكبر من صفر (بالدقائق).';
     }
     if (error != null) {
       setState(() => _error = error);
@@ -164,6 +175,9 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
       loiterSec: loiter!,
       tailgateWindowSec: tailgate!,
       badgeControlled: _badgeControlled,
+      kind: _kind,
+      dwellThresholdMin: _kind == DoorKind.dwell ? dwellMin : null,
+      dwellAlertInbox: _kind == DoorKind.dwell && _dwellAlert,
     );
     setState(() {
       _saving = true;
@@ -343,6 +357,72 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
                   ),
                 ),
               ]),
+              const SizedBox(height: 16),
+              Text('نوع الباب', style: AppTypography.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
+                ChoiceChip(
+                  key: const Key('door-kind-entrance'),
+                  label: const Text('مدخل'),
+                  selected: _kind == DoorKind.entrance,
+                  onSelected: (_) => setState(() => _kind = DoorKind.entrance),
+                ),
+                ChoiceChip(
+                  key: const Key('door-kind-restricted'),
+                  label: const Text('مقيّد'),
+                  selected: _kind == DoorKind.restricted,
+                  onSelected: (_) => setState(() => _kind = DoorKind.restricted),
+                ),
+                ChoiceChip(
+                  key: const Key('door-kind-dwell'),
+                  label: const Text('مكوث (مثل باب الحمّام)'),
+                  selected: _kind == DoorKind.dwell,
+                  onSelected: (_) => setState(() => _kind = DoorKind.dwell),
+                ),
+              ]),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                switch (_kind) {
+                  DoorKind.entrance =>
+                    'باب عادي: تُعَدّ عمليات العبور فقط، ولا يُفتح به سجلّ مكوث.',
+                  DoorKind.restricted =>
+                    'باب لا يجوز دخوله إلا للمصرّح لهم: دخول غيرهم يُسجَّل مخالفة.',
+                  DoorKind.dwell =>
+                    'باب غرفة يمكث فيها الناس (الحمّام مثلًا): الدخول يفتح سجلّ مكوث والخروج يغلقه، والبقاء أطول من الحدّ يُعلَّم في تقرير مكوث كل شخص. القياس من عبور الباب فقط — لا يوجد أي رصد داخل الغرفة أبدًا.',
+                },
+                style: AppTypography.bodySmall
+                    .copyWith(color: AppColors.textMuted),
+              ),
+              if (_kind == DoorKind.dwell) ...[
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('door-dwell-threshold'),
+                  controller: _dwellMin,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'حدّ المكوث (دقائق)',
+                      helperText:
+                          'البقاء بعد الدخول أطول من هذا يُعلَّم «تجاوز الحدّ» في التقارير'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(children: [
+                  Text('تنبيه في صندوق الوارد عند تجاوز الحدّ',
+                      style: AppTypography.bodyMedium),
+                  const SizedBox(width: AppSpacing.sm),
+                  Switch(
+                    key: const Key('door-dwell-alert'),
+                    value: _dwellAlert,
+                    onChanged: (v) => setState(() => _dwellAlert = v),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'الافتراضي مطفأ: تجاوز الحدّ يظهر في التقارير فقط دون تنبيه.',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: AppColors.textMuted),
+                    ),
+                  ),
+                ]),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Row(children: [

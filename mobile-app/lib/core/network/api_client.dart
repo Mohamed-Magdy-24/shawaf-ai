@@ -14,6 +14,7 @@ abstract class IApiClient {
   Future<dynamic> get(String endpoint, {Map<String, String>? queryParams});
   Future<dynamic> post(String endpoint, {dynamic body});
   Future<dynamic> put(String endpoint, {dynamic body});
+  Future<dynamic> patch(String endpoint, {dynamic body});
   Future<dynamic> delete(String endpoint);
 }
 
@@ -206,6 +207,35 @@ class ApiClient implements IApiClient {
         if (refreshed) {
           response = await _httpClient
               .put(uri, headers: _buildHeaders(), body: encodedBody)
+              .timeout(const Duration(seconds: 8));
+        }
+      }
+      return _processResponse(response);
+    } on http.ClientException catch (e) {
+      throw NetworkException(
+          'Network error connecting to $baseUrl: ${e.message}');
+    } on TimeoutException {
+      throw const NetworkException(
+          'Request timed out connecting to backend server');
+    }
+  }
+
+  @override
+  Future<dynamic> patch(String endpoint, {dynamic body}) async {
+    try {
+      final uri = _buildUri(endpoint);
+      final encodedBody =
+          body is String ? body : (body != null ? jsonEncode(body) : null);
+      var response = await _httpClient
+          .patch(uri, headers: _buildHeaders(), body: encodedBody)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .patch(uri, headers: _buildHeaders(), body: encodedBody)
               .timeout(const Duration(seconds: 8));
         }
       }

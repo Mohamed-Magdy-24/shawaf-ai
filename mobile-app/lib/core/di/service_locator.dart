@@ -22,6 +22,10 @@ import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/overview/domain/repositories/overview_repository.dart';
 import '../../features/overview/data/repositories/overview_repository_impl.dart';
 import '../../features/overview/presentation/cubit/overview_cubit.dart';
+import '../../features/persons/domain/repositories/person_repository.dart';
+import '../../features/persons/data/repositories/person_repository_impl.dart';
+import '../../features/persons/presentation/cubit/persons_cubit.dart';
+import '../../features/persons/presentation/cubit/person_reports_cubit.dart';
 import '../../features/security/domain/repositories/security_repository.dart';
 import '../../features/security/data/repositories/security_repository_impl.dart';
 import '../../features/security/presentation/cubit/security_cubit.dart';
@@ -42,6 +46,7 @@ import '../storage/token_storage.dart';
 import '../storage/session_caches.dart';
 import '../../features/alerts/presentation/pages/alert_detail_page.dart' show SnapshotMemory;
 import '../../features/employees/presentation/widgets/employee_photo.dart' show EmployeePhotoCache;
+import '../../features/persons/presentation/widgets/person_photo.dart' show PersonPhotoCache;
 
 final sl = GetIt.instance;
 
@@ -49,6 +54,7 @@ void setupServiceLocator() {
   if (sl.isRegistered<IApiClient>()) return;
   SessionCaches.register(SnapshotMemory.clear);
   SessionCaches.register(EmployeePhotoCache.clear);
+  SessionCaches.register(PersonPhotoCache.clear);
 
   // 1. Core Network, Storage & Clients
   final ITokenStorage tokenStorage = kIsWeb ? TokenStorage() : SecureTokenStorage();
@@ -70,6 +76,7 @@ void setupServiceLocator() {
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final overviewRepo = OverviewRepositoryImpl(apiClient: sl<IApiClient>());
+  final personRepo = PersonRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
   final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final productionRepo = ProductionRepositoryImpl(apiClient: sl<IApiClient>());
@@ -82,6 +89,7 @@ void setupServiceLocator() {
   sl.registerSingleton<IEmployeeRepository>(employeeRepo);
   sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
   sl.registerSingleton<IOverviewRepository>(overviewRepo);
+  sl.registerSingleton<IPersonRepository>(personRepo);
   sl.registerSingleton<ISecurityRepository>(securityRepo);
   sl.registerSingleton<ILearningRepository>(learningRepo);
   sl.registerSingleton<IProductionRepository>(productionRepo);
@@ -99,6 +107,8 @@ void setupServiceLocator() {
   sl.registerFactory<CameraManagementCubit>(() => CameraManagementCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<EmployeeCubit>(() => EmployeeCubit(repository: sl<IEmployeeRepository>()));
   sl.registerFactory<OverviewCubit>(() => OverviewCubit(repository: sl<IOverviewRepository>()));
+  sl.registerFactory<PersonsCubit>(() => PersonsCubit(repository: sl<IPersonRepository>()));
+  sl.registerFactory<PersonReportsCubit>(() => PersonReportsCubit(repository: sl<IPersonRepository>()));
   sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
   sl.registerFactory<LearningCubit>(() => LearningCubit(repository: sl<ILearningRepository>()));
   sl.registerFactory<ProductionCubit>(() => ProductionCubit(repository: sl<IProductionRepository>()));
