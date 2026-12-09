@@ -80,6 +80,13 @@ class ProductionLineSpec:
     (the LineCounter's FORWARD). Distances (``deadband``, ``max_jump``)
     are in those same normalised units and default to the gate counter's
     scale.
+
+    ``point_id`` optionally names the physical count point this line
+    watches, in the vocabulary of the swarm topology
+    (``SWARM_TOPOLOGY_JSON`` conveyor links): two cameras watching the
+    same point name it identically, which is what lets the swarm
+    coordinator deduplicate their crossings. Unset (the default) means
+    the line takes no part in swarm dedup.
     """
 
     role: str
@@ -87,6 +94,7 @@ class ProductionLineSpec:
     classes: Tuple[str, ...]
     deadband: float = 0.02
     max_jump: float = 0.35
+    point_id: Optional[str] = None
 
 
 def _parse_spec(entry: object) -> Optional[ProductionLineSpec]:
@@ -140,12 +148,21 @@ def _parse_spec(entry: object) -> Optional[ProductionLineSpec]:
         # tuning, and disable the line like any other bad value.
         log.warning("production line for role %s ignored: deadband/max_jump outside the usable range (deadband <= 0.25, max_jump <= 2.0)", role)
         return None
+    point = entry.get("point")
+    if point is not None and not (isinstance(point, str) and point.strip()):
+        # A point name that cannot be matched against the topology is a
+        # configuration error on that key only: the line still counts
+        # (its totals are the fallback figure), it just takes no part
+        # in swarm dedup.
+        log.warning("production line for role %s: point must be a non-empty string: %r; swarm dedup off for this line", role, point)
+        point = None
     return ProductionLineSpec(
         role=role,
         line=(a, b),
         classes=tuple(str(c).lower() for c in classes),
         deadband=deadband,
         max_jump=max_jump,
+        point_id=point,
     )
 
 
@@ -186,9 +203,11 @@ def parse_production_lines(raw: object) -> Dict[str, List[ProductionLineSpec]]:
     """Parse the PRODUCTION_LINES_JSON config value.
 
     Shape: ``{"<camera_id>": [{"role": "raw_cakes", "line": [x1, y1, x2,
-    y2], "classes": ["raw_cake"], "deadband": 0.02, "max_jump": 0.35},
-    ...]}`` — only ``role`` and ``line`` are required per entry. Accepts
-    the raw JSON string from the environment or an already-decoded dict.
+    y2], "classes": ["raw_cake"], "deadband": 0.02, "max_jump": 0.35,
+    "point": "P1"}, ...]}`` — only ``role`` and ``line`` are required per
+    entry; ``point`` optionally names the swarm count point the line
+    watches (see ProductionLineSpec). Accepts the raw JSON string from
+    the environment or an already-decoded dict.
     Anything malformed yields fewer (or no) lines and a logged warning:
     production counting fails OFF, never sideways.
     """
@@ -224,11 +243,16 @@ class CameraProductionCounter:
     inside this counter.
     """
 
-    def __init__(self, specs: List[ProductionLineSpec]) -> None:
+    def __init__(self, specs: List[ProductionLineSpec], on_crossing=None) -> None:
         self._entries = [
             (spec, LineCounter(spec.line, deadband=spec.deadband, max_jump=spec.max_jump))
             for spec in specs
         ]
+        # Optional observer for counted crossings: called as
+        # on_crossing(spec, crossing_event) for every crossing the lines
+        # count (the swarm bridge is the production consumer). Counting
+        # never depends on it — a failing observer is logged, not felt.
+        self._on_crossing = on_crossing
         self._classes = {c for spec in specs for c in spec.classes}
         self._tracker = IoUTracker()
         self._lock = threading.Lock()
@@ -266,7 +290,13 @@ class CameraProductionCounter:
                     for d, label, point in prepared
                     if label in spec.classes
                 }
-                counter.update(now, tracks)
+                crossings = counter.update(now, tracks)
+                if crossings and self._on_crossing is not None:
+                    for crossing in crossings:
+                        try:
+                            self._on_crossing(spec, crossing)
+                        except Exception as exc:  # an observer must never break counting
+                            log.error("production crossing observer failed: %s", exc)
 
     def totals(self) -> Dict[str, int]:
         """Net crossings per role since the last reset (never negative)."""
@@ -305,6 +335,8 @@ class ProductionWindows:
         lines_by_camera: Dict[str, List[ProductionLineSpec]],
         window_sec: float = 3600.0,
         reconciler: Optional[Reconciler] = None,
+        crossing_listener=None,
+        carton_counts=None,
     ) -> None:
         if window_sec <= 0:
             raise ValueError("window_sec must be > 0")
@@ -312,6 +344,17 @@ class ProductionWindows:
         self.window_sec = float(window_sec)
         self._specs = dict(lines_by_camera or {})
         self._reconciler = reconciler or Reconciler()
+        # Swarm adoption seams (both optional; None = behaviour exactly
+        # as before). crossing_listener is called as
+        # crossing_listener(camera_id, spec, crossing) for every counted
+        # crossing. carton_counts is the coordinator bridge's two-phase
+        # protocol: cartons_for_window() supplies the deduplicated
+        # cartons_sealed figure at assembly time, and commit_window()
+        # is called only once the window has been handed off — the same
+        # custody moment at which the line counters reset — so a poster
+        # refusal keeps the swarm figures in the widened window too.
+        self._crossing_listener = crossing_listener
+        self._carton_counts = carton_counts
         self._counters: Dict[str, CameraProductionCounter] = {}
         self._lock = threading.Lock()
         self._window_start_mono: Optional[float] = None
@@ -330,7 +373,14 @@ class ProductionWindows:
         with self._lock:
             counter = self._counters.get(camera_id)
             if counter is None:
-                counter = CameraProductionCounter(specs)
+                on_crossing = None
+                if self._crossing_listener is not None:
+                    listener = self._crossing_listener
+
+                    def on_crossing(spec, crossing, _camera_id=camera_id, _listener=listener):
+                        _listener(_camera_id, spec, crossing)
+
+                counter = CameraProductionCounter(specs, on_crossing=on_crossing)
                 self._counters[camera_id] = counter
             return counter
 
@@ -398,6 +448,14 @@ class ProductionWindows:
 
         for counter in self._counters.values():
             counter.reset()
+        if self._carton_counts is not None:
+            # Custody has transferred (or the window closed locally):
+            # the swarm figure assembled into this snapshot is now
+            # reported, exactly like the counters' reset above.
+            try:
+                self._carton_counts.commit_window()
+            except Exception as exc:  # a failing commit must not wedge the close
+                log.error("swarm carton commit failed: %s", exc)
         self._window_start_mono = now_mono
         self._window_start_wall = wall_now
         return snapshot
@@ -407,6 +465,21 @@ class ProductionWindows:
         for camera_id, counter in self._counters.items():
             for role, n in counter.totals().items():
                 totals[role] = totals.get(role, 0) + n
+        if self._carton_counts is not None:
+            # The coordinator's deduplicated figure replaces the raw
+            # line-counter sum for cartons_sealed: two cameras watching
+            # the same sealing point each counted the same carton, and
+            # the snapshot must publish it once. A None from the bridge
+            # (coordinator trouble) keeps the counters' figure — a
+            # possibly-double count is logged by the bridge, never a
+            # silently invented one.
+            try:
+                deduped = self._carton_counts.cartons_for_window()
+            except Exception as exc:
+                log.error("swarm carton figure failed: %s", exc)
+                deduped = None
+            if deduped is not None:
+                totals["cartons_sealed"] = int(deduped)
             if counter.clamped_roles:
                 log.warning(
                     "camera %s: reverse crossings exceeded forward for %s; clamped to zero",
