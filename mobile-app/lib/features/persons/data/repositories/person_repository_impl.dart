@@ -133,7 +133,7 @@ class PersonRepositoryImpl implements IPersonRepository {
   Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName}) async =>
       // The business id is the registry key and never changes: the
       // backend's strict update decoder accepts only the mutable fields
-      // (full_name, face_embedding) and rejects business_id outright,
+      // (full_name, the sealed embedding) and rejects business_id outright,
       // so it is not sent even though the form carries it.
       _one(await _apiClient.patch(
         _person(siteId, personId),
