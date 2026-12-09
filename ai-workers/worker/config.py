@@ -98,6 +98,17 @@ try:
         # with it off, no sync runs and no evaluator exists.
         zones_v2_enabled: bool = Field(default_factory=lambda: os.getenv("ZONES_V2_ENABLED", "false").lower() in ("true", "1", "yes"))
         zones_sync_poll_sec: float = Field(default_factory=lambda: float(os.getenv("ZONES_SYNC_POLL_SEC", "60.0")))
+        # Edge-agent swarm + cross-camera dedup (design doc s.5): agents
+        # append events to a shared store and the coordinator merges
+        # identities, so the same carton or person seen by two cameras
+        # counts once. Off unless SWARM_ENABLED is set; an empty topology
+        # (SWARM_TOPOLOGY_JSON) also leaves it inert — see
+        # worker.swarm.config.coordinator_from_config. SWARM_STORE_DIR
+        # empty means the in-memory store (single-process deployments).
+        swarm_enabled: bool = Field(default_factory=lambda: os.getenv("SWARM_ENABLED", "false").lower() in ("true", "1", "yes"))
+        swarm_topology_json: str = Field(default_factory=lambda: os.getenv("SWARM_TOPOLOGY_JSON", ""))
+        swarm_config_json: str = Field(default_factory=lambda: os.getenv("SWARM_CONFIG_JSON", ""))
+        swarm_store_dir: str = Field(default_factory=lambda: os.getenv("SWARM_STORE_DIR", ""))
 except ImportError:
     class WorkerConfig:
         def __init__(
@@ -142,6 +153,10 @@ except ImportError:
             persons_dwell_max_open_sec: float = None,
             zones_v2_enabled: bool = None,
             zones_sync_poll_sec: float = None,
+            swarm_enabled: bool = None,
+            swarm_topology_json: str = None,
+            swarm_config_json: str = None,
+            swarm_store_dir: str = None,
             **kwargs
         ):
             self.site_id = site_id if site_id is not None else os.getenv("SITE_ID", "")
@@ -207,6 +222,13 @@ except ImportError:
             else:
                 self.zones_v2_enabled = os.getenv("ZONES_V2_ENABLED", "false").lower() in ("true", "1", "yes")
             self.zones_sync_poll_sec = float(zones_sync_poll_sec) if zones_sync_poll_sec is not None else float(os.getenv("ZONES_SYNC_POLL_SEC", "60.0"))
+            if swarm_enabled is not None:
+                self.swarm_enabled = swarm_enabled
+            else:
+                self.swarm_enabled = os.getenv("SWARM_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.swarm_topology_json = swarm_topology_json if swarm_topology_json is not None else os.getenv("SWARM_TOPOLOGY_JSON", "")
+            self.swarm_config_json = swarm_config_json if swarm_config_json is not None else os.getenv("SWARM_CONFIG_JSON", "")
+            self.swarm_store_dir = swarm_store_dir if swarm_store_dir is not None else os.getenv("SWARM_STORE_DIR", "")
 
 def scrub_credentials(text: str) -> str:
     """Masks plaintext RTSP credentials in error strings and logs per Anti-Failure Law 9 and ADR-012."""
