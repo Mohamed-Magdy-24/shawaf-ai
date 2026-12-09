@@ -45,6 +45,9 @@ from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines, parse_window_sec
 from worker.counting.snapshot_poster import poster_from_config
 from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
+from worker.persons.attribution import PersonAttributor, attributor_from_config as person_attributor_from_config
+from worker.persons.dwell import DwellTracker, tracker_from_config as dwell_tracker_from_config
+from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
 
 # Pipeline decomposition: CameraPipeline keeps orchestration only. The
 # collaborators below own the responsibilities it used to carry itself —
@@ -99,7 +102,8 @@ class CameraPipeline:
         capability_reporter: Optional[ZoneActivityReporter] = None,
         production_counter: Optional[CameraProductionCounter] = None,
         production_windows: Optional[ProductionWindows] = None,
-        learning_producer: Optional[LearningReviewProducer] = None
+        learning_producer: Optional[LearningReviewProducer] = None,
+        person_attributor: Optional[PersonAttributor] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -162,6 +166,12 @@ class CameraPipeline:
         # review producer, or None. observe() is a no-op unless the feature
         # is enabled in config, so a default deployment behaves as before.
         self.learning_producer = learning_producer
+        # Governed person identity (PERSON_IDENTITY_AND_REPORTS): the
+        # supervisor's shared attributor, or None. ViolationEvents
+        # consults it once per emitted violation, on the evidence frame,
+        # and it is a no-op unless PERSONS_ENABLED is set and face models
+        # are installed — a default deployment behaves exactly as before.
+        self.person_attributor = person_attributor
         self._vehicles: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
@@ -185,6 +195,7 @@ class CameraPipeline:
         self._events = ViolationEvents(
             camera_id, config, detector, grpc_client,
             self._evidence, self._person_identity, self._zone_presence,
+            person_attributor=person_attributor,
         )
 
     # -- Shared state, exposed as attributes as before the decomposition --
@@ -435,6 +446,24 @@ class AIWorkerSupervisor:
         self.learning_producer = learning_producer_from_config(
             config, labels=list(getattr(detector, "labels", None) or [])
         )
+        # Governed person identity (PERSON_IDENTITY_AND_REPORTS): one
+        # registry + cache + attributor per worker, shared by every
+        # camera pipeline. All three are inert unless PERSONS_ENABLED is
+        # set: the cache is None (no sync thread, nothing fetched), the
+        # attributor no-ops, and the registry it reads stays empty. The
+        # dwell tracker is likewise inert until PERSONS_DWELL_ENABLED
+        # and the zones_v2 door feed (its caller) are in place.
+        self.person_registry_cache = person_registry_cache_from_config(config)
+        self.person_registry = (
+            self.person_registry_cache.registry if self.person_registry_cache is not None else None
+        )
+        # When the cache exists the attributor reads the registry it
+        # maintains; otherwise the builder gives the (disabled)
+        # attributor a private registry nothing ever fills.
+        self.person_attributor = person_attributor_from_config(
+            config, registry=self.person_registry
+        )
+        self.dwell_tracker: DwellTracker = dwell_tracker_from_config(config)
         self.pipelines: Dict[str, CameraPipeline] = {}
         self.track_hold_sec = 1.5  # replaced by the Settings value once edged pushes it
         self._running = False
@@ -467,6 +496,7 @@ class AIWorkerSupervisor:
             production_counter=self.production_windows.counter_for(camera_id),
             production_windows=self.production_windows,
             learning_producer=self.learning_producer,
+            person_attributor=self.person_attributor,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
@@ -490,6 +520,8 @@ class AIWorkerSupervisor:
 
     def start(self):
         self._running = True
+        if self.person_registry_cache is not None:
+            self.person_registry_cache.start()
         for pipe in list(self.pipelines.values()):
             pipe.start()
 
@@ -526,6 +558,24 @@ class AIWorkerSupervisor:
             self.learning_producer.flush()
         except Exception as e:
             logger.error("Failed to flush learning review items: %s", e)
+        # Person identity shutdown: stop the registry sync, close any
+        # dwell episodes still open (they are delivered as "shutdown"),
+        # and give both persons posters their final delivery attempt;
+        # whatever remains stays spooled for the next start.
+        if self.person_registry_cache is not None:
+            try:
+                self.person_registry_cache.stop()
+            except Exception as e:
+                logger.error("Failed to stop the person registry sync: %s", e)
+        try:
+            self.dwell_tracker.close_all(datetime.now(timezone.utc))
+            self.dwell_tracker.stop()
+        except Exception as e:
+            logger.error("Failed to close dwell episodes: %s", e)
+        try:
+            self.person_attributor.stop()
+        except Exception as e:
+            logger.error("Failed to stop the person attributor: %s", e)
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             self._heartbeat_thread.join(timeout=2)
         if self.grpc_client:
