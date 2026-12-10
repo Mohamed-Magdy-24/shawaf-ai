@@ -165,6 +165,22 @@ func (s *Server) handleSitePersonRegistry(w http.ResponseWriter, r *http.Request
 			return
 		}
 		s.handlePersonDwell(w, r, siteID, personID)
+	case len(rest) == 2 && rest[1] == "track":
+		personID := rest[0]
+		if _, err := uuid.Parse(personID); err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_ID", "The person id is not valid.", nil)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			s.handleGetPersonTrack(w, r, siteID, personID)
+		case http.MethodPost:
+			s.handleStartPersonTrack(w, r, siteID, personID, claims)
+		case http.MethodDelete:
+			s.handleStopPersonTrack(w, r, siteID, personID, claims)
+		default:
+			s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "GET, POST or DELETE required", nil)
+		}
 	case len(rest) == 2 && rest[1] == "photo":
 		personID := rest[0]
 		if _, err := uuid.Parse(personID); err != nil {

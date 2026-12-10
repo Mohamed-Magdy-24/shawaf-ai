@@ -39,6 +39,7 @@ type Server struct {
 	cameraAdmin       ports.CameraAdminStore
 	persons           ports.PersonProfileStore
 	personRegistry    ports.PersonRegistryStore
+	personTracking    ports.PersonTrackingStore
 	employees         ports.EmployeeProfileStore
 	incidents         ports.IncidentStore
 	zoneActivity      ports.ZoneActivityStore
@@ -249,6 +250,9 @@ func NewServer(
 	}
 	if pr, ok := repo.(ports.PersonRegistryStore); ok {
 		s.personRegistry = pr
+	}
+	if pt, ok := repo.(ports.PersonTrackingStore); ok {
+		s.personTracking = pt
 	}
 	if ec, ok := repo.(ports.EvidenceCleaner); ok {
 		s.cleaner = ec
