@@ -3,15 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../models/models.dart';
-import '../../../cameras/domain/repositories/camera_repository.dart';
-import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../cubit/video_cubit.dart';
 import 'bounding_box_painter.dart';
 import 'detection_overlay.dart';
 
@@ -258,43 +256,26 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
 
       if (!mounted || sessionId != _connectionSessionId) return;
 
-      // SDP negotiation through edged Zero-Trust proxy endpoint
-      Map<String, dynamic> sdpResp;
-      try {
-        final cubit = context.read<CameraStreamCubit>();
-        sdpResp = await cubit.negotiateWebRTCSdp(
-          widget.camera.siteId,
-          widget.camera.id,
-          local?.sdp ?? offer.sdp ?? '',
-          streamProfile: widget.streamProfile,
-        );
-      } on ForbiddenException {
-        rethrow;
-      } catch (_) {
-        if (sl.isRegistered<ICameraRepository>()) {
-          sdpResp = await sl<ICameraRepository>().requestWebRTCSdp(
+      // SDP negotiation through the edged Zero-Trust proxy endpoint, owned
+      // by the video feature now: the cubit negotiates and the repository
+      // returns the answer itself (an empty answer never reaches this
+      // point — the repository throws it as the failure it is). A refusal
+      // still arrives as a ForbiddenException and lands in the same catch
+      // below as before.
+      final negotiation = await context.read<VideoCubit>().negotiateSdp(
             widget.camera.siteId,
             widget.camera.id,
             local?.sdp ?? offer.sdp ?? '',
             streamProfile: widget.streamProfile,
           );
-        } else {
-          rethrow;
-        }
-      }
 
       if (!mounted || sessionId != _connectionSessionId) return;
 
-      final answerSdp = sdpResp['sdp'] as String?;
-      if (answerSdp != null && answerSdp.isNotEmpty) {
-        await _peerConnection?.setRemoteDescription(
-          RTCSessionDescription(answerSdp, 'answer'),
-        );
-        // An accepted SDP answer is not evidence of received video. onTrack
-        // switches the view once a remote video track actually arrives.
-      } else {
-        throw Exception('Empty SDP answer from edged proxy');
-      }
+      await _peerConnection?.setRemoteDescription(
+        RTCSessionDescription(negotiation.answerSdp, 'answer'),
+      );
+      // An accepted SDP answer is not evidence of received video. onTrack
+      // switches the view once a remote video track actually arrives.
     } catch (e) {
       if (kDebugMode) {
         // In local test environments or without hardware acceleration
