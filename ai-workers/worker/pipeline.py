@@ -494,13 +494,26 @@ class AIWorkerSupervisor:
         self.coordinator = IdentityCoordinator(self.identity, self.gallery, self.face_engine, embedder=create_embedder())
         self.incident_clips = IncidentClips(config.snapshot_base_dir, config.ffmpeg_bin)
         self.coordinator.on_close.append(self._close_incident_clips)
-        self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
-        self.heat_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/heatmap")
-        self.gate_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/gate-crossings")
-        self.safety_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-signals")
+        # The five frame-path reporters spool durably (worker/zone_timers.py:
+        # submit() never posts inline; a background flusher delivers), one
+        # spool directory per stream under a reporters-spool root beside
+        # the evidence snapshots.
+        reporter_spool_root = ""
+        if config.snapshot_base_dir:
+            reporter_spool_root = os.path.join(
+                os.path.dirname(os.path.abspath(config.snapshot_base_dir)), "reporters-spool"
+            )
+
+        def _reporter_spool(slug: str) -> str:
+            return os.path.join(reporter_spool_root, slug) if reporter_spool_root else ""
+
+        self.zone_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, spool_dir=_reporter_spool("zone-activity"))
+        self.heat_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/heatmap", spool_dir=_reporter_spool("heatmap"))
+        self.gate_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/gate-crossings", spool_dir=_reporter_spool("gate-crossings"))
+        self.safety_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-signals", spool_dir=_reporter_spool("safety-signals"))
         self.safety_source = SafetyRulesSource(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id)
         self.extra_models = load_extra_models()
-        self.capability_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-capabilities", max_queue=2)
+        self.capability_reporter = ZoneActivityReporter(os.getenv("EDGED_HTTP_ADDR", ""), config.shared_secret_token, lambda: config.site_id, path="/api/v1/edge/safety-capabilities", max_queue=2, spool_dir=_reporter_spool("safety-capabilities"))
         # Production counting (design doc s.4): one poster per worker, built
         # exactly like the other edge reporters (disabled-safe: with no
         # EDGED_HTTP_ADDR/token it simply never enables, and the windows
@@ -747,6 +760,21 @@ class AIWorkerSupervisor:
             self.learning_producer.flush()
         except Exception as e:
             logger.error("Failed to flush learning review items: %s", e)
+        # Background reporters and the production poster: stop their
+        # flusher threads and give everything still queued — including
+        # the final production window closed above and the pipelines'
+        # final zone/heatmap/gate batches — one last delivery attempt.
+        # Whatever remains stays spooled for the next start.
+        try:
+            self.production_poster.stop()
+        except Exception as e:
+            logger.error("Failed to stop the production poster: %s", e)
+        for reporter in (self.zone_reporter, self.heat_reporter, self.gate_reporter,
+                         self.safety_reporter, self.capability_reporter):
+            try:
+                reporter.stop()
+            except Exception as e:
+                logger.error("Failed to stop an edge reporter: %s", e)
         # Person identity shutdown: stop the registry sync, close any
         # dwell episodes still open (they are delivered as "shutdown"),
         # and give both persons posters their final delivery attempt;

@@ -65,6 +65,7 @@ class RecordingPost:
 
 def make_poster(post, **kwargs):
     kwargs.setdefault("sleep", lambda _seconds: None)
+    kwargs.setdefault("autostart", False)  # delivery is driven by explicit flush() calls
     return ProductionSnapshotPoster("http://127.0.0.1:8080", "tok", SITE_ID, post=post, **kwargs)
 
 
@@ -100,7 +101,9 @@ class PayloadShapeTests(unittest.TestCase):
         post = RecordingPost()
         poster = make_poster(post)
         self.assertTrue(poster.submit(snapshot(), START, END))
+        poster.flush()
         self.assertTrue(poster.submit(snapshot(), START, END))
+        poster.flush()
         first, second = post.calls[0][2], post.calls[1][2]
         self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(second, sort_keys=True))
         for key in ("site_id", "window_start", "window_end"):
@@ -109,9 +112,11 @@ class PayloadShapeTests(unittest.TestCase):
     def test_url_construction(self):
         post = RecordingPost()
         poster = ProductionSnapshotPoster(
-            "127.0.0.1:8080/", "tok", SITE_ID, post=post, sleep=lambda s: None
+            "127.0.0.1:8080/", "tok", SITE_ID, post=post, sleep=lambda s: None,
+            autostart=False,
         )
         self.assertTrue(poster.submit(snapshot(), START, END))
+        poster.flush()
         url, token, _payload = post.calls[0]
         self.assertEqual(url, "http://127.0.0.1:8080" + SNAPSHOT_PATH)
         self.assertEqual(token, "tok")
@@ -166,6 +171,7 @@ class DeliveryTests(unittest.TestCase):
         post = RecordingPost(failures=100)
         poster = make_poster(post, attempts=2)
         self.assertTrue(poster.submit(snapshot(), START, END))  # no raise
+        poster.flush()  # the background pass, driven explicitly here
         self.assertEqual(poster.pending, 1)
         self.assertEqual(len(post.calls), 2)  # both attempts were made
 
@@ -175,23 +181,28 @@ class DeliveryTests(unittest.TestCase):
         poster = ProductionSnapshotPoster(
             "http://127.0.0.1:8080", "tok", SITE_ID,
             post=post, attempts=4, backoff_base_sec=0.25, sleep=delays.append,
+            autostart=False,
         )
         poster.submit(snapshot(), START, END)
+        poster.flush()
         self.assertEqual(delays, [0.25, 0.5, 1.0])  # no sleep after the last attempt
 
     def test_retry_then_success_delivers(self):
         post = RecordingPost(failures=2)
         poster = make_poster(post, attempts=3)
         self.assertTrue(poster.submit(snapshot(), START, END))
+        poster.flush()
         self.assertEqual(poster.pending, 0)
         self.assertEqual(len(post.calls), 3)
 
-    def test_queued_window_is_retried_on_next_submit(self):
+    def test_queued_window_is_retried_on_next_flush(self):
         post = RecordingPost(failures=3)
         poster = make_poster(post, attempts=3)
-        poster.submit(snapshot(), START, END)  # exhausts its 3 attempts, stays queued
+        poster.submit(snapshot(), START, END)
+        poster.flush()  # exhausts its 3 attempts, stays queued
         self.assertEqual(poster.pending, 1)
         poster.submit(snapshot(), START + timedelta(hours=1), END + timedelta(hours=1))
+        poster.flush()
         self.assertEqual(poster.pending, 0)
         self.assertEqual(len(post.calls), 3 + 1 + 1)  # retry of window 1, then window 2
 
@@ -200,6 +211,8 @@ class DeliveryTests(unittest.TestCase):
         poster = make_poster(post, attempts=1)
         poster.submit(snapshot(), START, END)
         poster.submit(snapshot(), START + timedelta(hours=1), END + timedelta(hours=1))
+        poster.flush()
+        poster.flush()  # each pass retries the head once and stops there
         self.assertEqual(poster.pending, 2)
         starts = [call[2]["window_start"] for call in post.calls]
         self.assertEqual(starts, ["2026-12-07T08:00:00Z", "2026-12-07T08:00:00Z"])
@@ -219,6 +232,7 @@ class DeliveryTests(unittest.TestCase):
         poster = make_poster(post, attempts=3)
         poster.submit(snapshot(), START, END)
         poster.submit(snapshot(), START + timedelta(hours=1), END + timedelta(hours=1))
+        poster.flush()
         self.assertEqual(poster.pending, 0)
         self.assertEqual(delivered, ["2026-12-07T09:00:00Z"])
 
@@ -230,6 +244,7 @@ class DeliveryTests(unittest.TestCase):
 
         poster = make_poster(post, attempts=1)
         poster.submit(snapshot(), START, END)
+        poster.flush()
         self.assertEqual(poster.pending, 1)
 
     def test_bounded_queue_drops_oldest(self):
@@ -259,9 +274,10 @@ class ConfigFactoryTests(unittest.TestCase):
         config = SimpleNamespace(site_id=SITE_ID, shared_secret_token="tok")
         post = RecordingPost()
         with mock.patch.dict(os.environ, {"EDGED_HTTP_ADDR": "http://10.0.0.5:9000"}):
-            poster = poster_from_config(config, post=post, sleep=lambda s: None)
+            poster = poster_from_config(config, post=post, sleep=lambda s: None, autostart=False)
         self.assertTrue(poster.enabled)
         self.assertTrue(poster.submit(snapshot(), START, END))
+        poster.flush()
         url, token, payload = post.calls[0]
         self.assertEqual(url, "http://10.0.0.5:9000" + SNAPSHOT_PATH)
         self.assertEqual(token, "tok")

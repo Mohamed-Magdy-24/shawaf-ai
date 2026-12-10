@@ -24,6 +24,7 @@ def test_nobody_in_view_sends_nothing_and_force_flushes_on_stop():
 
 def test_payload_goes_to_heatmap_path_with_late_site():
     sent = []
-    r = ZoneActivityReporter("http://x", "tok", lambda: "s-9", post=lambda u, t, p: sent.append((u, p)), path="/api/v1/edge/heatmap")
+    r = ZoneActivityReporter("http://x", "tok", lambda: "s-9", post=lambda u, t, p: sent.append((u, p)), path="/api/v1/edge/heatmap", autostart=False)
     r.submit_payload({"camera_id": "c", "cells": []})
+    r.flush()  # the background pass, driven explicitly here
     assert sent[0][0] == "http://x/api/v1/edge/heatmap" and sent[0][1]["site_id"] == "s-9"

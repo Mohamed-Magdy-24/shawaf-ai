@@ -28,13 +28,18 @@ Contract (backend/internal/presentation/httpapi/production_handlers.go):
   report the server would reject with a 400 is dropped and logged instead of
   wedging the delivery queue.
 
-Delivery discipline mirrors the worker's other edge reporters
-(``ZoneActivityReporter`` in worker/zone_timers.py): a bounded in-memory
-queue, drop-oldest when full, FIFO flush, a failed send stays queued and is
-retried on the next submit/flush. On top of that, each flush retries the
-head item with exponential backoff before giving up for this pass. Nothing
-here ever raises into the caller: ingestion trouble is logged, never fatal
-to counting.
+Delivery runs on :class:`worker.spool_poster.SpoolPoster`, the worker's
+shared spool-first transport: submit() validates, spools the window to
+disk and queues it, then wakes a background flusher — it never posts
+inline. This poster originally flushed synchronously inside submit(),
+with three attempts and backoff sleeps, on the frame path that closes
+the window: the security pass (PR #33) measured that stall at ~15.75 s
+against a dead edged. Custody is now durable (a ``production-spool``
+directory beside the evidence snapshots, unless configured otherwise),
+a re-submit of a window that is still queued replaces the queued copy
+(the store upserts by window, so the newest figures are the truth), and
+nothing here ever raises into the caller: ingestion trouble is logged,
+never fatal to counting.
 
 Identity comes from configuration only: the site id and token from
 ``WorkerConfig`` (env / env-file backed), the edged HTTP base from
@@ -44,14 +49,13 @@ reporter. Nothing site-specific is hardcoded.
 
 import logging
 import os
-import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, NamedTuple, Optional, Union
 
 from worker.counting.reconcile import ProductionSnapshot
-from worker.edge_http import http_post, is_permanent_rejection
+from worker.spool_poster import SpoolPoster
 
 log = logging.getLogger(__name__)
 
@@ -153,7 +157,20 @@ def validate_payload(payload: dict) -> Optional[str]:
     return None
 
 
-class ProductionSnapshotPoster:
+class _WindowReport(NamedTuple):
+    """One closed window as the poster receives it (the spool record)."""
+
+    snapshot: ProductionSnapshot
+    window_start: datetime
+    window_end: datetime
+
+
+def _compact(stamp: str) -> str:
+    """An RFC3339 stamp with the filename-hostile characters stripped."""
+    return stamp.replace(":", "").replace("-", "")
+
+
+class ProductionSnapshotPoster(SpoolPoster):
     """Queues closed production windows and posts them to edged.
 
     ``site_id`` may be a string or a zero-arg callable returning one — the
@@ -161,7 +178,18 @@ class ProductionSnapshotPoster:
     ``ZoneActivityReporter`` accepts a callable. ``post`` is injectable for
     tests; in production it is ``worker.edge_http.http_post``, the worker's
     one HTTP arm (scheme-checked, bearer-authenticated).
+
+    Delivery is the shared spool discipline (see worker/spool_poster.py):
+    submit() takes durable custody and returns; a background flusher
+    delivers. A window's identity is its (window_start, window_end) pair,
+    and re-submitting a window that is still queued replaces the queued
+    copy — the backend upserts on the same identity, so the newest
+    figures are the truth on both sides.
     """
+
+    path = SNAPSHOT_PATH
+    kind = "production snapshot"
+    on_duplicate = "replace"
 
     def __init__(
         self,
@@ -174,42 +202,41 @@ class ProductionSnapshotPoster:
         backoff_base_sec: float = 0.25,
         backoff_cap_sec: float = 30.0,
         sleep: Callable[[float], None] = time.sleep,
+        spool_dir: str = "",
+        max_spool: int = 2000,
+        flush_interval_sec: float = 5.0,
+        autostart: bool = True,
     ) -> None:
-        base = (base_url or "").strip().rstrip("/")
-        if base and "://" not in base:
-            base = "http://" + base
-        self.url = base + SNAPSHOT_PATH if base else ""
-        self.token = token
-        self._site = site_id
-        self._post = post or self._http_post
-        self._max = max_queue
-        self._attempts = max(1, int(attempts))
-        self._backoff_base = float(backoff_base_sec)
-        self._backoff_cap = float(backoff_cap_sec)
-        self._sleep = sleep
-        self._queue: List[dict] = []
-        self._lock = threading.Lock()
+        super().__init__(
+            base_url,
+            token,
+            site_id,
+            spool_dir=spool_dir,
+            post=post,
+            max_queue=max_queue,
+            max_spool=max_spool,
+            attempts=attempts,
+            backoff_base_sec=backoff_base_sec,
+            backoff_cap_sec=backoff_cap_sec,
+            flush_interval_sec=flush_interval_sec,
+            sleep=sleep,
+            autostart=autostart,
+        )
 
-    # -- identity / state ---------------------------------------------------
+    # -- spool hooks ------------------------------------------------------
 
-    @property
-    def site_id(self) -> str:
-        try:
-            return (self._site() if callable(self._site) else self._site) or ""
-        except Exception:
-            return ""
+    def _build_payload(self, record: _WindowReport, site_id: str) -> dict:
+        return build_payload(record.snapshot, site_id, record.window_start, record.window_end)
 
-    @property
-    def enabled(self) -> bool:
-        return bool(self.url and self.token and self.site_id)
+    def _validate_payload(self, payload: dict) -> Optional[str]:
+        return validate_payload(payload)
 
-    @property
-    def pending(self) -> int:
-        """Windows queued but not yet acknowledged by edged."""
-        with self._lock:
-            return len(self._queue)
+    def _payload_key(self, payload: dict) -> str:
+        # The window identity, filename-safe; spool files therefore sort
+        # chronologically by window start with no separate stamp.
+        return f"{_compact(str(payload.get('window_start', '')))}..{_compact(str(payload.get('window_end', '')))}"
 
-    # -- delivery -----------------------------------------------------------
+    # -- intake -------------------------------------------------------------
 
     def submit(
         self,
@@ -217,97 +244,42 @@ class ProductionSnapshotPoster:
         window_start: datetime,
         window_end: datetime,
     ) -> bool:
-        """Queue one closed window for delivery. Never raises.
+        """Queue one closed window for delivery. Never raises, never posts.
 
-        Returns True when the window was accepted into the queue (delivery
-        is then retried until edged acknowledges it or the queue overflows).
-        Returns False — with the reason logged — when the poster is not
+        Returns True when the window was accepted into custody (delivery
+        is then retried by the background flusher until edged
+        acknowledges it or the bounded queue/spool overflows). Returns
+        False — with the reason logged — when the poster is not
         configured or the report violates the backend's validation rules.
         """
-        if not self.enabled:
-            log.debug("production snapshot dropped: poster not configured")
-            return False
-        try:
-            payload = build_payload(snapshot, self.site_id, window_start, window_end)
-        except Exception as exc:
-            log.error("production snapshot dropped: cannot build payload: %s", exc)
-            return False
-        problem = validate_payload(payload)
-        if problem is not None:
-            log.error("production snapshot dropped: %s", problem)
-            return False
-        with self._lock:
-            self._queue.append(payload)
-            del self._queue[: max(len(self._queue) - self._max, 0)]  # drop the oldest, never grow without bound
-        self.flush()
-        return True
-
-    def flush(self) -> None:
-        """Post queued windows oldest-first; stop at the first failure.
-
-        The failed window stays at the head of the queue and is retried on
-        the next submit/flush — and because the store replaces a re-reported
-        window, a retry that actually landed server-side is harmless.
-        """
-        while True:
-            with self._lock:
-                if not self._queue:
-                    return
-                item = self._queue[0]
-            if not self._deliver(item):
-                return
-            with self._lock:
-                if self._queue and self._queue[0] is item:
-                    self._queue.pop(0)
-
-    def _deliver(self, payload: dict) -> bool:
-        delay = self._backoff_base
-        for attempt in range(self._attempts):
-            try:
-                self._post(self.url, self.token, payload)
-                return True
-            except Exception as exc:
-                if is_permanent_rejection(exc):
-                    # edged refused this payload itself (4xx): a rotated
-                    # token, a tightened validation rule. The same bytes
-                    # will never be accepted, so the window is dropped and
-                    # logged — keeping it at the head would wedge every
-                    # later window behind it until the queue overflows.
-                    log.error(
-                        "production snapshot for window %s..%s dropped: edged permanently refused it (%s)",
-                        payload.get("window_start"),
-                        payload.get("window_end"),
-                        exc,
-                    )
-                    return True
-                if attempt + 1 >= self._attempts:
-                    log.warning(
-                        "production snapshot for window %s..%s not delivered "
-                        "(%d attempts, last error: %s); kept queued",
-                        payload.get("window_start"),
-                        payload.get("window_end"),
-                        self._attempts,
-                        exc,
-                    )
-                    return False
-                self._sleep(min(delay, self._backoff_cap))
-                delay *= 2
-        return False
-
-    _http_post = staticmethod(http_post)
+        return super().submit(_WindowReport(snapshot, window_start, window_end))
 
 
 def poster_from_config(config, base_url: Optional[str] = None, **kwargs) -> ProductionSnapshotPoster:
     """Build a poster from a WorkerConfig — the pipeline's one-line wiring.
 
     The HTTP base comes from ``EDGED_HTTP_ADDR`` (or ``base_url`` when a
-    caller already resolved it), the token and site id from the config, so
-    the poster is configured exactly like every other edge reporter.
+    caller already resolved it), the token and site id from the config,
+    and the spool directory from ``production_spool_dir`` — defaulting
+    to a ``production-spool`` directory beside the evidence snapshots,
+    so the outbox lives with the worker's other durable state.
     """
     base = base_url if base_url is not None else os.getenv("EDGED_HTTP_ADDR", "")
+    spool_dir = kwargs.pop("spool_dir", None)
+    if spool_dir is None:
+        spool_dir = getattr(config, "production_spool_dir", "") or ""
+        if not spool_dir:
+            snapshots = getattr(config, "snapshot_base_dir", "")
+            if snapshots:
+                spool_dir = os.path.join(os.path.dirname(os.path.abspath(snapshots)), "production-spool")
+    max_spool = kwargs.pop("max_spool", None)
+    if max_spool is None:
+        max_spool = int(getattr(config, "production_spool_max_items", 2000))
     return ProductionSnapshotPoster(
         base,
         config.shared_secret_token,
         lambda: config.site_id,
+        spool_dir=spool_dir,
+        max_spool=max_spool,
         **kwargs,
     )
