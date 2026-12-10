@@ -29,6 +29,9 @@ import '../../features/persons/presentation/cubit/person_reports_cubit.dart';
 import '../../features/operations/domain/repositories/operations_repository.dart';
 import '../../features/operations/data/repositories/operations_repository_impl.dart';
 import '../../features/operations/presentation/cubit/operations_cubit.dart';
+import '../../features/timeline/domain/repositories/timeline_repository.dart';
+import '../../features/timeline/data/repositories/timeline_repository_impl.dart';
+import '../../features/timeline/presentation/cubit/timeline_cubit.dart';
 import '../../features/security/domain/repositories/security_repository.dart';
 import '../../features/security/data/repositories/security_repository_impl.dart';
 import '../../features/security/presentation/cubit/security_cubit.dart';
@@ -81,6 +84,7 @@ void setupServiceLocator() {
   final overviewRepo = OverviewRepositoryImpl(apiClient: sl<IApiClient>());
   final personRepo = PersonRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final operationsRepo = OperationsRepositoryImpl(apiClient: sl<IApiClient>());
+  final timelineRepo = TimelineRepositoryImpl(apiClient: sl<IApiClient>());
   final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
   final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final productionRepo = ProductionRepositoryImpl(apiClient: sl<IApiClient>());
@@ -95,6 +99,7 @@ void setupServiceLocator() {
   sl.registerSingleton<IOverviewRepository>(overviewRepo);
   sl.registerSingleton<IPersonRepository>(personRepo);
   sl.registerSingleton<IOperationsRepository>(operationsRepo);
+  sl.registerSingleton<ITimelineRepository>(timelineRepo);
   sl.registerSingleton<ISecurityRepository>(securityRepo);
   sl.registerSingleton<ILearningRepository>(learningRepo);
   sl.registerSingleton<IProductionRepository>(productionRepo);
@@ -115,6 +120,7 @@ void setupServiceLocator() {
   sl.registerFactory<PersonsCubit>(() => PersonsCubit(repository: sl<IPersonRepository>()));
   sl.registerFactory<PersonReportsCubit>(() => PersonReportsCubit(repository: sl<IPersonRepository>()));
   sl.registerFactory<OperationsCubit>(() => OperationsCubit(repository: sl<IOperationsRepository>()));
+  sl.registerFactory<TimelineCubit>(() => TimelineCubit(repository: sl<ITimelineRepository>()));
   sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
   sl.registerFactory<LearningCubit>(() => LearningCubit(repository: sl<ILearningRepository>()));
   sl.registerFactory<ProductionCubit>(() => ProductionCubit(repository: sl<IProductionRepository>()));
