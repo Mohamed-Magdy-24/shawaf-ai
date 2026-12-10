@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 
 import '../../domain/entities/camera_calibration.dart';
 import '../../domain/repositories/zones_repository.dart';
@@ -53,7 +54,7 @@ class CameraCalibrationCubit extends Cubit<CameraCalibrationState> {
       emit(CameraCalibrationLoaded(saved));
       return null;
     } catch (e) {
-      return e.toString().replaceAll('Exception: ', '');
+      return errorMessage(e);
     }
   }
 }

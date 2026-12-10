@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/charts.dart';
@@ -196,7 +197,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
       final res = widget.loader != null ? await widget.loader!(id, days, _metric.api) : await (sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService()).getDailyAnalytics(id, days: days, metric: _metric.api);
       if (mounted && seq == _seq) setState(() { _data = res; _loading = false; });
     } catch (e) {
-      if (mounted && seq == _seq) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted && seq == _seq) setState(() { _error = errorMessage(e); _loading = false; });
     }
   }
 

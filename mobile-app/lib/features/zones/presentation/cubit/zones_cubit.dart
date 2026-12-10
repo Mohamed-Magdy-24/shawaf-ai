@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 
 import '../../domain/entities/door.dart';
 import '../../domain/entities/floor_map_data.dart';
@@ -109,5 +110,5 @@ class ZonesCubit extends Cubit<ZonesState> {
     }
   }
 
-  String _message(Object e) => e.toString().replaceAll('Exception: ', '');
+  String _message(Object e) => errorMessage(e);
 }

@@ -90,10 +90,13 @@ void main() {
           'The server could not complete this request.');
     });
 
-    test('a NetworkException is not mangled by the old strip', () {
-      // 'NetworkException: offline'.replaceAll('Exception: ', '') produced
-      // 'Networkoffline'; the typed message must come through untouched.
-      expect(personErrorMessage(const NetworkException('Connection timed out.')), 'Connection timed out.');
+    test('a NetworkException maps to the shared generic fallback', () {
+      // The shared errorMessage policy owns this mapping: network
+      // failures carry server URLs and raw client text in their
+      // message, so operators get the generic fallback, never the
+      // raw text (and never the old strip's 'Networkoffline' garble).
+      expect(personErrorMessage(const NetworkException('Connection timed out.')),
+          'The server could not complete this request. Try again.');
     });
 
     test('auth, forbidden and validation exceptions surface only their message', () {
@@ -108,8 +111,10 @@ void main() {
           'Person tracking is not connected yet');
     });
 
-    test('a FormatException surfaces only its message', () {
-      expect(personErrorMessage(const FormatException('Unexpected character')), 'Unexpected character');
+    test('a FormatException maps to the shared generic fallback', () {
+      // Developer text, not operator copy, under the shared policy.
+      expect(personErrorMessage(const FormatException('Unexpected character')),
+          'The server could not complete this request. Try again.');
     });
 
     test('a plain Exception keeps the house strip behaviour', () {
@@ -129,12 +134,13 @@ void main() {
       expect((cubit.state as PersonsLoaded).persons.length, 2);
     });
 
-    test('assignViolation failure returns the bare network message', () async {
+    test('assignViolation network failure returns the shared generic fallback', () async {
       final repo = _ScriptedPersonRepository();
       final cubit = PersonsCubit(repository: repo);
       addTearDown(cubit.close);
       repo.assignError = const NetworkException('Connection timed out.');
-      expect(await cubit.assignViolation('s1', 'v1', 'p2'), 'Connection timed out.');
+      expect(await cubit.assignViolation('s1', 'v1', 'p2'),
+          'The server could not complete this request. Try again.');
     });
 
     test('load can be retried after a failure and then succeeds', () async {
