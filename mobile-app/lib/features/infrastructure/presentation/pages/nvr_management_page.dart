@@ -9,8 +9,11 @@ import '../../../../core/ui/reveal.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/entities/infrastructure_snapshot.dart';
+import '../../domain/entities/nvr_record.dart';
+import '../../domain/repositories/infrastructure_repository.dart';
+import '../cubit/infrastructure_nvrs_cubit.dart';
 
 class NvrManagementPage extends StatefulWidget {
   const NvrManagementPage({super.key});
@@ -26,17 +29,11 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
       _pass = TextEditingController(),
       _channels = TextEditingController();
   String _vendor = 'DAHUA';
-  String? _site;
-  Future<dynamic>? _inventory;
   bool _busy = false;
   final List<String> _results = [];
-  IApiClient get api => sl<IApiClient>();
-  void _load(String site) {
-    _site = site;
-    _inventory = sl.isRegistered<IApiClient>()
-        ? api.get('/api/v1/sites/$site/nvrs')
-        : Future.error(StateError('Backend unavailable'));
-  }
+  IInfrastructureRepository get _repository => sl<IInfrastructureRepository>();
+  void _reload(String site) =>
+      context.read<InfrastructureNvrsCubit>().load(site, force: true);
 
   List<int> _selected() {
     final values =
@@ -75,9 +72,9 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
     );
     if (ok != true) return;
     try {
-      await api.delete('/api/v1/sites/$site/nvrs/$nvrId');
+      await _repository.deleteNvr(site, nvrId);
       if (!mounted) return;
-      setState(() => _load(site));
+      _reload(site);
       AppToast.show(context, 'NVR deleted.', icon: AppIcons.success);
     } catch (e) {
       if (mounted) AppToast.show(context, 'The NVR could not be deleted. It may still have cameras linked to it.', icon: AppIcons.error);
@@ -103,35 +100,30 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
     String? nvrId;
     try {
       if (save) {
-        final result = await api.post('/api/v1/sites/$site/nvrs', body: {
-          'name': _name.text.trim(),
-          'vendor': _vendor,
-          'host_ip': _host.text.trim(),
-          'port': int.tryParse(_port.text) ?? 554,
-          'username': _user.text,
-          'password': _pass.text
-        });
-        nvrId = ((result as Map)['nvr'] as Map)['nvr_id'] as String;
+        nvrId = await _repository.createNvr(site,
+            name: _name.text.trim(),
+            vendor: _vendor,
+            host: _host.text.trim(),
+            port: int.tryParse(_port.text) ?? 554,
+            username: _user.text,
+            password: _pass.text);
       }
       for (final channel in channels) {
         if (!mounted) break;
         try {
           if (save) {
-            await api.post('/api/v1/sites/$site/cameras', body: {
-              'camera_id': '${nvrId}_ch$channel',
-              'nvr_id': nvrId,
-              'name': '${_name.text.trim()} channel $channel',
-              'rtsp_url': _url(channel)
-            });
+            await _repository.addCamera(site,
+                cameraId: '${nvrId}_ch$channel',
+                nvrId: nvrId!,
+                name: '${_name.text.trim()} channel $channel',
+                rtspUrl: _url(channel));
             if (mounted) {
               setState(() => _results.add(
                   'Channel $channel: camera row saved. Inference NOT started.'));
             }
           } else {
-            final result = await api.post(
-                '/api/v1/sites/$site/cameras/test-connection',
-                body: {'rtsp_url': _url(channel)});
-            final data = result as Map;
+            final data =
+                await _repository.testCameraConnection(site, _url(channel));
             final stages = data['stages'] as Map? ?? {};
             if (mounted) {
               setState(() => _results.add(
@@ -145,7 +137,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
           }
         }
       }
-      if (save && mounted) setState(() => _load(site));
+      if (save && mounted) _reload(site);
     } catch (_) {
       if (mounted) {
         setState(() => _results.add(
@@ -171,7 +163,22 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
           return const Center(child: Text('Select a site first'));
         }
         final site = state.selectedSite.id;
-        if (_site != site) _load(site);
+        final nvrsState = context.watch<InfrastructureNvrsCubit>().state;
+
+        InfrastructureNvrsSnapshot? snapshot;
+        if (nvrsState is InfrastructureNvrsLoaded) snapshot = nvrsState.snapshot;
+        if (nvrsState is InfrastructureNvrsLoading) snapshot = nvrsState.snapshot;
+        final forSite = snapshot != null && snapshot.siteId == site;
+
+        // First visit, a site switch and a settled failure each (re)load
+        // the inventory; a load already in flight is left alone, and
+        // after a failure the cubit itself refuses to retry inside its
+        // cooldown (Refresh, a save and a deletion ask with force).
+        if (nvrsState is InfrastructureNvrsInitial ||
+            nvrsState is InfrastructureNvrsError ||
+            (nvrsState is! InfrastructureNvrsLoading && !forSite)) {
+          context.read<InfrastructureNvrsCubit>().load(site);
+        }
         return Scaffold(
             backgroundColor: AppColors.canvas,
             body: SingleChildScrollView(
@@ -198,7 +205,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                                 ])),
                             IconButton(
                                 tooltip: 'Refresh inventory',
-                                onPressed: () => setState(() => _load(site)),
+                                onPressed: () => _reload(site),
                                 icon: const Icon(AppIcons.refresh))
                           ]),
                       AppSpacing.vGap20,
@@ -210,17 +217,16 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                                 Text('Registered recorders',
                                     style: AppTypography.titleMedium),
                                 AppSpacing.vGap8,
-                                FutureBuilder<dynamic>(
-                                    future: _inventory,
-                                    builder: (context, s) {
-                                      if (s.hasError) {
+                                Builder(builder: (context) {
+                                      if (nvrsState is InfrastructureNvrsError &&
+                                          !forSite) {
                                         return Text('NVR list unavailable.',
                                             style: AppTypography.bodySmall);
                                       }
-                                      if (!s.hasData) {
+                                      if (!forSite) {
                                         return const LinearProgressIndicator();
                                       }
-                                      final list = s.data as List? ?? [];
+                                      final list = snapshot?.nvrs ?? const <NvrRecord>[];
                                       return Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
@@ -232,33 +238,31 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                                                       .copyWith(
                                                           color: AppColors
                                                               .muted)),
-                                            for (final raw in list)
+                                            for (final nvr in list)
                                               ListTile(
                                                   contentPadding:
                                                       EdgeInsets.zero,
                                                   title: Text(
-                                                      (raw as Map)['name']
-                                                              ?.toString() ??
+                                                      nvr.name ??
                                                           'Unnamed',
                                                       style: AppTypography
                                                           .titleSmall),
                                                   subtitle: Text(
-                                                      '${raw['vendor']} | ${raw['host_ip']} | ${raw['nvr_id']}',
+                                                      '${nvr.vendor} | ${nvr.hostIp} | ${nvr.id}',
                                                       style: AppTypography
                                                           .bodySmall),
                                                   trailing: IconButton(
                                                       key: Key(
-                                                          'delete-nvr-${raw['nvr_id']}'),
+                                                          'delete-nvr-${nvr.id}'),
                                                       tooltip:
                                                           'Delete this NVR',
                                                       onPressed: _busy
                                                           ? null
                                                           : () => _delete(
                                                               site,
-                                                              raw['nvr_id']
+                                                              nvr.id
                                                                   .toString(),
-                                                              raw['name']?.
-                                                                      toString() ??
+                                                              nvr.name ??
                                                                   'this NVR'),
                                                       icon: const Icon(Icons
                                                           .delete_outline)))
@@ -372,3 +376,4 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                     ]))));
       });
 }
+
