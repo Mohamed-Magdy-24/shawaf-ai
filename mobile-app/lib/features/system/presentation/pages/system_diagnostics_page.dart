@@ -1,11 +1,10 @@
-import 'dart:convert';
 import '../../../../core/ui/reveal.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:http/http.dart' as http;
-import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../infrastructure/presentation/pages/safety_zones_page.dart';
+import '../cubit/diagnostics_cubit.dart';
 
 class SystemDiagnosticsPage extends StatefulWidget {
   const SystemDiagnosticsPage({super.key});
@@ -14,15 +13,6 @@ class SystemDiagnosticsPage extends StatefulWidget {
 }
 
 class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
-  Future<Map<String, dynamic>>? _health;
-  Future<Map<String, dynamic>> _fetch() async {
-    final r = await http
-        .get(Uri.parse('${AppConfig.apiBaseUrl}/healthz'))
-        .timeout(const Duration(seconds: 5));
-    if (r.statusCode != 200) throw StateError('health failed');
-    return jsonDecode(r.body) as Map<String, dynamic>;
-  }
-
   static String _statusLabel(Object? v) => switch (v?.toString().toUpperCase()) {
         'SERVING' || 'UP' => 'Running',
         null => 'Unknown',
@@ -49,7 +39,7 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
   @override
   void initState() {
     super.initState();
-    _health = _fetch();
+    context.read<DiagnosticsCubit>().load();
   }
 
   @override
@@ -57,36 +47,39 @@ class _SystemDiagnosticsPageState extends State<SystemDiagnosticsPage> {
       appBar: AppBar(title: const Text('System status'), actions: [
         IconButton(
             tooltip: 'Refresh health',
-            onPressed: () => setState(() => _health = _fetch()),
+            onPressed: () => context.read<DiagnosticsCubit>().load(force: true),
             icon: const Icon(AppIcons.refresh))
       ]),
       body: ListView(padding: const EdgeInsets.all(24), children: Reveal.stagger([
-        FutureBuilder<Map<String, dynamic>>(
-            future: _health,
-            builder: (context, s) {
-              if (s.connectionState != ConnectionState.done) {
-                return const LinearProgressIndicator();
-              }
-              if (s.hasError) {
-                return const Text(
-                    'Backend health unavailable. No service is assumed online.');
-              }
-              final data = s.data ?? {};
-              final components = data['components'] as Map? ?? {};
-              return AppCard(
-                  padding: AppSpacing.p20,
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _fact('Server', _statusLabel(data['status'])),
-                        _fact('Database', _statusLabel(components['postgres'])),
-                        _fact('Running for', _uptime(data['uptime_sec'])),
-                        AppSpacing.vGap8,
-                        Text(
-                            'Container count, memory use and response times are not measured here.',
-                            style: AppTypography.bodySmall),
-                      ]));
-            }),
+        BlocBuilder<DiagnosticsCubit, DiagnosticsState>(builder: (context, state) {
+          final snapshot = switch (state) {
+            DiagnosticsLoaded(snapshot: final s) => s,
+            DiagnosticsLoading(snapshot: final s) => s,
+            _ => null,
+          };
+          if (snapshot == null) {
+            if (state is DiagnosticsError) {
+              return const Text(
+                  'Backend health unavailable. No service is assumed online.');
+            }
+            return const LinearProgressIndicator();
+          }
+          final data = snapshot.health;
+          final components = data['components'] as Map? ?? {};
+          return AppCard(
+              padding: AppSpacing.p20,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fact('Server', _statusLabel(data['status'])),
+                    _fact('Database', _statusLabel(components['postgres'])),
+                    _fact('Running for', _uptime(data['uptime_sec'])),
+                    AppSpacing.vGap8,
+                    Text(
+                        'Container count, memory use and response times are not measured here.',
+                        style: AppTypography.bodySmall),
+                  ]));
+        }),
         const SizedBox(height: 16),
         ElevatedButton(
             onPressed: () => Navigator.of(context).push(
