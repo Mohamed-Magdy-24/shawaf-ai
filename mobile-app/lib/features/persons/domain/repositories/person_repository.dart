@@ -76,30 +76,29 @@ abstract class IPersonRepository {
 
   /// Designates the person for tracking and returns the session.
   ///
-  /// NOT YET CONNECTED: no backend track endpoints exist and no relay
-  /// carries a designation to the worker's coordinator (designations
-  /// are in-process and time-boxed there), so the implementation
-  /// throws a [StateError] saying so rather than pretending a session
-  /// started. [getTrackSession] answers the same truth locally: nobody
-  /// is being tracked through this system yet.
+  /// The designation is persisted on the server (one live designation
+  /// per site — starting one ends the previous) and relayed to the
+  /// worker's coordinator, which follows the identity across cameras
+  /// and posts sightings back. The session is time-boxed; the server
+  /// applies its default box for this call.
   Future<TrackSession> startTracking(String siteId, String personId);
 
-  /// The current tracking session. Until a backend relay exists this
-  /// is always a not-tracking session with
-  /// [TrackSession.liveFeedAvailable] false — no positions are
-  /// invented.
+  /// The current tracking session, served by the server from the
+  /// persisted designation and the sightings the coordinator posted
+  /// back: the current camera and the trail are the latest recorded
+  /// positions. [TrackSession.liveFeedAvailable] is false — positions
+  /// are snapshots, refreshed by calling again.
   Future<TrackSession> getTrackSession(String siteId, String personId);
 
-  /// Ends a designation. Also not connected yet; throws a [StateError]
-  /// like [startTracking].
+  /// Ends the designation (idempotent on the server: stopping a
+  /// session that already ended is not an error).
   Future<void> stopTracking(String siteId, String personId);
 
-  /// Live position updates for an active session — the contract the
-  /// coordinator feed will fulfil: `person_track` messages on the site
-  /// socket carrying a track-session payload. Until the server connects
-  /// that feed, implementations return a stream that fails with a
-  /// [StateError] and callers must rely on [getTrackSession] snapshots;
-  /// a session whose [TrackSession.liveFeedAvailable] is false is never
-  /// presented as live.
+  /// Live position updates for an active session. Still not
+  /// connected: the server has no push channel for positions, so
+  /// implementations return a stream that fails with a [StateError]
+  /// and callers rely on [getTrackSession] snapshots; a session whose
+  /// [TrackSession.liveFeedAvailable] is false is never presented as
+  /// live.
   Stream<TrackSession> watchTrack(String siteId, String personId);
 }

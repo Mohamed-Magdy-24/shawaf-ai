@@ -59,6 +59,9 @@ func siteRoutes(site string) []routeCase {
 		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/link"},
 		{"POST", p + "/person-registry/" + id + "/violations/" + id + "/unlink"},
 		{"GET", p + "/person-reports/monthly"}, {"GET", p + "/person-reports/monthly/export"},
+		{"GET", p + "/person-registry/" + id + "/track"}, {"POST", p + "/person-registry/" + id + "/track"},
+		{"DELETE", p + "/person-registry/" + id + "/track"},
+		{"GET", p + "/person-tracking"}, {"POST", p + "/person-tracking"}, {"DELETE", p + "/person-tracking"},
 	}
 }
 
