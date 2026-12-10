@@ -125,96 +125,109 @@ class EmployeePresencePage extends StatelessWidget {
                       children: [
                         PresenceRadarWidget(presenceList: presence),
                         AppSpacing.vGap16,
-                        AppCard(
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.canvas,
-                                  borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(8)),
-                                  border: Border(
-                                      bottom: BorderSide(
-                                          color: AppColors.borderline)),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                        flex: 2,
-                                        child: Text('Employee ID',
-                                            style: _headerStyle)),
-                                    Expanded(
-                                        flex: 3,
-                                        child:
-                                            Text('NAME', style: _headerStyle)),
-                                    Expanded(
-                                        flex: 3,
-                                        child: Text('Camera and zone',
-                                            style: _headerStyle)),
-                                    Expanded(
-                                        flex: 2,
-                                        child: Text('Confidence',
-                                            style: _headerStyle)),
-                                  ],
-                                ),
-                              ),
-                              ListView.separated(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: presence.length,
-                                separatorBuilder: (_, __) => Divider(
-                                    height: 1, color: AppColors.borderline),
-                                itemBuilder: (context, index) {
-                                  final p = presence[index];
-                                  return Container(
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            // The TimelineBoard treatment, as in the
+                            // violations inbox: below the table's minimum
+                            // width the table keeps that width and scrolls
+                            // horizontally instead of squeezing its columns.
+                            final table = AppCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.canvas,
+                                      borderRadius: const BorderRadius.vertical(
+                                          top: Radius.circular(8)),
+                                      border: Border(
+                                          bottom: BorderSide(
+                                              color: AppColors.borderline)),
+                                    ),
                                     child: Row(
                                       children: [
                                         Expanded(
-                                          flex: 2,
-                                          child: Text(p.employeeId,
-                                              style: AppTypography
-                                                  .tabularMonoSmall
-                                                  .copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold)),
-                                        ),
+                                            flex: 2,
+                                            child: Text('Employee ID',
+                                                style: _headerStyle)),
                                         Expanded(
                                             flex: 3,
-                                            child: Text(p.fullName,
-                                                style:
-                                                    AppTypography.bodySmall)),
+                                            child:
+                                                Text('NAME', style: _headerStyle)),
                                         Expanded(
-                                          flex: 3,
-                                          child: Text(
-                                              '${p.cameraId} · ${p.zoneId ?? "General"}',
-                                              style: AppTypography
-                                                  .tabularMonoSmall
-                                                  .copyWith(
-                                                      color: AppColors.muted)),
-                                        ),
+                                            flex: 3,
+                                            child: Text('Camera and zone',
+                                                style: _headerStyle)),
                                         Expanded(
-                                          flex: 2,
-                                          child: Text(
-                                              '${(p.confidence * 100).toStringAsFixed(1)}%',
-                                              style: AppTypography
-                                                  .tabularMonoSmall
-                                                  .copyWith(
-                                                      color:
-                                                          AppColors.emerald)),
-                                        ),
+                                            flex: 2,
+                                            child: Text('Confidence',
+                                                style: _headerStyle)),
                                       ],
                                     ),
-                                  );
-                                },
+                                  ),
+                                  ListView.separated(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: presence.length,
+                                    separatorBuilder: (_, __) => Divider(
+                                        height: 1, color: AppColors.borderline),
+                                    itemBuilder: (context, index) {
+                                      final p = presence[index];
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 16, vertical: 12),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(p.employeeId,
+                                                  style: AppTypography
+                                                      .tabularMonoSmall
+                                                      .copyWith(
+                                                          fontWeight:
+                                                              FontWeight.bold)),
+                                            ),
+                                            Expanded(
+                                                flex: 3,
+                                                child: Text(p.fullName,
+                                                    style:
+                                                        AppTypography.bodySmall)),
+                                            Expanded(
+                                              flex: 3,
+                                              child: Text(
+                                                  '${p.cameraId} · ${p.zoneId ?? "General"}',
+                                                  style: AppTypography
+                                                      .tabularMonoSmall
+                                                      .copyWith(
+                                                          color: AppColors.muted)),
+                                            ),
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(
+                                                  '${(p.confidence * 100).toStringAsFixed(1)}%',
+                                                  style: AppTypography
+                                                      .tabularMonoSmall
+                                                      .copyWith(
+                                                          color:
+                                                              AppColors.emerald)),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            );
+                            if (box.maxWidth >= AppSpacing.tableMinWidth) return table;
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(width: AppSpacing.tableMinWidth, child: table),
+                            );
+                          },
                         ),
                       ],
                     );

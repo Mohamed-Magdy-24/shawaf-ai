@@ -407,13 +407,18 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 14),
             Align(
                 alignment: Alignment.centerLeft,
-                child: SizedBox(
-                    width: 560,
-                    child: Segmented<_Tab>(
+                // The tab bar keeps its natural 560px and scrolls sideways on
+                // phone widths instead of squeezing five segments (the same
+                // treatment ai_analytics_page gives its segmented controls).
+                child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                        width: 560,
+                        child: Segmented<_Tab>(
                         options: _Tab.values,
                         selected: _tab,
                         label: (t) => switch (t) { _Tab.site => 'Site', _Tab.detection => 'Detection', _Tab.accounts => 'Accounts', _Tab.data => 'Data', _Tab.system => 'System' },
-                        onChanged: (t) => setState(() => _tab = t)))),
+                        onChanged: (t) => setState(() => _tab = t))))),
             const SizedBox(height: 18),
             switch (_tab) { _Tab.site => _siteTab(), _Tab.detection => _detectionTab(), _Tab.accounts => _accountsTab(), _Tab.data => _dataTab(), _Tab.system => _systemTab() },
           ])));
