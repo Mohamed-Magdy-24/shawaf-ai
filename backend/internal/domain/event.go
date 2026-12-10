@@ -45,28 +45,41 @@ var (
 )
 
 type Event struct {
-	EventID         string     `json:"event_id"`
-	SiteID          string     `json:"site_id"`
-	CameraID        string     `json:"camera_id"`
-	ZoneID          string     `json:"zone_id,omitempty"`
-	ZoneName        string     `json:"zone_name,omitempty"`
-	RuleText        string     `json:"rule_text,omitempty"`
-	EventType       string     `json:"event_type"`
-	Severity        Severity   `json:"severity"`
-	OccurredAt      time.Time  `json:"occurred_at"`
-	ReceivedAt      time.Time  `json:"received_at"`
-	ModelID         string     `json:"model_id"`
-	ModelVersion    string     `json:"model_version"`
-	RuleID          string     `json:"rule_id"`
-	RuleVersion     string     `json:"rule_version"`
-	Confidence      float32    `json:"confidence"`
-	SnapshotRelPath string     `json:"snapshot_rel_path"`
-	SubjectStatus   string     `json:"subject_status"`
-	EmployeeID      string     `json:"employee_id,omitempty"`
-	EmployeeName    string     `json:"employee_name,omitempty"`
-	State           EventState `json:"state"`
-	DismissedReason string     `json:"dismissed_reason,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
+	EventID         string    `json:"event_id"`
+	SiteID          string    `json:"site_id"`
+	CameraID        string    `json:"camera_id"`
+	ZoneID          string    `json:"zone_id,omitempty"`
+	ZoneName        string    `json:"zone_name,omitempty"`
+	RuleText        string    `json:"rule_text,omitempty"`
+	EventType       string    `json:"event_type"`
+	Severity        Severity  `json:"severity"`
+	OccurredAt      time.Time `json:"occurred_at"`
+	ReceivedAt      time.Time `json:"received_at"`
+	ModelID         string    `json:"model_id"`
+	ModelVersion    string    `json:"model_version"`
+	RuleID          string    `json:"rule_id"`
+	RuleVersion     string    `json:"rule_version"`
+	Confidence      float32   `json:"confidence"`
+	SnapshotRelPath string    `json:"snapshot_rel_path"`
+	SubjectStatus   string    `json:"subject_status"`
+	EmployeeID      string    `json:"employee_id,omitempty"`
+	EmployeeName    string    `json:"employee_name,omitempty"`
+	// Role-rule decision snapshot (migration 00040), present only when the
+	// worker evaluated the person against the role matrix. PersonBusinessID
+	// attributes the violation to an enrolled person at emission time; it
+	// is separate from EmployeeID, whose face-match lead check would clear
+	// a registry identity that is not an employee record.
+	PersonBusinessID      string     `json:"person_business_id,omitempty"`
+	PersonMatchConfidence float64    `json:"person_match_confidence,omitempty"`
+	RoleID                string     `json:"role_id,omitempty"`
+	RoleName              string     `json:"role_name,omitempty"`
+	RuleCode              string     `json:"rule_code,omitempty"`
+	IdentityStatus        string     `json:"identity_status,omitempty"`
+	VisitID               string     `json:"visit_id,omitempty"`
+	RulesVersion          string     `json:"rules_version,omitempty"`
+	State                 EventState `json:"state"`
+	DismissedReason       string     `json:"dismissed_reason,omitempty"`
+	CreatedAt             time.Time  `json:"created_at"`
 }
 
 func (e *Event) Validate() error {
