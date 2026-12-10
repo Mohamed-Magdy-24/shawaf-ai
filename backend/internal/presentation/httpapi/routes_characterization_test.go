@@ -15,6 +15,7 @@ var siteSubResources = []string{
 	"ws-events", "events", "incidents", "cameras", "worker-runtime", "active-streams", "nvrs", "employees",
 	"journeys", "identity-settings", "presence", "alerts", "embeddings", "zones-v2", "doors",
 	"person-registry", "person-reports",
+	"person-tracking",
 }
 
 func newCharacterizationMux() *http.ServeMux {
@@ -126,6 +127,8 @@ func TestEdgeRoutesRequireWorkerToken(t *testing.T) {
 		"/api/v1/edge/learning/gate-evaluations",
 		"/api/v1/edge/learning/rollback-check",
 		"/api/v1/edge/person-registry",
+		"/api/v1/edge/track-designations",
+		"/api/v1/edge/track-sightings",
 		"/api/v1/edge/zones-v2",
 		"/api/v1/edge/heatmap",
 		"/api/v1/edge/heartbeat",
