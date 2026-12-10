@@ -508,18 +508,26 @@ class _WebRtcViewportState extends State<WebRtcViewport> {
                     if (camera.fpsSummary.isEmpty)
                       const SizedBox.shrink()
                     else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.panel.withValues(alpha: 0.85),
-                        borderRadius: AppSpacing.roundedXs,
-                      ),
-                      child: Text(
-                        camera.fpsSummary,
-                        style: AppTypography.tabularMonoSmall.copyWith(
-                          color: AppColors.muted,
-                          fontSize: 8,
+                    // The frame-rate chip yields first in a narrow tile
+                    // (the same treatment the top bar already uses):
+                    // it ellipsizes instead of pushing the fullscreen
+                    // button out of the row.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.panel.withValues(alpha: 0.85),
+                          borderRadius: AppSpacing.roundedXs,
+                        ),
+                        child: Text(
+                          camera.fpsSummary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.tabularMonoSmall.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 8,
+                          ),
                         ),
                       ),
                     ),
