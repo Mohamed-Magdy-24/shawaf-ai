@@ -28,10 +28,12 @@ import 'package:shawaf_ai_mobile/features/overview/presentation/cubit/overview_c
 import 'package:shawaf_ai_mobile/features/operations/domain/entities/operations_snapshot.dart';
 import 'package:shawaf_ai_mobile/features/operations/domain/repositories/operations_repository.dart';
 import 'package:shawaf_ai_mobile/features/operations/presentation/cubit/operations_cubit.dart';
-import 'package:shawaf_ai_mobile/features/video/domain/entities/camera_detections.dart';
-import 'package:shawaf_ai_mobile/features/video/domain/entities/sdp_negotiation.dart';
-import 'package:shawaf_ai_mobile/features/video/domain/repositories/video_repository.dart';
-import 'package:shawaf_ai_mobile/features/video/presentation/cubit/video_cubit.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/domain/entities/infrastructure_snapshot.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/domain/repositories/infrastructure_repository.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_sites_cubit.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_zones_cubit.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_nvrs_cubit.dart';
+import 'package:shawaf_ai_mobile/features/cameras/domain/zone_rule.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -138,16 +140,62 @@ class FakeOperationsRepository implements IOperationsRepository {
   Future<OperationsSnapshot> getOperations(String siteId) async => testOperationsSnapshot;
 }
 
-/// Serves a canned SDP answer and an empty detections read so the live
-/// viewports in the harness pages negotiate against the video feature's
-/// own repository instead of the network.
-class FakeVideoRepository implements IVideoRepository {
+/// Fallback infrastructure snapshots served by the fake infrastructure
+/// repository. The harness seeds the cubits' loaded states from the shared
+/// fixtures (see buildHarness), so these only answer if a page ever asks
+/// the repository directly.
+const testInfrastructureSitesSnapshot = InfrastructureSitesSnapshot(sites: []);
+const testInfrastructureZonesSnapshot = InfrastructureZonesSnapshot(
+  siteId: '11111111-1111-1111-1111-111111111111',
+  zones: [],
+);
+const testInfrastructureNvrsSnapshot = InfrastructureNvrsSnapshot(
+  siteId: '11111111-1111-1111-1111-111111111111',
+  nvrs: [],
+);
+
+/// Serves the seeded infrastructure snapshots so the infrastructure pages
+/// render the same loaded states the other migrated pages get from their
+/// fake cubits. The writes are inert: the screenshots never invoke them.
+class FakeInfrastructureRepository implements IInfrastructureRepository {
   @override
-  Future<SdpNegotiation> negotiateSdp(String siteId, String cameraId, String offerSdp, {String streamProfile = 'main'}) async =>
-      SdpNegotiation(siteId: siteId, cameraId: cameraId, streamProfile: streamProfile, answerSdp: 'v=0 fake-answer');
+  Future<InfrastructureSitesSnapshot> getSites() async => testInfrastructureSitesSnapshot;
 
   @override
-  Future<CameraDetections> getDetections(String siteId, String cameraId) async => const CameraDetections();
+  Future<InfrastructureZonesSnapshot> getZones(String siteId) async => testInfrastructureZonesSnapshot;
+
+  @override
+  Future<void> saveZoneRule(String siteId, String cameraId, ZoneRule rule) async {}
+
+  @override
+  Future<InfrastructureNvrsSnapshot> getNvrs(String siteId) async => testInfrastructureNvrsSnapshot;
+
+  @override
+  Future<String> createNvr(
+    String siteId, {
+    required String name,
+    required String vendor,
+    required String host,
+    required int port,
+    required String username,
+    required String password,
+  }) async =>
+      'nvr-seed';
+
+  @override
+  Future<void> addCamera(
+    String siteId, {
+    required String cameraId,
+    required String nvrId,
+    required String name,
+    required String rtspUrl,
+  }) async {}
+
+  @override
+  Future<Map<String, dynamic>> testCameraConnection(String siteId, String rtspUrl) async => const {};
+
+  @override
+  Future<void> deleteNvr(String siteId, String nvrId) async {}
 }
 
 void main() {
@@ -501,8 +549,25 @@ void main() {
                     cameras: testCameras,
                   ))),
               ),
-              BlocProvider<VideoCubit>(
-                create: (_) => VideoCubit(repository: FakeVideoRepository()),
+              BlocProvider<InfrastructureSitesCubit>(
+                create: (_) => InfrastructureSitesCubit(repository: FakeInfrastructureRepository())
+                  ..emit(const InfrastructureSitesLoaded(InfrastructureSitesSnapshot(
+                    sites: testSites,
+                  ))),
+              ),
+              BlocProvider<InfrastructureZonesCubit>(
+                create: (_) => InfrastructureZonesCubit(repository: FakeInfrastructureRepository())
+                  ..emit(InfrastructureZonesLoaded(InfrastructureZonesSnapshot(
+                    siteId: testSites[0].id,
+                    zones: const [],
+                  ))),
+              ),
+              BlocProvider<InfrastructureNvrsCubit>(
+                create: (_) => InfrastructureNvrsCubit(repository: FakeInfrastructureRepository())
+                  ..emit(InfrastructureNvrsLoaded(InfrastructureNvrsSnapshot(
+                    siteId: testSites[0].id,
+                    nvrs: const [],
+                  ))),
               ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),
@@ -678,3 +743,4 @@ void main() {
     });
   });
 }
+
