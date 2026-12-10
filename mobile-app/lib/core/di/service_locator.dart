@@ -45,11 +45,25 @@ import '../../features/zones/domain/repositories/zones_repository.dart';
 import '../../features/zones/data/repositories/zones_repository_impl.dart';
 import '../../features/zones/presentation/cubit/zones_cubit.dart';
 import '../../features/zones/presentation/cubit/camera_calibration_cubit.dart';
+import '../../features/video/domain/repositories/video_repository.dart';
+import '../../features/video/data/repositories/video_repository_impl.dart';
+import '../../features/video/presentation/cubit/video_cubit.dart';
 import '../../features/infrastructure/domain/repositories/infrastructure_repository.dart';
 import '../../features/infrastructure/data/repositories/infrastructure_repository_impl.dart';
 import '../../features/infrastructure/presentation/cubit/infrastructure_sites_cubit.dart';
 import '../../features/infrastructure/presentation/cubit/infrastructure_zones_cubit.dart';
 import '../../features/infrastructure/presentation/cubit/infrastructure_nvrs_cubit.dart';
+import '../../features/system/domain/repositories/analytics_repository.dart';
+import '../../features/system/data/repositories/analytics_repository_impl.dart';
+import '../../features/system/domain/repositories/settings_repository.dart';
+import '../../features/system/data/repositories/settings_repository_impl.dart';
+import '../../features/system/domain/repositories/audit_repository.dart';
+import '../../features/system/data/repositories/audit_repository_impl.dart';
+import '../../features/system/domain/repositories/diagnostics_repository.dart';
+import '../../features/system/data/repositories/diagnostics_repository_impl.dart';
+import '../../features/system/presentation/cubit/accounts_cubit.dart';
+import '../../features/system/presentation/cubit/audit_cubit.dart';
+import '../../features/system/presentation/cubit/diagnostics_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
@@ -94,7 +108,12 @@ void setupServiceLocator() {
   final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final productionRepo = ProductionRepositoryImpl(apiClient: sl<IApiClient>());
   final zonesRepo = ZonesRepositoryImpl(apiClient: sl<IApiClient>());
+  final videoRepo = VideoRepositoryImpl(apiClient: sl<IApiClient>());
   final infrastructureRepo = InfrastructureRepositoryImpl(apiClient: sl<IApiClient>());
+  final analyticsRepo = AnalyticsRepositoryImpl(apiClient: sl<IApiClient>(), apiService: sl<ApiService>());
+  final settingsRepo = SettingsRepositoryImpl(apiClient: sl<IApiClient>());
+  final auditRepo = AuditRepositoryImpl(apiClient: sl<IApiClient>());
+  final diagnosticsRepo = DiagnosticsRepositoryImpl();
 
   sl.registerSingleton<IAuthRepository>(authRepo);
   sl.registerSingleton<ISiteRepository>(siteRepo);
@@ -110,7 +129,12 @@ void setupServiceLocator() {
   sl.registerSingleton<ILearningRepository>(learningRepo);
   sl.registerSingleton<IProductionRepository>(productionRepo);
   sl.registerSingleton<IZonesRepository>(zonesRepo);
+  sl.registerSingleton<IVideoRepository>(videoRepo);
   sl.registerSingleton<IInfrastructureRepository>(infrastructureRepo);
+  sl.registerSingleton<IAnalyticsRepository>(analyticsRepo);
+  sl.registerSingleton<ISettingsRepository>(settingsRepo);
+  sl.registerSingleton<IAuditRepository>(auditRepo);
+  sl.registerSingleton<IDiagnosticsRepository>(diagnosticsRepo);
 
   // Legacy unified repository
   final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());
@@ -133,8 +157,12 @@ void setupServiceLocator() {
   sl.registerFactory<ProductionCubit>(() => ProductionCubit(repository: sl<IProductionRepository>()));
   sl.registerFactory<ZonesCubit>(() => ZonesCubit(repository: sl<IZonesRepository>()));
   sl.registerFactory<CameraCalibrationCubit>(() => CameraCalibrationCubit(repository: sl<IZonesRepository>()));
+  sl.registerFactory<VideoCubit>(() => VideoCubit(repository: sl<IVideoRepository>()));
   sl.registerFactory<InfrastructureSitesCubit>(() => InfrastructureSitesCubit(repository: sl<IInfrastructureRepository>()));
   sl.registerFactory<InfrastructureZonesCubit>(() => InfrastructureZonesCubit(repository: sl<IInfrastructureRepository>()));
   sl.registerFactory<InfrastructureNvrsCubit>(() => InfrastructureNvrsCubit(repository: sl<IInfrastructureRepository>()));
+  sl.registerFactory<AccountsCubit>(() => AccountsCubit(repository: sl<ISettingsRepository>()));
+  sl.registerFactory<AuditCubit>(() => AuditCubit(repository: sl<IAuditRepository>()));
+  sl.registerFactory<DiagnosticsCubit>(() => DiagnosticsCubit(repository: sl<IDiagnosticsRepository>()));
   sl.registerFactory<ConnectivityCubit>(() => ConnectivityCubit());
 }
