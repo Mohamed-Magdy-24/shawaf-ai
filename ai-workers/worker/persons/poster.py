@@ -1,6 +1,7 @@
-"""Delivery for person-identity records: attribution and dwell episodes.
+"""Delivery for person-identity records: attributions, dwell episodes,
+track sightings.
 
-Two record kinds leave the worker for the persons feature:
+Three record kinds leave the worker for the persons feature:
 
 - **attributions** — "violation event X was committed by enrolled
   person P, cosine confidence C, matched automatically" — posted to
@@ -17,6 +18,12 @@ Two record kinds leave the worker for the persons feature:
   to ``POST /api/v1/edge/dwell-episodes``; edged stores it in
   ``dwell_episodes`` (migration 00036) keyed by the worker-supplied id,
   ``ON CONFLICT (id) DO NOTHING``, so a retry is a no-op.
+- **track sightings** — one sighting of the operator-designated
+  identity (camera, moment, floor position, PTZ capability),
+  posted to ``POST /api/v1/edge/track-sightings``; edged stores it
+  in ``person_track_sightings`` (migration 00039) keyed by
+  (designation, camera, moment), so a retry is a no-op and the
+  operator's track view is served from stored sightings.
 
 Custody follows the learning poster's discipline — every accepted
 record is written to a durable spool first (one JSON file per record),
@@ -51,6 +58,7 @@ log = logging.getLogger(__name__)
 #: migration 00036; the payload contracts are build_payload below).
 ATTRIBUTION_PATH = "/api/v1/edge/violation-attributions"
 DWELL_PATH = "/api/v1/edge/dwell-episodes"
+TRACK_SIGHTING_PATH = "/api/v1/edge/track-sightings"
 
 #: Field bounds mirroring the backend's person handlers: a business id
 #: is at most 100 characters, a cluster reference at most 200, a door id
@@ -58,6 +66,7 @@ DWELL_PATH = "/api/v1/edge/dwell-episodes"
 MAX_BUSINESS_ID_LEN = 100
 MAX_CLUSTER_REF_LEN = 200
 MAX_DOOR_ID_LEN = 100
+MAX_CAMERA_ID_LEN = 100
 
 #: How often the background flusher re-checks a queue whose head failed.
 DEFAULT_FLUSH_INTERVAL_SEC = 5.0
@@ -188,6 +197,69 @@ def validate_dwell_payload(payload: dict) -> Optional[str]:
         return "exited_at is not an RFC3339 timestamp"
     if not isinstance(payload.get("over_threshold"), bool):
         return "over_threshold must be a boolean"
+    return None
+
+
+
+# ---------------------------------------------------------------------------
+# Track sighting payloads
+# ---------------------------------------------------------------------------
+
+def build_track_sighting_payload(record, site_id: str) -> dict:
+    """The exact JSON body of the track-sighting contract.
+
+    ``record`` is a :class:`worker.persons.tracking.TrackSighting`
+    (duck-typed): one sighting of the operator-designated identity.
+    The backend's strict decoder accepts exactly these fields.
+    ``person_id`` is the registry UUID (the identity the coordinator
+    works with) or null for a designated cluster the attributor has
+    not named; ``observed_at`` travels as RFC3339 like every other
+    persons payload. The backend keys a sighting by (designation,
+    camera, moment), so a re-delivery is a no-op there.
+    """
+    floor = record.floor_position
+    return {
+        "site_id": site_id,
+        "designation_id": record.designation_id,
+        "global_id": record.global_id,
+        "camera_id": record.camera_id,
+        "observed_at": format_rfc3339(record.observed_at),
+        "floor_position": (
+            [float(floor[0]), float(floor[1])] if floor is not None else None
+        ),
+        "ptz_capable": bool(record.ptz_capable),
+        "person_id": record.person_id,
+    }
+
+
+def validate_track_sighting_payload(payload: dict) -> Optional[str]:
+    """Mirror of the person_track_sightings constraints; None when storable."""
+    if not _is_uuid(payload.get("site_id")):
+        return "site_id is not a UUID"
+    if not _is_uuid(payload.get("designation_id")):
+        return "designation_id is not a UUID"
+    if not _clean_text(payload.get("global_id"), MAX_CLUSTER_REF_LEN):
+        return "global_id is empty, too long, or has control characters"
+    if not _clean_text(payload.get("camera_id"), MAX_CAMERA_ID_LEN):
+        return "camera_id is empty, too long, or has control characters"
+    if not _parse_rfc3339(payload.get("observed_at")):
+        return "observed_at is not an RFC3339 timestamp"
+    floor = payload.get("floor_position")
+    if floor is not None:
+        if not isinstance(floor, list) or len(floor) != 2:
+            return "floor_position must be [x, y] or null"
+        for value in floor:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+            ):
+                return "floor_position values must be finite numbers"
+    if not isinstance(payload.get("ptz_capable"), bool):
+        return "ptz_capable must be a boolean"
+    person_id = payload.get("person_id")
+    if person_id is not None and not _is_uuid(person_id):
+        return "person_id is not a UUID"
     return None
 
 
@@ -519,6 +591,35 @@ class DwellPoster(_SpoolPoster):
     validate_payload = staticmethod(validate_dwell_payload)
 
 
+class TrackSightingPoster(_SpoolPoster):
+    """Delivers designated sightings to ``POST /api/v1/edge/track-sightings``.
+
+    The spool key is the sighting's natural identity — designation,
+    camera, moment — so a re-delivered sighting overwrites its own
+    spool entry instead of queueing a duplicate; the backend dedupes
+    on the same key.
+    """
+
+    path = TRACK_SIGHTING_PATH
+    kind = "track sighting"
+    build_payload = staticmethod(build_track_sighting_payload)
+    validate_payload = staticmethod(validate_track_sighting_payload)
+
+    @staticmethod
+    def _payload_key(payload: dict) -> str:
+        return "{}|{}|{}".format(
+            payload.get("designation_id") or "",
+            payload.get("camera_id") or "",
+            payload.get("observed_at") or "",
+        )
+
+    def _spool_path_for(self, payload: dict) -> str:
+        stamp = str(payload.get("observed_at") or "")
+        stamp = stamp.replace(":", "").replace("-", "")
+        key = self._payload_key(payload).replace("|", "_")
+        return os.path.join(self._spool_dir, f"{stamp}_{key}.json")
+
+
 def _spool_dir_for(config, subdir: str) -> str:
     """The persons spool root from config, with ``subdir`` beneath it.
 
@@ -546,3 +647,10 @@ def dwell_poster_from_config(config, base_url: Optional[str] = None, **kwargs) -
     kwargs.setdefault("spool_dir", _spool_dir_for(config, "dwell"))
     kwargs.setdefault("max_spool", int(getattr(config, "persons_spool_max_items", 2000)))
     return DwellPoster(base, config.shared_secret_token, lambda: config.site_id, **kwargs)
+
+
+def track_sighting_poster_from_config(config, base_url: Optional[str] = None, **kwargs) -> TrackSightingPoster:
+    base = base_url if base_url is not None else os.getenv("EDGED_HTTP_ADDR", "")
+    kwargs.setdefault("spool_dir", _spool_dir_for(config, "track-sightings"))
+    kwargs.setdefault("max_spool", int(getattr(config, "persons_spool_max_items", 2000)))
+    return TrackSightingPoster(base, config.shared_secret_token, lambda: config.site_id, **kwargs)

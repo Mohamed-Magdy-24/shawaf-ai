@@ -49,6 +49,7 @@ from worker.learning.drift import DriftMonitor, monitor_from_config as drift_mon
 from worker.persons.attribution import PersonAttributor, attributor_from_config as person_attributor_from_config
 from worker.persons.dwell import DwellTracker, DwellDoorConfig, parse_dwell_doors, tracker_from_config as dwell_tracker_from_config
 from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
+from worker.persons.tracking import track_relay_from_config
 from worker.floor_zones import FloorEvaluation, FloorZoneEvaluator
 from worker.zones_sync.client import FloorPlanStore, zones_cache_from_config
 from worker.zones_sync.plan import FloorPlan
@@ -583,6 +584,15 @@ class AIWorkerSupervisor:
             config, registry=self.person_registry
         )
         self.dwell_tracker: DwellTracker = dwell_tracker_from_config(config)
+        # Designated-person tracking relay: polls the backend for the
+        # site's live designation and drives the swarm coordinator;
+        # sightings flow back through its poster. Inert (None) unless
+        # persons are enabled AND a swarm bridge — hence a coordinator
+        # — exists for designations to land on.
+        self.track_relay = track_relay_from_config(
+            config,
+            coordinator=self.swarm_bridge.coordinator if self.swarm_bridge is not None else None,
+        )
         # Zone Engine v2 live adoption: one floor-plan store + sync per
         # worker, shared by every camera pipeline. Both are inert
         # unless ZONES_V2_ENABLED is set (the cache builder returns
@@ -709,6 +719,8 @@ class AIWorkerSupervisor:
         self._running = True
         if self.person_registry_cache is not None:
             self.person_registry_cache.start()
+        if self.track_relay is not None:
+            self.track_relay.start()
         if self.zones_cache is not None:
             self.zones_cache.start()
         for pipe in list(self.pipelines.values()):
@@ -784,6 +796,11 @@ class AIWorkerSupervisor:
                 self.person_registry_cache.stop()
             except Exception as e:
                 logger.error("Failed to stop the person registry sync: %s", e)
+        if self.track_relay is not None:
+            try:
+                self.track_relay.stop()
+            except Exception as e:
+                logger.error("Failed to stop the track designation relay: %s", e)
         if self.zones_cache is not None:
             try:
                 self.zones_cache.stop()

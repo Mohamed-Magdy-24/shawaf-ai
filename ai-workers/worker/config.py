@@ -85,6 +85,7 @@ try:
         persons_min_det_score: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MIN_DET_SCORE", "0.8")))
         persons_min_sharpness: float = Field(default_factory=lambda: float(os.getenv("PERSONS_MIN_SHARPNESS", "40.0")))
         persons_registry_poll_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_REGISTRY_POLL_SEC", "60.0")))
+        persons_track_poll_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_TRACK_POLL_SEC", "15.0")))
         persons_spool_dir: str = Field(default_factory=lambda: os.getenv("PERSONS_SPOOL_DIR", ""))
         persons_spool_max_items: int = Field(default_factory=lambda: int(os.getenv("PERSONS_SPOOL_MAX_ITEMS", "2000")))
         persons_dwell_enabled: bool = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes"))
@@ -157,6 +158,7 @@ except ImportError:
             persons_min_det_score: float = None,
             persons_min_sharpness: float = None,
             persons_registry_poll_sec: float = None,
+            persons_track_poll_sec: float = None,
             persons_spool_dir: str = None,
             persons_spool_max_items: int = None,
             persons_dwell_enabled: bool = None,
@@ -227,6 +229,7 @@ except ImportError:
             self.persons_min_det_score = float(persons_min_det_score) if persons_min_det_score is not None else float(os.getenv("PERSONS_MIN_DET_SCORE", "0.8"))
             self.persons_min_sharpness = float(persons_min_sharpness) if persons_min_sharpness is not None else float(os.getenv("PERSONS_MIN_SHARPNESS", "40.0"))
             self.persons_registry_poll_sec = float(persons_registry_poll_sec) if persons_registry_poll_sec is not None else float(os.getenv("PERSONS_REGISTRY_POLL_SEC", "60.0"))
+            self.persons_track_poll_sec = float(persons_track_poll_sec) if persons_track_poll_sec is not None else float(os.getenv("PERSONS_TRACK_POLL_SEC", "15.0"))
             self.persons_spool_dir = persons_spool_dir if persons_spool_dir is not None else os.getenv("PERSONS_SPOOL_DIR", "")
             self.persons_spool_max_items = int(persons_spool_max_items) if persons_spool_max_items is not None else int(os.getenv("PERSONS_SPOOL_MAX_ITEMS", "2000"))
             if persons_dwell_enabled is not None:

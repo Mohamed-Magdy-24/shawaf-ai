@@ -112,6 +112,12 @@ class SwarmBridge:
         self._reported_cartons: Dict[str, int] = {}
         self._pending_cartons: Optional[int] = None
 
+    @property
+    def coordinator(self) -> Optional[Coordinator]:
+        """The wrapped coordinator (a read-only handle for relays that
+        drive designations, e.g. the persons tracking relay)."""
+        return self._coordinator
+
     # ------------------------------------------------------------------
     # Identity helpers
     # ------------------------------------------------------------------
