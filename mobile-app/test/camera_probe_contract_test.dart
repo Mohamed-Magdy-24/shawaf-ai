@@ -16,6 +16,8 @@ import 'package:shawaf_ai_mobile/models/models.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
 import 'package:shawaf_ai_mobile/core/network/api_client.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/pages/safety_zones_page.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/data/repositories/infrastructure_repository_impl.dart';
+import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_zones_cubit.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'cubits_test.dart';
@@ -164,9 +166,18 @@ void main() {
         name: 'Test site',
         timezone: 'Africa/Cairo',
         isActive: true);
-    await tester.pumpWidget(BlocProvider(
-        create: (_) => SiteCubit(repository: repo)
-          ..emit(const SiteLoaded(sites: [site], selectedSite: site)),
+    await tester.pumpWidget(MultiBlocProvider(
+        providers: [
+          BlocProvider(
+              create: (_) => SiteCubit(repository: repo)
+                ..emit(const SiteLoaded(sites: [site], selectedSite: site))),
+          BlocProvider(
+              create: (_) => InfrastructureZonesCubit(
+                  repository:
+                      InfrastructureRepositoryImpl(apiClient: sl<IApiClient>()))),
+          BlocProvider<AuthCubit>(
+              create: (_) => AuthCubit(repository: _NoAuthRepo())),
+        ],
         child: const MaterialApp(home: SafetyZonesPage())));
     await tester.pumpAndSettle();
     expect(find.textContaining('99999'), findsWidgets);
@@ -179,4 +190,5 @@ class _NoAuthRepo implements IAuthRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
 

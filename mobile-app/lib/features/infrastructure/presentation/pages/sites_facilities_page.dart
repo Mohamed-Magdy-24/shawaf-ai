@@ -6,16 +6,47 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../models/models.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/entities/infrastructure_snapshot.dart';
+import '../cubit/infrastructure_sites_cubit.dart';
 
 class SitesFacilitiesPage extends StatelessWidget {
   const SitesFacilitiesPage({super.key});
+
+  /// The id-name-state signature of a site list. The page compares it
+  /// against the shell's list to notice a site created or edited elsewhere.
+  static String _signature(List<Site> sites) => sites
+      .map((s) => '${s.id}:${s.name}:${s.code}:${s.isActive}:${s.timezone}')
+      .join(',');
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SiteCubit, SiteState>(
       builder: (context, siteState) {
-        final sites = siteState is SiteLoaded ? siteState.sites : [];
+        final infraState = context.watch<InfrastructureSitesCubit>().state;
+
+        InfrastructureSitesSnapshot? snapshot;
+        if (infraState is InfrastructureSitesLoaded) snapshot = infraState.snapshot;
+        if (infraState is InfrastructureSitesLoading) snapshot = infraState.snapshot;
+
+        // The shell's site list, watched only as a change signal: null
+        // while SiteCubit has no settled list to compare against.
+        final shellSites = siteState is SiteLoaded ? siteState.sites : null;
+
+        // First visit and a changed shell list each (re)load the
+        // snapshot; a load already in flight is left alone, and after a
+        // failure the cubit itself refuses to retry inside its cooldown.
+        if (shellSites != null &&
+            (infraState is InfrastructureSitesInitial ||
+                infraState is InfrastructureSitesError ||
+                (infraState is! InfrastructureSitesLoading &&
+                    snapshot != null &&
+                    _signature(snapshot.sites) != _signature(shellSites)))) {
+          context.read<InfrastructureSitesCubit>().load();
+        }
+
+        final sites = snapshot?.sites ?? const <Site>[];
 
         return Scaffold(
           backgroundColor: AppColors.canvas,
@@ -110,3 +141,4 @@ class SitesFacilitiesPage extends StatelessWidget {
     );
   }
 }
+
