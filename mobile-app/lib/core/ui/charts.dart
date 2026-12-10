@@ -17,8 +17,18 @@ class LineAreaChart extends StatefulWidget {
 }
 
 class _LineAreaChartState extends State<LineAreaChart> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  // Created in initState, not lazily on first build: a chart inside a lazy
+  // sliver can be mounted and unmounted before its LayoutBuilder ever runs,
+  // and a lazy field would then first initialize inside dispose(), where
+  // createTicker's TickerMode ancestor lookup is unsafe.
+  late final AnimationController _c;
   int? _hover;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  }
 
   @override
   void didUpdateWidget(LineAreaChart old) {
@@ -160,8 +170,15 @@ class BarChartWidget extends StatefulWidget {
 }
 
 class _BarChartWidgetState extends State<BarChartWidget> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  // See _LineAreaChartState: initState creation, never lazy-in-dispose.
+  late final AnimationController _c;
   int? _hover;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  }
 
   @override
   void didUpdateWidget(BarChartWidget old) {
