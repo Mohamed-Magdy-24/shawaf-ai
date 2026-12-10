@@ -208,19 +208,76 @@ void main() {
     expect(mediaPaths.single, contains('/person-reports/monthly/export?month=2026-12'));
   });
 
-  test('getTrackSession answers not-tracking locally: no backend exists yet', () async {
+  test('getTrackSession reads the server session: current position and trail', () async {
+    api.answers['GET /api/v1/sites/s1/person-registry/p1/track'] = {
+      'person_id': 'p1',
+      'status': 'active',
+      'started_at': '2026-12-09T10:00:00Z',
+      'expires_at': '2026-12-09T10:30:00Z',
+      'current': {
+        'camera_id': 'cam-2',
+        'camera_name': 'Line 3',
+        'entered_at': '2026-12-09T10:02:00Z',
+        'exited_at': null,
+      },
+      'trail': [
+        {
+          'camera_id': 'cam-1',
+          'camera_name': 'Gate',
+          'entered_at': '2026-12-09T10:00:00Z',
+          'exited_at': '2026-12-09T10:02:00Z',
+        },
+        {
+          'camera_id': 'cam-2',
+          'camera_name': 'Line 3',
+          'entered_at': '2026-12-09T10:02:00Z',
+          'exited_at': null,
+        },
+      ],
+      'zoom_mode': 'ptz',
+      'live_feed': false,
+    };
     final session = await repo.getTrackSession('s1', 'p1');
-    expect(api.calls, isEmpty, reason: 'no track endpoint may be called');
+    expect(api.calls.single.endpoint, '/api/v1/sites/s1/person-registry/p1/track');
     expect(session.personId, 'p1');
-    expect(session.status, TrackStatus.notTracking);
-    expect(session.isActive, isFalse);
-    expect(session.liveFeedAvailable, isFalse);
-    expect(session.current, isNull);
+    expect(session.status, TrackStatus.active);
+    expect(session.isActive, isTrue);
+    expect(session.liveFeedAvailable, isFalse,
+        reason: 'positions are recorded snapshots, never a simulated live feed');
+    expect(session.current?.cameraName, 'Line 3');
+    expect(session.trail.length, 2);
+    expect(session.trail.first.cameraName, 'Gate');
+    expect(session.trail.first.isCurrent, isFalse);
+    expect(session.zoomMode, TrackZoomMode.ptz);
   });
 
-  test('startTracking and stopTracking fail honestly until a relay exists', () async {
-    await expectLater(repo.startTracking('s1', 'p1'), throwsStateError);
-    await expectLater(repo.stopTracking('s1', 'p1'), throwsStateError);
+  test('startTracking posts the designation and returns the active session', () async {
+    api.answers['POST /api/v1/sites/s1/person-registry/p1/track'] = {
+      'person_id': 'p1',
+      'status': 'active',
+      'started_at': '2026-12-09T10:00:00Z',
+      'expires_at': '2026-12-09T10:30:00Z',
+      'current': null,
+      'trail': <dynamic>[],
+      'zoom_mode': 'none',
+      'live_feed': false,
+    };
+    final session = await repo.startTracking('s1', 'p1');
+    expect(session.status, TrackStatus.active);
+    final call = api.calls.single;
+    expect(call.method, 'POST');
+    expect(call.endpoint, '/api/v1/sites/s1/person-registry/p1/track');
+    expect(call.body, <String, dynamic>{});
+  });
+
+  test('stopTracking deletes the designation', () async {
+    api.answers['DELETE /api/v1/sites/s1/person-registry/p1/track'] = {
+      'person_id': 'p1',
+      'status': 'ended',
+    };
+    await repo.stopTracking('s1', 'p1');
+    expect(api.calls.single.method, 'DELETE');
+    expect(api.calls.single.endpoint, '/api/v1/sites/s1/person-registry/p1/track');
   });
 
   test('watchTrack fails with a StateError until the live feed exists', () async {
