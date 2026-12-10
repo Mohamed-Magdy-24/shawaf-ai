@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/camera_repository.dart';
 
@@ -68,7 +69,7 @@ class CameraStreamCubit extends Cubit<CameraStreamState> {
         emit(CameraStreamLoaded(cameras));
       }
     } catch (e) {
-      emit(CameraStreamError(e.toString().replaceAll('Exception: ', '')));
+      emit(CameraStreamError(errorMessage(e)));
     }
   }
 
@@ -97,7 +98,7 @@ class CameraStreamCubit extends Cubit<CameraStreamState> {
       emit(CameraStreamLoaded(_cameras));
       return true;
     } catch (e) {
-      emit(CameraStreamError(e.toString().replaceAll('Exception: ', '')));
+      emit(CameraStreamError(errorMessage(e)));
       return false;
     }
   }

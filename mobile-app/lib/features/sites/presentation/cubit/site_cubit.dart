@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../domain/repositories/site_repository.dart';
 import 'site_state.dart';
 
@@ -41,7 +42,7 @@ class SiteCubit extends Cubit<SiteState> {
 
       emit(SiteLoaded(sites: sites, selectedSite: selected));
     } catch (e) {
-      final msg = e.toString().replaceAll('Exception: ', '');
+      final msg = errorMessage(e);
       emit(SiteError(msg));
     }
   }
@@ -64,7 +65,7 @@ class SiteCubit extends Cubit<SiteState> {
       await loadSites(preferredSiteCode: created.code);
       return null;
     } catch (e) {
-      return e.toString().replaceAll('Exception: ', '');
+      return errorMessage(e);
     }
   }
 

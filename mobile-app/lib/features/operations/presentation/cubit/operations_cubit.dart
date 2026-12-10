@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../domain/repositories/operations_repository.dart';
 import 'operations_state.dart';
 
@@ -33,7 +34,7 @@ class OperationsCubit extends Cubit<OperationsState> {
       // therefore carries the repository's own message, stripped the way
       // SiteCubit, AlertInboxCubit and CameraStreamCubit strip theirs,
       // instead of inventing a new sentence for these pages.
-      emit(OperationsError(e.toString().replaceAll('Exception: ', '')));
+      emit(OperationsError(errorMessage(e)));
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../models/models.dart';
 import '../../domain/onvif_discovery.dart';
 import '../../domain/repositories/camera_repository.dart';
@@ -54,7 +55,7 @@ class CameraManagementCubit extends Cubit<CameraManagementState> {
       final nvrs = await _repository.getNVRs(siteId);
       emit(CameraManagementLoaded(cameras: cameras, nvrs: nvrs));
     } catch (e) {
-      emit(CameraManagementError(e.toString().replaceAll('Exception: ', '')));
+      emit(CameraManagementError(errorMessage(e)));
     }
   }
 
@@ -77,7 +78,7 @@ class CameraManagementCubit extends Cubit<CameraManagementState> {
       }
       return res;
     } catch (e) {
-      final errMap = {'reachable': false, 'error': e.toString()};
+      final errMap = {'reachable': false, 'error': errorMessage(e)};
       if (state is CameraManagementLoaded) {
         final current = state as CameraManagementLoaded;
         emit(CameraManagementLoaded(

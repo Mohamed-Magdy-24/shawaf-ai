@@ -1,23 +1,12 @@
-import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/error_message.dart';
 
 /// The operator-facing message for a failed persons action.
 ///
-/// The repository layer throws the app's typed exceptions, whose
-/// `toString()`s are prefixed for logs — `ServerException(409): …`,
-/// `NetworkException: …` — and the tracking repository throws
-/// [StateError], whose `toString()` prefixes the designed message with
-/// `Bad state: `. Neither may reach the operator verbatim, and the old
-/// `replaceAll('Exception: ', '')` strip both leaked the server prefix
-/// and mangled the others (`NetworkException: offline` became
-/// `Networkoffline`). Typed errors therefore surface their curated
-/// [message] only; anything else falls back to the house strip.
-String personErrorMessage(Object error) {
-  if (error is ServerException) return error.message;
-  if (error is NetworkException) return error.message;
-  if (error is AuthException) return error.message;
-  if (error is ForbiddenException) return error.message;
-  if (error is ValidationException) return error.message;
-  if (error is StateError) return error.message;
-  if (error is FormatException) return error.message;
-  return error.toString().replaceAll('Exception: ', '');
-}
+/// Delegates to the shared [errorMessage] sanitizer: there is one
+/// message policy for the whole app, not a persons-local one. The
+/// persons cubits keep this entry point (added with their error-handling
+/// pass) so their call sites read in domain terms, but the mapping —
+/// typed exceptions unwrapped to their curated message, network and
+/// other developer-text failures mapped to the generic fallback,
+/// flattened wrappers stripped — is owned by the core sanitizer.
+String personErrorMessage(Object error) => errorMessage(error);
