@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import datetime, timezone
 from typing import Callable, List, Optional, Tuple
@@ -8,14 +9,17 @@ from worker.counting.production import CameraProductionCounter
 from worker.extra_models import VEHICLE_LABELS
 from worker.inference import Detection, ONNXDetector
 from worker.iou_tracker import IoUTracker
+from worker.learning.drift import DriftMonitor
 from worker.learning.review_producer import LearningReviewProducer
+
+logger = logging.getLogger(__name__)
 
 
 class DetectionRunner:
     """
     Runs the detector for one camera: splits people from vehicles, gives
     each person a track id, and feeds the same detector output to the
-    production counter and the learning review producer.
+    production counter, the learning review producer and the drift watch.
 
     Extracted from CameraPipeline (pipeline decomposition); the people
     tracker is fed exactly as before and the item counter keeps its own
@@ -29,6 +33,7 @@ class DetectionRunner:
         sample_fps: float,
         production_counter: Optional[CameraProductionCounter] = None,
         learning_producer: Optional[LearningReviewProducer] = None,
+        drift_monitor: Optional[DriftMonitor] = None,
         review_snapshot_saver: Optional[Callable] = None,
     ):
         self.camera_id = camera_id
@@ -37,6 +42,7 @@ class DetectionRunner:
         self.tracker = IoUTracker(max_missed=max(3, round(1.5 * sample_fps)))
         self.production_counter = production_counter
         self.learning_producer = learning_producer
+        self.drift_monitor = drift_monitor
         self._review_snapshot_saver = review_snapshot_saver
         self.vehicles: List[Detection] = []
 
@@ -60,6 +66,23 @@ class DetectionRunner:
                 self.camera_id, "", detections, datetime.now(timezone.utc),
                 lambda item_id, det: self._review_snapshot_saver(item_id, det, frame),
             )
+        if self.drift_monitor is not None:
+            # Feed the drift watch from the same finalized detections:
+            # it tracks this camera's confidence distribution and flags
+            # a shift — with the site — before it poisons the feedback
+            # pool. The camera name is not known at this layer (the
+            # review producer makes the same choice); the flag's join
+            # key is the camera id. The monitor never raises by
+            # contract, and the guard keeps even a broken monitor from
+            # touching the frame path.
+            try:
+                self.drift_monitor.observe(
+                    self.camera_id, "", [d.confidence for d in detections],
+                )
+            except Exception as exc:
+                logger.warning(
+                    "drift observation for camera %s failed: %s", self.camera_id, exc,
+                )
         return detections, people, self.vehicles
 
     def set_track_hold(self, seconds: float, sample_fps: float) -> None:
