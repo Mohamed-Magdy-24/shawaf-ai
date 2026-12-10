@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/network/media_api.dart';
 import '../../domain/entities/person.dart';
 import '../../domain/repositories/person_repository.dart';
+import 'person_error_message.dart';
 import 'persons_state.dart';
 
 export 'persons_state.dart';
@@ -53,7 +54,7 @@ class PersonsCubit extends Cubit<PersonsState> {
     }
   }
 
-  String _message(Object e) => e.toString().replaceAll('Exception: ', '');
+  String _message(Object e) => personErrorMessage(e);
 
   void _replace(Person saved) {
     final siteId = _loadedSiteId;

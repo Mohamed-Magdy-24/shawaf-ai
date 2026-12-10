@@ -139,6 +139,14 @@ class _PersonDetailViewState extends State<_PersonDetailView> {
                 icon: const Icon(AppIcons.back),
                 onPressed: () => context.canPop() ? context.pop() : context.go('/persons'),
               ),
+              actions: [
+                IconButton(
+                  key: const Key('person-detail-refresh'),
+                  tooltip: 'Refresh',
+                  onPressed: () => context.read<PersonDetailCubit>().load(siteId),
+                  icon: const Icon(AppIcons.refresh),
+                ),
+              ],
             ),
             body: BlocBuilder<PersonDetailCubit, PersonDetailState>(
               builder: (context, state) {

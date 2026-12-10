@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/person_detail.dart';
 import '../../domain/repositories/person_repository.dart';
 import 'person_detail_state.dart';
+import 'person_error_message.dart';
 
 export 'person_detail_state.dart';
 
@@ -53,7 +54,7 @@ class PersonDetailCubit extends Cubit<PersonDetailState> {
       ])));
       return null;
     } catch (e) {
-      return e.toString().replaceAll('Exception: ', '');
+      return personErrorMessage(e);
     }
   }
 }

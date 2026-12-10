@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/repositories/person_repository.dart';
+import 'person_error_message.dart';
 import 'person_reports_state.dart';
 
 export 'person_reports_state.dart';
@@ -62,7 +63,7 @@ class PersonReportsCubit extends Cubit<PersonReportsState> {
       return (bytes: bytes, error: null);
     } catch (e) {
       emit(PersonReportsLoaded(current.report));
-      return (bytes: null, error: e.toString().replaceAll('Exception: ', ''));
+      return (bytes: null, error: personErrorMessage(e));
     }
   }
 }

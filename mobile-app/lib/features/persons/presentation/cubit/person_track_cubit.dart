@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/repositories/person_repository.dart';
+import 'person_error_message.dart';
 import 'person_track_state.dart';
 
 export 'person_track_state.dart';
@@ -38,7 +39,7 @@ class PersonTrackCubit extends Cubit<PersonTrackState> {
       emit(PersonTrackLoaded(await _repository.startTracking(siteId, personId)));
       return null;
     } catch (e) {
-      return e.toString().replaceAll('Exception: ', '');
+      return personErrorMessage(e);
     }
   }
 
@@ -50,7 +51,7 @@ class PersonTrackCubit extends Cubit<PersonTrackState> {
       emit(PersonTrackLoaded(await _repository.getTrackSession(siteId, personId)));
       return null;
     } catch (e) {
-      return e.toString().replaceAll('Exception: ', '');
+      return personErrorMessage(e);
     }
   }
 }
