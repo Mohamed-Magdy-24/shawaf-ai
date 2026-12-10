@@ -57,8 +57,11 @@ func personJSON(p ports.Person) map[string]interface{} {
 		"has_embedding":   p.HasEmbedding,
 		"violation_count": p.ViolationCount,
 		"enrolled_by":     p.EnrolledBy,
-		"created_at":      p.CreatedAt.UTC().Format(time.RFC3339),
-		"updated_at":      p.UpdatedAt.UTC().Format(time.RFC3339),
+		"role": map[string]interface{}{
+			"id": p.RoleID, "name": p.RoleName, "is_system": p.RoleIsSystem,
+		},
+		"created_at": p.CreatedAt.UTC().Format(time.RFC3339),
+		"updated_at": p.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -223,6 +226,9 @@ type personBody struct {
 	BusinessID    string     `json:"business_id"`
 	FullName      string     `json:"full_name"`
 	FaceEmbedding *[]float64 `json:"face_embedding"`
+	// RoleID is optional: omitted enrollment lands in the seeded Worker
+	// role, the restrictive default.
+	RoleID string `json:"role_id"`
 }
 
 func (s *Server) decodePersonBody(w http.ResponseWriter, r *http.Request, body interface{}) bool {
@@ -289,6 +295,11 @@ func (s *Server) enrollPerson(r *http.Request, siteID string, claims *UserClaims
 	if !validPersonField(fullName, maxFullNameLen) {
 		return ports.Person{}, &personBodyError{"INVALID_FULL_NAME", "A full name of at most 200 characters is required."}
 	}
+	if body.RoleID != "" {
+		if _, err := uuid.Parse(body.RoleID); err != nil {
+			return ports.Person{}, &personBodyError{"INVALID_ROLE_ID", "The role id is not valid."}
+		}
+	}
 	embeddingEnc := ""
 	if body.FaceEmbedding != nil {
 		sealed, err := sealFaceEmbedding(*body.FaceEmbedding)
@@ -298,18 +309,26 @@ func (s *Server) enrollPerson(r *http.Request, siteID string, claims *UserClaims
 		embeddingEnc = sealed
 	}
 	person, err := s.personRegistry.CreateRegistryPerson(r.Context(), siteID, ports.Person{
-		BusinessID: businessID, FullName: fullName, EnrolledBy: claims.UserID,
+		BusinessID: businessID, FullName: fullName, EnrolledBy: claims.UserID, RoleID: body.RoleID,
 	}, embeddingEnc)
 	if err != nil {
 		return ports.Person{}, err
 	}
 	s.LogAuditAction(r.Context(), siteID, claims.UserID, "PERSON_ENROLLED", "person", map[string]interface{}{
 		"person_id": person.ID, "business_id": person.BusinessID, "operator": claims.FullName,
+		"role_id": person.RoleID, "role_name": person.RoleName,
 	})
 	return person, nil
 }
 
 func (s *Server) handleListPersons(w http.ResponseWriter, r *http.Request, siteID string) {
+	roleFilter := r.URL.Query().Get("role_id")
+	if roleFilter != "" {
+		if _, err := uuid.Parse(roleFilter); err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_ROLE_ID", "The role id is not valid.", nil)
+			return
+		}
+	}
 	persons, err := s.personRegistry.ListRegistryPersons(r.Context(), siteID)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Could not read the person registry.", err)
@@ -317,6 +336,9 @@ func (s *Server) handleListPersons(w http.ResponseWriter, r *http.Request, siteI
 	}
 	out := make([]interface{}, 0, len(persons))
 	for _, p := range persons {
+		if roleFilter != "" && p.RoleID != roleFilter {
+			continue
+		}
 		out = append(out, personJSON(p))
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"persons": out})
@@ -339,13 +361,24 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request, site
 	var body struct {
 		FullName      *string    `json:"full_name"`
 		FaceEmbedding *[]float64 `json:"face_embedding"`
+		RoleID        *string    `json:"role_id"`
 	}
 	if !s.decodePersonBody(w, r, &body) {
 		return
 	}
-	if body.FullName == nil && body.FaceEmbedding == nil {
-		s.writeError(w, http.StatusBadRequest, "EMPTY_UPDATE", "Nothing to update: send full_name and/or face_embedding.", nil)
+	if body.FullName == nil && body.FaceEmbedding == nil && body.RoleID == nil {
+		s.writeError(w, http.StatusBadRequest, "EMPTY_UPDATE", "Nothing to update: send full_name, face_embedding and/or role_id.", nil)
 		return
+	}
+	if body.RoleID != nil {
+		if _, err := uuid.Parse(*body.RoleID); err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_ROLE_ID", "The role id is not valid.", nil)
+			return
+		}
+		if s.personRoles == nil {
+			s.writeError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE", "database unavailable", nil)
+			return
+		}
 	}
 	fields := []string{}
 	var fullName *string
@@ -368,6 +401,8 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request, site
 		embeddingEnc = &sealed
 		fields = append(fields, "face_embedding")
 	}
+	// A role-only update still passes through the registry update so the
+	// person existence check and the response shape stay one path.
 	person, err := s.personRegistry.UpdateRegistryPerson(r.Context(), siteID, personID, fullName, embeddingEnc)
 	if errors.Is(err, ports.ErrNotFound) {
 		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "person not found", nil)
@@ -376,6 +411,25 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request, site
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Could not update the person.", err)
 		return
+	}
+	if body.RoleID != nil && *body.RoleID != person.RoleID {
+		previous, err := s.personRoles.AssignPersonRole(r.Context(), siteID, personID, *body.RoleID)
+		if errors.Is(err, ports.ErrNotFound) {
+			s.writeError(w, http.StatusNotFound, "NOT_FOUND", "role not found in this site", nil)
+			return
+		}
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, "Could not assign the role.", err)
+			return
+		}
+		fields = append(fields, "role_id")
+		s.LogAuditAction(r.Context(), siteID, claims.UserID, "PERSON_ROLE_ASSIGNED", "person", map[string]interface{}{
+			"person_id": personID, "business_id": person.BusinessID,
+			"previous_role_id": previous, "role_id": *body.RoleID, "operator": claims.FullName,
+		})
+		if fresh, err := s.personRegistry.FindRegistryPerson(r.Context(), siteID, personID); err == nil {
+			person = fresh
+		}
 	}
 	s.LogAuditAction(r.Context(), siteID, claims.UserID, "PERSON_UPDATED", "person", map[string]interface{}{
 		"person_id": personID, "business_id": person.BusinessID, "fields": fields, "operator": claims.FullName,
@@ -464,6 +518,7 @@ func (s *Server) handleEnrollFromViolation(w http.ResponseWriter, r *http.Reques
 		FullName      string     `json:"full_name"`
 		FaceEmbedding *[]float64 `json:"face_embedding"`
 		ClusterRef    string     `json:"cluster_ref"`
+		RoleID        string     `json:"role_id"`
 	}
 	if !s.decodePersonBody(w, r, &body) {
 		return
@@ -506,6 +561,7 @@ func (s *Server) handleEnrollFromViolation(w http.ResponseWriter, r *http.Reques
 	}
 	person, err := s.enrollPerson(r, siteID, claims, personBody{
 		BusinessID: body.BusinessID, FullName: body.FullName, FaceEmbedding: body.FaceEmbedding,
+		RoleID: body.RoleID,
 	})
 	if err != nil {
 		var bodyErr *personBodyError
@@ -547,28 +603,35 @@ func (s *Server) handleEnrollFromViolation(w http.ResponseWriter, r *http.Reques
 // snapshot handler: the stored path is followed only while it stays
 // under the tenant folder. It answers the request itself on failure.
 func (s *Server) readSiteEvidence(w http.ResponseWriter, r *http.Request, siteID, relPath string) ([]byte, bool) {
+	raw, ok := s.readSiteEvidenceBytes(siteID, relPath)
+	if !ok {
+		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
+		return nil, false
+	}
+	return raw, true
+}
+
+// readSiteEvidenceBytes is readSiteEvidence without answering the
+// request, for callers where a missing snapshot degrades gracefully
+// instead of failing the action (enroll-from-alert).
+func (s *Server) readSiteEvidenceBytes(siteID, relPath string) ([]byte, bool) {
 	root, err := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, siteID))
 	if err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
 		return nil, false
 	}
 	clean := filepath.Clean(relPath)
 	if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
-		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
 		return nil, false
 	}
 	full, err := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, clean))
 	if err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
 		return nil, false
 	}
 	if rel, err := filepath.Rel(root, full); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
 		return nil, false
 	}
 	raw, err := os.ReadFile(full)
 	if err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, "NO_SNAPSHOT", "This violation's snapshot is not available.", nil)
 		return nil, false
 	}
 	return raw, true
