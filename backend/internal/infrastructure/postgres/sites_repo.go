@@ -36,7 +36,17 @@ func (d *DB) CreateSite(ctx context.Context, s ports.SiteRecord) error {
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return ports.ErrSiteCodeExists
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// Every site starts with its seeded roles and role settings; the
+	// roles store also ensures them lazily, so a failure here never
+	// leaves the site role-less.
+	_ = d.WithSiteTx(ctx, s.ID, func(tx *sql.Tx) error {
+		_, err := ensureSiteRolesTx(ctx, tx, s.ID)
+		return err
+	})
+	return nil
 }
 
 func (d *DB) ListActiveSiteIDs(ctx context.Context) []string {
