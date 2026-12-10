@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
@@ -16,13 +17,25 @@ class LineAreaChart extends StatefulWidget {
 }
 
 class _LineAreaChartState extends State<LineAreaChart> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  // Created in initState, not lazily on first build: a chart inside a lazy
+  // sliver can be mounted and unmounted before its LayoutBuilder ever runs,
+  // and a lazy field would then first initialize inside dispose(), where
+  // createTicker's TickerMode ancestor lookup is unsafe.
+  late final AnimationController _c;
   int? _hover;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  }
 
   @override
   void didUpdateWidget(LineAreaChart old) {
     super.didUpdateWidget(old);
-    if (old.values != widget.values) _c.forward(from: 0);
+    // Parents mint a fresh list on every rebuild (e.g. a poll refresh), so an
+    // identity check would replay the entrance animation on unchanged data.
+    if (!listEquals(old.values, widget.values)) _c.forward(from: 0);
   }
 
   @override
@@ -157,13 +170,21 @@ class BarChartWidget extends StatefulWidget {
 }
 
 class _BarChartWidgetState extends State<BarChartWidget> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  // See _LineAreaChartState: initState creation, never lazy-in-dispose.
+  late final AnimationController _c;
   int? _hover;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: AppMotion.countUp)..forward();
+  }
 
   @override
   void didUpdateWidget(BarChartWidget old) {
     super.didUpdateWidget(old);
-    if (old.values != widget.values) _c.forward(from: 0);
+    // See LineAreaChart: compare values, not list identity.
+    if (!listEquals(old.values, widget.values)) _c.forward(from: 0);
   }
 
   @override

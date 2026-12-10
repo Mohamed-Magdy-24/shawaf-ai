@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One person the AI worker really detected in the latest inferred frame (0..1 coordinates).
@@ -28,6 +29,30 @@ class OverlayPerson {
       this.role = 'person',
       this.dwellSec,
       this.violating = false});
+
+  // Value equality: every poll parses fresh instances, and the painter's
+  // shouldRepaint compares snapshots — without it, unchanged polls repaint.
+  @override
+  bool operator ==(Object other) =>
+      other is OverlayPerson &&
+      other.x1 == x1 &&
+      other.y1 == y1 &&
+      other.x2 == x2 &&
+      other.y2 == y2 &&
+      other.confidence == confidence &&
+      other.trackId == trackId &&
+      other.inZone == inZone &&
+      other.employeeId == employeeId &&
+      other.employeeName == employeeName &&
+      other.department == department &&
+      other.identityConfidence == identityConfidence &&
+      other.role == role &&
+      other.dwellSec == dwellSec &&
+      other.violating == violating;
+
+  @override
+  int get hashCode => Object.hash(x1, y1, x2, y2, confidence, trackId, inZone,
+      employeeId, employeeName, department, identityConfidence, role, dwellSec, violating);
 }
 
 /// How long the zone has been occupied or empty, measured by the worker from real tracks.
@@ -52,6 +77,20 @@ class ZoneTimerState {
         stateSec: d(j['state_sec']),
         watchingSec: d(j['watching_sec']));
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ZoneTimerState &&
+      other.occupied == occupied &&
+      other.seenOccupied == seenOccupied &&
+      other.people == people &&
+      other.stateSec == stateSec &&
+      other.watchingSec == watchingSec;
+
+  @override
+  int get hashCode =>
+      Object.hash(occupied, seenOccupied, people, stateSec, watchingSec);
+
 }
 
 /// Worker overlay snapshot. [people] is empty when the worker looked and saw nobody.
@@ -101,4 +140,21 @@ class LiveOverlay {
         people,
         zoneTimer: ZoneTimerState.parse(o['zone_timer']));
   }
+
+  // Equality describes the drawn snapshot, so two polls of the same frame are
+  // equal and the painter can skip the repaint. ageMs is excluded on purpose:
+  // it is freshness metadata the widget reads for its stale chip, not drawn
+  // content, and it changes on every poll by definition.
+  @override
+  bool operator ==(Object other) =>
+      other is LiveOverlay &&
+      other.frameWidth == frameWidth &&
+      other.frameHeight == frameHeight &&
+      listEquals(other.polygon, polygon) &&
+      listEquals(other.people, people) &&
+      other.zoneTimer == zoneTimer;
+
+  @override
+  int get hashCode => Object.hash(frameWidth, frameHeight,
+      Object.hashAll(polygon), Object.hashAll(people), zoneTimer);
 }
