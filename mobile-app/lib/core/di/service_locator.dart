@@ -42,6 +42,9 @@ import '../../features/zones/domain/repositories/zones_repository.dart';
 import '../../features/zones/data/repositories/zones_repository_impl.dart';
 import '../../features/zones/presentation/cubit/zones_cubit.dart';
 import '../../features/zones/presentation/cubit/camera_calibration_cubit.dart';
+import '../../features/video/domain/repositories/video_repository.dart';
+import '../../features/video/data/repositories/video_repository_impl.dart';
+import '../../features/video/presentation/cubit/video_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
 import '../../repositories/surveillance_repository.dart';
 import '../../services/api_service.dart';
@@ -85,6 +88,7 @@ void setupServiceLocator() {
   final learningRepo = LearningRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final productionRepo = ProductionRepositoryImpl(apiClient: sl<IApiClient>());
   final zonesRepo = ZonesRepositoryImpl(apiClient: sl<IApiClient>());
+  final videoRepo = VideoRepositoryImpl(apiClient: sl<IApiClient>());
 
   sl.registerSingleton<IAuthRepository>(authRepo);
   sl.registerSingleton<ISiteRepository>(siteRepo);
@@ -99,6 +103,7 @@ void setupServiceLocator() {
   sl.registerSingleton<ILearningRepository>(learningRepo);
   sl.registerSingleton<IProductionRepository>(productionRepo);
   sl.registerSingleton<IZonesRepository>(zonesRepo);
+  sl.registerSingleton<IVideoRepository>(videoRepo);
 
   // Legacy unified repository
   final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());
@@ -120,5 +125,6 @@ void setupServiceLocator() {
   sl.registerFactory<ProductionCubit>(() => ProductionCubit(repository: sl<IProductionRepository>()));
   sl.registerFactory<ZonesCubit>(() => ZonesCubit(repository: sl<IZonesRepository>()));
   sl.registerFactory<CameraCalibrationCubit>(() => CameraCalibrationCubit(repository: sl<IZonesRepository>()));
+  sl.registerFactory<VideoCubit>(() => VideoCubit(repository: sl<IVideoRepository>()));
   sl.registerFactory<ConnectivityCubit>(() => ConnectivityCubit());
 }

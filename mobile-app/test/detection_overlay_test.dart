@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
 import 'package:shawaf_ai_mobile/core/network/api_client.dart';
+import 'package:shawaf_ai_mobile/features/video/data/repositories/video_repository_impl.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/repositories/video_repository.dart';
 import 'package:shawaf_ai_mobile/features/video/presentation/widgets/detection_overlay.dart';
 
 class _Api implements IApiClient {
@@ -38,8 +40,16 @@ void main() {
     api = _Api();
     if (sl.isRegistered<IApiClient>()) sl.unregister<IApiClient>();
     sl.registerSingleton<IApiClient>(api);
+    // The overlay reads through the video feature's repository now; it is
+    // backed by the same fake client, so the endpoint assertions below
+    // still pin the real request path.
+    if (sl.isRegistered<IVideoRepository>()) sl.unregister<IVideoRepository>();
+    sl.registerSingleton<IVideoRepository>(VideoRepositoryImpl(apiClient: api));
   });
-  tearDown(() => sl.unregister<IApiClient>());
+  tearDown(() {
+    sl.unregister<IApiClient>();
+    sl.unregister<IVideoRepository>();
+  });
 
   /// The status line is on screen only when analysis is not delivering; '' while it works.
   Future<String> status(WidgetTester t) async {
