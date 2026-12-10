@@ -10,6 +10,9 @@ import '../../../../core/ui/soft_card.dart';
 import '../../../../models/models.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/entities/timeline_snapshot.dart';
+import '../cubit/timeline_cubit.dart';
 import '../widgets/timeline_board.dart';
 import '../../../alerts/presentation/widgets/clean_violations.dart';
 
@@ -25,13 +28,77 @@ class TimelinePage extends StatefulWidget {
 class _TimelinePageState extends State<TimelinePage> {
   TimelineDay _day = TimelineDay.today;
 
+  /// The id-name-active signature of a camera list. The page compares it
+  /// with the cameras the cameras feature's own cubit holds so a change
+  /// there (an edit or delete from the Cameras page, a registration)
+  /// refreshes this page's snapshot, exactly as it did when the page read
+  /// that cubit directly.
+  static String _cameraSignature(List<Camera> cameras) =>
+      cameras.map((c) => '${c.id}:${c.name}:${c.isActive}').join(',');
+
+  /// The id-and-state signature of a violation list, the same signature
+  /// the overview page diffs the inbox by. The page compares it with the
+  /// violations the alerts feature's own cubit holds so a change there (a
+  /// new violation, an acted-on one, a cleaned inbox) refreshes this
+  /// page's snapshot, exactly as it did when the page read that cubit
+  /// directly.
+  static String _alertSignature(List<SurveillanceEvent> alerts) =>
+      alerts.map((e) => '${e.id}:${e.state}').join(',');
+
   @override
   Widget build(BuildContext context) {
+    final siteState = context.watch<SiteCubit>().state;
+    final site = siteState is SiteLoaded ? siteState.selectedSite : null;
     final alertState = context.watch<AlertInboxCubit>().state;
     final camState = context.watch<CameraStreamCubit>().state;
-    final cameras = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
-    final alerts = alertState is AlertInboxLoaded ? alertState.alerts : alertState is AlertInboxDegradedOffline ? alertState.cachedAlerts : <SurveillanceEvent>[];
-    final loading = alertState is AlertInboxLoading || camState is CameraStreamLoading;
+    final tlState = context.watch<TimelineCubit>().state;
+
+    TimelineSnapshot? snapshot;
+    if (tlState is TimelineLoaded) snapshot = tlState.snapshot;
+    if (tlState is TimelineLoading) snapshot = tlState.snapshot;
+    final forSite =
+        site != null && snapshot != null && snapshot.siteId == site.id;
+
+    // The two source lists the page used to read directly, watched now
+    // only as change signals: null while a cubit has no settled list to
+    // compare against.
+    List<Camera>? streamCameras;
+    if (camState is CameraStreamLoaded) streamCameras = camState.cameras;
+    if (camState is CameraStreamEmpty) streamCameras = const [];
+    List<SurveillanceEvent>? inboxAlerts;
+    if (alertState is AlertInboxLoaded) inboxAlerts = alertState.alerts;
+    if (alertState is AlertInboxDegradedOffline) {
+      inboxAlerts = alertState.cachedAlerts;
+    }
+    if (alertState is AlertInboxEmpty) inboxAlerts = const [];
+
+    // First visit, a site switch and a changed source list each (re)load
+    // the snapshot; a load already in flight is left alone, and after a
+    // failure the cubit itself refuses to re-ask the same site inside its
+    // retry cooldown.
+    if (site != null &&
+        (tlState is TimelineInitial ||
+            tlState is TimelineError ||
+            (tlState is! TimelineLoading &&
+                (!forSite ||
+                    (tlState is TimelineLoaded &&
+                        ((streamCameras != null &&
+                                _cameraSignature(snapshot.cameras) !=
+                                    _cameraSignature(streamCameras)) ||
+                            (inboxAlerts != null &&
+                                _alertSignature(snapshot.alerts) !=
+                                    _alertSignature(inboxAlerts)))))))) {
+      context.read<TimelineCubit>().load(site.id);
+    }
+
+    // Nothing is derived until the snapshot for this site has answered,
+    // so a refresh never flashes an empty board. A failed read answers
+    // the way the page always answered one: the empty state, no invented
+    // error.
+    final cameras = forSite ? snapshot.cameras : <Camera>[];
+    final alerts = forSite ? snapshot.alerts : <SurveillanceEvent>[];
+    final loading = !forSite &&
+        (tlState is TimelineInitial || tlState is TimelineLoading);
 
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _day == TimelineDay.yesterday ? 1 : 0));
