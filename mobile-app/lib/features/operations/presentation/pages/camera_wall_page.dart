@@ -6,6 +6,7 @@ import '../../../cameras/presentation/widgets/camera_admin_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_effects.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -153,10 +154,12 @@ class _CameraWallPageState extends State<CameraWallPage> {
                         builder: (context, constraints) {
                           // constraints.crossAxisExtent is the padded
                           // content width, exactly what the old LayoutBuilder
-                          // measured, so the column breakpoints are unchanged.
-                          final cols = constraints.crossAxisExtent >= 1200
+                          // measured. Column thresholds are the canonical
+                          // AppBreakpoints, like every other responsive page:
+                          // 3 columns from medium, 2 from compact.
+                          final cols = constraints.crossAxisExtent >= AppBreakpoints.medium
                               ? 3
-                              : (constraints.crossAxisExtent >= 600 ? 2 : 1);
+                              : (constraints.crossAxisExtent >= AppBreakpoints.compact ? 2 : 1);
                           return SliverGrid(
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(

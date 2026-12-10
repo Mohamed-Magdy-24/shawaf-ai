@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_effects.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -116,7 +117,9 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
 
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final isWide = constraints.maxWidth > 960;
+                        // Side-by-side vs stacked, on the canonical
+                        // breakpoint (was an inline 960 literal).
+                        final isWide = constraints.maxWidth > AppBreakpoints.shellCompact;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
