@@ -71,6 +71,7 @@ class RecordingPost:
 
 def make_poster(post, spool_dir="", **kwargs):
     kwargs.setdefault("sleep", lambda _seconds: None)
+    kwargs.setdefault("autostart", False)  # delivery is driven by explicit flush() calls
     return LearningReviewPoster(
         "http://127.0.0.1:8080", "tok", SITE_ID, spool_dir=spool_dir, post=post, **kwargs
     )
@@ -137,6 +138,7 @@ class DeliveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as spool:
             poster = make_poster(post, spool_dir=spool)
             self.assertTrue(poster.submit(item()))
+            poster.flush()  # the background pass, driven explicitly here
             self.assertEqual(len(post.calls), 1)
             url, token, payload = post.calls[0]
             self.assertTrue(url.endswith(REVIEW_PATH))
@@ -172,6 +174,7 @@ class DeliveryTests(unittest.TestCase):
         post = RecordingPost(failures=2)
         poster = make_poster(post, sleep=delays.append)
         self.assertTrue(poster.submit(item()))
+        poster.flush()
         self.assertEqual(delays, [0.25, 0.5])
         self.assertEqual(len(post.calls), 3)
 

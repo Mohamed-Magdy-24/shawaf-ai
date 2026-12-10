@@ -28,7 +28,12 @@ spool (one JSON file per item under ``spool_dir``); the in-memory queue is
 only a view over the spool. A worker restart reloads whatever is still
 spooled, a failed send keeps its file, and only an acknowledged item's
 file is deleted. The spool is capped (oldest dropped, logged) so an
-unreachable edged can never fill the disk. When the poster is not
+unreachable edged can never fill the disk. Delivery itself runs on the
+shared spool transport (worker/spool_poster.py): submit() never posts
+inline — it originally flushed synchronously on the detection path,
+with retries and backoff sleeps, one of the frame-loop stalls the
+security pass (PR #33) documented — a background flusher delivers
+instead, and explicit flush() calls remain for shutdown. When the poster is not
 configured at all (no edged address / token / site) it still spools when
 a spool dir is set: custody is taken by the spool and a later, configured
 process sharing the directory delivers. With neither transport nor
@@ -42,15 +47,15 @@ backend would refuse is dropped at the source instead of poisoning the
 spool.
 """
 
-import json
 import logging
 import math
 import os
-import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Callable, List, Optional, Union
+from typing import Callable, Optional, Union
+
+from worker.spool_poster import SpoolPoster
 
 log = logging.getLogger(__name__)
 
@@ -172,16 +177,27 @@ def validate_payload(payload: dict) -> Optional[str]:
     return None
 
 
-class LearningReviewPoster:
+class LearningReviewPoster(SpoolPoster):
     """Spools review items durably and posts them to edged when it can.
 
     ``site_id`` may be a string or a zero-arg callable returning one —
     the site is only known once edged starts the first camera, the same
     reason ``ZoneActivityReporter`` and ``ProductionSnapshotPoster``
     accept a callable. ``post`` is injectable for tests; in production it
-    is ``worker.edge_http.http_post`` (imported lazily, so importing
-    this module never requires the worker's HTTP arm).
+    is ``worker.edge_http.http_post`` (imported lazily by the base, so
+    importing this module never requires the worker's HTTP arm).
+
+    Custody is the shared spool discipline (worker/spool_poster.py) with
+    one local policy: while the poster is not configured (no edged
+    address / token / site) custody is spool-only — items are not also
+    held in the memory queue (``queue_while_disabled = False``), so a
+    disabled poster reports ``pending == 0`` and the spool is the whole
+    backlog, exactly as this poster behaved before it was re-based.
     """
+
+    path = REVIEW_PATH
+    kind = "learning review item"
+    queue_while_disabled = False
 
     def __init__(
         self,
@@ -196,225 +212,39 @@ class LearningReviewPoster:
         backoff_base_sec: float = 0.25,
         backoff_cap_sec: float = 30.0,
         sleep: Callable[[float], None] = time.sleep,
+        flush_interval_sec: float = 5.0,
+        autostart: bool = True,
     ) -> None:
-        base = (base_url or "").strip().rstrip("/")
-        if base and "://" not in base:
-            base = "http://" + base
-        self.url = base + REVIEW_PATH if base else ""
-        self.token = token
-        self._site = site_id
-        self._post = post or self._http_post
-        self._spool_dir = spool_dir or ""
-        self._max_queue = max(1, int(max_queue))
-        self._max_spool = max(0, int(max_spool))
-        self._attempts = max(1, int(attempts))
-        self._backoff_base = float(backoff_base_sec)
-        self._backoff_cap = float(backoff_cap_sec)
-        self._sleep = sleep
-        self._queue: List[dict] = []
-        self._queued_ids: set = set()
-        self._lock = threading.Lock()
-        if self._spool_dir:
-            self._refill_from_spool()
+        super().__init__(
+            base_url,
+            token,
+            site_id,
+            spool_dir=spool_dir,
+            post=post,
+            max_queue=max_queue,
+            max_spool=max_spool,
+            attempts=attempts,
+            backoff_base_sec=backoff_base_sec,
+            backoff_cap_sec=backoff_cap_sec,
+            flush_interval_sec=flush_interval_sec,
+            sleep=sleep,
+            autostart=autostart,
+        )
 
-    # -- identity / state ---------------------------------------------------
+    # -- spool hooks ------------------------------------------------------
 
-    @property
-    def site_id(self) -> str:
-        try:
-            return (self._site() if callable(self._site) else self._site) or ""
-        except Exception:
-            return ""
+    def _build_payload(self, item, site_id: str) -> dict:
+        return build_payload(item, site_id)
 
-    @property
-    def enabled(self) -> bool:
-        """True when delivery can be attempted (edged address+token+site)."""
-        return bool(self.url and self.token and self.site_id)
+    def _validate_payload(self, payload: dict) -> Optional[str]:
+        return validate_payload(payload)
 
-    @property
-    def spool_enabled(self) -> bool:
-        return bool(self._spool_dir and self._max_spool > 0)
+    def _payload_key(self, payload: dict) -> str:
+        return str(payload.get("id") or "")
 
-    @property
-    def pending(self) -> int:
-        """Items currently in the in-memory delivery queue."""
-        with self._lock:
-            return len(self._queue)
-
-    @property
-    def spooled(self) -> int:
-        """Item files currently held in the spool (best effort)."""
-        try:
-            return len(self._spool_files())
-        except Exception:
-            return 0
-
-    # -- spool ----------------------------------------------------------------
-
-    def _spool_files(self) -> List[str]:
-        """Spool file paths, oldest first (names sort by detected_at)."""
-        if not self._spool_dir or not os.path.isdir(self._spool_dir):
-            return []
-        names = [n for n in os.listdir(self._spool_dir) if n.endswith(".json")]
-        names.sort()
-        return [os.path.join(self._spool_dir, n) for n in names]
-
-    def _spool_path_for(self, payload: dict) -> str:
-        stamp = str(payload.get("detected_at", "")).replace(":", "").replace("-", "")
-        return os.path.join(self._spool_dir, f"{stamp}_{payload.get('id')}.json")
-
-    def _spool_write(self, payload: dict) -> bool:
-        if not self.spool_enabled:
-            return False
-        try:
-            os.makedirs(self._spool_dir, exist_ok=True)
-            path = self._spool_path_for(payload)
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(payload, fh)
-            os.replace(tmp, path)  # a crash mid-write never leaves a torn item
-            self._spool_trim()
-            return True
-        except Exception as exc:
-            log.error("learning review item %s could not be spooled: %s", payload.get("id"), exc)
-            return False
-
-    def _spool_trim(self) -> None:
-        files = self._spool_files()
-        excess = len(files) - self._max_spool
-        for path in files[: max(excess, 0)]:
-            log.warning("learning review spool full (%d): dropping oldest item file %s",
-                        self._max_spool, os.path.basename(path))
-            self._spool_delete_path(path)
-
-    def _spool_delete_path(self, path: str) -> None:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
-
-    def _spool_delete(self, payload: dict) -> None:
-        if self._spool_dir:
-            self._spool_delete_path(self._spool_path_for(payload))
-
-    def _refill_from_spool(self) -> None:
-        """Load spooled items into the queue (oldest first) up to its cap.
-
-        Called at startup and whenever the queue drains, so the spool —
-        not memory — is the real backlog. Corrupt files are logged and
-        left in place (never silently destroyed), but not queued.
-        """
-        if not self.spool_enabled:
-            return
-        with self._lock:
-            room = self._max_queue - len(self._queue)
-            if room <= 0:
-                return
-            for path in self._spool_files():
-                if room <= 0:
-                    break
-                try:
-                    with open(path, "r", encoding="utf-8") as fh:
-                        payload = json.load(fh)
-                except Exception as exc:
-                    log.warning("learning review spool file %s unreadable, skipped: %s", path, exc)
-                    continue
-                if not isinstance(payload, dict) or payload.get("id") in self._queued_ids:
-                    continue
-                if validate_payload(payload) is not None:
-                    continue
-                self._queue.append(payload)
-                self._queued_ids.add(payload["id"])
-                room -= 1
-
-    # -- delivery -------------------------------------------------------------
-
-    def submit(self, item) -> bool:
-        """Take custody of one review item. Never raises.
-
-        Returns True when the item is spooled (durable) and/or queued
-        for delivery. Returns False — with the reason logged — when the
-        item violates the backend's constraints, or when there is
-        neither a transport nor a spool to take custody of it.
-        """
-        try:
-            payload = build_payload(item, self.site_id)
-        except Exception as exc:
-            log.error("learning review item dropped: cannot build payload: %s", exc)
-            return False
-        problem = validate_payload(payload)
-        if problem is not None:
-            log.error("learning review item dropped: %s", problem)
-            return False
-        spooled = self._spool_write(payload)
-        if not self.enabled:
-            if spooled:
-                log.debug("learning review item %s spooled (poster not configured)", payload["id"])
-                return True
-            log.debug("learning review item dropped: poster not configured and no spool")
-            return False
-        with self._lock:
-            if payload["id"] not in self._queued_ids:
-                self._queue.append(payload)
-                self._queued_ids.add(payload["id"])
-                while len(self._queue) > self._max_queue:  # drop the oldest, never grow without bound
-                    dropped = self._queue.pop(0)
-                    self._queued_ids.discard(dropped["id"])
-                    self._spool_delete(dropped)
-        self.flush()
-        return True
-
-    def flush(self) -> None:
-        """Post queued items oldest-first; stop at the first failure.
-
-        The failed item stays at the head (and in the spool) and is
-        retried on the next submit/flush; because the store
-        ignores a repeated id, a retry that actually landed server-side
-        is harmless.
-        """
-        if not self.enabled:
-            return
-        while True:
-            with self._lock:
-                if not self._queue:
-                    break
-                item = self._queue[0]
-            if not self._deliver(item):
-                return
-            with self._lock:
-                if self._queue and self._queue[0] is item:
-                    self._queue.pop(0)
-                self._queued_ids.discard(item["id"])
-            self._spool_delete(item)
-        self._refill_from_spool()
-        # Refill may have loaded more; loop once more if it did.
-        with self._lock:
-            more = bool(self._queue)
-        if more:
-            self.flush()
-
-    def _deliver(self, payload: dict) -> bool:
-        delay = self._backoff_base
-        for attempt in range(self._attempts):
-            try:
-                self._post(self.url, self.token, payload)
-                return True
-            except Exception as exc:
-                if attempt + 1 >= self._attempts:
-                    log.warning(
-                        "learning review item %s not delivered (%d attempts, last error: %s); kept spooled",
-                        payload.get("id"), self._attempts, exc,
-                    )
-                    return False
-                self._sleep(min(delay, self._backoff_cap))
-                delay *= 2
-        return False
-
-    @staticmethod
-    def _http_post(url: str, token: str, payload: dict) -> None:
-        from worker.edge_http import http_post
-
-        http_post(url, token, payload)
+    def _spool_stamp(self, payload: dict) -> str:
+        # detected_at leads the spool filename, so files sort oldest-first.
+        return str(payload.get("detected_at", "")).replace(":", "").replace("-", "")
 
 
 def poster_from_config(config, base_url: Optional[str] = None, **kwargs) -> LearningReviewPoster:
