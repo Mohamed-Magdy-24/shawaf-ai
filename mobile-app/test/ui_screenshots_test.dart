@@ -28,6 +28,10 @@ import 'package:shawaf_ai_mobile/features/overview/presentation/cubit/overview_c
 import 'package:shawaf_ai_mobile/features/operations/domain/entities/operations_snapshot.dart';
 import 'package:shawaf_ai_mobile/features/operations/domain/repositories/operations_repository.dart';
 import 'package:shawaf_ai_mobile/features/operations/presentation/cubit/operations_cubit.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/entities/camera_detections.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/entities/sdp_negotiation.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/repositories/video_repository.dart';
+import 'package:shawaf_ai_mobile/features/video/presentation/cubit/video_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -132,6 +136,18 @@ const testOperationsSnapshot = OperationsSnapshot(
 class FakeOperationsRepository implements IOperationsRepository {
   @override
   Future<OperationsSnapshot> getOperations(String siteId) async => testOperationsSnapshot;
+}
+
+/// Serves a canned SDP answer and an empty detections read so the live
+/// viewports in the harness pages negotiate against the video feature's
+/// own repository instead of the network.
+class FakeVideoRepository implements IVideoRepository {
+  @override
+  Future<SdpNegotiation> negotiateSdp(String siteId, String cameraId, String offerSdp, {String streamProfile = 'main'}) async =>
+      SdpNegotiation(siteId: siteId, cameraId: cameraId, streamProfile: streamProfile, answerSdp: 'v=0 fake-answer');
+
+  @override
+  Future<CameraDetections> getDetections(String siteId, String cameraId) async => const CameraDetections();
 }
 
 void main() {
@@ -484,6 +500,9 @@ void main() {
                     siteId: testSites[0].id,
                     cameras: testCameras,
                   ))),
+              ),
+              BlocProvider<VideoCubit>(
+                create: (_) => VideoCubit(repository: FakeVideoRepository()),
               ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),
