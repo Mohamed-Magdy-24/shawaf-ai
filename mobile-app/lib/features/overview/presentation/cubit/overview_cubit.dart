@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../domain/repositories/overview_repository.dart';
 import 'overview_state.dart';
 
@@ -43,10 +44,10 @@ class OverviewCubit extends Cubit<OverviewState> {
       // No overview-specific error copy exists: the page never had one (a
       // failed source read showed empty figures, and the only error screen
       // is SiteCubit's, which is untouched). The cubit therefore carries
-      // the repository's own message, stripped the way SiteCubit,
-      // AlertInboxCubit and CameraStreamCubit strip theirs, instead of
-      // inventing a new sentence for this page.
-      emit(OverviewError(e.toString().replaceAll('Exception: ', '')));
+      // the repository's own message, cleaned by the shared
+      // errorMessage sanitizer, instead of inventing a new sentence
+      // for this page.
+      emit(OverviewError(errorMessage(e)));
     }
   }
 }
