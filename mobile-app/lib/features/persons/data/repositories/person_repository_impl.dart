@@ -54,10 +54,22 @@ import '../../domain/repositories/person_repository.dart';
 /// person itself); the unwrapping below also tolerates the wrapped
 /// shapes other features use.
 ///
-/// Tracking has NO backend yet: there are no track endpoints and no
-/// relay carries a designation to the worker's coordinator, so
-/// [startTracking]/[stopTracking] fail honestly and [getTrackSession]
-/// answers not-tracking locally instead of inventing positions.
+///   GET    /api/v1/sites/{siteId}/person-registry/{personId}/track
+///                                                             -> track session
+///   POST   /api/v1/sites/{siteId}/person-registry/{personId}/track
+///          body {"ttl_sec"?} (the server's default box applies
+///          when the field is omitted)                        -> 201 track session
+///   DELETE /api/v1/sites/{siteId}/person-registry/{personId}/track
+///                                                             -> track session (ended)
+///
+/// A track session is `{person_id, status, started_at, expires_at,
+/// current, trail, zoom_mode, live_feed}` served bare. The
+/// designation is persisted on the server and relayed to the
+/// worker's coordinator; the sightings the coordinator posts back
+/// are served as the session's current position and trail.
+/// `live_feed` stays false: no push channel serves the track view,
+/// so positions are the latest recorded, read fresh on every call,
+/// and [watchTrack] still fails honestly.
 class PersonRepositoryImpl implements IPersonRepository {
   final IApiClient _apiClient;
   final MediaApi _media;
@@ -232,30 +244,43 @@ class PersonRepositoryImpl implements IPersonRepository {
   Future<Uint8List> exportMonthlyReport(String siteId, String month) =>
       _media.getBytes('${_reports(siteId)}/monthly/export?month=$month');
 
-  static const String _trackNotConnected =
-      'Person tracking is not connected yet: the server has no track '
-      'endpoints and no relay to the camera coordinator, so a '
-      'designation cannot start from the app.';
+  /// Track sessions are served bare, like persons; the unwrapping
+  /// tolerates the wrapped shapes other features use.
+  TrackSession _trackSession(dynamic response) {
+    if (response is Map) {
+      var v = response['session'] ?? response['data'] ?? response;
+      if (v is Map && v['session'] is Map) v = v['session'];
+      if (v is Map) return TrackSession.fromJson(v.cast<String, dynamic>());
+    }
+    throw Exception('Invalid server response for person track endpoint');
+  }
 
   @override
-  Future<TrackSession> startTracking(String siteId, String personId) async =>
-      throw StateError(_trackNotConnected);
+  Future<TrackSession> startTracking(String siteId, String personId) async {
+    final response = await _apiClient.post(
+      '${_person(siteId, personId)}/track',
+      body: const <String, dynamic>{},
+    );
+    return _trackSession(response);
+  }
 
   @override
-  Future<TrackSession> getTrackSession(String siteId, String personId) async =>
-      // Nobody is tracked through this system yet, and a session must
-      // never be invented: answer the true state locally.
-      TrackSession(personId: personId, status: TrackStatus.notTracking);
+  Future<TrackSession> getTrackSession(String siteId, String personId) async {
+    final response = await _apiClient.get('${_person(siteId, personId)}/track');
+    return _trackSession(response);
+  }
 
   @override
-  Future<void> stopTracking(String siteId, String personId) async =>
-      throw StateError(_trackNotConnected);
+  Future<void> stopTracking(String siteId, String personId) async {
+    await _apiClient.delete('${_person(siteId, personId)}/track');
+  }
 
   @override
   Stream<TrackSession> watchTrack(String siteId, String personId) => Stream.error(
         StateError(
-          'The live track feed is not connected yet: the coordinator does '
-          'not push person positions to the app.',
+          'The live track feed is not connected: the server does not '
+          'push person positions to the app, so positions are read '
+          'with getTrackSession.',
         ),
       );
 }
