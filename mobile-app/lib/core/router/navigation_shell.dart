@@ -288,6 +288,11 @@ class _NavigationShellState extends State<NavigationShell> {
                 final w = c.maxWidth;
                 final compact = w < AppBreakpoints.shellCompact;
                 final medium = w < AppBreakpoints.shellWide;
+                // Landscape on a short screen: the floating bottom bar
+                // would eat a fifth of the height, so navigation moves
+                // to a slim rail on the left edge instead.
+                final rail =
+                    AppBreakpoints.isShortWide(Size(w, c.maxHeight));
                 // The badge listens to the inbox itself: it must fall the moment a violation is removed.
                 return BlocBuilder<AlertInboxCubit, AlertInboxState>(
                   buildWhen: (a, b) => a.newCount != b.newCount,
@@ -296,7 +301,10 @@ class _NavigationShellState extends State<NavigationShell> {
                     return Scaffold(
                       backgroundColor: AppColors.canvas,
                       body: Stack(children: [
-                        Column(children: [
+                        Padding(
+                          padding: EdgeInsets.only(
+                              left: rail ? AppSpacing.sidebarWidthCollapsed : 0),
+                          child: Column(children: [
                           if (isOffline)
                             DegradedBanner(
                               message:
@@ -309,8 +317,8 @@ class _NavigationShellState extends State<NavigationShell> {
                           Expanded(
                             // On a phone the floating bottom bar sits over the page: keep the last card reachable above it.
                             child: Padding(
-                                padding:
-                                    EdgeInsets.only(bottom: compact ? 84 : 0),
+                                padding: EdgeInsets.only(
+                                    bottom: compact && !rail ? 84 : 0),
                                 child: AnimatedSwitcher(
                                   // The page builds in: transparent first, then it rises and settles while its blocks stagger in.
                                   duration:
@@ -336,10 +344,30 @@ class _NavigationShellState extends State<NavigationShell> {
                                       child: widget.child),
                                 )),
                           ),
-                        ]),
+                          ]),
+                        ),
+                        if (rail)
+                          Positioned(
+                            left: 12,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: _NavRail(
+                                primary: _primary,
+                                selected: selected >= 0 && selected < 5
+                                    ? selected
+                                    : 5,
+                                newCount: newCount,
+                                onSelect: (i) => i < 5
+                                    ? context.go(_primary[i].path)
+                                    : _openMore(context),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           top: compact ? 10 : 18,
-                          left: compact ? 10 : 24,
+                          left: (compact ? 10 : 24) +
+                              (rail ? AppSpacing.sidebarWidthCollapsed : 0),
                           right: compact ? 10 : 24,
                           child: _FloatingBar(
                             compact: compact,
@@ -358,7 +386,7 @@ class _NavigationShellState extends State<NavigationShell> {
                                 _switchSite(context, code, siteState),
                           ),
                         ),
-                        if (compact)
+                        if (compact && !rail)
                           Positioned(
                             bottom: 12,
                             left: 12,
@@ -396,6 +424,122 @@ class _NavigationShellState extends State<NavigationShell> {
           },
         );
       },
+    );
+  }
+}
+
+/// The landscape counterpart of the bottom pill bar: the same five
+/// primary destinations plus More, stacked in a floating capsule on the
+/// left edge. Shown only on short, wide viewports (see
+/// [AppBreakpoints.isShortWide]), where vertical space is the scarce
+/// dimension. Visual language mirrors PillNav: panel surface, pill
+/// radius, floating shadow, ink indicator behind the active icon.
+class _NavRail extends StatelessWidget {
+  final List<_Dest> primary;
+  final int selected;
+  final int newCount;
+  final ValueChanged<int> onSelect;
+
+  const _NavRail({
+    required this.primary,
+    required this.selected,
+    required this.newCount,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dests = primary.take(5).toList();
+    return Container(
+      key: const Key('nav-rail'),
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+          color: AppColors.panel,
+          borderRadius: AppRadius.pillAll,
+          boxShadow: AppShadows.floating),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < dests.length; i++)
+          _RailButton(
+            label: dests[i].label,
+            icon: dests[i].icon,
+            badge: dests[i].path == '/inbox' ? newCount : 0,
+            active: i == selected,
+            onTap: () => onSelect(i),
+          ),
+        _RailButton(
+          label: 'More',
+          icon: AppIcons.moreApps,
+          badge: 0,
+          active: selected == 5,
+          onTap: () => onSelect(5),
+        ),
+      ]),
+    );
+  }
+}
+
+class _RailButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final int badge;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _RailButton({
+    required this.label,
+    required this.icon,
+    required this.badge,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? AppColors.pillActiveFg : AppColors.textSecondary;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: PressScale(
+          scale: 0.94,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: active ? AppColors.pillActiveBg : Colors.transparent,
+                  borderRadius: AppRadius.pillAll),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Icon(icon, size: 16, color: fg),
+                if (badge > 0)
+                  Positioned(
+                    top: -6,
+                    right: -10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                          color: active ? AppColors.onInk : AppColors.ink,
+                          borderRadius: AppRadius.pillAll),
+                      child: Text('$badge',
+                          style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: active
+                                  ? AppColors.ink
+                                  : AppColors.onInk)),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
