@@ -40,6 +40,11 @@ class PresenceRadarWidget extends StatelessWidget {
     }
 
     return ListView.builder(
+      // The presence page hosts this list inside its own
+      // SingleChildScrollView, so the list must size to its content —
+      // the same shrink-wrap pattern as the presence table below it.
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: AppSpacing.p16,
       itemCount: presenceList.length,
       itemBuilder: (context, index) {

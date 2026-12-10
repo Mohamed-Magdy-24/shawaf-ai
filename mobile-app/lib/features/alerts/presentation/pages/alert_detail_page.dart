@@ -10,6 +10,7 @@ import '../../../../services/api_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_effects.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -84,35 +85,11 @@ class AlertDetailPage extends StatelessWidget {
     final cameraDisplay = event.cameraName ?? (event.cameraId.isNotEmpty ? event.cameraId : 'Unknown camera');
     final isNew = event.state.toUpperCase() == 'NEW';
 
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: AppBar(
-        title: const Text('Violation'),
-        leading: IconButton(
-          icon: const Icon(AppIcons.back),
-          onPressed: () => context.canPop() ? context.pop() : context.go('/inbox'),
-        ),
-        actions: [
-          if (isAdminUser(context))
-            IconButton(
-              key: const Key('delete-violation'),
-              tooltip: 'Delete this violation',
-              icon: const Icon(AppIcons.delete),
-              onPressed: () async {
-                if (await confirmAndDeleteViolation(context, event) && context.mounted) {
-                  context.canPop() ? context.pop() : context.go('/inbox');
-                }
-              },
-            ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: AppSpacing.p20,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: Reveal.stagger([
-            // Section 1: Overview & Personnel
-            AppCard(
+    // The five dossier sections, built once and arranged by the
+    // body below: one column under medium width, two panes at
+    // medium and up (record left, workflow right).
+    final overviewCard =
+        AppCard(
               padding: AppSpacing.p20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,11 +215,9 @@ class AlertDetailPage extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-            AppSpacing.vGap16,
-
-            // Section 2: Visual Snapshot / Optical Flow Evidence
-            AppCard(
+            );
+    final evidenceCard =
+        AppCard(
               padding: AppSpacing.p20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,38 +264,36 @@ class AlertDetailPage extends StatelessWidget {
                   ViolationClip(eventId: event.id),
                 ],
               ),
-            ),
-            if ((event.incidentId ?? '').isNotEmpty && event.siteId.isNotEmpty) ...[
-              AppSpacing.vGap16,
-              AppCard(
-                padding: AppSpacing.p20,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Same person, other cameras', style: AppTypography.titleSmall),
-                          Text('Every camera this person was followed on, and every violation linked to them.',
-                              style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
-                        ],
-                      ),
+            );
+    final journeyCard =
+        (event.incidentId ?? '').isNotEmpty && event.siteId.isNotEmpty
+            ? AppCard(
+              padding: AppSpacing.p20,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Same person, other cameras', style: AppTypography.titleSmall),
+                        Text('Every camera this person was followed on, and every violation linked to them.',
+                            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+                      ],
                     ),
-                    AppSpacing.hGap12,
-                    OutlinedButton(
-                      key: const Key('open-same-person-journey'),
-                      onPressed: () => context.push('/incident/${event.siteId}/${event.incidentId}'),
-                      child: const Text('Open journey'),
-                    ),
-                  ],
-                ),
+                  ),
+                  AppSpacing.hGap12,
+                  OutlinedButton(
+                    key: const Key('open-same-person-journey'),
+                    onPressed: () => context.push('/incident/${event.siteId}/${event.incidentId}'),
+                    child: const Text('Open journey'),
+                  ),
+                ],
               ),
-            ],
-            AppSpacing.vGap16,
-
-            // Section 3: Status Workflow
-            AppCard(
+            )
+            : null;
+    final historyCard =
+        AppCard(
               padding: AppSpacing.p20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,14 +325,10 @@ class AlertDetailPage extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-            AppSpacing.vGap16,
-
-            AlarmVerdictCard(violationId: event.id),
-            AppSpacing.vGap16,
-
-            // Section 4: Mandatory FR-ALT-008 Audit Decision Panel (One Dark Charcoal Card)
-            AppCard(
+            );
+    final verdictCard = AlarmVerdictCard(violationId: event.id);
+    final decisionCard =
+        AppCard(
               padding: AppSpacing.p20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,8 +442,94 @@ class AlertDetailPage extends StatelessWidget {
                   ),
                 ],
               ),
+            );
+
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(
+        title: const Text('Violation'),
+        leading: IconButton(
+          icon: const Icon(AppIcons.back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/inbox'),
+        ),
+        actions: [
+          if (isAdminUser(context))
+            IconButton(
+              key: const Key('delete-violation'),
+              tooltip: 'Delete this violation',
+              icon: const Icon(AppIcons.delete),
+              onPressed: () async {
+                if (await confirmAndDeleteViolation(context, event) && context.mounted) {
+                  context.canPop() ? context.pop() : context.go('/inbox');
+                }
+              },
             ),
-          ]),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: AppSpacing.p20,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Below medium width: the established single column.
+            // At medium and up: two panes — the record (overview,
+            // evidence, journey) on the left, the workflow (history,
+            // verdict, decision) on the right — so the decision panel
+            // no longer sits below the full evidence scroll.
+            if (constraints.maxWidth < AppBreakpoints.medium) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: Reveal.stagger([
+                  overviewCard,
+                  AppSpacing.vGap16,
+                  evidenceCard,
+                  if (journeyCard != null) ...[
+                    AppSpacing.vGap16,
+                    journeyCard,
+                  ],
+                  AppSpacing.vGap16,
+                  historyCard,
+                  AppSpacing.vGap16,
+                  verdictCard,
+                  AppSpacing.vGap16,
+                  decisionCard,
+                ]),
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: Reveal.stagger([
+                      overviewCard,
+                      AppSpacing.vGap16,
+                      evidenceCard,
+                      if (journeyCard != null) ...[
+                        AppSpacing.vGap16,
+                        journeyCard,
+                      ],
+                    ]),
+                  ),
+                ),
+                AppSpacing.hGap16,
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: Reveal.stagger([
+                      historyCard,
+                      AppSpacing.vGap16,
+                      verdictCard,
+                      AppSpacing.vGap16,
+                      decisionCard,
+                    ]),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

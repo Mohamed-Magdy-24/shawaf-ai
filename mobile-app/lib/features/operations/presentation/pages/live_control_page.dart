@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_effects.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -116,7 +117,13 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
 
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final isWide = constraints.maxWidth > 960;
+                        // Side-by-side once the width allows it, and on
+                        // short wide screens (landscape phones) even below
+                        // that width: stacking the panel under the video
+                        // would push it off a 400px-tall screen.
+                        final isWide = constraints.maxWidth > 960 ||
+                            AppBreakpoints.isShortWide(
+                                MediaQuery.sizeOf(context));
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
