@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../domain/repositories/settings_repository.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/soft_card.dart';
 
@@ -21,8 +21,6 @@ class _RetentionSettingsCardState extends State<RetentionSettingsCard> {
   String? _error;
   bool _busy = false;
 
-  IApiClient get _api => sl<IApiClient>();
-
   @override
   void initState() {
     super.initState();
@@ -39,7 +37,7 @@ class _RetentionSettingsCardState extends State<RetentionSettingsCard> {
     final site = widget.siteId;
     if (site == null) return;
     try {
-      final r = await _api.get('/api/v1/sites/$site/retention') as Map;
+      final r = await sl<ISettingsRepository>().getRetention(site);
       if (!mounted) return;
       setState(() {
         _saved = (r['evidence_days'] as num).toInt();
@@ -61,7 +59,7 @@ class _RetentionSettingsCardState extends State<RetentionSettingsCard> {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      await _api.put('/api/v1/sites/${widget.siteId}/retention', body: {'evidence_days': n});
+      await sl<ISettingsRepository>().saveRetention(widget.siteId!, n);
       if (!mounted) return;
       setState(() => _saved = n);
       AppToast.show(context, n == 0 ? 'Evidence is kept until you clean it' : 'Evidence older than $n days is deleted automatically', icon: AppIcons.success);

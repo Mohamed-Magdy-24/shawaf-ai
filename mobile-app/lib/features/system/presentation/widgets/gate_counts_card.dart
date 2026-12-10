@@ -1,10 +1,11 @@
-import 'camera_rows.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
+import '../../domain/repositories/analytics_repository.dart';
 import 'heatmap_card.dart' show CameraListLoader;
+
+export '../../domain/gate_line.dart';
 
 typedef GateCountsLoader = Future<Map<String, dynamic>> Function(
     String siteId, int days);
@@ -12,16 +13,6 @@ typedef GateLineLoader = Future<List<double>?> Function(
     String siteId, String cameraId);
 typedef GateLineSaver = Future<void> Function(
     String siteId, String cameraId, List<double>? line);
-
-/// Parses the line the server sends ([x1, y1, x2, y2] or null).
-List<double>? parseGateLine(dynamic raw) {
-  if (raw is! List || raw.length != 4) return null;
-  final v = [
-    for (final n in raw)
-      if (n is num) n.toDouble()
-  ];
-  return v.length == 4 ? v : null;
-}
 
 /// The normal pointing to the "in" side: the left-hand side on screen when walking from point 1 to point 2.
 Offset gateInNormal(List<double> l) {
@@ -126,9 +117,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
     try {
       final res = widget.loader != null
           ? await widget.loader!(id, _days)
-          : Map<String, dynamic>.from(await sl<IApiClient>().get(
-              '/api/v1/sites/$id/gate-counts',
-              queryParams: {'days': '$_days'}) as Map);
+          : await sl<IAnalyticsRepository>().getGateCounts(id, _days);
       try {
         _cameras = await _listCameras(id); // names for the table; the ids still show if this fails
       } catch (_) {}
@@ -150,8 +139,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
 
   Future<List<Map<String, dynamic>>> _listCameras(String id) async {
     if (widget.camerasLoader != null) return widget.camerasLoader!(id);
-    final r = await sl<IApiClient>().get('/api/v1/sites/$id/cameras');
-    return cameraRows(r);
+    return sl<IAnalyticsRepository>().getCameras(id);
   }
 
   Future<void> _openEditor() async {
@@ -166,7 +154,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
     try {
       final cams = widget.camerasLoader != null
           ? await widget.camerasLoader!(id)
-          : cameraRows(await sl<IApiClient>().get('/api/v1/sites/$id/cameras'));
+          : await sl<IAnalyticsRepository>().getCameras(id);
       _cameras = cams;
       _camera ??= cams.isEmpty ? null : '${cams.first['camera_id']}';
       await _loadLine();
@@ -193,8 +181,7 @@ class _GateCountsCardState extends State<GateCountsCard> {
     try {
       final List<double>? line = widget.lineLoader != null
           ? await widget.lineLoader!(id, cam)
-          : parseGateLine((await sl<IApiClient>()
-              .get('/api/v1/sites/$id/cameras/$cam/gate-line') as Map)['line']);
+          : await sl<IAnalyticsRepository>().getGateLine(id, cam);
       if (mounted) {
         setState(() {
           _points = line == null
@@ -224,12 +211,8 @@ class _GateCountsCardState extends State<GateCountsCard> {
     try {
       if (widget.lineSaver != null) {
         await widget.lineSaver!(id, cam, line);
-      } else if (line == null) {
-        await sl<IApiClient>()
-            .delete('/api/v1/sites/$id/cameras/$cam/gate-line');
       } else {
-        await sl<IApiClient>().put('/api/v1/sites/$id/cameras/$cam/gate-line',
-            body: {'line': line});
+        await sl<IAnalyticsRepository>().saveGateLine(id, cam, line);
       }
       if (mounted) {
         setState(() {

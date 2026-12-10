@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/repositories/settings_repository.dart';
 
 /// Admin switches for face matching and cross-camera linking. Both are off until an
 /// administrator turns them on; the state shown here is read from the server.
@@ -64,7 +64,7 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
     final cur = st!;
     setState(() { busy = true; timesError = null; timesSaved = false; });
     try {
-      final r = await api.put(_path, body: {
+      final m = await sl<ISettingsRepository>().saveIdentitySettings(siteId!, {
         'face_matching': cur['face_matching'] == true,
         'cross_camera_linking': cur['cross_camera_linking'] == true,
         'reid_window_sec': (window! * 60).round(),
@@ -72,7 +72,6 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
         'id_tail_sec': tail!.round(),
         'incident_cap_sec': (cap! * 60).round(),
       });
-      final m = Map<String, dynamic>.from(r as Map);
       if (mounted) setState(() { st = m; _fillTimes(m); timesSaved = true; });
     } catch (e) {
       if (mounted) setState(() => timesError = 'Could not save. Only an administrator can change this.');
@@ -90,15 +89,10 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
           decoration: InputDecoration(labelText: label, helperText: hint, helperMaxLines: 3, counterText: ''),
         ),
       );
-  IApiClient get api => sl<IApiClient>();
-
-  String get _path => '/api/v1/sites/$siteId/identity-settings';
-
   Future<void> _load() async {
     try {
-      final r = await api.get(_path);
+      final m = await sl<ISettingsRepository>().getIdentitySettings(siteId!);
       if (mounted) {
-        final m = Map<String, dynamic>.from(r as Map);
         setState(() { st = m; _fillTimes(m); });
       }
     } catch (e) {
@@ -110,11 +104,11 @@ class _IdentitySettingsCardState extends State<IdentitySettingsCard> {
     final cur = st!;
     setState(() { busy = true; error = null; });
     try {
-      final r = await api.put(_path, body: {
+      final m = await sl<ISettingsRepository>().saveIdentitySettings(siteId!, {
         'face_matching': face ?? cur['face_matching'] == true,
         'cross_camera_linking': cross ?? cur['cross_camera_linking'] == true,
       });
-      if (mounted) setState(() => st = Map<String, dynamic>.from(r as Map));
+      if (mounted) setState(() => st = m);
     } catch (e) {
       if (mounted) setState(() => error = 'Could not save. Only an administrator can change this.');
     } finally {
