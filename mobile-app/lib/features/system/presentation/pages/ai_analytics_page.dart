@@ -128,7 +128,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             const SizedBox(height: 16),
             // Two equal columns on a wide screen, one on a phone. Same gap everywhere.
             LayoutBuilder(builder: (context, c) {
-              final two = c.maxWidth >= 1000 && cards.length > 1;
+              final two = c.maxWidth >= AppBreakpoints.shellCompact && cards.length > 1;
               final w = two ? (c.maxWidth - 16) / 2 : c.maxWidth;
               return Wrap(spacing: 16, runSpacing: 16, children: [for (final card in cards) SizedBox(width: w, child: card)]);
             }),
@@ -280,8 +280,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             _scroll(SizedBox(width: 310, child: Segmented<int>(options: const [0, 1], selected: _spanIx, label: _spanLabel, onChanged: (i) { setState(() { _spanIx = i; _focus = null; }); _load(); }))),
           ]);
 
+      // Default cache extent: a 30000px extent built the whole page eagerly,
+      // which is virtualization in name only.
       // ignore: deprecated_member_use
-      return ListView(cacheExtent: 30000, padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
+      return ListView(padding: EdgeInsets.fromLTRB(pad, 8, pad, 100), children: [
         Reveal(
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 16, runSpacing: 12, children: [
             SizedBox(

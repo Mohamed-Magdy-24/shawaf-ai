@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
@@ -22,7 +23,9 @@ class _LineAreaChartState extends State<LineAreaChart> with SingleTickerProvider
   @override
   void didUpdateWidget(LineAreaChart old) {
     super.didUpdateWidget(old);
-    if (old.values != widget.values) _c.forward(from: 0);
+    // Parents mint a fresh list on every rebuild (e.g. a poll refresh), so an
+    // identity check would replay the entrance animation on unchanged data.
+    if (!listEquals(old.values, widget.values)) _c.forward(from: 0);
   }
 
   @override
@@ -163,7 +166,8 @@ class _BarChartWidgetState extends State<BarChartWidget> with SingleTickerProvid
   @override
   void didUpdateWidget(BarChartWidget old) {
     super.didUpdateWidget(old);
-    if (old.values != widget.values) _c.forward(from: 0);
+    // See LineAreaChart: compare values, not list identity.
+    if (!listEquals(old.values, widget.values)) _c.forward(from: 0);
   }
 
   @override

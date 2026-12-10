@@ -234,7 +234,7 @@ class _BoardState extends State<_Board> {
       final narrow = box.maxWidth < AppBreakpoints.medium;
       final columns = [
         for (var i = 0; i < _cols.length; i++)
-          Reveal(index: i, child: _column(_cols[i], alerts.where((e) => _stateOf(e) == _cols[i].state).toList(), siteId)),
+          Reveal(index: i, child: _column(_cols[i], alerts.where((e) => _stateOf(e) == _cols[i].state).toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)), siteId)),
       ];
       if (narrow) {
         return ListView.separated(padding: const EdgeInsets.fromLTRB(16, 0, 16, 90), itemCount: columns.length, separatorBuilder: (_, __) => const SizedBox(height: 14), itemBuilder: (_, i) => SizedBox(height: 420, child: columns[i]));
@@ -247,7 +247,7 @@ class _BoardState extends State<_Board> {
   }
 
   Widget _column(_Col col, List<SurveillanceEvent> items, String siteId) {
-    items.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    // Callers pass items newest-first; this builder does not sort or mutate.
     return DragTarget<SurveillanceEvent>(
       onWillAcceptWithDetails: (d) {
         final ok = _canMove(_stateOf(d.data), col.state);
