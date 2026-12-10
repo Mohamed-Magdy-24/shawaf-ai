@@ -385,7 +385,9 @@ void main() {
           harness(repo: repo, child: const CameraWallPage()));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
-      expect(columns(), 2, reason: 'portrait tablet: two columns, as today');
+      expect(columns(), 1,
+          reason: 'portrait tablet: padded content (720px) is below the '
+              'canonical compact breakpoint, so one column');
       expect(tester.takeException(), isNull);
 
       await setSize(tester, const Size(915, 412));
