@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/network/api_client.dart';
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
+import 'package:shawaf_ai_mobile/features/system/data/repositories/settings_repository_impl.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/widgets/shifts_settings_card.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/widgets/zone_shifts_card.dart';
 
@@ -66,7 +67,7 @@ void main() {
         theme: AppTheme.darkTheme,
         home: Scaffold(
             body: SingleChildScrollView(
-                child: ShiftsSettingsCard(siteId: 's1', api: api)))));
+                child: ShiftsSettingsCard(siteId: 's1', repository: SettingsRepositoryImpl(apiClient: api))))));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('shifts-empty')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shift-add')));

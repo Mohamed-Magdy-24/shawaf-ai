@@ -28,12 +28,24 @@ import 'package:shawaf_ai_mobile/features/overview/presentation/cubit/overview_c
 import 'package:shawaf_ai_mobile/features/operations/domain/entities/operations_snapshot.dart';
 import 'package:shawaf_ai_mobile/features/operations/domain/repositories/operations_repository.dart';
 import 'package:shawaf_ai_mobile/features/operations/presentation/cubit/operations_cubit.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/entities/camera_detections.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/entities/sdp_negotiation.dart';
+import 'package:shawaf_ai_mobile/features/video/domain/repositories/video_repository.dart';
+import 'package:shawaf_ai_mobile/features/video/presentation/cubit/video_cubit.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/domain/entities/infrastructure_snapshot.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/domain/repositories/infrastructure_repository.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_sites_cubit.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_zones_cubit.dart';
 import 'package:shawaf_ai_mobile/features/infrastructure/presentation/cubit/infrastructure_nvrs_cubit.dart';
 import 'package:shawaf_ai_mobile/features/cameras/domain/zone_rule.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/audit_entry.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/entities/system_snapshots.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/repositories/audit_repository.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/repositories/diagnostics_repository.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/repositories/settings_repository.dart';
+import 'package:shawaf_ai_mobile/features/system/presentation/cubit/accounts_cubit.dart';
+import 'package:shawaf_ai_mobile/features/system/presentation/cubit/audit_cubit.dart';
+import 'package:shawaf_ai_mobile/features/system/presentation/cubit/diagnostics_cubit.dart';
 
 import 'package:shawaf_ai_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:shawaf_ai_mobile/features/overview/presentation/pages/overview_page.dart';
@@ -140,6 +152,18 @@ class FakeOperationsRepository implements IOperationsRepository {
   Future<OperationsSnapshot> getOperations(String siteId) async => testOperationsSnapshot;
 }
 
+/// Serves a canned SDP answer and an empty detections read so the live
+/// viewports in the harness pages negotiate against the video feature's
+/// own repository instead of the network.
+class FakeVideoRepository implements IVideoRepository {
+  @override
+  Future<SdpNegotiation> negotiateSdp(String siteId, String cameraId, String offerSdp, {String streamProfile = 'main'}) async =>
+      SdpNegotiation(siteId: siteId, cameraId: cameraId, streamProfile: streamProfile, answerSdp: 'v=0 fake-answer');
+
+  @override
+  Future<CameraDetections> getDetections(String siteId, String cameraId) async => const CameraDetections();
+}
+
 /// Fallback infrastructure snapshots served by the fake infrastructure
 /// repository. The harness seeds the cubits' loaded states from the shared
 /// fixtures (see buildHarness), so these only answer if a page ever asks
@@ -196,6 +220,51 @@ class FakeInfrastructureRepository implements IInfrastructureRepository {
 
   @override
   Future<void> deleteNvr(String siteId, String nvrId) async {}
+}
+
+/// Seeded audit entries for the AuditTrailPage screenshot. The harness
+/// seeds the AuditCubit's loaded state from these (see buildHarness);
+/// the fake repository answers with the same page if the page ever asks
+/// again.
+final testAuditEntries = <AuditEntry>[
+  AuditEntry(id: 2, at: DateTime.utc(2026, 12, 7, 10, 15), actorType: 'user', actorLabel: 'operator_sec', action: 'LOGIN_SUCCESS', resource: 'session', details: const {}),
+  AuditEntry(id: 1, at: DateTime.utc(2026, 12, 7, 9, 58), actorType: 'user', actorLabel: 'operator_sec', action: 'CAMERA_UPDATED', resource: 'camera', details: const {}),
+];
+
+class FakeAuditRepository implements IAuditRepository {
+  @override
+  Future<AuditPage> getAuditPage({String? action, int beforeId = 0, int limit = 50}) async => AuditPage(entries: testAuditEntries, nextBeforeId: 0);
+}
+
+/// Seeded accounts for the SettingsPage screenshot, in the shape the
+/// server returns them.
+final testAccounts = <Map<String, dynamic>>[
+  {'username': 'admin', 'is_admin': true, 'disabled': false},
+  {'username': 'operator_sec', 'is_admin': false, 'disabled': false},
+];
+
+/// Serves the seeded accounts. Only the accounts read is answered: the
+/// settings cards resolve the repository from the service locator,
+/// which the harness does not set up, so they fail soft into their
+/// error states exactly as they did before the migration.
+class FakeSettingsRepository implements ISettingsRepository {
+  @override
+  Future<AccountsSnapshot> getAccounts() async => AccountsSnapshot(accounts: testAccounts);
+
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+}
+
+/// Seeded health document for the SystemDiagnosticsPage screenshot.
+final testHealth = <String, dynamic>{
+  'status': 'SERVING',
+  'components': {'postgres': 'UP'},
+  'uptime_sec': 90061,
+};
+
+class FakeDiagnosticsRepository implements IDiagnosticsRepository {
+  @override
+  Future<Map<String, dynamic>> getHealth() async => testHealth;
 }
 
 void main() {
@@ -549,6 +618,9 @@ void main() {
                     cameras: testCameras,
                   ))),
               ),
+              BlocProvider<VideoCubit>(
+                create: (_) => VideoCubit(repository: FakeVideoRepository()),
+              ),
               BlocProvider<InfrastructureSitesCubit>(
                 create: (_) => InfrastructureSitesCubit(repository: FakeInfrastructureRepository())
                   ..emit(const InfrastructureSitesLoaded(InfrastructureSitesSnapshot(
@@ -568,6 +640,18 @@ void main() {
                     siteId: testSites[0].id,
                     nvrs: const [],
                   ))),
+              ),
+              BlocProvider<AccountsCubit>(
+                create: (_) => AccountsCubit(repository: FakeSettingsRepository())
+                  ..emit(AccountsLoaded(AccountsSnapshot(accounts: testAccounts))),
+              ),
+              BlocProvider<AuditCubit>(
+                create: (_) => AuditCubit(repository: FakeAuditRepository())
+                  ..emit(AuditLoaded(AuditSnapshot(action: null, entries: testAuditEntries, nextBeforeId: 0))),
+              ),
+              BlocProvider<DiagnosticsCubit>(
+                create: (_) => DiagnosticsCubit(repository: FakeDiagnosticsRepository())
+                  ..emit(DiagnosticsLoaded(DiagnosticsSnapshot(health: testHealth))),
               ),
               BlocProvider<ConnectivityCubit>(
                 create: (_) => ConnectivityCubit(),

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
 import 'package:shawaf_ai_mobile/core/network/api_client.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
+import 'package:shawaf_ai_mobile/features/system/data/repositories/settings_repository_impl.dart';
+import 'package:shawaf_ai_mobile/features/system/domain/repositories/settings_repository.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/widgets/identity_settings_card.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 
@@ -33,6 +35,8 @@ void main() {
     final api = _Api();
     if (sl.isRegistered<IApiClient>()) await sl.unregister<IApiClient>();
     sl.registerSingleton<IApiClient>(api);
+    if (sl.isRegistered<ISettingsRepository>()) await sl.unregister<ISettingsRepository>();
+    sl.registerSingleton<ISettingsRepository>(SettingsRepositoryImpl(apiClient: api));
     await t.pumpWidget(MaterialApp(home: Scaffold(body: BlocProvider<SiteCubit>.value(value: _Cubit(), child: const SingleChildScrollView(child: IdentitySettingsCard())))));
     await t.pumpAndSettle();
     final sw = t.widgetList<Switch>(find.byType(Switch)).toList();
@@ -50,6 +54,8 @@ void main() {
     final api = _Api()..state = {..._Api().state, 'reid_window_sec': 600, 'track_hold_ms': 1500, 'id_tail_sec': 10, 'incident_cap_sec': 3600};
     if (sl.isRegistered<IApiClient>()) await sl.unregister<IApiClient>();
     sl.registerSingleton<IApiClient>(api);
+    if (sl.isRegistered<ISettingsRepository>()) await sl.unregister<ISettingsRepository>();
+    sl.registerSingleton<ISettingsRepository>(SettingsRepositoryImpl(apiClient: api));
     t.view.physicalSize = const Size(1400, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
