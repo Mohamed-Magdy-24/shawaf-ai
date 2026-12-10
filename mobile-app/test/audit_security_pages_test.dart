@@ -6,6 +6,8 @@ import 'package:shawaf_ai_mobile/core/network/api_client.dart';
 import 'package:shawaf_ai_mobile/features/security/data/repositories/security_repository_impl.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/cubit/security_cubit.dart';
 import 'package:shawaf_ai_mobile/features/security/presentation/pages/security_page.dart';
+import 'package:shawaf_ai_mobile/features/system/data/repositories/audit_repository_impl.dart';
+import 'package:shawaf_ai_mobile/features/system/presentation/cubit/audit_cubit.dart';
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/audit_trail_page.dart';
 
 class _Api implements IApiClient {
@@ -59,7 +61,7 @@ Future<_Api> _pump(WidgetTester t, Widget page) async {
 
 void main() {
   testWidgets('audit trail lists records in plain words, hides token ids, keeps unknown codes, pages older ones', (t) async {
-    final api = await _pump(t, const AuditTrailPage());
+    final api = await _pump(t, BlocProvider<AuditCubit>(create: (_) => AuditCubit(repository: AuditRepositoryImpl(apiClient: sl<IApiClient>())), child: const AuditTrailPage()));
     expect(find.text('Signed in'), findsOneWidget);
     expect(find.text('SOMETHING_NEW'), findsOneWidget);
     expect(find.textContaining('ip: 10.0.0.5'), findsOneWidget);
@@ -72,7 +74,7 @@ void main() {
   });
 
   testWidgets('audit filter asks the server for that action only', (t) async {
-    final api = await _pump(t, const AuditTrailPage());
+    final api = await _pump(t, BlocProvider<AuditCubit>(create: (_) => AuditCubit(repository: AuditRepositoryImpl(apiClient: sl<IApiClient>())), child: const AuditTrailPage()));
     await t.tap(find.text('Failed sign-ins'));
     await t.pumpAndSettle();
     expect(api.calls.last, contains('LOGIN_FAILURE'));
@@ -82,7 +84,7 @@ void main() {
     final api = _Api()..deny = true;
     if (sl.isRegistered<IApiClient>()) await sl.unregister<IApiClient>();
     sl.registerSingleton<IApiClient>(api);
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: AuditTrailPage())));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: BlocProvider<AuditCubit>(create: (_) => AuditCubit(repository: AuditRepositoryImpl(apiClient: api)), child: const AuditTrailPage()))));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('audit-error')), findsOneWidget);
     expect(find.byKey(const Key('audit-older')), findsNothing);

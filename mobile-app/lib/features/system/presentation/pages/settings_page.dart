@@ -8,8 +8,8 @@ import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/errors/exceptions.dart';
+import '../../domain/repositories/settings_repository.dart';
+import '../cubit/accounts_cubit.dart';
 import '../widgets/identity_settings_card.dart';
 import '../widgets/training_guide_card.dart';
 import '../widgets/shifts_settings_card.dart';
@@ -35,14 +35,11 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  List<dynamic>? accounts;
-  String? error;
   bool busy = false;
-  IApiClient get api => sl<IApiClient>();
   @override
   void initState() {
     super.initState();
-    load();
+    context.read<AccountsCubit>().load();
     if (widget.openCreate) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) form();
@@ -50,25 +47,12 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> load() async {
-    setState(() => error = null);
-    try {
-      final r = await api.get('/api/v1/admin/accounts');
-      if (mounted) setState(() => accounts = (r as Map)['accounts'] as List);
-    } catch (e) {
-      if (mounted) {
-        setState(() => error = e is ForbiddenException
-            ? 'Only the IT admin can manage accounts.'
-            : 'Cannot load accounts. Check the server and try again.');
-      }
-    }
-  }
-
   Future<bool> action(Map<String, dynamic> body) async {
+    final accountsCubit = context.read<AccountsCubit>();
     setState(() => busy = true);
     try {
-      await api.post('/api/v1/admin/accounts', body: body);
-      await load();
+      await sl<ISettingsRepository>().accountAction(body);
+      await accountsCubit.load(force: true);
       if (mounted) {
         AppToast.show(context,
             'Account updated. Existing sessions for changed accounts are invalidated.',
@@ -236,20 +220,27 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _accountsTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('One IT admin. No public signup and no role assignment. Passwords are stored only as Argon2id hashes.'),
         const SizedBox(height: 16),
-            if (error != null) ...[
-              Text(error!),
-              TextButton(onPressed: load, child: const Text('Retry'))
-            ] else if (accounts == null)
-              const Center(child: CircularProgressIndicator())
-            else ...[
-              Row(children: [
-                ElevatedButton(
-                    onPressed: busy ? null : () => form(),
-                    child: const Text('Create account')),
-                TextButton(onPressed: load, child: const Text('Refresh'))
-              ]),
-              if (accounts!.isEmpty) const Text('No accounts found.'),
-              for (final dynamic a in accounts!)
+        BlocBuilder<AccountsCubit, AccountsState>(builder: (context, state) {
+          if (state is AccountsError) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(state.message),
+              TextButton(onPressed: () => context.read<AccountsCubit>().load(force: true), child: const Text('Retry')),
+            ]);
+          }
+          final snapshot = switch (state) {
+            AccountsLoaded(snapshot: final s) => s,
+            AccountsLoading(snapshot: final s) => s,
+            _ => null,
+          };
+          if (snapshot == null) return const Center(child: CircularProgressIndicator());
+          final accounts = snapshot.accounts;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              ElevatedButton(onPressed: busy ? null : () => form(), child: const Text('Create account')),
+              TextButton(onPressed: () => context.read<AccountsCubit>().load(force: true), child: const Text('Refresh'))
+            ]),
+            if (accounts.isEmpty) const Text('No accounts found.'),
+            for (final a in accounts)
                 Card(child: ListTile(
                     title: Text(a['username'] as String),
                     subtitle: Text(a['is_admin'] == true
@@ -333,7 +324,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                   },
                             child: const Text('Delete'))
                     ]))),
-            ]
+          ]);
+        }),
       ]);
 
   Widget _dataTab() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -1,10 +1,9 @@
-import 'camera_rows.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
+import '../../domain/repositories/analytics_repository.dart';
 
 typedef HeatmapLoader = Future<Map<String, dynamic>> Function(
     String siteId, String cameraId, int days);
@@ -94,8 +93,7 @@ class _HeatmapCardState extends State<HeatmapCard> {
 
   Future<List<Map<String, dynamic>>> _listCameras(String id) async {
     if (widget.camerasLoader != null) return widget.camerasLoader!(id);
-    final r = await sl<IApiClient>().get('/api/v1/sites/$id/cameras');
-    return cameraRows(r);
+    return sl<IAnalyticsRepository>().getCameras(id);
   }
 
   Future<void> _load({bool reloadCameras = false}) async {
@@ -117,9 +115,7 @@ class _HeatmapCardState extends State<HeatmapCard> {
       if (_camera != null) {
         res = widget.loader != null
             ? await widget.loader!(id, _camera!, _days)
-            : Map<String, dynamic>.from(await sl<IApiClient>().get(
-                '/api/v1/sites/$id/cameras/$_camera/heatmap',
-                queryParams: {'days': '$_days'}) as Map);
+            : await sl<IAnalyticsRepository>().getHeatmap(id, _camera!, _days);
       }
       if (mounted && seq == _seq) {
         setState(() {

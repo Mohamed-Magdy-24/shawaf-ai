@@ -1,10 +1,11 @@
-import 'camera_rows.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
+import '../../domain/repositories/settings_repository.dart';
 import 'heatmap_card.dart' show CameraListLoader;
+
+export '../../domain/keep_clear_area.dart';
 
 typedef KeepClearLoader = Future<List<Offset>?> Function(
     String siteId, String cameraId);
@@ -12,18 +13,6 @@ typedef KeepClearSaver = Future<void> Function(
     String siteId, String cameraId, List<Offset>? area);
 
 const int maxKeepClearCorners = 12;
-
-/// Parses the area the server sends (a list of [x, y] corners, or null).
-List<Offset>? parseKeepClear(dynamic raw) {
-  if (raw is! List) return null;
-  final out = <Offset>[];
-  for (final p in raw) {
-    if (p is List && p.length == 2 && p[0] is num && p[1] is num) {
-      out.add(Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()));
-    }
-  }
-  return out.length >= 3 ? out : null;
-}
 
 class _AreaPainter extends CustomPainter {
   final List<Offset> pts;
@@ -123,7 +112,7 @@ class _KeepClearCardState extends State<KeepClearCard> {
     try {
       final cams = widget.camerasLoader != null
           ? await widget.camerasLoader!(id)
-          : cameraRows(await sl<IApiClient>().get('/api/v1/sites/$id/cameras'));
+          : await sl<ISettingsRepository>().getCameras(id);
       if (!mounted || seq != _seq) return;
       _cameras = cams;
       _camera ??= cams.isEmpty ? null : '${cams.first['camera_id']}';
@@ -147,9 +136,7 @@ class _KeepClearCardState extends State<KeepClearCard> {
     try {
       final area = widget.areaLoader != null
           ? await widget.areaLoader!(id, cam)
-          : parseKeepClear((await sl<IApiClient>()
-                  .get('/api/v1/sites/$id/cameras/$cam/keep-clear')
-              as Map)['area']);
+          : await sl<ISettingsRepository>().getKeepClearArea(id, cam);
       if (mounted && seq == _seq) {
         setState(() {
           _pts = area ?? [];
@@ -177,16 +164,8 @@ class _KeepClearCardState extends State<KeepClearCard> {
     try {
       if (widget.areaSaver != null) {
         await widget.areaSaver!(id, cam, area);
-      } else if (area == null) {
-        await sl<IApiClient>()
-            .delete('/api/v1/sites/$id/cameras/$cam/keep-clear');
       } else {
-        await sl<IApiClient>()
-            .put('/api/v1/sites/$id/cameras/$cam/keep-clear', body: {
-          'area': [
-            for (final o in area) [o.dx, o.dy]
-          ]
-        });
+        await sl<ISettingsRepository>().saveKeepClearArea(id, cam, area);
       }
       if (mounted) {
         setState(() {

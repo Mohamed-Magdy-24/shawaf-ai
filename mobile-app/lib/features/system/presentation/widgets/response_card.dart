@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../domain/repositories/analytics_repository.dart';
 import '../../../../core/ui/soft_card.dart';
 
 typedef ResponseLoader = Future<Map<String, dynamic>> Function(
@@ -59,9 +59,7 @@ class _ResponseCardState extends State<ResponseCard> {
     try {
       final res = widget.loader != null
           ? await widget.loader!(id, _days)
-          : Map<String, dynamic>.from(await sl<IApiClient>().get(
-              '/api/v1/sites/$id/response-stats',
-              queryParams: {'days': '$_days'}) as Map);
+          : await sl<IAnalyticsRepository>().getResponseStats(id, _days);
       if (mounted && seq == _seq) {
         setState(() {
           _data = res;

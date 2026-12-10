@@ -3,7 +3,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/charts.dart';
 import '../../../../core/ui/soft_card.dart';
-import '../../../../services/api_service.dart';
+import '../../domain/repositories/analytics_repository.dart';
 
 typedef ZoneHourlyLoader = Future<Map<String, dynamic>> Function(
     String siteId, int days);
@@ -49,10 +49,7 @@ class _ZoneHoursCardState extends State<ZoneHoursCard> {
     try {
       final res = widget.loader != null
           ? await widget.loader!(id, _days)
-          : await (sl.isRegistered<ApiService>()
-                  ? sl<ApiService>()
-                  : ApiService())
-              .getZoneHourly(id, days: _days);
+          : await sl<IAnalyticsRepository>().getZoneHourly(id, days: _days);
       if (mounted && seq == _seq) {
         setState(() {
           _data = res;
