@@ -3,8 +3,11 @@
 Pure logic with no I/O, so it can be tested with a fake clock. It works at zone level: the numbers describe
 the place and the people currently in it by track number, never a named person's activity history.
 """
+import json
 import logging
+import os
 import threading
+import time
 import uuid
 from typing import Dict, List, Optional, Set
 from worker.tuning import tunable
@@ -113,9 +116,39 @@ class ZoneTimer:
 
 
 class ZoneActivityReporter:
-    """Sends occupancy intervals to the server (edged) in the background. A failed send is retried later."""
+    """Sends occupancy intervals to the server (edged) in the background.
 
-    def __init__(self, base_url: str, token: str, site_id: str, post=None, max_queue: int = 500, path: str = "/api/v1/edge/zone-activity"):
+    One class serves every periodic edge stream the frame loop feeds —
+    zone activity, heatmap batches, gate crossings, safety signals and
+    capability reports (pipeline.py builds five instances, one per
+    path). Its payloads arrive ready-made (two submit shapes, no
+    record->payload build step, no backend-validation mirror, no stable
+    record key), which is why it implements the worker's spool-first
+    discipline locally instead of on worker/spool_poster.py's
+    record-oriented base — bending the base around keyless payloads
+    would distort both. The discipline itself is identical:
+
+    - submit()/submit_payload() never post inline. They queue the
+      payload, spool it first when a spool dir is configured, and wake
+      a background flusher thread. This reporter originally flushed
+      synchronously on every submit, so a dead edged cost the frame
+      loop one HTTP timeout per queued payload — one of the stalls
+      behind the security pass's (PR #33) frame-loop finding.
+    - Delivery is one attempt per payload per pass, oldest first: a
+      transient failure keeps the payload at the head for the next
+      pass (the flusher retries on its interval and on the next
+      submit); a payload edged refuses permanently (4xx other than
+      429) is dropped and logged instead of wedging the queue.
+    - Queue and spool are both bounded, oldest dropped first; only an
+      acknowledged payload's spool file is deleted, so a restart
+      reloads whatever was still waiting.
+    - flush() remains for explicit callers (shutdown, tests); stop()
+      halts the flusher and makes one final delivery attempt.
+
+    Nothing here raises into a caller.
+    """
+
+    def __init__(self, base_url: str, token: str, site_id: str, post=None, max_queue: int = 500, path: str = "/api/v1/edge/zone-activity", spool_dir: str = "", max_spool: int = 2000, flush_interval_sec: float = 5.0, autostart: bool = True):
         base = (base_url or "").strip().rstrip("/")
         if base and "://" not in base:
             base = "http://" + base
@@ -125,7 +158,22 @@ class ZoneActivityReporter:
         self._post = post or self._http_post
         self._queue: List[dict] = []
         self._max = max_queue
+        self._spool_dir = spool_dir or ""
+        self._max_spool = max(0, int(max_spool))
+        self._flush_interval = max(0.05, float(flush_interval_sec))
+        self._autostart = bool(autostart)
+        self._spool_paths: Dict[int, str] = {}  # id(payload) -> spool file, while queued
+        self._seq = 0
         self._lock = threading.Lock()
+        self._flush_lock = threading.Lock()
+        self._start_lock = threading.Lock()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        if self._spool_dir:
+            self._refill_from_spool()
+        if autostart and (self.enabled or self.spool_enabled):
+            self.start()
 
     @property
     def site_id(self) -> str:
@@ -135,42 +183,175 @@ class ZoneActivityReporter:
     def enabled(self) -> bool:
         return bool(self.url and self.token and self.site_id)
 
+    @property
+    def spool_enabled(self) -> bool:
+        return bool(self._spool_dir and self._max_spool > 0)
+
+    @property
+    def pending(self) -> int:
+        """Payloads queued but not yet acknowledged by edged."""
+        with self._lock:
+            return len(self._queue)
+
+    # -- spool ----------------------------------------------------------------
+
+    def _spool_files(self) -> List[str]:
+        if not self._spool_dir or not os.path.isdir(self._spool_dir):
+            return []
+        names = [n for n in os.listdir(self._spool_dir) if n.endswith(".json")]
+        names.sort()
+        return [os.path.join(self._spool_dir, n) for n in names]
+
+    def _spool_write(self, payload: dict) -> None:
+        if not self.spool_enabled:
+            return
+        try:
+            os.makedirs(self._spool_dir, exist_ok=True)
+            self._seq += 1
+            # A millisecond stamp plus a per-process sequence: files sort
+            # in submission order, within and across restarts.
+            name = f"{int(time.time() * 1000):013d}-{self._seq:06d}.json"
+            path = os.path.join(self._spool_dir, name)
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            os.replace(tmp, path)  # a crash mid-write never leaves a torn payload
+            self._spool_paths[id(payload)] = path
+            self._spool_trim()
+        except Exception as exc:
+            log.error("edge payload for %s could not be spooled: %s", self.url, exc)
+
+    def _spool_trim(self) -> None:
+        files = self._spool_files()
+        excess = len(files) - self._max_spool
+        for path in files[: max(excess, 0)]:
+            log.warning("edge reporter spool for %s full (%d): dropping oldest payload file %s",
+                        self.url, self._max_spool, os.path.basename(path))
+            self._spool_delete_path(path)
+
+    def _spool_delete_path(self, path: str) -> None:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+    def _spool_forget(self, payload: dict) -> None:
+        path = self._spool_paths.pop(id(payload), None)
+        if path is not None:
+            self._spool_delete_path(path)
+
+    def _refill_from_spool(self) -> None:
+        """Reload spooled payloads into the queue (oldest first) up to its cap."""
+        if not self.spool_enabled:
+            return
+        with self._lock:
+            room = self._max - len(self._queue)
+            if room <= 0:
+                return
+            for path in self._spool_files():
+                if room <= 0:
+                    break
+                try:
+                    with open(path, "r", encoding="utf-8") as fh:
+                        payload = json.load(fh)
+                except Exception as exc:
+                    log.warning("edge reporter spool file %s unreadable, skipped: %s", path, exc)
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                self._queue.append(payload)
+                self._spool_paths[id(payload)] = path
+                room -= 1
+
+    # -- intake -----------------------------------------------------------------
+
+    def _enqueue(self, payload: dict) -> None:
+        self._spool_write(payload)
+        with self._lock:
+            self._queue.append(payload)
+            while len(self._queue) > self._max:  # drop the oldest, never grow without bound
+                self._spool_forget(self._queue.pop(0))
+        if self._autostart and (self.enabled or self.spool_enabled):
+            self.start()
+        self._wake.set()
+
     def submit(self, camera_id: str, zone_id: str, intervals: List[dict]) -> None:
         if not intervals or not self.enabled or not zone_id:
             return
-        with self._lock:
-            self._queue.append({"site_id": self.site_id, "camera_id": camera_id, "zone_id": zone_id, "intervals": intervals})
-            del self._queue[: max(len(self._queue) - self._max, 0)]  # drop the oldest, never grow without bound
-        self.flush()
+        self._enqueue({"site_id": self.site_id, "camera_id": camera_id, "zone_id": zone_id, "intervals": intervals})
 
     def submit_payload(self, payload: dict) -> None:
         """Queue a ready-made payload (the site id is added here, once it is known)."""
         if not self.enabled:
             return
-        with self._lock:
-            # One id per upload, kept while it waits in the queue, so edged can ignore a repeat of a stored one.
-            self._queue.append({"site_id": self.site_id, "batch_id": uuid.uuid4().hex, **payload})
-            del self._queue[: max(len(self._queue) - self._max, 0)]
-        self.flush()
+        # One id per upload, kept while it waits in the queue, so edged can ignore a repeat of a stored one.
+        self._enqueue({"site_id": self.site_id, "batch_id": uuid.uuid4().hex, **payload})
+
+    # -- delivery -----------------------------------------------------------------
 
     def flush(self) -> None:
-        while True:
-            with self._lock:
-                if not self._queue:
-                    return
-                item = self._queue[0]
-            try:
-                self._post(self.url, self.token, item)
-            except Exception as exc:
-                if not is_permanent_rejection(exc):
-                    return  # keep it queued; the next submit retries
-                # edged refused this payload itself (4xx): it will never be
-                # accepted, so drop it and log — keeping it at the head
-                # would block every later payload until the queue overflows.
-                log.error("edge payload for %s dropped: edged permanently refused it (%s)", self.url, exc)
-            with self._lock:
-                if self._queue and self._queue[0] is item:
-                    self._queue.pop(0)
+        """Post queued payloads oldest-first; stop at the first transient failure.
+
+        The failed payload stays at the head (and in the spool) for the
+        next pass. A payload edged refuses permanently is dropped — the
+        same bytes would be refused forever — and delivery continues
+        behind it. Passes serialize, so the background flusher and an
+        explicit caller can never post the same payload twice at once.
+        """
+        with self._flush_lock:
+            while True:
+                with self._lock:
+                    if not self._queue:
+                        return
+                    item = self._queue[0]
+                try:
+                    self._post(self.url, self.token, item)
+                except Exception as exc:
+                    if not is_permanent_rejection(exc):
+                        return  # keep it queued; the next pass retries
+                    # edged refused this payload itself (4xx): it will never be
+                    # accepted, so drop it and log — keeping it at the head
+                    # would block every later payload until the queue overflows.
+                    log.error("edge payload for %s dropped: edged permanently refused it (%s)", self.url, exc)
+                with self._lock:
+                    if self._queue and self._queue[0] is item:
+                        self._queue.pop(0)
+                self._spool_forget(item)
 
     _http_post = staticmethod(http_post)
 
+    # -- background flusher ---------------------------------------------------------
+
+    def start(self) -> None:
+        with self._start_lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._stop.clear()
+            slug = self.url.rsplit("/", 1)[-1] or "zone-activity"
+            self._thread = threading.Thread(
+                target=self._flusher_loop, daemon=True, name=f"edge-reporter-{slug}"
+            )
+            self._thread.start()
+
+    def stop(self) -> None:
+        """Stop the flusher; one last delivery attempt for what is queued."""
+        self._stop.set()
+        self._wake.set()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=2)
+        self._thread = None
+        try:
+            self.flush()
+        except Exception as exc:
+            log.error("edge reporter for %s final flush failed: %s", self.url, exc)
+
+    def _flusher_loop(self) -> None:
+        while not self._stop.is_set():
+            self._wake.wait(self._flush_interval)
+            self._wake.clear()
+            if self._stop.is_set():
+                break
+            try:
+                self.flush()
+            except Exception as exc:  # the flusher must survive any single failure
+                log.error("edge reporter for %s background flush failed: %s", self.url, exc)

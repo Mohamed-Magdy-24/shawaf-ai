@@ -66,7 +66,7 @@ def test_reporter_retries_failed_sends_and_never_grows_without_bound():
             raise OSError("down")
         sent.append(payload)
 
-    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post, max_queue=3)
+    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post, max_queue=3, autostart=False)
     assert r.url == "http://127.0.0.1:18080/api/v1/edge/zone-activity"
     for i in range(5):
         r.submit("cam", "zone-1", [{"interval_id": str(i)}])
@@ -86,9 +86,10 @@ def test_reporter_drops_a_permanently_refused_payload_and_flows_on():
             raise EdgeHTTPError(400, url)
         sent.append(payload)
 
-    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post)
+    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post, autostart=False)
     r.submit("cam", "zone-1", [{"interval_id": "bad"}])
     r.submit("cam", "zone-1", [{"interval_id": "good"}])
+    r.flush()  # the background pass, driven explicitly here
     assert [p["intervals"][0]["interval_id"] for p in sent] == ["good"]
     assert r._queue == []
 
@@ -97,7 +98,7 @@ def test_reporter_keeps_a_transiently_refused_payload_queued():
     def post(url, token, payload):
         raise EdgeHTTPError(503, url)
 
-    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post)
+    r = ZoneActivityReporter("127.0.0.1:18080", "tok", "site-1", post=post, autostart=False)
     r.submit("cam", "zone-1", [{"interval_id": "later"}])
     assert len(r._queue) == 1
 
@@ -113,11 +114,12 @@ def test_reporter_is_off_without_zone_or_token():
 
 def test_reporter_reads_the_site_late():
     sent, site = [], [""]
-    r = ZoneActivityReporter("http://x", "tok", lambda: site[0], post=lambda u, t, p: sent.append(p))
+    r = ZoneActivityReporter("http://x", "tok", lambda: site[0], post=lambda u, t, p: sent.append(p), autostart=False)
     r.submit("c", "z", [{"a": 1}])
     assert sent == []          # site not known yet: nothing is sent, nothing crashes
     site[0] = "s-1"
     r.submit("c", "z", [{"a": 2}])
+    r.flush()
     assert sent[0]["site_id"] == "s-1"
 
 
@@ -137,11 +139,12 @@ def test_payload_batch_id_is_stable_across_retries():
             raise OSError("down")
         sent.append(item)
 
-    r = ZoneActivityReporter("http://x", "t", "site", post=post, path="/p")
+    r = ZoneActivityReporter("http://x", "t", "site", post=post, path="/p", autostart=False)
     r.submit_payload({"camera_id": "c", "in": 1})
     fail[0] = False
     r.flush()
     r.submit_payload({"camera_id": "c", "in": 1})
+    r.flush()  # the background pass, driven explicitly here
     assert len(sent) == 2 and sent[0]["batch_id"] and sent[0]["batch_id"] != sent[1]["batch_id"]
 
 
