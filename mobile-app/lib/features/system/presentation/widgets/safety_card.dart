@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
+import '../../domain/repositories/settings_repository.dart';
 
 typedef SafetyLoader = Future<Map<String, dynamic>> Function(String siteId);
 typedef SafetyRuleSetter = Future<void> Function(
@@ -65,8 +65,10 @@ class _SafetyCardState extends State<SafetyCard> {
   Future<Map<String, dynamic>> _get(String path, SafetyLoader? hook) async {
     final id = widget.siteId!;
     if (hook != null) return hook(id);
-    return Map<String, dynamic>.from(
-        await sl<IApiClient>().get('/api/v1/sites/$id/safety/$path') as Map);
+    final repo = sl<ISettingsRepository>();
+    return path == 'rules'
+        ? repo.getSafetyRules(id)
+        : repo.getSafetySignals(id);
   }
 
   Future<void> _load() async {
@@ -113,8 +115,7 @@ class _SafetyCardState extends State<SafetyCard> {
       if (widget.ruleSetter != null) {
         await widget.ruleSetter!(id, rule, on);
       } else {
-        await sl<IApiClient>()
-            .put('/api/v1/sites/$id/safety/rules/$rule', body: {'enabled': on});
+        await sl<ISettingsRepository>().setSafetyRule(id, rule, on);
       }
       if (mounted) {
         setState(() {
@@ -146,9 +147,7 @@ class _SafetyCardState extends State<SafetyCard> {
       if (widget.reviewer != null) {
         await widget.reviewer!(id, signalId, status);
       } else {
-        await sl<IApiClient>().post(
-            '/api/v1/sites/$id/safety/signals/$signalId/review',
-            body: {'status': status});
+        await sl<ISettingsRepository>().reviewSafetySignal(id, signalId, status);
       }
       if (mounted) {
         setState(() {

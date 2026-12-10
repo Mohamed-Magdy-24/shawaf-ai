@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/soft_card.dart';
-import '../../../../services/api_service.dart';
+import '../../domain/repositories/analytics_repository.dart';
 
 typedef TrendsLoader = Future<Map<String, dynamic>> Function(
     String siteId, int weeks);
@@ -90,9 +89,7 @@ class _TrendsCardState extends State<TrendsCard> {
     try {
       final res = widget.loader != null
           ? await widget.loader!(id, _weeks)
-          : Map<String, dynamic>.from(await sl<IApiClient>().get(
-              '/api/v1/sites/$id/trends',
-              queryParams: {'weeks': '$_weeks'}) as Map);
+          : await sl<IAnalyticsRepository>().getTrends(id, _weeks);
       if (mounted && seq == _seq) {
         setState(() {
           _data = res;
@@ -118,12 +115,11 @@ class _TrendsCardState extends State<TrendsCard> {
       if (widget.exporter != null) {
         name = await widget.exporter!(id, _weeks);
       } else {
-        final api =
-            sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-        final bytes = await api.downloadTrendsExport(id, _weeks);
+        final repo = sl<IAnalyticsRepository>();
+        final bytes = await repo.downloadTrendsExport(id, _weeks);
         name =
             'weekly_trends_${DateTime.now().toUtc().millisecondsSinceEpoch}.csv';
-        await api.saveExportFile(name, bytes);
+        await repo.saveExportFile(name, bytes);
       }
       if (mounted) AppToast.show(context, 'Saved $name');
     } catch (_) {

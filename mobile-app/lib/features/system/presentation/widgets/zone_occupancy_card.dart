@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
-import '../../../../services/api_service.dart';
+import '../../domain/repositories/analytics_repository.dart';
 
 typedef ZoneActivityLoader = Future<Map<String, dynamic>> Function(
     String siteId, String window);
@@ -62,10 +62,7 @@ class _ZoneOccupancyCardState extends State<ZoneOccupancyCard> {
     try {
       final res = widget.loader != null
           ? await widget.loader!(id, _window)
-          : await (sl.isRegistered<ApiService>()
-                  ? sl<ApiService>()
-                  : ApiService())
-              .getZoneActivity(id, window: _window);
+          : await sl<IAnalyticsRepository>().getZoneActivity(id, window: _window);
       if (mounted && seq == _seq) {
         setState(() {
           _data = res;

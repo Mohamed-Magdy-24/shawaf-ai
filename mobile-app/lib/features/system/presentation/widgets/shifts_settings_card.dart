@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
+import '../../domain/repositories/settings_repository.dart';
 
 /// "HH:MM" check used before saving. The server checks again.
 bool isClock(String v) {
@@ -30,8 +30,8 @@ String? shiftsProblem(List<Map<String, String>> rows) {
 /// Nothing is pre-filled: a new site has no shifts until an administrator adds them. Times are site local.
 class ShiftsSettingsCard extends StatefulWidget {
   final String? siteId;
-  final IApiClient? api;
-  const ShiftsSettingsCard({super.key, required this.siteId, this.api});
+  final ISettingsRepository? repository;
+  const ShiftsSettingsCard({super.key, required this.siteId, this.repository});
   @override
   State<ShiftsSettingsCard> createState() => _ShiftsSettingsCardState();
 }
@@ -58,7 +58,7 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
   final List<_Row> _rows = [];
   bool _loading = true, _saving = false;
   String? _error, _note;
-  IApiClient get _api => widget.api ?? sl<IApiClient>();
+  ISettingsRepository get _repo => widget.repository ?? sl<ISettingsRepository>();
 
   @override
   void initState() {
@@ -95,7 +95,7 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
       _error = null;
     });
     try {
-      final res = await _api.get('/api/v1/sites/$id/shifts');
+      final res = await _repo.getShifts(id);
       if (mounted) {
         setState(() {
           _fill(res);
@@ -128,13 +128,7 @@ class _ShiftsSettingsCardState extends State<ShiftsSettingsCard> {
       _note = null;
     });
     try {
-      final res =
-          await _api.put('/api/v1/sites/${widget.siteId}/shifts', body: {
-        'shifts': [
-          for (final r in rows)
-            {'name': r['name']!.trim(), 'start': r['start'], 'end': r['end']}
-        ]
-      });
+      final res = await _repo.saveShifts(widget.siteId!, rows);
       if (mounted) {
         setState(() {
           _fill(res);
