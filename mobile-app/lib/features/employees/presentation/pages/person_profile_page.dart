@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/ui/reveal.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -129,7 +130,7 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = errorMessage(e);
         });
       }
     }

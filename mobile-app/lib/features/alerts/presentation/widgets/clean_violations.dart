@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
@@ -21,7 +22,7 @@ String _siteOf(BuildContext context) {
   return s is SiteLoaded ? s.selectedSite.id : '';
 }
 
-String _message(Object e) => e.toString().replaceFirst('Exception: ', '');
+String _message(Object e) => errorMessage(e);
 
 /// Asks, then deletes one violation with its snapshot and clip. Returns true when it is gone.
 Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e, {ApiService? api}) async {

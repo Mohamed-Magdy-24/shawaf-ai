@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../domain/repositories/alert_repository.dart';
 import 'violation_clip_state.dart';
 
@@ -76,7 +77,7 @@ class ViolationClipCubit extends Cubit<ViolationClipState> {
       }
     } catch (e) {
       if (isClosed) return;
-      emit(ViolationClipError(e.toString().replaceAll('Exception: ', '')));
+      emit(ViolationClipError(errorMessage(e)));
     }
   }
 }

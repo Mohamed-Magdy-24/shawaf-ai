@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/alert_repository.dart';
 import 'alert_inbox_state.dart';
@@ -56,7 +57,7 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
         emit(AlertInboxLoaded(alerts));
       }
     } catch (e) {
-      final errorMsg = e.toString().replaceAll('Exception: ', '');
+      final errorMsg = errorMessage(e);
       if (_cache.isNotEmpty) {
         emit(AlertInboxDegradedOffline(cachedAlerts: _cache, error: errorMsg));
       } else {
@@ -105,7 +106,7 @@ class AlertInboxCubit extends Cubit<AlertInboxState> {
       if (_cache.isNotEmpty && state is AlertInboxLoaded) {
         emit(AlertInboxDegradedOffline(
           cachedAlerts: _cache,
-          error: e.toString().replaceAll('Exception: ', ''),
+          error: errorMessage(e),
         ));
       }
     } finally {

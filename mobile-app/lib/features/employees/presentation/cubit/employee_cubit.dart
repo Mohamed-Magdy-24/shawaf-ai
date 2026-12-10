@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../models/models.dart';
 import '../../domain/repositories/employee_repository.dart';
 
@@ -52,7 +53,7 @@ class EmployeeCubit extends Cubit<EmployeeState> {
       final presence = await _repository.getEmployeePresence(siteId);
       emit(EmployeeLoaded(employees: employees, presence: presence));
     } catch (e) {
-      emit(EmployeeError(e.toString().replaceAll('Exception: ', '')));
+      emit(EmployeeError(errorMessage(e)));
     }
   }
 
