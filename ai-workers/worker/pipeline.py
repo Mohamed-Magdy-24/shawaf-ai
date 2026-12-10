@@ -45,6 +45,7 @@ from worker.zone_timers import ZoneActivityReporter, ZoneTimer
 from worker.counting.production import CameraProductionCounter, ProductionWindows, parse_production_lines, parse_window_sec
 from worker.counting.snapshot_poster import poster_from_config
 from worker.learning.review_producer import LearningReviewProducer, producer_from_config as learning_producer_from_config
+from worker.learning.drift import DriftMonitor, monitor_from_config as drift_monitor_from_config
 from worker.persons.attribution import PersonAttributor, attributor_from_config as person_attributor_from_config
 from worker.persons.dwell import DwellTracker, DwellDoorConfig, parse_dwell_doors, tracker_from_config as dwell_tracker_from_config
 from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
@@ -109,7 +110,8 @@ class CameraPipeline:
         learning_producer: Optional[LearningReviewProducer] = None,
         person_attributor: Optional[PersonAttributor] = None,
         floor_zones: Optional[FloorZoneEvaluator] = None,
-        swarm_feed: Optional[SwarmBridge] = None
+        swarm_feed: Optional[SwarmBridge] = None,
+        drift_monitor: Optional[DriftMonitor] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -190,6 +192,11 @@ class CameraPipeline:
         # and violations from the event emitter; the bridge never raises,
         # so a default deployment behaves exactly as before.
         self._swarm_feed = swarm_feed
+        # Drift watch (design doc s.6): the supervisor's shared drift
+        # monitor, or None. The detection runner feeds it every frame's
+        # confidences; it is None unless LEARNING_DRIFT_ENABLED is set,
+        # so a default deployment behaves exactly as before.
+        self.drift_monitor = drift_monitor
         self._vehicles: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
@@ -208,6 +215,7 @@ class CameraPipeline:
             camera_id, detector, config.sample_rate_fps,
             production_counter=production_counter,
             learning_producer=learning_producer,
+            drift_monitor=drift_monitor,
             review_snapshot_saver=self._evidence.save_review_snapshot,
         )
         self._events = ViolationEvents(
@@ -532,6 +540,18 @@ class AIWorkerSupervisor:
         self.learning_producer = learning_producer_from_config(
             config, labels=list(getattr(detector, "labels", None) or [])
         )
+        # Drift watch (design doc s.6): one monitor per worker, shared
+        # by every camera pipeline (its trackers are keyed by camera).
+        # None unless LEARNING_DRIFT_ENABLED is set — the pipelines then
+        # hold None and the detection path is exactly the pre-wiring
+        # one. Shutdown needs no flush: the monitor's poster spools
+        # every flag durably before queueing it and delivers on its own
+        # thread, so an undelivered flag is reloaded from the spool on
+        # the next start.
+        self.drift_monitor = (
+            drift_monitor_from_config(config)
+            if getattr(config, "learning_drift_enabled", False) else None
+        )
         # Governed person identity (PERSON_IDENTITY_AND_REPORTS): one
         # registry + cache + attributor per worker, shared by every
         # camera pipeline. All three are inert unless PERSONS_ENABLED is
@@ -648,6 +668,7 @@ class AIWorkerSupervisor:
                 if self.zones_cache is not None else None
             ),
             swarm_feed=self.swarm_bridge,
+            drift_monitor=self.drift_monitor,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
