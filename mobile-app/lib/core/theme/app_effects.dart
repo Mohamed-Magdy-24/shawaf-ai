@@ -57,4 +57,13 @@ class AppBreakpoints {
   static const double wide = 1440;
   /// Width from which the top bar shows the full search field and pill labels without overflowing.
   static const double shellWide = 1600;
+
+  /// A short, wide viewport — a phone or small tablet in landscape.
+  /// Wide enough for side-by-side arrangements, but too short for the
+  /// floating bottom navigation to coexist with the content. Surfaces
+  /// use this to switch to their landscape arrangement without any
+  /// orientation lock: portrait tablets (tall, equally wide) do not
+  /// match, so portrait layouts are never affected.
+  static bool isShortWide(Size size) =>
+      size.width >= compact && size.height < compact;
 }
