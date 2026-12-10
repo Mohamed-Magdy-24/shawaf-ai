@@ -157,19 +157,32 @@ class _PersonDetailViewState extends State<_PersonDetailView> {
                 };
                 final error = state is PersonDetailError ? state.message : null;
                 final person = detail?.person ?? widget.seed;
-                return ListView(
-                  padding: AppSpacing.p20,
-                  children: [
-                    if (error != null)
-                      SoftCard(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(error,
-                            key: const Key('person-detail-error'),
-                            style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
-                      )
-                    else if (person == null)
-                      const LinearProgressIndicator()
-                    else ...[
+                if (error != null || person == null) {
+                  return ListView(
+                    padding: AppSpacing.p20,
+                    children: [
+                      if (error != null)
+                        SoftCard(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(error,
+                              key: const Key('person-detail-error'),
+                              style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+                        )
+                      else
+                        const LinearProgressIndicator(),
+                    ],
+                  );
+                }
+                // At medium width and up the record splits into two
+                // independently scrolling panes: identity and dwell on
+                // the left, the violation history on the right. Below
+                // medium the established single column is untouched.
+                final twoPane = MediaQuery.sizeOf(context).width >=
+                    AppBreakpoints.medium;
+                if (!twoPane) {
+                  return ListView(
+                    padding: AppSpacing.p20,
+                    children: [
                       _header(context, person, siteId, detail?.violations.length),
                       const SizedBox(height: AppSpacing.lg),
                       if (detail != null) ...[
@@ -179,6 +192,36 @@ class _PersonDetailViewState extends State<_PersonDetailView> {
                       ] else
                         const LinearProgressIndicator(),
                     ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: ListView(
+                        padding: AppSpacing.p20,
+                        children: [
+                          _header(context, person, siteId,
+                              detail?.violations.length),
+                          const SizedBox(height: AppSpacing.lg),
+                          if (detail != null)
+                            _dwell(context, detail)
+                          else
+                            const LinearProgressIndicator(),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 7,
+                      child: ListView(
+                        padding: AppSpacing.p20,
+                        children: [
+                          if (detail != null)
+                            _violations(context, detail.violations, siteId),
+                        ],
+                      ),
+                    ),
                   ],
                 );
               },
