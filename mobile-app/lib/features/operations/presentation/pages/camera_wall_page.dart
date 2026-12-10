@@ -156,10 +156,20 @@ class _CameraWallPageState extends State<CameraWallPage> {
                           // content width, exactly what the old LayoutBuilder
                           // measured. Column thresholds are the canonical
                           // AppBreakpoints, like every other responsive page:
-                          // 3 columns from medium, 2 from compact.
-                          final cols = constraints.crossAxisExtent >= AppBreakpoints.medium
+                          // 3 columns from medium, 2 from compact. On a
+                          // short, wide screen (landscape phone) the
+                          // two-column band fits three across: height, not
+                          // width, is the constraint there.
+                          final cols = constraints.crossAxisExtent >=
+                                  AppBreakpoints.medium
                               ? 3
-                              : (constraints.crossAxisExtent >= AppBreakpoints.compact ? 2 : 1);
+                              : (constraints.crossAxisExtent >=
+                                      AppBreakpoints.compact
+                                  ? (AppBreakpoints.isShortWide(
+                                          MediaQuery.sizeOf(context))
+                                      ? 3
+                                      : 2)
+                                  : 1);
                           return SliverGrid(
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(

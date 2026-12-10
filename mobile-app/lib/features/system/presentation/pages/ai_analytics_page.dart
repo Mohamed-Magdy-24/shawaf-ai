@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/error_message.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/charts.dart';
@@ -11,8 +12,8 @@ import '../../../../core/ui/reveal.dart';
 import '../../../../core/ui/segmented.dart';
 import '../../../../core/ui/soft_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
-import '../../../../services/api_service.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
+import '../../domain/repositories/analytics_repository.dart';
 import '../../domain/report_buckets.dart';
 import '../widgets/heatmap_card.dart';
 import '../widgets/feedback_accuracy_card.dart';
@@ -193,10 +194,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
     });
     try {
       final days = _focus != null ? reportDaysFor(ReportGroup.day, 84, DateTime.now()) : reportDaysFor(_group, _span, DateTime.now());
-      final res = widget.loader != null ? await widget.loader!(id, days, _metric.api) : await (sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService()).getDailyAnalytics(id, days: days, metric: _metric.api);
+      final res = widget.loader != null ? await widget.loader!(id, days, _metric.api) : await sl<IAnalyticsRepository>().getDailyAnalytics(id, days: days, metric: _metric.api);
       if (mounted && seq == _seq) setState(() { _data = res; _loading = false; });
     } catch (e) {
-      if (mounted && seq == _seq) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted && seq == _seq) setState(() { _error = errorMessage(e); _loading = false; });
     }
   }
 
@@ -205,10 +206,10 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
     if (s is! SiteLoaded) return;
     setState(() => _exporting = true);
     try {
-      final api = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-      final bytes = await api.downloadReportExport(s.selectedSite.id, format);
+      final repo = sl<IAnalyticsRepository>();
+      final bytes = await repo.downloadReportExport(s.selectedSite.id, format);
       final name = 'violations_${s.selectedSite.code.toLowerCase()}_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now().toUtc())}.$format';
-      await api.saveExportFile(name, bytes);
+      await repo.saveExportFile(name, bytes);
       if (mounted) AppToast.show(context, 'Saved $name (${(bytes.length / 1024).toStringAsFixed(1)} KB)');
     } catch (_) {
       if (mounted) AppToast.show(context, 'Export failed. Check your connection and permissions, then retry.', icon: AppIcons.error);

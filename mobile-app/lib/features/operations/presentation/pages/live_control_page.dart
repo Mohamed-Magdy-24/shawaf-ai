@@ -118,8 +118,14 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     return LayoutBuilder(
                       builder: (context, constraints) {
                         // Side-by-side vs stacked, on the canonical
-                        // breakpoint (was an inline 960 literal).
-                        final isWide = constraints.maxWidth > AppBreakpoints.shellCompact;
+                        // breakpoint (was an inline 960 literal), and on
+                        // short wide screens (landscape phones) even below
+                        // that width: stacking the panel under the video
+                        // would push it off a 400px-tall screen.
+                        final isWide = constraints.maxWidth >
+                                AppBreakpoints.shellCompact ||
+                            AppBreakpoints.isShortWide(
+                                MediaQuery.sizeOf(context));
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
