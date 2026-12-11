@@ -145,6 +145,11 @@ func (d *DB) PutFloorZone(ctx context.Context, siteID string, z ports.FloorZone)
 
 func (d *DB) DeleteFloorZone(ctx context.Context, siteID, zoneID string) error {
 	return d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
+		// Role matrix cells for the zone go with it, in the same
+		// transaction: a dangling rule must never reach the worker.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM role_zone_rules WHERE site_id=$1 AND zone_id=$2`, siteID, zoneID); err != nil {
+			return err
+		}
 		_, err := tx.Exec(`DELETE FROM floor_zones WHERE site_id=$1 AND zone_id=$2`, siteID, zoneID)
 		return err
 	})

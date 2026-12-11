@@ -15,15 +15,20 @@ import (
 
 var _ ports.PersonRegistryStore = (*DB)(nil)
 
-const personColumns = `id, site_id, business_id, full_name, COALESCE(photo_evidence_id::text, ''),
-	face_embedding_enc IS NOT NULL, enrolled_by,
+const personColumns = `persons.id, persons.site_id, persons.business_id, persons.full_name,
+	COALESCE(persons.photo_evidence_id::text, ''),
+	persons.face_embedding_enc IS NOT NULL, persons.enrolled_by,
 	(SELECT COUNT(*) FROM violations v WHERE v.site_id = persons.site_id AND v.person_id = persons.business_id),
-	created_at, updated_at`
+	persons.role_id::text,
+	COALESCE((SELECT r.name FROM person_roles r WHERE r.id = persons.role_id), ''),
+	COALESCE((SELECT r.is_system FROM person_roles r WHERE r.id = persons.role_id), false),
+	persons.created_at, persons.updated_at`
 
 func scanPerson(sc rowScanner) (ports.Person, error) {
 	var p ports.Person
 	err := sc.Scan(&p.ID, &p.SiteID, &p.BusinessID, &p.FullName, &p.PhotoID,
-		&p.HasEmbedding, &p.EnrolledBy, &p.ViolationCount, &p.CreatedAt, &p.UpdatedAt)
+		&p.HasEmbedding, &p.EnrolledBy, &p.ViolationCount,
+		&p.RoleID, &p.RoleName, &p.RoleIsSystem, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
@@ -47,19 +52,11 @@ func (d *DB) CreateRegistryPerson(ctx context.Context, siteID string, p ports.Pe
 		} else if err != nil {
 			return err
 		}
-		var emb interface{}
-		if embeddingEnc != "" {
-			emb = embeddingEnc
+		if _, err := ensureSiteRolesTx(ctx, tx, siteID); err != nil {
+			return err
 		}
-		row := tx.QueryRowContext(ctx, `INSERT INTO persons
-			(site_id, business_id, full_name, face_embedding_enc, enrolled_by)
-			VALUES ($1,$2,$3,$4,$5) RETURNING `+personColumns,
-			siteID, p.BusinessID, p.FullName, emb, p.EnrolledBy)
 		var err error
-		out, err = scanPerson(row)
-		if isUniqueViolation(err, "uq_persons_site_business") {
-			return ports.ErrPersonExists
-		}
+		out, err = insertPersonTx(ctx, tx, siteID, p, embeddingEnc)
 		return err
 	})
 	return out, err
@@ -133,16 +130,18 @@ func (d *DB) UpdateRegistryPerson(ctx context.Context, siteID, personID string, 
 			args = append(args, *embeddingEnc)
 			sets = append(sets, "face_embedding_enc = $"+strconv.Itoa(len(args)))
 		}
-		p, err := scanPerson(tx.QueryRowContext(ctx, `UPDATE persons SET `+
-			strings.Join(sets, ", ")+` WHERE site_id=$1 AND id=$2 RETURNING `+personColumns, args...))
+		var updatedID string
+		err := tx.QueryRowContext(ctx, `UPDATE persons SET `+
+			strings.Join(sets, ", ")+` WHERE site_id=$1 AND id=$2 RETURNING id::text`, args...).Scan(&updatedID)
 		if err == sql.ErrNoRows {
 			return ports.ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		out = p
-		return nil
+		out, err = scanPerson(tx.QueryRowContext(ctx, `SELECT `+personColumns+`
+			FROM persons WHERE site_id=$1 AND id=$2`, siteID, updatedID))
+		return err
 	})
 	return out, err
 }
@@ -326,13 +325,18 @@ func (d *DB) AttributeDwellCluster(ctx context.Context, siteID, clusterRef, busi
 // disappearing.
 func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to time.Time) (ports.MonthlyPersonReport, error) {
 	rep := ports.MonthlyPersonReport{SiteID: siteID, From: from, To: to,
-		Persons: []ports.PersonMonthRow{}, UnknownByType: map[string]int{}, UnknownDwell: []ports.UnknownDwellCluster{}}
+		Persons: []ports.PersonMonthRow{}, UnknownByType: map[string]int{}, UnknownDwell: []ports.UnknownDwellCluster{},
+		ByRole: map[string]int{}, ByRule: map[string]int{},
+		UnknownAlerts: ports.UnknownAlertMonth{BySeverity: map[string]int{}, ByCause: map[string]int{}, ByResolution: map[string]int{}}}
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT v.person_id, COALESCE(p.full_name, ''), v.type, COUNT(*),
-			MIN(v.created_at), MAX(v.created_at), COALESCE(p.id::text, ''), COALESCE(p.photo_evidence_id::text, '')
+			MIN(v.created_at), MAX(v.created_at), COALESCE(p.id::text, ''), COALESCE(p.photo_evidence_id::text, ''),
+			COALESCE((SELECT r.name FROM person_roles r WHERE r.id = p.role_id), ''),
+			COALESCE(v.role_name_snapshot, ''), COALESCE(v.rule_code, '')
 			FROM violations v LEFT JOIN persons p ON p.site_id = v.site_id AND p.business_id = v.person_id
 			WHERE v.site_id=$1 AND v.created_at >= $2 AND v.created_at < $3
-			GROUP BY v.person_id, p.full_name, v.type, p.id, p.photo_evidence_id`, siteID, from, to)
+			GROUP BY v.person_id, p.full_name, v.type, p.id, p.photo_evidence_id, p.role_id,
+				v.role_name_snapshot, v.rule_code`, siteID, from, to)
 		if err != nil {
 			return err
 		}
@@ -340,11 +344,21 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 		byPerson := map[string]*ports.PersonMonthRow{}
 		for rows.Next() {
 			var personID sql.NullString
-			var fullName, vtype, registryID, photoID string
+			var fullName, vtype, registryID, photoID, roleName, roleSnapshot, ruleCode string
 			var count int
 			var first, last time.Time
-			if err := rows.Scan(&personID, &fullName, &vtype, &count, &first, &last, &registryID, &photoID); err != nil {
+			if err := rows.Scan(&personID, &fullName, &vtype, &count, &first, &last, &registryID, &photoID,
+				&roleName, &roleSnapshot, &ruleCode); err != nil {
 				return err
+			}
+			// Role/rule breakdowns count every violation that carries a
+			// snapshot, whoever it is attributed to; legacy violations
+			// without one stay absent rather than guessed.
+			if roleSnapshot != "" {
+				rep.ByRole[roleSnapshot] += count
+			}
+			if ruleCode != "" {
+				rep.ByRule[ruleCode] += count
 			}
 			if !personID.Valid || personID.String == "" || personID.String == "unidentified" || fullName == "" {
 				// No registry match: the unknown remainder. (A person_id
@@ -356,11 +370,15 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 			}
 			row, ok := byPerson[personID.String]
 			if !ok {
-				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: personID.String, FullName: fullName, ByType: map[string]int{}}
+				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: personID.String,
+					FullName: fullName, RoleName: roleName, ByType: map[string]int{}, ByRule: map[string]int{}}
 				byPerson[personID.String] = row
 			}
 			row.Total += count
 			row.ByType[vtype] += count
+			if ruleCode != "" {
+				row.ByRule[ruleCode] += count
+			}
 			if row.FirstAt == nil || first.Before(*row.FirstAt) {
 				f := first
 				row.FirstAt = &f
@@ -419,7 +437,7 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 					WHERE site_id=$1 AND business_id=$2`, siteID, a.personID).Scan(&name, &registryID, &photoID); err != nil {
 					return err
 				}
-				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: a.personID, FullName: name, ByType: map[string]int{}}
+				row = &ports.PersonMonthRow{PersonID: registryID, PhotoID: photoID, BusinessID: a.personID, FullName: name, ByType: map[string]int{}, ByRule: map[string]int{}}
 				byPerson[a.personID] = row
 			}
 			row.DwellVisits += a.visits
@@ -429,6 +447,32 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 				row.DwellLongestSec = a.longestSec
 			}
 		}
+		// Unknown alerts are their own section: counts by severity, cause
+		// and resolution outcome over the same window, never merged into
+		// violation totals.
+		alertRows, err := tx.QueryContext(ctx, `SELECT severity, identity_status, status, COUNT(*)
+			FROM unknown_alerts WHERE site_id=$1 AND first_seen_at >= $2 AND first_seen_at < $3
+			GROUP BY severity, identity_status, status`, siteID, from, to)
+		if err != nil {
+			return err
+		}
+		for alertRows.Next() {
+			var severity, cause, status string
+			var count int
+			if err := alertRows.Scan(&severity, &cause, &status, &count); err != nil {
+				alertRows.Close()
+				return err
+			}
+			rep.UnknownAlerts.Total += count
+			rep.UnknownAlerts.BySeverity[severity] += count
+			rep.UnknownAlerts.ByCause[cause] += count
+			rep.UnknownAlerts.ByResolution[status] += count
+		}
+		if err := alertRows.Err(); err != nil {
+			alertRows.Close()
+			return err
+		}
+		alertRows.Close()
 		for _, row := range byPerson {
 			rep.Persons = append(rep.Persons, *row)
 		}
@@ -463,16 +507,16 @@ const personDwellEpisodeCap = 200
 func (d *DB) ListRegistryEmbeddings(ctx context.Context, siteID string) ([]ports.RegistryEmbedding, error) {
 	out := []ports.RegistryEmbedding{}
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id::text, business_id, full_name, face_embedding_enc
+		rows, err := tx.QueryContext(ctx, `SELECT id::text, business_id, full_name, role_id::text, face_embedding_enc
 			FROM persons WHERE site_id=$1 AND face_embedding_enc IS NOT NULL
-			ORDER BY business_id`, siteID)
+			ORDER BY business_id, id`, siteID)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var e ports.RegistryEmbedding
-			if err := rows.Scan(&e.PersonID, &e.BusinessID, &e.FullName, &e.EmbeddingEnc); err != nil {
+			if err := rows.Scan(&e.PersonID, &e.BusinessID, &e.FullName, &e.RoleID, &e.EmbeddingEnc); err != nil {
 				return err
 			}
 			out = append(out, e)

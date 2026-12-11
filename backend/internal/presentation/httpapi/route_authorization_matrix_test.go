@@ -62,6 +62,18 @@ func siteRoutes(site string) []routeCase {
 		{"GET", p + "/person-registry/" + id + "/track"}, {"POST", p + "/person-registry/" + id + "/track"},
 		{"DELETE", p + "/person-registry/" + id + "/track"},
 		{"GET", p + "/person-tracking"}, {"POST", p + "/person-tracking"}, {"DELETE", p + "/person-tracking"},
+		// role-based rules: roles, matrix, settings, unknown alerts, visits
+		{"GET", p + "/person-roles"}, {"POST", p + "/person-roles"},
+		{"PATCH", p + "/person-roles/" + id}, {"DELETE", p + "/person-roles/" + id},
+		{"GET", p + "/person-roles/" + id + "/rules"}, {"PUT", p + "/person-roles/" + id + "/rules"},
+		{"GET", p + "/role-rules/settings"}, {"PUT", p + "/role-rules/settings"},
+		{"GET", p + "/role-rules/shadow-summary"},
+		{"GET", p + "/unknown-alerts"}, {"GET", p + "/unknown-alerts/" + id},
+		{"POST", p + "/unknown-alerts/" + id + "/enroll"},
+		{"POST", p + "/unknown-alerts/" + id + "/visit"},
+		{"POST", p + "/unknown-alerts/" + id + "/dismiss"},
+		{"GET", p + "/visits"}, {"POST", p + "/visits"},
+		{"POST", p + "/visits/" + id + "/end"},
 	}
 }
 

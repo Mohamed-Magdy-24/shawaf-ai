@@ -32,8 +32,17 @@ type SubmitEventRequest struct {
 	SubjectStatus   string          `json:"subject_status,omitempty"`
 	EmployeeID      string          `json:"employee_id,omitempty"`
 	EmployeeName    string          `json:"employee_name,omitempty"`
-	BBox            []float64       `json:"bbox,omitempty"`
-	Payload         interface{}     `json:"payload,omitempty"`
+	// Role-rule snapshot: optional; absent on legacy events.
+	PersonBusinessID      string      `json:"person_business_id,omitempty"`
+	PersonMatchConfidence float64     `json:"person_match_confidence,omitempty"`
+	RoleID                string      `json:"role_id,omitempty"`
+	RoleName              string      `json:"role_name,omitempty"`
+	RuleCode              string      `json:"rule_code,omitempty"`
+	IdentityStatus        string      `json:"identity_status,omitempty"`
+	VisitID               string      `json:"visit_id,omitempty"`
+	RulesVersion          string      `json:"rules_version,omitempty"`
+	BBox                  []float64   `json:"bbox,omitempty"`
+	Payload               interface{} `json:"payload,omitempty"`
 }
 
 // ErrInvalidEvent marks an event the worker must not retry: it can never be stored as sent.
@@ -69,7 +78,8 @@ func validateEvent(req *SubmitEventRequest) error {
 		return fmt.Errorf("%w: event_id must be up to 64 letters, digits or . _ : -", ErrInvalidEvent)
 	}
 	for _, f := range []string{req.EventType, req.SiteID, req.CameraID, req.ZoneID, req.ModelID, req.ModelVersion, req.RuleID,
-		req.RuleVersion, req.SnapshotRelPath, req.SubjectStatus, req.EmployeeID, req.EmployeeName} {
+		req.RuleVersion, req.SnapshotRelPath, req.SubjectStatus, req.EmployeeID, req.EmployeeName,
+		req.PersonBusinessID, req.RoleID, req.RoleName, req.RuleCode, req.IdentityStatus, req.VisitID, req.RulesVersion} {
 		if hasControlChars(f) {
 			return fmt.Errorf("%w: control characters are not allowed", ErrInvalidEvent)
 		}
@@ -85,6 +95,25 @@ func validateEvent(req *SubmitEventRequest) error {
 	}
 	if !req.OccurredAt.IsZero() && req.OccurredAt.After(time.Now().Add(maxEventClockSkew)) {
 		return fmt.Errorf("%w: occurred_at is in the future", ErrInvalidEvent)
+	}
+	// Role-rule snapshot fields, when present, must be well-formed; the
+	// database CHECKs are the backstop, not the contract.
+	if len(req.PersonBusinessID) > 100 || len(req.RoleID) > 64 || len(req.RoleName) > 100 ||
+		len(req.VisitID) > 64 || len(req.RulesVersion) > 128 {
+		return fmt.Errorf("%w: oversized role-rule field", ErrInvalidEvent)
+	}
+	switch req.RuleCode {
+	case "", "zone_access_denied", "ppe_mask_missing", "ppe_hairnet_missing", "dwell_over_limit":
+	default:
+		return fmt.Errorf("%w: unknown rule_code", ErrInvalidEvent)
+	}
+	switch req.IdentityStatus {
+	case "", "identified", "not_enrolled", "not_identifiable":
+	default:
+		return fmt.Errorf("%w: unknown identity_status", ErrInvalidEvent)
+	}
+	if c := req.PersonMatchConfidence; math.IsNaN(c) || c < 0 || c > 1 {
+		return fmt.Errorf("%w: person_match_confidence must be between 0 and 1", ErrInvalidEvent)
 	}
 	return nil
 }
@@ -180,27 +209,35 @@ func (s *IngestionService) SubmitEvent(ctx context.Context, req *SubmitEventRequ
 	}
 
 	event := &domain.Event{
-		ZoneName:        zoneName,
-		RuleText:        ruleText,
-		EventID:         eventID,
-		SiteID:          req.SiteID,
-		CameraID:        req.CameraID,
-		ZoneID:          req.ZoneID,
-		EventType:       req.EventType,
-		Severity:        req.Severity,
-		OccurredAt:      req.OccurredAt,
-		ReceivedAt:      time.Now().UTC(),
-		ModelID:         modelID,
-		ModelVersion:    modelVersion,
-		RuleID:          ruleID,
-		RuleVersion:     ruleVersion,
-		Confidence:      req.Confidence,
-		SnapshotRelPath: req.SnapshotRelPath,
-		SubjectStatus:   subjectStatus,
-		EmployeeID:      req.EmployeeID,
-		EmployeeName:    req.EmployeeName,
-		State:           domain.StateNew,
-		CreatedAt:       time.Now().UTC(),
+		ZoneName:              zoneName,
+		RuleText:              ruleText,
+		EventID:               eventID,
+		SiteID:                req.SiteID,
+		CameraID:              req.CameraID,
+		ZoneID:                req.ZoneID,
+		EventType:             req.EventType,
+		Severity:              req.Severity,
+		OccurredAt:            req.OccurredAt,
+		ReceivedAt:            time.Now().UTC(),
+		ModelID:               modelID,
+		ModelVersion:          modelVersion,
+		RuleID:                ruleID,
+		RuleVersion:           ruleVersion,
+		Confidence:            req.Confidence,
+		SnapshotRelPath:       req.SnapshotRelPath,
+		SubjectStatus:         subjectStatus,
+		EmployeeID:            req.EmployeeID,
+		PersonBusinessID:      req.PersonBusinessID,
+		PersonMatchConfidence: req.PersonMatchConfidence,
+		RoleID:                req.RoleID,
+		RoleName:              req.RoleName,
+		RuleCode:              req.RuleCode,
+		IdentityStatus:        req.IdentityStatus,
+		VisitID:               req.VisitID,
+		RulesVersion:          req.RulesVersion,
+		EmployeeName:          req.EmployeeName,
+		State:                 domain.StateNew,
+		CreatedAt:             time.Now().UTC(),
 	}
 
 	if err := s.repo.InsertEvent(ctx, event); err != nil {

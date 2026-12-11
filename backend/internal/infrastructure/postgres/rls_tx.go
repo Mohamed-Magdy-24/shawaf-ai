@@ -126,17 +126,35 @@ func (d *DB) InsertEvent(ctx context.Context, event *domain.Event) error {
 			vID = uuid.New()
 		}
 
-		personIDVal := sql.NullString{String: event.EmployeeID, Valid: event.EmployeeID != ""}
+		// Attribution known at emission (role-rule violations) names the
+		// enrolled person directly; the employee face-match lead remains
+		// the legacy fallback.
+		attributedID := event.EmployeeID
+		if event.PersonBusinessID != "" {
+			attributedID = event.PersonBusinessID
+		}
+		personIDVal := sql.NullString{String: attributedID, Valid: attributedID != ""}
+		var matchConfidence interface{}
+		var matchSource interface{}
+		if event.PersonBusinessID != "" {
+			matchConfidence = event.PersonMatchConfidence
+			matchSource = "auto"
+		}
 		violationQuery := `
 			INSERT INTO violations (
 				id, person_id, camera_id, site_id, type, snapshot_path, status, notes, created_at, updated_at, event_id, event_occurred_at,
-				zone_id, zone_name, rule_text
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13,''), NULLIF($14,''), NULLIF($15,''))
+				zone_id, zone_name, rule_text,
+				person_match_confidence, person_match_source,
+				role_id, role_name_snapshot, rule_code, identity_status, visit_id, rules_version
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13,''), NULLIF($14,''), NULLIF($15,''),
+				$16, $17, NULLIF($18,'')::uuid, NULLIF($19,''), NULLIF($20,''), NULLIF($21,''), NULLIF($22,'')::uuid, NULLIF($23,''))
 			ON CONFLICT (id) DO NOTHING`
 		if _, err := tx.ExecContext(ctx, violationQuery,
 			vID, personIDVal, event.CameraID, event.SiteID, event.EventType, event.SnapshotRelPath,
 			string(event.State), "Ingested via edge AI worker", event.OccurredAt, event.OccurredAt, event.EventID, event.OccurredAt,
 			event.ZoneID, event.ZoneName, event.RuleText,
+			matchConfidence, matchSource,
+			event.RoleID, event.RoleName, event.RuleCode, event.IdentityStatus, event.VisitID, event.RulesVersion,
 		); err != nil {
 			return fmt.Errorf("failed to insert violation record: %w", err)
 		}

@@ -36,8 +36,15 @@ type Person struct {
 	HasEmbedding   bool
 	EnrolledBy     string
 	ViolationCount int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// RoleID is the person's one role (migration 00040). On enrollment an
+	// empty RoleID means the site's seeded Worker role — the restrictive
+	// default, so a forgotten choice fails closed. RoleName and
+	// RoleIsSystem are filled by person reads for display.
+	RoleID       string
+	RoleName     string
+	RoleIsSystem bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // RegistryEmbedding is one person's sealed face embedding, served only to
@@ -47,6 +54,7 @@ type RegistryEmbedding struct {
 	PersonID     string // registry id (UUID)
 	BusinessID   string
 	FullName     string
+	RoleID       string
 	EmbeddingEnc string
 }
 
@@ -112,8 +120,10 @@ type PersonMonthRow struct {
 	PhotoID            string
 	BusinessID         string
 	FullName           string
+	RoleName           string // the person's current role
 	Total              int
 	ByType             map[string]int
+	ByRule             map[string]int // role-rule violations by rule_code
 	FirstAt            *time.Time
 	LastAt             *time.Time
 	DwellVisits        int
@@ -133,10 +143,24 @@ type UnknownDwellCluster struct {
 	LongestSec    int64
 }
 
+// UnknownAlertMonth is one month of unknown-person alerts, reported
+// separately from violations — alerts accuse nobody and never inflate
+// violation totals. Counts are by severity, identity cause and resolution
+// outcome.
+type UnknownAlertMonth struct {
+	Total        int
+	BySeverity   map[string]int
+	ByCause      map[string]int
+	ByResolution map[string]int // enrolled | visit | dismissed | auto_cancelled | pending
+}
+
 // MonthlyPersonReport is one site's month: every enrolled person with at
 // least one violation or dwell episode in the window (repeat offenders
 // first), plus the unattributed remainder — violations with no person and
-// dwell clusters with no enrollment.
+// dwell clusters with no enrollment. ByRole counts violations by the role
+// snapshot taken when each violation was decided (legacy violations
+// without a snapshot are absent), ByRule by rule_code, and UnknownAlerts
+// is the separate unknown-alert section.
 type MonthlyPersonReport struct {
 	SiteID        string
 	Month         string
@@ -146,6 +170,9 @@ type MonthlyPersonReport struct {
 	UnknownTotal  int
 	UnknownByType map[string]int
 	UnknownDwell  []UnknownDwellCluster
+	ByRole        map[string]int
+	ByRule        map[string]int
+	UnknownAlerts UnknownAlertMonth
 }
 
 // PersonRegistryStore keeps the enrolled registry, violation attribution

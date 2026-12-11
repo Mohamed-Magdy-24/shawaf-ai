@@ -83,9 +83,11 @@ func monthlyReportJSON(rep ports.MonthlyPersonReport) map[string]interface{} {
 			"person_id":   p.PersonID,
 			"business_id": p.BusinessID,
 			"full_name":   p.FullName,
+			"role_name":   p.RoleName,
 			"photo_id":    photoID,
 			"total":       p.Total,
 			"by_type":     p.ByType,
+			"by_rule":     p.ByRule,
 			"first_at":    timeOrNil(p.FirstAt),
 			"last_at":     timeOrNil(p.LastAt),
 			"dwell": map[string]interface{}{
@@ -117,6 +119,14 @@ func monthlyReportJSON(rep ports.MonthlyPersonReport) map[string]interface{} {
 			"by_type": rep.UnknownByType,
 		},
 		"unknown_dwell": unknownDwell,
+		"by_role":       rep.ByRole,
+		"by_rule":       rep.ByRule,
+		"unknown_alerts": map[string]interface{}{
+			"total":         rep.UnknownAlerts.Total,
+			"by_severity":   rep.UnknownAlerts.BySeverity,
+			"by_cause":      rep.UnknownAlerts.ByCause,
+			"by_resolution": rep.UnknownAlerts.ByResolution,
+		},
 	}
 }
 
@@ -163,14 +173,14 @@ func (s *Server) writeMonthlyReportXLSX(w http.ResponseWriter, r *http.Request, 
 	for _, p := range rep.Persons {
 		summaryRows = append(summaryRows, []interface{}{
 			p.BusinessID, p.FullName, p.Total, timeOrEmpty(p.FirstAt), timeOrEmpty(p.LastAt),
-			p.DwellVisits, p.DwellTotalSec, p.DwellOverThreshold, p.DwellLongestSec,
+			p.DwellVisits, p.DwellTotalSec, p.DwellOverThreshold, p.DwellLongestSec, p.RoleName,
 		})
 	}
 	summaryRows = append(summaryRows, []interface{}{
-		"", "Unknown (not enrolled)", rep.UnknownTotal, "", "", 0, 0, 0, 0,
+		"", "Unknown (not enrolled)", rep.UnknownTotal, "", "", 0, 0, 0, 0, "",
 	})
 	writeSheet("Summary", []string{"Business ID", "Full name", "Total violations", "First violation", "Last violation",
-		"Dwell visits", "Dwell total (sec)", "Dwell over threshold", "Dwell longest (sec)"}, summaryRows)
+		"Dwell visits", "Dwell total (sec)", "Dwell over threshold", "Dwell longest (sec)", "Role"}, summaryRows)
 
 	typeRows := [][]interface{}{}
 	for _, p := range rep.Persons {
@@ -198,6 +208,30 @@ func (s *Server) writeMonthlyReportXLSX(w http.ResponseWriter, r *http.Request, 
 		})
 	}
 	writeSheet("Dwell", []string{"Person", "Cluster ref", "Visits", "Total (sec)", "Over threshold", "Longest (sec)"}, dwellRows)
+
+	roleRows := [][]interface{}{}
+	for _, role := range sortedKeys(rep.ByRole) {
+		roleRows = append(roleRows, []interface{}{role, rep.ByRole[role]})
+	}
+	writeSheet("Violations by role", []string{"Role (at decision time)", "Count"}, roleRows)
+
+	ruleRows := [][]interface{}{}
+	for _, rule := range sortedKeys(rep.ByRule) {
+		ruleRows = append(ruleRows, []interface{}{rule, rep.ByRule[rule]})
+	}
+	writeSheet("Violations by rule", []string{"Rule code", "Count"}, ruleRows)
+
+	alertRows := [][]interface{}{{"Total", rep.UnknownAlerts.Total}}
+	for _, severity := range sortedKeys(rep.UnknownAlerts.BySeverity) {
+		alertRows = append(alertRows, []interface{}{"Severity: " + severity, rep.UnknownAlerts.BySeverity[severity]})
+	}
+	for _, cause := range sortedKeys(rep.UnknownAlerts.ByCause) {
+		alertRows = append(alertRows, []interface{}{"Cause: " + cause, rep.UnknownAlerts.ByCause[cause]})
+	}
+	for _, resolution := range sortedKeys(rep.UnknownAlerts.ByResolution) {
+		alertRows = append(alertRows, []interface{}{"Resolution: " + resolution, rep.UnknownAlerts.ByResolution[resolution]})
+	}
+	writeSheet("Unknown alerts", []string{"Measure", "Count"}, alertRows)
 
 	s.LogAuditAction(r.Context(), siteID, claims.UserID, "PERSON_REPORT_EXPORTED", "person_report", map[string]interface{}{
 		"month": rep.Month, "persons": len(rep.Persons), "unknown_total": rep.UnknownTotal, "operator": claims.FullName,
