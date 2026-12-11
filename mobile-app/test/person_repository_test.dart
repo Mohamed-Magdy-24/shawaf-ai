@@ -11,6 +11,9 @@ import 'package:shawaf_ai_mobile/features/persons/domain/entities/track_session.
 
 /// Records calls and answers from a script keyed by "METHOD endpoint".
 class FakeApiClient implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   final Map<String, dynamic> answers = {};
   final List<({String method, String endpoint, Map<String, String>? query, dynamic body})> calls = [];
 

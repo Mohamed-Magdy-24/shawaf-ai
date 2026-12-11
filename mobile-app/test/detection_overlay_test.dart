@@ -8,6 +8,9 @@ import 'package:shawaf_ai_mobile/features/video/domain/repositories/video_reposi
 import 'package:shawaf_ai_mobile/features/video/presentation/widgets/detection_overlay.dart';
 
 class _Api implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   dynamic response;
   String? lastPath;
   @override

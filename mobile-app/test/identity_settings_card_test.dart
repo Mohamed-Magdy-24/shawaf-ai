@@ -10,6 +10,9 @@ import 'package:shawaf_ai_mobile/features/system/presentation/widgets/identity_s
 import 'package:shawaf_ai_mobile/models/models.dart';
 
 class _Api implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   Map<String, dynamic> state = {'face_matching': false, 'cross_camera_linking': false, 'worker_ready': false, 'worker_detail': 'face models are not installed', 'updated_by': ''};
   final puts = <Map>[];
   @override

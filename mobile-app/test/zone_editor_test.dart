@@ -20,6 +20,9 @@ class _Auth extends AuthCubit {
 }
 
 class FakeApi implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   dynamic saved = {'has_zone': false, 'polygon': []};
   final calls = <String>[];
   dynamic body;

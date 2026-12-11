@@ -7,6 +7,9 @@ import 'package:shawaf_ai_mobile/features/system/presentation/widgets/shifts_set
 import 'package:shawaf_ai_mobile/features/system/presentation/widgets/zone_shifts_card.dart';
 
 class _FakeApi implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   List<Map<String, String>> saved = [];
   bool failPut = false;
   Map<String, dynamic>? lastBody;

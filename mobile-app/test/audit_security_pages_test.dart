@@ -11,6 +11,9 @@ import 'package:shawaf_ai_mobile/features/system/presentation/cubit/audit_cubit.
 import 'package:shawaf_ai_mobile/features/system/presentation/pages/audit_trail_page.dart';
 
 class _Api implements IApiClient {
+  @override
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams}) =>
+      get(endpoint, queryParams: queryParams);
   final calls = <String>[];
   bool deny = false;
   @override
