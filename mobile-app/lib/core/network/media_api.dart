@@ -25,13 +25,30 @@ class MediaApi {
   Uri _uri(String endpoint) => Uri.parse('$baseUrl${endpoint.startsWith('/') ? endpoint : '/$endpoint'}');
   Map<String, String> get _auth => {if ((_api.authToken ?? '').isNotEmpty) 'Authorization': 'Bearer ${_api.authToken}'};
 
-  Future<Uint8List> getBytes(String endpoint) async {
-    var res = await _http.get(_uri(endpoint), headers: _auth).timeout(const Duration(seconds: 15));
+  Future<Uint8List> getBytes(String endpoint,
+      {Duration timeout = const Duration(seconds: 15)}) async {
+    var res = await _http.get(_uri(endpoint), headers: _auth).timeout(timeout);
     if (res.statusCode == 401 && await _api.refreshAuthToken()) {
-      res = await _http.get(_uri(endpoint), headers: _auth).timeout(const Duration(seconds: 15));
+      res = await _http.get(_uri(endpoint), headers: _auth).timeout(timeout);
     }
     _check(res);
     return res.bodyBytes;
+  }
+
+  /// Whether an absolute media URL currently answers, checked with a HEAD
+  /// request so no evidence bytes move. The URL carries its own credential
+  /// (a media ticket), so no Authorization header is sent. Every failure —
+  /// expired ticket, missing file, network — reads as false. This is the
+  /// probe the legacy media-reachability check performed for ticketed
+  /// clip URLs.
+  Future<bool> headOk(String url) async {
+    try {
+      final res =
+          await _http.head(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Returns the decoded JSON body. A 422 (every file refused) still returns the per-file reasons.

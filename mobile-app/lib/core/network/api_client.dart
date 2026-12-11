@@ -12,6 +12,15 @@ abstract class IApiClient {
   String? get refreshToken;
   Future<bool> refreshAuthToken();
   Future<dynamic> get(String endpoint, {Map<String, String>? queryParams});
+
+  /// Like [get], but returns the decoded response document whole: no
+  /// `data` or resource-key unwrapping. For the payloads that are documents
+  /// in their own right — the report and analytics reads whose top-level
+  /// keys (a zone-activity document's `zones` rows, a violations document's
+  /// `violations` list) are part of the document, not the document itself.
+  /// These are the reads the legacy transport served whole; error
+  /// mapping and the 401 refresh are identical to [get].
+  Future<dynamic> getRaw(String endpoint, {Map<String, String>? queryParams});
   Future<dynamic> post(String endpoint, {dynamic body});
   Future<dynamic> put(String endpoint, {dynamic body});
   Future<dynamic> patch(String endpoint, {dynamic body});
@@ -157,6 +166,59 @@ class ApiClient implements IApiClient {
     } on TimeoutException {
       throw const NetworkException(
           'Request timed out connecting to backend server');
+    }
+  }
+
+  @override
+  Future<dynamic> getRaw(String endpoint,
+      {Map<String, String>? queryParams}) async {
+    try {
+      final uri = _buildUri(endpoint, queryParams);
+      var response = await _httpClient
+          .get(uri, headers: _buildHeaders())
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 401 &&
+          _refreshToken != null &&
+          !endpoint.contains('/auth/')) {
+        final refreshed = await refreshAuthToken();
+        if (refreshed) {
+          response = await _httpClient
+              .get(uri, headers: _buildHeaders())
+              .timeout(const Duration(seconds: 8));
+        }
+      }
+      return _processRawResponse(response);
+    } on http.ClientException catch (e) {
+      throw NetworkException(
+          'Network error connecting to $baseUrl: ${e.message}');
+    } on TimeoutException {
+      throw const NetworkException(
+          'Request timed out connecting to backend server');
+    }
+  }
+
+  /// [_processResponse] without the unwrapping: a successful body is
+  /// decoded and returned exactly as sent. Error mapping is identical.
+  dynamic _processRawResponse(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isEmpty) return null;
+      try {
+        return jsonDecode(response.body);
+      } catch (_) {
+        return response.body;
+      }
+    } else if (response.statusCode == 401) {
+      throw const AuthException('Session expired or unauthorized credentials');
+    } else if (response.statusCode == 403) {
+      // The server's own refusal reason (e.g. admin-only clean) must reach
+      // the operator; the generic policy text is only the fallback.
+      throw ForbiddenException(_serverMessage(response) ??
+          'Access denied by system governance policy');
+    } else {
+      throw ServerException(
+        _serverMessage(response) ?? friendlyHttpError(response.statusCode),
+        response.statusCode,
+      );
     }
   }
 
@@ -316,7 +378,9 @@ class ApiClient implements IApiClient {
     } else if (response.statusCode == 401) {
       throw const AuthException('Session expired or unauthorized credentials');
     } else if (response.statusCode == 403) {
-      throw const ForbiddenException(
+      // The server's own refusal reason (e.g. admin-only clean) must reach
+      // the operator; the generic policy text is only the fallback.
+      throw ForbiddenException(_serverMessage(response) ??
           'Access denied by system governance policy');
     } else {
       throw ServerException(
