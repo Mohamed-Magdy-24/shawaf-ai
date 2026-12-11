@@ -8,7 +8,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:shawaf_ai_mobile/core/theme/app_theme.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
-import 'package:shawaf_ai_mobile/repositories/surveillance_repository.dart';
 import 'package:shawaf_ai_mobile/cubits/connectivity_cubit.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
@@ -555,7 +554,7 @@ void main() {
 
   Widget buildHarness({
     required Widget child,
-    required FakeSurveillanceRepository repo,
+    required FakeFeatureRepositories repo,
     required GlobalKey repaintKey,
     required Size targetSize,
   }) {
@@ -564,11 +563,7 @@ void main() {
       height: targetSize.height,
       child: RepaintBoundary(
         key: repaintKey,
-        child: MultiRepositoryProvider(
-          providers: [
-            RepositoryProvider<SurveillanceRepository>.value(value: repo),
-          ],
-          child: MultiBlocProvider(
+        child: MultiBlocProvider(
             providers: [
               BlocProvider<AuthCubit>(
                 create: (_) => AuthCubit(repository: repo)
@@ -671,7 +666,6 @@ void main() {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -709,10 +703,10 @@ void main() {
   }
 
   group('UI Screenshot Suite - Work Order 5 Evidence Generation', () {
-    late FakeSurveillanceRepository fakeRepo;
+    late FakeFeatureRepositories fakeRepo;
 
     setUp(() {
-      fakeRepo = FakeSurveillanceRepository();
+      fakeRepo = FakeFeatureRepositories();
     });
 
     testWidgets('Every page lays out without overflow on phones, tablet and landscape at normal and large text', (WidgetTester tester) async {

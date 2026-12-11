@@ -184,7 +184,7 @@ void main() {
   /// The provider stack the screenshot harness wraps pages in, minus the
   /// screenshot capture plumbing.
   Widget harness({
-    required FakeSurveillanceRepository repo,
+    required FakeFeatureRepositories repo,
     required Widget child,
   }) {
     return MultiBlocProvider(
@@ -244,7 +244,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
       final router = GoRouter(
         initialLocation: '/overview',
         routes: [
@@ -363,7 +363,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
 
       int columns() {
         final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
@@ -418,7 +418,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
 
       Finder sidePanel() => find.byWidgetPredicate(
           (w) => w is SizedBox && w.width == 340,
@@ -478,7 +478,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
 
       await setSize(tester, const Size(390, 844));
       await tester.pumpWidget(
@@ -515,7 +515,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
       final personRepo = _FakePersonRepository(
         person: const Person(
           id: 'p1',
@@ -582,7 +582,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final repo = FakeSurveillanceRepository();
+      final repo = FakeFeatureRepositories();
       for (final size in [const Size(915, 412), const Size(1024, 768)]) {
         await setSize(tester, size);
         await tester.pumpWidget(
