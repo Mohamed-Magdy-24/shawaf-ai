@@ -65,8 +65,6 @@ import '../../features/system/presentation/cubit/accounts_cubit.dart';
 import '../../features/system/presentation/cubit/audit_cubit.dart';
 import '../../features/system/presentation/cubit/diagnostics_cubit.dart';
 import '../../cubits/connectivity_cubit.dart';
-import '../../repositories/surveillance_repository.dart';
-import '../../services/api_service.dart';
 import '../storage/token_storage.dart';
 import '../storage/session_caches.dart';
 import '../../features/alerts/presentation/pages/alert_detail_page.dart' show SnapshotMemory;
@@ -90,14 +88,10 @@ void setupServiceLocator() {
   sl.registerSingleton<IApiClient>(apiClient);
   sl.registerSingleton<IWsClient>(wsClient);
 
-  // ApiService for backward compatibility
-  final apiService = ApiService();
-  sl.registerSingleton<ApiService>(apiService);
-
   // 2. Repositories
   final authRepo = AuthRepositoryImpl(apiClient: sl<IApiClient>(), tokenStorage: sl<ITokenStorage>());
   final siteRepo = SiteRepositoryImpl(apiClient: sl<IApiClient>());
-  final alertRepo = AlertRepositoryImpl(apiService: sl<ApiService>());
+  final alertRepo = AlertRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final cameraRepo = CameraRepositoryImpl(apiClient: sl<IApiClient>());
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final overviewRepo = OverviewRepositoryImpl(apiClient: sl<IApiClient>());
@@ -110,7 +104,7 @@ void setupServiceLocator() {
   final zonesRepo = ZonesRepositoryImpl(apiClient: sl<IApiClient>());
   final videoRepo = VideoRepositoryImpl(apiClient: sl<IApiClient>());
   final infrastructureRepo = InfrastructureRepositoryImpl(apiClient: sl<IApiClient>());
-  final analyticsRepo = AnalyticsRepositoryImpl(apiClient: sl<IApiClient>(), apiService: sl<ApiService>());
+  final analyticsRepo = AnalyticsRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final settingsRepo = SettingsRepositoryImpl(apiClient: sl<IApiClient>());
   final auditRepo = AuditRepositoryImpl(apiClient: sl<IApiClient>());
   final diagnosticsRepo = DiagnosticsRepositoryImpl();
@@ -135,10 +129,6 @@ void setupServiceLocator() {
   sl.registerSingleton<ISettingsRepository>(settingsRepo);
   sl.registerSingleton<IAuditRepository>(auditRepo);
   sl.registerSingleton<IDiagnosticsRepository>(diagnosticsRepo);
-
-  // Legacy unified repository
-  final unifiedRepo = HttpSurveillanceRepository(apiService: sl<ApiService>());
-  sl.registerSingleton<SurveillanceRepository>(unifiedRepo);
 
   // 3. Cubits / State Management
   sl.registerFactory<AuthCubit>(() => AuthCubit(repository: sl<IAuthRepository>()));
