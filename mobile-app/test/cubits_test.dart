@@ -7,10 +7,22 @@ import 'package:shawaf_ai_mobile/cubits/connectivity_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_cubit.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
-import 'package:shawaf_ai_mobile/repositories/surveillance_repository.dart';
+import 'package:shawaf_ai_mobile/features/alerts/domain/repositories/alert_repository.dart';
+import 'package:shawaf_ai_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:shawaf_ai_mobile/features/cameras/domain/repositories/camera_repository.dart';
+import 'package:shawaf_ai_mobile/features/employees/domain/repositories/employee_repository.dart';
+import 'package:shawaf_ai_mobile/features/sites/domain/repositories/site_repository.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-class FakeSurveillanceRepository implements SurveillanceRepository {
+/// One fake implementing the five feature repository interfaces the cubits
+/// under test consume (the legacy monolith union, without the monolith).
+class FakeFeatureRepositories
+    implements
+        IAuthRepository,
+        ISiteRepository,
+        IAlertRepository,
+        ICameraRepository,
+        IEmployeeRepository {
   @override
   Future<List<SurveillanceEvent>> getAlertsForDay(String siteId, String date) async => [];
   @override
@@ -18,7 +30,21 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   @override
   Future<String?> getViolationClipStreamUrl(String eventId) async => null;
   @override
-  Future<List<int>?> getViolationClip(String eventId) async => null;
+  Future<List<int>?> getViolationClip(String eventId, {bool download = false}) async => null;
+  @override
+  Future<List<int>> getViolationSnapshot(String eventId, {bool download = false}) async => [];
+  @override
+  Future<Map<String, dynamic>> deleteViolation(String siteId, String violationId) async => {};
+  @override
+  Future<Map<String, dynamic>> cleanViolations(String siteId, {int? olderThanDays}) async => {};
+  @override
+  Future<Map<String, dynamic>> getJourney(String siteId, String id) async => {};
+  @override
+  Future<List<int>?> getJourneyClip(String siteId, String id) async => null;
+  @override
+  Future<List<int>?> getJourneyIdentityPhoto(String siteId, String id) async => null;
+  @override
+  Future<List<int>> downloadReportExport(String siteId, String format) async => [];
   bool shouldFail = false;
   String? token;
 
@@ -174,19 +200,14 @@ class FakeSurveillanceRepository implements SurveillanceRepository {
   @override
   Future<List<EmployeePresence>> getEmployeePresence(String siteId) async => [];
 
-  @override
-  void disconnectWebSocket() {}
-
-  @override
-  void dispose() {}
 }
 
 void main() {
   group('Cubit State Machine Tests', () {
-    late FakeSurveillanceRepository repository;
+    late FakeFeatureRepositories repository;
 
     setUp(() {
-      repository = FakeSurveillanceRepository();
+      repository = FakeFeatureRepositories();
     });
 
     test('AuthCubit: Login success emits AuthAuthenticated', () async {

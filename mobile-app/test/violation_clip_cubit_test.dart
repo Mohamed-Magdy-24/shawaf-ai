@@ -22,7 +22,7 @@ class FakeClipRepository implements IAlertRepository {
   }
 
   @override
-  Future<List<int>?> getViolationClip(String eventId) async {
+  Future<List<int>?> getViolationClip(String eventId, {bool download = false}) async {
     clipCalls++;
     if (clipThrows) throw Exception('offline');
     return clipBytes;
@@ -36,6 +36,21 @@ class FakeClipRepository implements IAlertRepository {
   Future<SurveillanceEvent> getAlert(String eventId) async => throw UnimplementedError();
   @override
   Future<bool> executeAlertAction(String a, String b, String c, String d) async => true;
+  @override
+  @override
+  Future<List<int>> getViolationSnapshot(String eventId, {bool download = false}) async => [];
+  @override
+  Future<Map<String, dynamic>> deleteViolation(String siteId, String violationId) async => {};
+  @override
+  Future<Map<String, dynamic>> cleanViolations(String siteId, {int? olderThanDays}) async => {};
+  @override
+  Future<Map<String, dynamic>> getJourney(String siteId, String id) async => {};
+  @override
+  Future<List<int>?> getJourneyClip(String siteId, String id) async => null;
+  @override
+  Future<List<int>?> getJourneyIdentityPhoto(String siteId, String id) async => null;
+  @override
+  Future<List<int>> downloadReportExport(String siteId, String format) async => [];
   @override
   WebSocketChannel? connectWebSocket(String siteId, Function(SurveillanceEvent) onEvent) => null;
 }
