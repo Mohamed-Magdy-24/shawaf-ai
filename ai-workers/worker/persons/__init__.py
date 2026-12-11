@@ -28,6 +28,12 @@ Pieces:
 - ``dwell`` — dwell episodes from zones_v2 door events: entry/exit
   pairs, monotonic durations, per-door over-threshold flags, person or
   anonymous-cluster attribution.
+- ``roles`` — the pure role-rule evaluator (ROLE_BASED_RULES):
+  worker/management/custom roles, matrix resolution, PPE-by-place
+  semantics, unknown-alert severity. No I/O.
+- ``role_engine`` — identify-on-candidate runtime over the evaluator:
+  episode-scoped identification (enrolled + active visits), unknown
+  alerts (never violations), shadow counters. Slice 2 shadows only.
 """
 
 from worker.persons.attribution import (
@@ -67,11 +73,40 @@ from worker.persons.quality import FaceQuality, face_quality_ok, quality_from_co
 from worker.persons.registry import (
     REGISTRY_PATH,
     EnrolledPerson,
+    IdentityMatch,
+    ParsedRegistry,
     PersonMatch,
     PersonRegistry,
     PersonRegistryCache,
+    VisitEntry,
     parse_registry_document,
+    parse_registry_document_full,
     registry_cache_from_config,
+)
+from worker.persons.role_engine import (
+    SHADOW_COUNTER_PATH,
+    UNKNOWN_ALERT_PATH,
+    RoleRuleEngine,
+    ShadowCounterPoster,
+    ShadowCounters,
+    UnknownAlertPoster,
+    UnknownAlertRecord,
+    build_shadow_counter_payload,
+    build_unknown_alert_payload,
+    role_engine_from_config,
+    validate_shadow_counter_payload,
+    validate_unknown_alert_payload,
+)
+from worker.persons.roles import (
+    Evaluation,
+    EffectiveRule,
+    PpeObservation,
+    Role,
+    RoleRule,
+    RoleRulesDocument,
+    evaluate,
+    parse_role_rules,
+    resolve,
 )
 
 __all__ = [
@@ -88,26 +123,51 @@ __all__ = [
     "EnrolledPerson",
     "FaceCandidate",
     "FaceEmbedder",
+    "EffectiveRule",
+    "Evaluation",
     "FaceQuality",
+    "IdentityMatch",
     "NullFaceEmbedder",
     "OnnxFaceEmbedder",
     "PersonAttributor",
     "PersonMatch",
     "PersonRegistry",
     "PersonRegistryCache",
+    "PpeObservation",
+    "ParsedRegistry",
+    "Role",
+    "RoleRule",
+    "RoleRuleEngine",
+    "RoleRulesDocument",
+    "SHADOW_COUNTER_PATH",
+    "ShadowCounterPoster",
+    "ShadowCounters",
+    "UNKNOWN_ALERT_PATH",
+    "UnknownAlertPoster",
+    "UnknownAlertRecord",
+    "VisitEntry",
     "attribution_poster_from_config",
     "attributor_from_config",
     "best_face_embedding",
     "build_attribution_payload",
     "build_dwell_payload",
+    "build_shadow_counter_payload",
+    "build_unknown_alert_payload",
     "create_face_embedder",
     "dwell_poster_from_config",
     "face_quality_ok",
+    "evaluate",
     "parse_dwell_doors",
     "parse_registry_document",
+    "parse_registry_document_full",
+    "parse_role_rules",
+    "resolve",
+    "role_engine_from_config",
     "quality_from_config",
     "registry_cache_from_config",
     "tracker_from_config",
     "validate_attribution_payload",
     "validate_dwell_payload",
+    "validate_shadow_counter_payload",
+    "validate_unknown_alert_payload",
 ]
