@@ -40,20 +40,19 @@ class _ViolationSnapshotState extends State<ViolationSnapshot> {
   void initState() {
     super.initState();
     if ((widget.event.snapshotUrl ?? '').isNotEmpty &&
-        sl.isRegistered<ApiService>()) {
+        sl.isRegistered<IAlertRepository>()) {
       _image = SnapshotMemory.load(widget.event.id,
-          () => sl<ApiService>().getViolationSnapshot(widget.event.id));
+          () => sl<IAlertRepository>().getViolationSnapshot(widget.event.id));
     }
   }
 
   Uint8List? _bytes;
 
   Future<void> _download() async {
-    final api = sl<ApiService>();
-    final data =
-        await api.getViolationSnapshot(widget.event.id, download: true);
+    final data = await sl<IAlertRepository>()
+        .getViolationSnapshot(widget.event.id, download: true);
     final name = 'violation-${widget.event.id}-snapshot.jpg';
-    final where = await api.saveExportFile(name, data);
+    final where = await saveExportFile(name, data);
     if (mounted) {
       AppToast.show(context, 'Snapshot downloaded: $where',
           icon: AppIcons.success);
@@ -330,11 +329,10 @@ class _ViolationClipView extends StatelessWidget {
                     icon: AppIcons.download,
                     label: 'Download',
                     onPressed: () async {
-                      final api = sl<ApiService>();
-                      final bytes = await api.getViolationClip(eventId,
-                          download: true);
+                      final bytes = await sl<IAlertRepository>()
+                          .getViolationClip(eventId, download: true);
                       if (bytes == null) throw Exception('clip missing');
-                      final where = await api.saveExportFile(
+                      final where = await saveExportFile(
                           'violation-$eventId-clip.mp4', bytes);
                       if (context.mounted) {
                         AppToast.show(context, 'Clip downloaded: $where',
