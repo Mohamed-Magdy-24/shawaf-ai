@@ -1,58 +1,67 @@
+import '../../../../core/export/export_file.dart' as export_file;
 import '../../../../core/network/api_client.dart';
-import '../../../../services/api_service.dart';
+import '../../../../core/network/media_api.dart';
 import '../../domain/camera_rows.dart';
 import '../../domain/gate_line.dart';
 import '../../domain/repositories/analytics_repository.dart';
 
-/// The Reports reads over the two transports they already used: the
-/// daily and zone reads and the file downloads keep going through
-/// [ApiService], whose methods return the server document whole —
-/// `IApiClient` unwraps a top-level `zones` key (among others), which
-/// would silently change the zone-activity payload's shape — and the
+/// The Reports reads over the two core transports: the daily and zone
+/// reads go through [IApiClient.getRaw], which returns the server
+/// document whole — the plain `get` unwraps a top-level `zones` key
+/// (among others), which would silently change the zone-activity
+/// payload's shape — the file downloads go through [MediaApi], and the
 /// rest go through [IApiClient], whose calls and unwrapping the cards
 /// were already written against.
 class AnalyticsRepositoryImpl implements IAnalyticsRepository {
   final IApiClient _apiClient;
-  final ApiService _apiService;
+  final MediaApi _media;
 
   AnalyticsRepositoryImpl({
     required IApiClient apiClient,
-    required ApiService apiService,
+    required MediaApi media,
   })  : _apiClient = apiClient,
-        _apiService = apiService;
+        _media = media;
 
   @override
   Future<Map<String, dynamic>> getDailyAnalytics(String siteId,
-          {required int days, required String metric}) =>
-      _apiService.getDailyAnalytics(siteId, days: days, metric: metric);
+          {required int days, required String metric}) async =>
+      Map<String, dynamic>.from(await _apiClient.getRaw(
+          '/api/v1/sites/$siteId/analytics/daily',
+          queryParams: {'days': '$days', 'metric': metric}) as Map);
 
   @override
   Future<List<int>> downloadReportExport(String siteId, String format) =>
-      _apiService.downloadReportExport(siteId, format);
+      _media.getBytes('/api/v1/sites/$siteId/report/export?format=$format');
 
   @override
   Future<List<int>> downloadTrendsExport(String siteId, int weeks) =>
-      _apiService.downloadTrendsExport(siteId, weeks);
+      _media.getBytes('/api/v1/sites/$siteId/trends/export?weeks=$weeks');
 
   @override
   Future<void> saveExportFile(String filename, List<int> bytes) async {
-    await _apiService.saveExportFile(filename, bytes);
+    await export_file.saveExportFile(filename, bytes);
   }
 
   @override
   Future<Map<String, dynamic>> getZoneActivity(String siteId,
-          {required String window}) =>
-      _apiService.getZoneActivity(siteId, window: window);
+          {required String window}) async =>
+      Map<String, dynamic>.from(await _apiClient.getRaw(
+          '/api/v1/sites/$siteId/zones/activity',
+          queryParams: {'window': window}) as Map);
 
   @override
   Future<Map<String, dynamic>> getZoneHourly(String siteId,
-          {required int days}) =>
-      _apiService.getZoneHourly(siteId, days: days);
+          {required int days}) async =>
+      Map<String, dynamic>.from(await _apiClient.getRaw(
+          '/api/v1/sites/$siteId/zones/hourly',
+          queryParams: {'days': '$days'}) as Map);
 
   @override
   Future<Map<String, dynamic>> getZoneShifts(String siteId,
-          {required int days}) =>
-      _apiService.getZoneShifts(siteId, days: days);
+          {required int days}) async =>
+      Map<String, dynamic>.from(await _apiClient.getRaw(
+          '/api/v1/sites/$siteId/zones/shifts',
+          queryParams: {'days': '$days'}) as Map);
 
   @override
   Future<Map<String, dynamic>> getFeedbackSummary(String siteId) async =>
