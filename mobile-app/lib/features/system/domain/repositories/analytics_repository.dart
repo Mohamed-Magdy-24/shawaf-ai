@@ -4,8 +4,8 @@
 /// weekly series) that the page and each card project in their own way,
 /// so the reads return the decoded document, exactly as the loader
 /// hooks the widgets already accept return it. The four zone and daily
-/// reads and the two file downloads are served by the legacy
-/// [ApiService] endpoints (see the implementation for why); the rest go
+/// reads go through `IApiClient.getRaw` and the two file downloads
+/// through `MediaApi` (see the implementation for why); the rest go
 /// through `IApiClient`. No widget talks to either transport directly.
 abstract class IAnalyticsRepository {
   /// By-day violation counts for the Reports page. Day boundaries are

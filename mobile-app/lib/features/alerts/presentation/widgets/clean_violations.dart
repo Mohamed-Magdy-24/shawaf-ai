@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_dialog.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../models/models.dart';
-import '../../../../services/api_service.dart';
+import '../../domain/repositories/alert_repository.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../cubit/alert_inbox_cubit.dart';
@@ -25,7 +25,7 @@ String _siteOf(BuildContext context) {
 String _message(Object e) => errorMessage(e);
 
 /// Asks, then deletes one violation with its snapshot and clip. Returns true when it is gone.
-Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e, {ApiService? api}) async {
+Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e, {IAlertRepository? repository}) async {
   final site = _siteOf(context);
   if (site.isEmpty) return false;
   final inbox = context.read<AlertInboxCubit>();
@@ -51,7 +51,7 @@ Future<bool> confirmAndDeleteViolation(BuildContext context, SurveillanceEvent e
   );
   if (ok != true || !context.mounted) return false;
   try {
-    await (api ?? sl<ApiService>()).deleteViolation(site, e.id);
+    await (repository ?? sl<IAlertRepository>()).deleteViolation(site, e.id);
   } catch (err) {
     if (context.mounted) AppToast.show(context, _message(err), icon: AppIcons.info);
     return false;
@@ -76,7 +76,7 @@ class CleanViolationsButton extends StatelessWidget {
   }
 }
 
-Future<void> showCleanViolationsDialog(BuildContext context, {ApiService? api}) async {
+Future<void> showCleanViolationsDialog(BuildContext context, {IAlertRepository? repository}) async {
   final site = _siteOf(context);
   if (site.isEmpty) return;
   final inbox = context.read<AlertInboxCubit>();
@@ -112,7 +112,7 @@ Future<void> showCleanViolationsDialog(BuildContext context, {ApiService? api}) 
   );
   if (choice == null || choice < 0 || !context.mounted) return;
   try {
-    final r = await (api ?? sl<ApiService>()).cleanViolations(site, olderThanDays: choice == 0 ? null : choice);
+    final r = await (repository ?? sl<IAlertRepository>()).cleanViolations(site, olderThanDays: choice == 0 ? null : choice);
     await inbox.loadAlerts(site);
     if (context.mounted) {
       final n = (r['violations'] as num?)?.toInt() ?? 0;

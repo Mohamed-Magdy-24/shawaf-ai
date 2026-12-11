@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/platform/clip_player.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../services/api_service.dart';
+import '../../domain/repositories/alert_repository.dart';
 
 /// One incident: the person followed across cameras, with one combined clip.
 /// Identity, when present, is a lead for a person to confirm.
@@ -18,14 +18,14 @@ class IncidentPage extends StatefulWidget {
 }
 
 class _IncidentPageState extends State<IncidentPage> {
-  late Future<Map<String, dynamic>> _data = sl<ApiService>().getJourney(widget.siteId, widget.incidentId);
-  late Future<List<int>?> _clip = sl<ApiService>().getJourneyClip(widget.siteId, widget.incidentId);
+  late Future<Map<String, dynamic>> _data = sl<IAlertRepository>().getJourney(widget.siteId, widget.incidentId);
+  late Future<List<int>?> _clip = sl<IAlertRepository>().getJourneyClip(widget.siteId, widget.incidentId);
 
   late Future<List<int>?> _photo = _loadPhoto();
 
   Future<List<int>?> _loadPhoto() async {
     try {
-      return await sl<ApiService>().getJourneyIdentityPhoto(widget.siteId, widget.incidentId);
+      return await sl<IAlertRepository>().getJourneyIdentityPhoto(widget.siteId, widget.incidentId);
     } catch (_) {
       return null; // the card still shows the name and the details
     }
@@ -40,8 +40,8 @@ class _IncidentPageState extends State<IncidentPage> {
 
   void _reload() => setState(() {
         _photo = _loadPhoto();
-        _data = sl<ApiService>().getJourney(widget.siteId, widget.incidentId);
-        _clip = sl<ApiService>().getJourneyClip(widget.siteId, widget.incidentId);
+        _data = sl<IAlertRepository>().getJourney(widget.siteId, widget.incidentId);
+        _clip = sl<IAlertRepository>().getJourneyClip(widget.siteId, widget.incidentId);
       });
 
   @override

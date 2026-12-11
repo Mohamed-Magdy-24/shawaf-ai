@@ -8,7 +8,9 @@ import 'package:shawaf_ai_mobile/core/ui/password_field.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/widgets/clean_violations.dart';
 import 'package:shawaf_ai_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:shawaf_ai_mobile/services/api_service.dart';
+import 'package:shawaf_ai_mobile/core/network/api_client.dart';
+import 'package:shawaf_ai_mobile/core/network/media_api.dart';
+import 'package:shawaf_ai_mobile/features/alerts/data/repositories/alert_repository_impl.dart';
 
 class _Repo implements IAuthRepository {
   @override
@@ -45,15 +47,15 @@ void main() {
 
   test('delete and clean call the right endpoints, and a refusal surfaces the server message', () async {
     final calls = <String>[];
-    final api = ApiService(
-        baseUrl: 'http://x',
-        client: MockClient((r) async {
+    final mock = MockClient((r) async {
           calls.add('${r.method} ${r.url.path} ${r.body}');
           if (r.url.path.endsWith('/boom')) {
             return http.Response(jsonEncode({'error': {'message': 'Only the IT admin can do this.'}}), 403);
           }
           return http.Response(jsonEncode({'ok': true, 'violations': 2, 'files_removed': 3}), 200);
-        }));
+        });
+    final apiClient = ApiClient(baseUrl: 'http://x', httpClient: mock);
+    final api = AlertRepositoryImpl(apiClient: apiClient, media: MediaApi(apiClient, baseUrl: 'http://x', httpClient: mock));
     await api.deleteViolation('s1', 'v1');
     final r = await api.cleanViolations('s1', olderThanDays: 7);
     await api.cleanViolations('s1');

@@ -18,7 +18,8 @@ import '../../../../core/widgets/severity_badge.dart';
 import '../../../../core/widgets/refresh_icon_button.dart';
 import '../../../../core/widgets/shimmer_skeleton.dart';
 import '../../../../models/models.dart';
-import '../../../../services/api_service.dart';
+import '../../../../core/export/export_file.dart';
+import '../../domain/repositories/alert_repository.dart';
 import '../../../employees/presentation/pages/person_profile_page.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
@@ -44,10 +45,9 @@ class _InboxPageState extends State<InboxPage> {
   Future<void> _exportFile(Site site, String format) async {
     setState(() => _isExporting = true);
     try {
-      final apiService = sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
-      final bytes = await apiService.downloadReportExport(site.id, format);
+      final bytes = await sl<IAlertRepository>().downloadReportExport(site.id, format);
       final filename = 'violations_${site.code.toLowerCase()}_${DateFormat("yyyyMMdd_HHmmss").format(DateTime.now().toUtc())}.$format';
-      final savedPath = await apiService.saveExportFile(filename, bytes);
+      final savedPath = await saveExportFile(filename, bytes);
 
       if (mounted) {
         setState(() => _isExporting = false);

@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/core/di/service_locator.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/pages/incident_page.dart';
-import 'package:shawaf_ai_mobile/services/api_service.dart';
+import 'package:shawaf_ai_mobile/features/alerts/domain/repositories/alert_repository.dart';
 
-class _Api implements ApiService {
+class _Api implements IAlertRepository {
   Map<String, dynamic> data = {};
   @override
   Future<Map<String, dynamic>> getJourney(String s, String i) async => data;
@@ -20,10 +20,10 @@ void main() {
   late _Api api;
   setUp(() {
     api = _Api();
-    if (sl.isRegistered<ApiService>()) sl.unregister<ApiService>();
-    sl.registerSingleton<ApiService>(api);
+    if (sl.isRegistered<IAlertRepository>()) sl.unregister<IAlertRepository>();
+    sl.registerSingleton<IAlertRepository>(api);
   });
-  tearDown(() => sl.unregister<ApiService>());
+  tearDown(() => sl.unregister<IAlertRepository>());
 
   testWidgets('identified incident shows a lead note with confidence', (t) async {
     api.data = {'employee_name': 'Sara Ali', 'department': 'Ops', 'match_score': 0.62, 'started_at': '2026-11-25T10:00:00Z', 'ended_at': '2026-11-25T10:01:00Z',

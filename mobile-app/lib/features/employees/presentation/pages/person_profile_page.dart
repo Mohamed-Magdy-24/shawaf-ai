@@ -9,7 +9,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state_view.dart';
 import '../../../../core/widgets/severity_badge.dart';
-import '../../../../services/api_service.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../overview/presentation/widgets/kpi_card_widget.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 part 'person_profile_sections.dart';
@@ -89,8 +89,6 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
     });
 
     try {
-      final api =
-          sl.isRegistered<ApiService>() ? sl<ApiService>() : ApiService();
       final siteState =
           sl.isRegistered<SiteCubit>() ? sl<SiteCubit>().state : null;
       final siteId = widget.siteId ??
@@ -100,7 +98,15 @@ class _PersonProfilePageState extends State<PersonProfilePage> {
         throw StateError('Select a site before loading a profile');
       }
 
-      final res = await api.getPersonProfile(siteId, widget.personId);
+      // The legacy people-analytics profile (a detected-person identity,
+      // not a registry record): the one page read that never grew a feature
+      // repository. It goes through the core client directly, the same
+      // one-off pattern the camera admin actions use, until the identity
+      // surfaces absorb it.
+      final raw = await sl<IApiClient>().get(
+          '/api/v1/persons/${widget.personId}',
+          queryParams: {'site_id': siteId});
+      final res = raw is Map<String, dynamic> ? raw : <String, dynamic>{};
       if (mounted) {
         setState(() {
           _fullName = res['full_name'] as String? ?? _fullName;

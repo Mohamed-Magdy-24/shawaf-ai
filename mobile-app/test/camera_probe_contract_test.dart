@@ -23,7 +23,7 @@ import 'package:http/testing.dart';
 import 'cubits_test.dart';
 
 // UI contract fixtures only. Actual probe/DB/worker proof lives in separate runtime evidence.
-class ProbeUiRepo extends FakeSurveillanceRepository {
+class ProbeUiRepo extends FakeFeatureRepositories {
   Map<String, dynamic> response = {
     'reachable': false,
     'error': 'backend unavailable'
@@ -159,7 +159,7 @@ void main() {
         baseUrl: 'http://127.0.0.1',
         httpClient: MockClient((r) async => http.Response(actual, 200))));
     addTearDown(() => sl.unregister<IApiClient>());
-    final repo = FakeSurveillanceRepository();
+    final repo = FakeFeatureRepositories();
     const site = Site(
         id: '11111111-1111-1111-1111-111111111111',
         code: 'BNF',

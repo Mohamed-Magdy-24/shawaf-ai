@@ -1,7 +1,5 @@
-import 'package:get_it/get_it.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/token_storage.dart';
-import '../../../../services/api_service.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements IAuthRepository {
@@ -28,11 +26,6 @@ class AuthRepositoryImpl implements IAuthRepository {
       _apiClient.setRefreshToken(refreshToken);
       if (await _apiClient.refreshAuthToken()) {
         final fresh = _apiClient.authToken;
-        if (GetIt.instance.isRegistered<ApiService>()) {
-          final api = GetIt.instance<ApiService>();
-          api.setAuthToken(fresh);
-          api.setRefreshToken(_apiClient.refreshToken ?? refreshToken);
-        }
         await _tokenStorage?.saveTokens(accessToken: fresh ?? '', refreshToken: _apiClient.refreshToken ?? refreshToken);
         return fresh;
       }
@@ -42,11 +35,6 @@ class AuthRepositoryImpl implements IAuthRepository {
     if (accessToken != null && accessToken.isNotEmpty) {
       _apiClient.setAuthToken(accessToken);
       _apiClient.setRefreshToken(refreshToken);
-      if (GetIt.instance.isRegistered<ApiService>()) {
-        final api = GetIt.instance<ApiService>();
-        api.setAuthToken(accessToken);
-        api.setRefreshToken(refreshToken);
-      }
       return accessToken;
     }
     return null;
@@ -67,11 +55,6 @@ class AuthRepositoryImpl implements IAuthRepository {
         if (_tokenStorage != null) {
           await _tokenStorage?.saveTokens(accessToken: token, refreshToken: refreshToken);
         }
-        if (GetIt.instance.isRegistered<ApiService>()) {
-          final api = GetIt.instance<ApiService>();
-          api.setAuthToken(token);
-          api.setRefreshToken(refreshToken);
-        }
       }
       return response;
     }
@@ -88,8 +71,5 @@ class AuthRepositoryImpl implements IAuthRepository {
     _tokenStorage?.clearTokens();
     _apiClient.setAuthToken(null);
     _apiClient.setRefreshToken(null);
-    if (GetIt.instance.isRegistered<ApiService>()) {
-      GetIt.instance<ApiService>().logout();
-    }
   }
 }
