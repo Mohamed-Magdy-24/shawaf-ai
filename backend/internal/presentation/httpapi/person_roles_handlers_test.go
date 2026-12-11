@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,15 @@ func (f *fakePersonRoles) ListPersonRoles(_ context.Context, siteID string) ([]p
 			out = append(out, role)
 		}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].SortOrder != out[j].SortOrder {
+			return out[i].SortOrder < out[j].SortOrder
+		}
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out, nil
 }
 
@@ -450,6 +460,24 @@ func (f *fakePersonRoles) RoleRelayData(_ context.Context, siteID string, now ti
 			out.Visits = append(out.Visits, *v)
 		}
 	}
+	// Mirror the postgres ORDER BY contract: map iteration order must
+	// never leak into the relay document (its version hashes it whole).
+	sort.Slice(out.Roles, func(i, j int) bool {
+		if out.Roles[i].SortOrder != out.Roles[j].SortOrder {
+			return out.Roles[i].SortOrder < out.Roles[j].SortOrder
+		}
+		if out.Roles[i].Name != out.Roles[j].Name {
+			return out.Roles[i].Name < out.Roles[j].Name
+		}
+		return out.Roles[i].ID < out.Roles[j].ID
+	})
+	sort.Slice(out.Rules, func(i, j int) bool { return out.Rules[i].ID < out.Rules[j].ID })
+	sort.Slice(out.Visits, func(i, j int) bool {
+		if !out.Visits[i].ValidUntil.Equal(out.Visits[j].ValidUntil) {
+			return out.Visits[i].ValidUntil.Before(out.Visits[j].ValidUntil)
+		}
+		return out.Visits[i].ID < out.Visits[j].ID
+	})
 	return out, nil
 }
 

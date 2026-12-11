@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,6 +60,11 @@ func (s *Server) handleEdgePersonRegistry(w http.ResponseWriter, r *http.Request
 		s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 		return
 	}
+	// Canonical order: the version below hashes the whole document, so
+	// every slice in it must be a pure function of registry content,
+	// never of store iteration order. Sort by stable ids here rather
+	// than trusting each store query's ORDER BY (ties included).
+	sort.Slice(entries, func(i, j int) bool { return entries[i].PersonID < entries[j].PersonID })
 	persons := make([]interface{}, 0, len(entries))
 	for _, e := range entries {
 		encoded, ok := encodeRegistryEmbedding(e.EmbeddingEnc)
@@ -94,6 +100,9 @@ func (s *Server) handleEdgePersonRegistry(w http.ResponseWriter, r *http.Request
 			s.fail(w, http.StatusInternalServerError, "The request could not be completed.", err)
 			return
 		}
+		sort.Slice(relay.Roles, func(i, j int) bool { return relay.Roles[i].ID < relay.Roles[j].ID })
+		sort.Slice(relay.Rules, func(i, j int) bool { return relay.Rules[i].ID < relay.Rules[j].ID })
+		sort.Slice(relay.Visits, func(i, j int) bool { return relay.Visits[i].ID < relay.Visits[j].ID })
 		doc["mode"] = relay.Settings.Mode
 		var visitorRoleID interface{}
 		if relay.Settings.VisitorRoleID != "" {
@@ -126,10 +135,8 @@ func (s *Server) handleEdgePersonRegistry(w http.ResponseWriter, r *http.Request
 			if !ok {
 				continue
 			}
-			allowed := visit.AllowedZoneIDs
-			if allowed == nil {
-				allowed = []string{}
-			}
+			allowed := append([]string{}, visit.AllowedZoneIDs...)
+			sort.Strings(allowed)
 			visits = append(visits, map[string]interface{}{
 				"visit_id":         visit.ID,
 				"visitor_name":     visit.VisitorName,
