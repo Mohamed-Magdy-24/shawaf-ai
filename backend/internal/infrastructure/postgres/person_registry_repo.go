@@ -509,7 +509,7 @@ func (d *DB) ListRegistryEmbeddings(ctx context.Context, siteID string) ([]ports
 	err := d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id::text, business_id, full_name, role_id::text, face_embedding_enc
 			FROM persons WHERE site_id=$1 AND face_embedding_enc IS NOT NULL
-			ORDER BY business_id`, siteID)
+			ORDER BY business_id, id`, siteID)
 		if err != nil {
 			return err
 		}

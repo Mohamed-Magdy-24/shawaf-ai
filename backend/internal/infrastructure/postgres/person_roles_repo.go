@@ -991,7 +991,7 @@ func (d *DB) RoleRelayData(ctx context.Context, siteID string, now time.Time) (p
 			return ports.ErrNotFound
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT `+personRoleColumns+`
-			FROM person_roles WHERE site_id=$1 ORDER BY sort_order, name`, siteID)
+			FROM person_roles WHERE site_id=$1 ORDER BY sort_order, name, id`, siteID)
 		if err != nil {
 			return err
 		}
@@ -1010,7 +1010,7 @@ func (d *DB) RoleRelayData(ctx context.Context, siteID string, now time.Time) (p
 		rows.Close()
 		ruleRows, err := tx.QueryContext(ctx, `SELECT `+roleZoneRuleColumns+`
 			FROM role_zone_rules WHERE site_id=$1
-			ORDER BY role_id, zone_type NULLS LAST, zone_id NULLS LAST`, siteID)
+			ORDER BY role_id, zone_type NULLS LAST, zone_id NULLS LAST, id`, siteID)
 		if err != nil {
 			return err
 		}
@@ -1038,7 +1038,7 @@ func (d *DB) RoleRelayData(ctx context.Context, siteID string, now time.Time) (p
 			FROM visits WHERE site_id=$1 AND status='active'
 				AND valid_from <= $2 AND valid_until > $2
 				AND embedding_enc IS NOT NULL
-			ORDER BY valid_until`, siteID, now)
+			ORDER BY valid_until, id`, siteID, now)
 		if err != nil {
 			return err
 		}
