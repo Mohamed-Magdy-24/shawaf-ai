@@ -154,14 +154,17 @@ class _CameraWallPageState extends State<CameraWallPage> {
                         builder: (context, constraints) {
                           // constraints.crossAxisExtent is the padded
                           // content width, exactly what the old LayoutBuilder
-                          // measured, so the column breakpoints are unchanged.
-                          // On a short, wide screen (landscape phone) the
+                          // measured. Column thresholds are the canonical
+                          // AppBreakpoints, like every other responsive page:
+                          // 3 columns from medium, 2 from compact. On a
+                          // short, wide screen (landscape phone) the
                           // two-column band fits three across: height, not
-                          // width, is the constraint there. Portrait sizes
-                          // keep the established 1/2/3 bands untouched.
-                          final cols = constraints.crossAxisExtent >= 1200
+                          // width, is the constraint there.
+                          final cols = constraints.crossAxisExtent >=
+                                  AppBreakpoints.medium
                               ? 3
-                              : (constraints.crossAxisExtent >= 600
+                              : (constraints.crossAxisExtent >=
+                                      AppBreakpoints.compact
                                   ? (AppBreakpoints.isShortWide(
                                           MediaQuery.sizeOf(context))
                                       ? 3

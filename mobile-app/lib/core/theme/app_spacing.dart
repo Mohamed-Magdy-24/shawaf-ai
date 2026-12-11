@@ -25,6 +25,11 @@ class AppSpacing {
   static const double contentPaddingMobile = 12.0;
   static const double tableRowHeight = 44.0;
 
+  /// Narrowest width a data table lays out at. Below it the table keeps this
+  /// width and scrolls horizontally instead of squeezing its columns (the
+  /// TimelineBoard treatment).
+  static const double tableMinWidth = 600.0;
+
   // Radius values (12-16px rounded corners for cards)
   static const double radiusXs = 4.0;
   static const double radiusSm = 6.0;

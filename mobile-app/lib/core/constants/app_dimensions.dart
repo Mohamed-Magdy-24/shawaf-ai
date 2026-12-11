@@ -1,7 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-
-/// Layout, Spacing, and Breakpoint Constants
+/// Layout and Spacing Constants
 /// Conforms to 8pt Grid System & Minimum Touch Target Guidelines (min 48x48dp)
+///
+/// Responsive breakpoints live in exactly one place: AppBreakpoints
+/// (core/theme/app_effects.dart). This class carries no breakpoints of its
+/// own — its former 600/1024/1440 set had no callers and disagreed with
+/// AppBreakpoints about what "desktop" means.
 class AppDimensions {
   const AppDimensions._();
 
@@ -29,20 +32,4 @@ class AppDimensions {
   static const double radiusLarge = 14.0;
   static const double radiusFull = 999.0;
 
-  // Responsive Breakpoints
-  static const double breakpointMobile = 600.0;
-  static const double breakpointTablet = 1024.0;
-  static const double breakpointDesktop = 1440.0;
-
-  // Helper extension methods on BuildContext
-  static bool isMobile(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < breakpointMobile;
-
-  static bool isTablet(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return width >= breakpointMobile && width < breakpointTablet;
-  }
-
-  static bool isDesktop(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= breakpointTablet;
 }

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_effects.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -149,82 +150,101 @@ class _InboxPageState extends State<InboxPage> {
   }
 
   Widget _buildHeader(BuildContext context, Site site) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text('All records', style: AppTypography.titleLarge),
-                  AppSpacing.hGap8,
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.pillActiveBg,
-                      borderRadius: AppSpacing.roundedFull,
-                    ),
-                    child: Text(
-                      site.code,
-                      style: AppTypography.tabularMonoSmall.copyWith(
-                        color: AppColors.pillActiveFg,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              AppSpacing.vGap4,
-              Text(
-                'Every violation with its review state. Export the list as CSV or Excel.',
-                style: AppTypography.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        AppSpacing.hGap16,
         Row(
           children: [
-            OutlinedButton.icon(
-              icon: Icon(AppIcons.download, size: 14, color: AppColors.textPrimary),
-              label: Text('Export CSV', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textPrimary)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                backgroundColor: AppColors.surface,
-                side: BorderSide(color: AppColors.border),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
-              ),
-              onPressed: _isExporting ? null : () => _exportFile(site, 'csv'),
-            ),
+            Text('All records', style: AppTypography.titleLarge),
             AppSpacing.hGap8,
-            ElevatedButton.icon(
-              icon: Icon(AppIcons.tableView, size: 14, color: AppColors.primaryTextOn),
-              label: Text('Export Excel', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.primaryTextOn)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.primaryTextOn,
-                disabledBackgroundColor: AppColors.primary.withValues(alpha: AppColors.disabledFillAlpha),
-                disabledForegroundColor: AppColors.primaryTextOn,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.pillActiveBg,
+                borderRadius: AppSpacing.roundedFull,
               ),
-              onPressed: _isExporting ? null : () => _exportFile(site, 'xlsx'),
-            ),
-            AppSpacing.hGap8,
-            RefreshIconButton(
-              color: AppColors.textMuted,
-              tooltip: 'Refresh Alerts',
-              onRefresh: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
+              child: Text(
+                site.code,
+                style: AppTypography.tabularMonoSmall.copyWith(
+                  color: AppColors.pillActiveFg,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),
+        AppSpacing.vGap4,
+        Text(
+          'Every violation with its review state. Export the list as CSV or Excel.',
+          style: AppTypography.bodySmall,
+        ),
       ],
     );
+    final actions = Row(
+      children: [
+        OutlinedButton.icon(
+          icon: Icon(AppIcons.download, size: 14, color: AppColors.textPrimary),
+          label: Text('Export CSV', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textPrimary)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.textPrimary,
+            backgroundColor: AppColors.surface,
+            side: BorderSide(color: AppColors.border),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+          ),
+          onPressed: _isExporting ? null : () => _exportFile(site, 'csv'),
+        ),
+        AppSpacing.hGap8,
+        ElevatedButton.icon(
+          icon: Icon(AppIcons.tableView, size: 14, color: AppColors.primaryTextOn),
+          label: Text('Export Excel', style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.primaryTextOn)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.primaryTextOn,
+            disabledBackgroundColor: AppColors.primary.withValues(alpha: AppColors.disabledFillAlpha),
+            disabledForegroundColor: AppColors.primaryTextOn,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            shape: const RoundedRectangleBorder(borderRadius: AppSpacing.roundedSm),
+          ),
+          onPressed: _isExporting ? null : () => _exportFile(site, 'xlsx'),
+        ),
+        AppSpacing.hGap8,
+        RefreshIconButton(
+          color: AppColors.textMuted,
+          tooltip: 'Refresh Alerts',
+          onRefresh: () => context.read<AlertInboxCubit>().loadAlerts(site.id),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < AppBreakpoints.compact) {
+          // Phone widths: the actions drop under the title (and scroll
+          // sideways if they still do not fit) instead of squeezing the
+          // title to nothing.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              AppSpacing.vGap12,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: actions,
+              ),
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: title),
+            AppSpacing.hGap16,
+            actions,
+          ],
+        );
+      },
+    );
   }
-
   Widget _buildFilterBar(List<SurveillanceEvent> loaded) {
     // Filter chips come from the severities present in the loaded alerts, not a fixed list.
     final present = loaded.map((a) => a.severity.toUpperCase()).where((s) => s.isNotEmpty).toSet().toList()..sort();
@@ -268,7 +288,7 @@ class _InboxPageState extends State<InboxPage> {
   }
 
   Widget _buildTable(BuildContext context, List<SurveillanceEvent> alerts) {
-    return AppCard(
+    final table = AppCard(
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,6 +398,8 @@ class _InboxPageState extends State<InboxPage> {
                         child: Text(
                           a.cameraId,
                           style: AppTypography.tabularMonoSmall.copyWith(color: AppColors.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       // Status Pills: Black pill for active/new, muted gray for resolved/acknowledged
@@ -441,6 +463,18 @@ class _InboxPageState extends State<InboxPage> {
           ),
         ],
       ),
+    );
+    // The TimelineBoard treatment: below the table's minimum width the table
+    // keeps that width and scrolls horizontally, instead of squeezing seven
+    // columns into a phone's width.
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= AppSpacing.tableMinWidth) return table;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: AppSpacing.tableMinWidth, child: table),
+        );
+      },
     );
   }
 
