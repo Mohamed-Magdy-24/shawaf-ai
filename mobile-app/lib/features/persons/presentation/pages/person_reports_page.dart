@@ -3,12 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/avatar.dart';
 import '../../../../core/ui/soft_card.dart';
-import '../../../../services/api_service.dart';
+import '../../../../core/export/export_file.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/entities/person.dart';
 import '../../domain/entities/person_report.dart';
@@ -57,12 +56,8 @@ class _PersonReportsPageState extends State<PersonReportsPage> {
       AppToast.show(context, outcome.error ?? 'The export could not be generated.', icon: AppIcons.error);
       return;
     }
-    if (!sl.isRegistered<ApiService>()) {
-      AppToast.show(context, 'Downloads are not available here.', icon: AppIcons.error);
-      return;
-    }
     try {
-      final where = await sl<ApiService>().saveExportFile(
+      final where = await saveExportFile(
         'persons-violations-$_month.xlsx',
         outcome.bytes!,
       );
