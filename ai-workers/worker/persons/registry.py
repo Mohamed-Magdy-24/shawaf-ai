@@ -34,6 +34,18 @@ Fetch contract (the backend half implements the other side)::
       ]
     }
 
+Role rules (ROLE_BASED_RULES spec s.5.1) extend the same document —
+identity and rules must apply atomically, so there is no second
+endpoint: persons gain ``role_id``; ``visits`` carries active,
+unexpired visit entries (temporary embedding, Visitor role,
+``allowed_zone_ids``, ``valid_from``/``valid_until``); ``roles`` / ``rules`` /
+``unknown_alerts.severity_by_zone_type`` / ``mode`` carry the matrix
+and rollout mode, parsed by ``worker.persons.roles``. A document
+without that section (a pre-roles backend) parses to mode off and an
+empty matrix: legacy behaviour, never invented rules. Visit
+embeddings are memory-only exactly like person embeddings and are
+dropped from the match pool the moment they expire.
+
 One embedding on the wire is base64 (standard alphabet) of the
 vector's float32 components in little-endian order — 4*len(vector)
 bytes before encoding; the backend's sync handler documents the same
@@ -55,9 +67,12 @@ import math
 import threading
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from worker.persons.roles import RoleRulesDocument, parse_role_rules
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +86,8 @@ MAX_BUSINESS_ID_LEN = 64
 MAX_FULL_NAME_LEN = 200
 MAX_EMBEDDINGS_PER_PERSON = 8
 MAX_PERSONS = 10000
+MAX_VISITS = 2000
+MAX_ALLOWED_ZONES_PER_VISIT = 256
 
 
 def _normalise(v: np.ndarray) -> np.ndarray:
@@ -81,12 +98,57 @@ def _normalise(v: np.ndarray) -> np.ndarray:
 
 @dataclass(frozen=True)
 class EnrolledPerson:
-    """One registry entry: identity fields plus unit-norm embeddings."""
+    """One registry entry: identity fields plus unit-norm embeddings.
+
+    ``role_id`` is the person's assigned role (ROLE_BASED_RULES s.1.2);
+    empty when the document predates roles or carries none — the role
+    evaluator refuses to judge a role it does not hold.
+    """
 
     person_id: str
     business_id: str
     full_name: str
     embeddings: Tuple[np.ndarray, ...]
+    role_id: str = ""
+
+
+@dataclass(frozen=True)
+class VisitEntry:
+    """One active visit's temporary recognition entry (spec s.3.6).
+
+    Relayed only while the visit is active; the worker additionally
+    refuses it at match time outside ``[valid_from, valid_until]``,
+    so a stale document can never extend a visit. The embedding is
+    memory-only and dies with the document swap or the process.
+    """
+
+    visit_id: str
+    role_id: str
+    embeddings: Tuple[np.ndarray, ...]
+    expires_at: datetime
+    valid_from: Optional[datetime] = None
+    allowed_zone_ids: Tuple[str, ...] = ()
+    visitor_name: str = ""
+
+
+@dataclass(frozen=True)
+class IdentityMatch:
+    """A match against enrolled persons plus active visits.
+
+    ``kind`` is "person" or "visit". For a person, ``person_id`` /
+    ``business_id`` name them; for a visit, ``visit_id`` does and
+    ``allowed_zone_ids`` carries the visit's optional zone list.
+    ``role_id`` is what the role evaluator judges either way.
+    """
+
+    kind: str
+    role_id: str
+    confidence: float
+    person_id: str = ""
+    business_id: str = ""
+    full_name: str = ""
+    visit_id: str = ""
+    allowed_zone_ids: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -97,6 +159,7 @@ class PersonMatch:
     business_id: str
     full_name: str
     confidence: float
+    role_id: str = ""
 
 
 class PersonRegistry:
@@ -118,6 +181,8 @@ class PersonRegistry:
         self._margin = float(match_margin)
         self._lock = threading.Lock()
         self._persons: Tuple[EnrolledPerson, ...] = ()
+        self._visits: Tuple[VisitEntry, ...] = ()
+        self._role_document = RoleRulesDocument()
         self._version = ""
         self._dim = 0
 
@@ -130,14 +195,38 @@ class PersonRegistry:
         with self._lock:
             return self._version
 
-    def replace_all(self, persons: Sequence[EnrolledPerson], version: str) -> None:
-        """Atomically swap the whole registry (a sync is all-or-nothing)."""
+    @property
+    def role_document(self) -> RoleRulesDocument:
+        """The held roles/rules/mode section (mode off until synced)."""
+        with self._lock:
+            return self._role_document
+
+    @property
+    def visits(self) -> Tuple[VisitEntry, ...]:
+        with self._lock:
+            return self._visits
+
+    def replace_all(
+        self,
+        persons: Sequence[EnrolledPerson],
+        version: str,
+        visits: Sequence[VisitEntry] = (),
+        role_document: Optional[RoleRulesDocument] = None,
+    ) -> None:
+        """Atomically swap the whole registry (a sync is all-or-nothing).
+
+        Persons, visits and the role matrix swap together: a person
+        reassigned to Management, or a visit just marked, must never
+        evaluate against yesterday's matrix (spec s.5.1).
+        """
         dim = 0
-        for person in persons:
-            for emb in person.embeddings:
+        for entry in list(persons) + list(visits):
+            for emb in entry.embeddings:
                 dim = dim or int(emb.shape[0])
         with self._lock:
             self._persons = tuple(persons)
+            self._visits = tuple(visits)
+            self._role_document = role_document or RoleRulesDocument(version=str(version))
             self._version = str(version)
             self._dim = dim
 
@@ -174,7 +263,65 @@ class PersonRegistry:
             business_id=best.business_id,
             full_name=best.full_name,
             confidence=best_score,
+            role_id=best.role_id,
         )
+
+    def match_identity(
+        self, embedding: np.ndarray, now: Optional[datetime] = None
+    ) -> Tuple[Optional[IdentityMatch], bool]:
+        """Match against enrolled persons plus active visits.
+
+        Returns ``(match, ambiguous)``. The pool is combined — a
+        visitor and an enrolled person compete on the same threshold
+        and ambiguity margin, so a face close to both names nobody.
+        ``ambiguous`` distinguishes "usable face, no safe answer"
+        (the caller treats it as not identifiable) from a plain
+        no-match (not enrolled). Expired visits never match, however
+        stale the held document is.
+        """
+        moment = now or datetime.now(timezone.utc)
+        with self._lock:
+            persons, visits, dim = self._persons, self._visits, self._dim
+        if dim == 0 or (not persons and not visits):
+            return None, False
+        q = _normalise(embedding)
+        if q.shape[0] != dim:
+            return None, False
+        scored = []
+        for person in persons:
+            score = max(float(q @ emb) for emb in person.embeddings)
+            scored.append((score, IdentityMatch(
+                kind="person", role_id=person.role_id, confidence=score,
+                person_id=person.person_id, business_id=person.business_id,
+                full_name=person.full_name,
+            )))
+        for visit in visits:
+            if visit.expires_at <= moment:
+                continue
+            if visit.valid_from is not None and moment < visit.valid_from:
+                continue
+            score = max(float(q @ emb) for emb in visit.embeddings)
+            scored.append((score, IdentityMatch(
+                kind="visit", role_id=visit.role_id, confidence=score,
+                visit_id=visit.visit_id,
+                allowed_zone_ids=visit.allowed_zone_ids,
+                full_name=visit.visitor_name,
+            )))
+        if not scored:
+            return None, False
+        scored.sort(key=lambda item: -item[0])
+        best_score, best = scored[0]
+        if best_score < self._threshold:
+            return None, False
+        if len(scored) > 1 and best_score - scored[1][0] < self._margin:
+            log.info(
+                "identity match ambiguous: %s at %.3f vs runner-up at %.3f "
+                "(margin %.3f); no identity",
+                best.business_id or best.visit_id, best_score,
+                scored[1][0], self._margin,
+            )
+            return None, True
+        return best, False
 
 
 def _decode_wire_embedding(raw: object) -> Optional[np.ndarray]:
@@ -231,10 +378,89 @@ def _parse_person(entry: object) -> Optional[EnrolledPerson]:
     if embeddings is None:
         log.warning("person registry entry ignored: no usable embeddings for %s", business_id)
         return None
+    role_id = entry.get("role_id")
     return EnrolledPerson(
         person_id=str(person_id), business_id=business_id,
         full_name=full_name, embeddings=embeddings,
+        role_id=role_id if isinstance(role_id, str) and len(role_id) <= 128 else "",
     )
+
+
+def _parse_expiry(value: object) -> Optional[datetime]:
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+    return stamp if stamp.tzinfo is not None else None
+
+
+def _parse_visit(entry: object) -> Optional[VisitEntry]:
+    """One active-visit entry. Anything unusable is skipped, never
+    guessed: a visit without a parseable expiry must not become a
+    permanent recognition entry."""
+    if not isinstance(entry, dict):
+        log.warning("visit entry ignored: not an object: %r", entry)
+        return None
+    visit_id = entry.get("visit_id")
+    try:
+        uuid.UUID(str(visit_id))
+    except (ValueError, AttributeError, TypeError):
+        log.warning("visit entry ignored: visit_id is not a UUID: %r", visit_id)
+        return None
+    role_id = entry.get("role_id")
+    if not isinstance(role_id, str) or not role_id or len(role_id) > 128:
+        log.warning("visit entry ignored: invalid role_id: %r", role_id)
+        return None
+    # Merged slice-1 relay shape: valid_from / valid_until (RFC3339).
+    # expires_at is accepted as a fallback for a pre-merge backend.
+    expires_at = _parse_expiry(entry.get("valid_until") or entry.get("expires_at"))
+    if expires_at is None:
+        log.warning("visit entry ignored: unparseable valid_until: %r",
+                    entry.get("valid_until") or entry.get("expires_at"))
+        return None
+    valid_from = None
+    if entry.get("valid_from") is not None:
+        valid_from = _parse_expiry(entry.get("valid_from"))
+        if valid_from is None:
+            log.warning("visit entry ignored: unparseable valid_from: %r",
+                        entry.get("valid_from"))
+            return None
+    embeddings = _parse_embedding_list(entry.get("embeddings"))
+    if embeddings is None:
+        log.warning("visit entry ignored: no usable embeddings for %s", visit_id)
+        return None
+    allowed_raw = entry.get("allowed_zone_ids")
+    allowed: Tuple[str, ...] = ()
+    if allowed_raw is not None:
+        if (
+            not isinstance(allowed_raw, list)
+            or len(allowed_raw) > MAX_ALLOWED_ZONES_PER_VISIT
+            or not all(isinstance(z, str) and z and len(z) <= 128 for z in allowed_raw)
+        ):
+            log.warning("visit entry ignored: invalid allowed_zone_ids: %r", allowed_raw)
+            return None
+        allowed = tuple(allowed_raw)
+    visitor_name = entry.get("visitor_name")
+    return VisitEntry(
+        visit_id=str(visit_id),
+        role_id=role_id,
+        embeddings=embeddings,
+        expires_at=expires_at,
+        valid_from=valid_from,
+        allowed_zone_ids=allowed,
+        visitor_name=visitor_name if isinstance(visitor_name, str)
+        and len(visitor_name) <= MAX_FULL_NAME_LEN else "",
+    )
+
+
+@dataclass(frozen=True)
+class ParsedRegistry:
+    """One whole registry document, parsed (persons + roles section)."""
+
+    persons: List[EnrolledPerson]
+    visits: List[VisitEntry]
+    role_document: RoleRulesDocument
+    version: str
 
 
 def parse_registry_document(
@@ -242,10 +468,26 @@ def parse_registry_document(
 ) -> Optional[Tuple[List[EnrolledPerson], str]]:
     """Parse one registry document into (persons, version), or None.
 
+    The pre-roles shape, kept for existing callers; the cache uses
+    :func:`parse_registry_document_full`.
+    """
+    parsed = parse_registry_document_full(document, expected_site_id)
+    if parsed is None:
+        return None
+    return parsed.persons, parsed.version
+
+
+def parse_registry_document_full(
+    document: object, expected_site_id: str = ""
+) -> Optional[ParsedRegistry]:
+    """Parse one registry document whole, or None to keep the held one.
+
     None — keep the previous registry — when the document is not an
     object, names a different site than ``expected_site_id`` (when one
     is configured), or carries more entries than the bound. Individual
-    bad entries are skipped, not fatal.
+    bad entries are skipped, not fatal. The roles section degrades
+    entry by entry inside ``parse_role_rules``; its absence is mode
+    off, never a refused document.
     """
     if not isinstance(document, dict):
         log.warning("person registry sync ignored: document is not an object")
@@ -279,8 +521,32 @@ def parse_registry_document(
             continue
         dim = dim or pdim
         persons.append(person)
+    visits = []
+    raw_visits = document.get("visits")
+    if isinstance(raw_visits, list) and len(raw_visits) <= MAX_VISITS:
+        for entry in raw_visits:
+            visit = _parse_visit(entry)
+            if visit is None:
+                continue
+            vdim = int(visit.embeddings[0].shape[0])
+            if dim and vdim != dim:
+                log.warning(
+                    "visit entry ignored: embedding dimension %d != registry dimension %d (%s)",
+                    vdim, dim, visit.visit_id,
+                )
+                continue
+            dim = dim or vdim
+            visits.append(visit)
+    elif raw_visits is not None:
+        log.warning("visits section ignored: not a bounded list")
     version = document.get("version")
-    return persons, ("" if version is None else str(version))
+    version = "" if version is None else str(version)
+    return ParsedRegistry(
+        persons=persons,
+        visits=visits,
+        role_document=parse_role_rules(document, version),
+        version=version,
+    )
 
 
 class PersonRegistryCache:
@@ -325,14 +591,20 @@ class PersonRegistryCache:
         except Exception as exc:
             log.warning("person registry sync failed (keeping current registry): %s", exc)
             return False
-        parsed = parse_registry_document(document, self._site_id)
+        parsed = parse_registry_document_full(document, self._site_id)
         if parsed is None:
             return False
-        persons, version = parsed
-        if version and version == self._registry.version:
+        if parsed.version and parsed.version == self._registry.version:
             return False
-        self._registry.replace_all(persons, version)
-        log.info("person registry synced: %d persons (version %s)", len(persons), version or "?")
+        self._registry.replace_all(
+            parsed.persons, parsed.version,
+            visits=parsed.visits, role_document=parsed.role_document,
+        )
+        log.info(
+            "person registry synced: %d persons, %d visits, role mode %s (version %s)",
+            len(parsed.persons), len(parsed.visits),
+            parsed.role_document.mode, parsed.version or "?",
+        )
         return True
 
     def notify_changed(self) -> None:

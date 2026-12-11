@@ -50,6 +50,7 @@ from worker.persons.attribution import PersonAttributor, attributor_from_config 
 from worker.persons.dwell import DwellTracker, DwellDoorConfig, parse_dwell_doors, tracker_from_config as dwell_tracker_from_config
 from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
 from worker.persons.tracking import track_relay_from_config
+from worker.persons.role_engine import RoleRuleEngine, role_engine_from_config
 from worker.floor_zones import FloorEvaluation, FloorZoneEvaluator
 from worker.zones_sync.client import FloorPlanStore, zones_cache_from_config
 from worker.zones_sync.plan import FloorPlan
@@ -112,7 +113,8 @@ class CameraPipeline:
         person_attributor: Optional[PersonAttributor] = None,
         floor_zones: Optional[FloorZoneEvaluator] = None,
         swarm_feed: Optional[SwarmBridge] = None,
-        drift_monitor: Optional[DriftMonitor] = None
+        drift_monitor: Optional[DriftMonitor] = None,
+        role_engine: Optional[RoleRuleEngine] = None
     ):
         if not config.site_id:
             raise ValueError('worker has no site; a pipeline cannot start without one')
@@ -198,6 +200,11 @@ class CameraPipeline:
         # confidences; it is None unless LEARNING_DRIFT_ENABLED is set,
         # so a default deployment behaves exactly as before.
         self.drift_monitor = drift_monitor
+        # Role-based rules (ROLE_BASED_RULES): the supervisor's shared
+        # shadow engine, or None. Fed confirmed floor-zone entries;
+        # slice 2 only counts would-be outcomes — it emits nothing
+        # and the legacy violation path below is untouched either way.
+        self.role_engine = role_engine
         self._vehicles: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
@@ -413,6 +420,29 @@ class CameraPipeline:
             fh, fw = frame.shape[:2]
             self.intrusion_evaluator.polygon = self._pixel_zone(fw, fh)
             floor = self._evaluate_floor(cached_detections, now_mono)
+            if floor is not None and self.role_engine is not None:
+                # Role-rule shadow: confirmed entries/exits for every
+                # zone type, identified once per episode and counted.
+                # Local wall time: matrix schedules are operator-local
+                # (spec s.2.5); the engine never raises into this loop.
+                wall_local = datetime.now().astimezone()
+                for entry in floor.entries:
+                    self.role_engine.observe_entry(
+                        self.camera_id, entry.person, entry.zone_id,
+                        entry.zone_name, entry.zone_type, frame,
+                        wall_local, now_mono,
+                    )
+                for exit_ in floor.exits:
+                    self.role_engine.observe_exit(
+                        self.camera_id,
+                        int(getattr(exit_.person, "track_id", -1)),
+                        exit_.zone_id, now_mono,
+                    )
+                people = [d for d in cached_detections
+                          if "person" in d.label.lower() and d.track_id >= 0]
+                self.role_engine.observe_people(
+                    self.camera_id, people, frame, wall_local, now_mono
+                )
             if floor is not None:
                 # Zone Engine v2 is in charge for this camera: intruders
                 # are the people whose entry into a restricted_entry
@@ -580,8 +610,25 @@ class AIWorkerSupervisor:
         # When the cache exists the attributor reads the registry it
         # maintains; otherwise the builder gives the (disabled)
         # attributor a private registry nothing ever fills.
+        # Role rules share the attributor's face embedder (one ONNX
+        # session per worker); it is only built here when the feature
+        # is on, so a default deployment is exactly as before.
+        shared_embedder = None
+        if getattr(config, "role_rules_enabled", False) and self.person_registry is not None:
+            from worker.persons.face_embedder import create_face_embedder
+            from worker.persons.quality import quality_from_config
+
+            shared_embedder = create_face_embedder(
+                getattr(config, "persons_face_model_dir", "") or "",
+                quality_from_config(config),
+            )
         self.person_attributor = person_attributor_from_config(
-            config, registry=self.person_registry
+            config, registry=self.person_registry, embedder=shared_embedder
+        )
+        # Role-based rules shadow engine: None unless ROLE_RULES_ENABLED
+        # and PERSONS_ENABLED are both set (the builder enforces it).
+        self.role_engine = role_engine_from_config(
+            config, registry=self.person_registry, embedder=shared_embedder
         )
         self.dwell_tracker: DwellTracker = dwell_tracker_from_config(config)
         # Designated-person tracking relay: polls the backend for the
@@ -692,6 +739,7 @@ class AIWorkerSupervisor:
             ),
             swarm_feed=self.swarm_bridge,
             drift_monitor=self.drift_monitor,
+            role_engine=self.role_engine,
             keep_clear_source=KeepClearSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id),
             gate_source=GateLineSource(os.getenv("EDGED_HTTP_ADDR", ""), self.config.shared_secret_token, lambda: self.config.site_id, camera_id)
         )
@@ -721,6 +769,8 @@ class AIWorkerSupervisor:
             self.person_registry_cache.start()
         if self.track_relay is not None:
             self.track_relay.start()
+        if self.role_engine is not None:
+            self.role_engine.start()
         if self.zones_cache is not None:
             self.zones_cache.start()
         for pipe in list(self.pipelines.values()):
@@ -801,6 +851,11 @@ class AIWorkerSupervisor:
                 self.track_relay.stop()
             except Exception as e:
                 logger.error("Failed to stop the track designation relay: %s", e)
+        if self.role_engine is not None:
+            try:
+                self.role_engine.stop()
+            except Exception as e:
+                logger.error("Failed to stop the role-rule shadow engine: %s", e)
         if self.zones_cache is not None:
             try:
                 self.zones_cache.stop()
