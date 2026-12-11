@@ -206,3 +206,30 @@ def test_an_approach_opens_no_dwell_episode():
     evaluator.evaluate([person_at(3.0, 1.4)], 1.0, WALL)
     evaluator.evaluate([person_at(3.0, 0.2)], 2.0, WALL)  # approach + retreat
     assert tracker.open_count == 0 and poster.episodes == []
+
+
+# -- role-rule candidates -------------------------------------------------------
+
+
+def test_entries_and_exits_surface_for_every_zone_type():
+    """Confirmed entries/exits pair person + zone identity for role
+    rules (ROLE_BASED_RULES s.3.2), beyond restricted intruders."""
+    evaluator = _evaluator()
+    # Deep inside the restricted corner; entry confirms after dwell.
+    evaluator.evaluate([person_at(5.3, 0.9)], 0.0, WALL)
+    result = evaluator.evaluate([person_at(5.3, 0.9)], 3.0, WALL)
+    assert len(result.entries) == 1
+    entry = result.entries[0]
+    assert entry.zone_id == "restricted-1"
+    assert entry.zone_type == "restricted_entry"
+    assert entry.zone_name == "Restricted corner"
+    assert entry.person.track_id == 1
+    assert result.exits == []
+    # Standing inside: no repeat candidate (one per episode).
+    result = evaluator.evaluate([person_at(5.3, 0.9)], 4.0, WALL)
+    assert result.entries == []
+    # Leaving confirms an exit candidate the same way.
+    evaluator.evaluate([person_at(3.0, 0.2)], 5.0, WALL)
+    result = evaluator.evaluate([person_at(3.0, 0.2)], 8.0, WALL)
+    assert len(result.exits) == 1
+    assert result.exits[0].zone_id == "restricted-1"

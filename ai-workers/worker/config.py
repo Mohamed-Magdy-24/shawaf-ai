@@ -91,6 +91,17 @@ try:
         persons_dwell_enabled: bool = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes"))
         persons_dwell_doors_json: str = Field(default_factory=lambda: os.getenv("PERSONS_DWELL_DOORS_JSON", ""))
         persons_dwell_max_open_sec: float = Field(default_factory=lambda: float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0")))
+        # Role-based rules (ROLE_BASED_RULES): worker/management/custom
+        # roles, matrix evaluation and unknown-person alerts, all in
+        # worker.persons.roles / role_engine. Off by default; also
+        # requires PERSONS_ENABLED (the registry it reads) and the
+        # relayed site mode (off/shadow/enforce) before anything is
+        # even counted. Slice 2 shadows only — nothing is emitted.
+        role_rules_enabled: bool = Field(default_factory=lambda: os.getenv("ROLE_RULES_ENABLED", "false").lower() in ("true", "1", "yes"))
+        role_shadow_post_sec: float = Field(default_factory=lambda: float(os.getenv("ROLE_SHADOW_POST_SEC", "60.0")))
+        role_identify_max_attempts: int = Field(default_factory=lambda: int(os.getenv("ROLE_IDENTIFY_MAX_ATTEMPTS", "3")))
+        role_episode_gap_sec: float = Field(default_factory=lambda: float(os.getenv("ROLE_EPISODE_GAP_SEC", "30.0")))
+        role_unknown_merge_window_sec: float = Field(default_factory=lambda: float(os.getenv("ROLE_UNKNOWN_MERGE_WINDOW_SEC", "1800.0")))
         # Zone Engine v2 live adoption: the pipeline consumes the site's
         # floor plan (zones/doors/calibrations) from edged and evaluates
         # tracked people on the floor plane instead of the legacy
@@ -164,6 +175,11 @@ except ImportError:
             persons_dwell_enabled: bool = None,
             persons_dwell_doors_json: str = None,
             persons_dwell_max_open_sec: float = None,
+            role_rules_enabled: bool = None,
+            role_shadow_post_sec: float = None,
+            role_identify_max_attempts: int = None,
+            role_episode_gap_sec: float = None,
+            role_unknown_merge_window_sec: float = None,
             zones_v2_enabled: bool = None,
             zones_sync_poll_sec: float = None,
             swarm_enabled: bool = None,
@@ -238,6 +254,14 @@ except ImportError:
                 self.persons_dwell_enabled = os.getenv("PERSONS_DWELL_ENABLED", "false").lower() in ("true", "1", "yes")
             self.persons_dwell_doors_json = persons_dwell_doors_json if persons_dwell_doors_json is not None else os.getenv("PERSONS_DWELL_DOORS_JSON", "")
             self.persons_dwell_max_open_sec = float(persons_dwell_max_open_sec) if persons_dwell_max_open_sec is not None else float(os.getenv("PERSONS_DWELL_MAX_OPEN_SEC", "14400.0"))
+            if role_rules_enabled is not None:
+                self.role_rules_enabled = role_rules_enabled
+            else:
+                self.role_rules_enabled = os.getenv("ROLE_RULES_ENABLED", "false").lower() in ("true", "1", "yes")
+            self.role_shadow_post_sec = float(role_shadow_post_sec) if role_shadow_post_sec is not None else float(os.getenv("ROLE_SHADOW_POST_SEC", "60.0"))
+            self.role_identify_max_attempts = int(role_identify_max_attempts) if role_identify_max_attempts is not None else int(os.getenv("ROLE_IDENTIFY_MAX_ATTEMPTS", "3"))
+            self.role_episode_gap_sec = float(role_episode_gap_sec) if role_episode_gap_sec is not None else float(os.getenv("ROLE_EPISODE_GAP_SEC", "30.0"))
+            self.role_unknown_merge_window_sec = float(role_unknown_merge_window_sec) if role_unknown_merge_window_sec is not None else float(os.getenv("ROLE_UNKNOWN_MERGE_WINDOW_SEC", "1800.0"))
             if zones_v2_enabled is not None:
                 self.zones_v2_enabled = zones_v2_enabled
             else:

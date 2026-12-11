@@ -30,6 +30,13 @@ Semantics, deliberately narrow:
 - **Zone events** (entered/exited any zone type) are returned for the
   pipeline to log; other zone types keep their meaning with their own
   consumers (the smoking and PPE paths are separate detectors).
+- **Entry/exit candidates** (``entries`` / ``exits``) pair each
+  confirmed entered/exited event with its detection and zone identity
+  for *every* zone type — the candidate source role rules evaluate
+  (ROLE_BASED_RULES s.3.2: a worker in a zone that is not his place
+  violates even when the zone is not ``restricted_entry``). They are
+  data only; with role rules off nothing consumes them and the frame
+  path is unchanged.
 
 Activation is per camera and honest: the evaluator is *active* only
 when a plan is held, the plan carries at least one zone or door, and
@@ -66,6 +73,16 @@ log = logging.getLogger(__name__)
 DoorEventSink = Callable[[DoorEvent, datetime], None]
 
 
+@dataclass(frozen=True)
+class ZoneCandidate:
+    """One confirmed zone entry/exit, with its person and zone identity."""
+
+    person: object
+    zone_id: str
+    zone_name: str
+    zone_type: str
+
+
 @dataclass
 class FloorEvaluation:
     """One sampled frame's floor-plane outcome for one camera.
@@ -81,6 +98,8 @@ class FloorEvaluation:
     zone_events: List[ZoneEvent] = field(default_factory=list)
     door_events: List[DoorEvent] = field(default_factory=list)
     occupied: bool = False
+    entries: List[ZoneCandidate] = field(default_factory=list)
+    exits: List[ZoneCandidate] = field(default_factory=list)
 
 
 class FloorZoneEvaluator:
@@ -193,6 +212,28 @@ class FloorZoneEvaluator:
                     self._sink(event, wall_at)
                 except Exception as exc:
                     log.error("door event sink failed on %s: %s", event.door_id, exc)
+        zones_by_id = {zone.zone_id: zone for zone in self._plan.zones}
+        people_by_track = {
+            int(getattr(person, "track_id", -1)): person for person in people
+        }
+
+        def _candidates(kind: str) -> List[ZoneCandidate]:
+            out = []
+            for event in zone_events:
+                if event.kind != kind:
+                    continue
+                person = people_by_track.get(event.track_id)
+                zone = zones_by_id.get(event.zone_id)
+                if person is None or zone is None:
+                    continue
+                out.append(ZoneCandidate(
+                    person=person,
+                    zone_id=zone.zone_id,
+                    zone_name=zone.name or zone.zone_id,
+                    zone_type=zone.zone_type.value,
+                ))
+            return out
+
         entered_restricted = {
             event.track_id for event in zone_events
             if event.kind == "entered" and event.zone_id in self._restricted_ids
@@ -211,6 +252,7 @@ class FloorZoneEvaluator:
             active=True, intruders=intruders,
             zone_events=zone_events, door_events=door_events,
             occupied=occupied,
+            entries=_candidates("entered"), exits=_candidates("exited"),
         )
 
     def floor_point_for(self, detection) -> Optional[Tuple[float, float]]:
