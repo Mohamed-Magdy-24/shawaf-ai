@@ -189,11 +189,15 @@ def test_not_identifiable_merge_window():
 
 def test_ppe_candidate_worker_warehouse_hairnet():
     engine = _engine(FakeEmbedder([_unit(1, 0, 0)]))
-    ev = engine.observe_ppe_candidate(
-        "cam-1", _person(), "zone-wh-1", "Warehouse", "pedestrian_walkway",
-        PpeObservation(missing_mask=True, missing_hairnet=True),
-        FRAME, NOW, now_mono=100.0,
-    )
+    # Confirmation vote (slice 3): a missing dimension accuses only
+    # after ROLE_PPE_CONFIRM_SAMPLES consecutive candidate samples.
+    ev = None
+    for step in range(3):
+        ev = engine.observe_ppe_candidate(
+            "cam-1", _person(), "zone-wh-1", "Warehouse", "pedestrian_walkway",
+            PpeObservation(missing_mask=True, missing_hairnet=True),
+            FRAME, NOW, now_mono=100.0 + step,
+        )
     assert ev.rule_codes == ("ppe_hairnet_missing",)
 
 
@@ -223,7 +227,9 @@ def test_mode_off_and_flag_off_are_inert():
     assert embedder.calls == 0
 
 
-def test_enforce_mode_still_shadows_in_slice2():
+def test_enforce_mode_posts_unknown_alert_not_counter():
+    # Slice 3 flips slice 2's shadowed enforce: the alert posts to
+    # the queue and no shadow counter is recorded for it.
     posted = []
 
     class RecordingPoster:
@@ -237,9 +243,10 @@ def test_enforce_mode_still_shadows_in_slice2():
     )
     engine.observe_entry("cam-1", _person(), "zone-r", "Restricted",
                          "restricted_entry", FRAME, NOW, now_mono=100.0)
-    # Counted as would-be; no queue item created by this slice.
-    assert _counts(engine)[("unknown_alert", "", "critical", "not_enrolled")] == 1
-    assert posted == []
+    assert len(posted) == 1
+    assert posted[0].severity == "critical"
+    assert posted[0].identity_status == "not_enrolled"
+    assert engine.counters.snapshot() == []
 
 
 def test_shadow_counters_drain_to_aggregate_report():
