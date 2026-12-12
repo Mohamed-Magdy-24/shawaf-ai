@@ -279,6 +279,85 @@ def evaluate(
 # spec s.5.1 document's roles/rules/unknown_alerts/mode fields.
 
 
+@dataclass(frozen=True)
+class DwellEvaluation:
+    """One dwell stay judged against the role's effective limit.
+
+    ``limit_sec`` is None when the role has no limit (never over);
+    ``rule_code`` is ``dwell_over_limit`` only when the stay exceeded
+    a real limit. ``over_door_threshold`` keeps the legacy door-only
+    fact beside the role verdict so suppression is visible.
+    """
+
+    role_id: str
+    role_name: str
+    limit_sec: Optional[float]
+    duration_sec: float
+    over_door_threshold: bool
+    rule_code: str = ""
+
+    @property
+    def over_limit(self) -> bool:
+        return bool(self.rule_code)
+
+
+def effective_dwell_limit_sec(
+    document: RoleRulesDocument,
+    role_id: str,
+    door_threshold_sec: float,
+    zone_id: str = "",
+    zone_type: str = "",
+    when: Optional[datetime] = None,
+) -> Optional[float]:
+    """Effective dwell limit in seconds (spec s.2.4), or None.
+
+    Matrix resolution (specific-zone > zone-type > role) yields the
+    role's dwell minutes: a positive value is the limit, 0 means
+    explicitly no limit (None here), and unset inherits the door's
+    own threshold. Unknown role = door threshold (invent nothing).
+    Doors carry no zone today, so callers pass empty zone fields and
+    the role-level value decides; zone cells apply if a door is ever
+    bound to a zone.
+    """
+    role = document.role(role_id)
+    if role is None:
+        return float(door_threshold_sec)
+    minutes = resolve(document, role, zone_id, zone_type, when).dwell_limit_min
+    if minutes is None:
+        return float(door_threshold_sec)
+    if minutes == 0:
+        return None
+    return float(minutes) * 60.0
+
+
+def evaluate_dwell(
+    document: RoleRulesDocument,
+    role_id: str,
+    duration_sec: float,
+    door_threshold_sec: float,
+    zone_id: str = "",
+    zone_type: str = "",
+    when: Optional[datetime] = None,
+) -> Optional[DwellEvaluation]:
+    """Judge one closed dwell stay. None when the role is unknown to
+    the document (stale assignment — no verdict invented)."""
+    role = document.role(role_id)
+    if role is None:
+        return None
+    limit = effective_dwell_limit_sec(
+        document, role_id, door_threshold_sec, zone_id, zone_type, when
+    )
+    over = limit is not None and float(duration_sec) > limit
+    return DwellEvaluation(
+        role_id=role.role_id,
+        role_name=role.name,
+        limit_sec=limit,
+        duration_sec=float(duration_sec),
+        over_door_threshold=float(duration_sec) > float(door_threshold_sec),
+        rule_code=RULE_DWELL_OVER_LIMIT if over else "",
+    )
+
+
 def _clean_id(value: object) -> Optional[str]:
     if isinstance(value, str) and value and len(value) <= MAX_ID_LEN:
         return value
@@ -294,10 +373,13 @@ def _optional_access(value: object) -> Optional[str]:
 
 
 def _optional_dwell(value: object) -> Optional[int]:
+    """Dwell limit minutes. None = inherit (door threshold decides);
+    0 = explicitly no limit (the Management seed, spec s.2.4) — the
+    two must stay distinguishable, so 0 is a real value here."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     minutes = int(value)
-    return minutes if 0 < minutes <= 24 * 60 else None
+    return minutes if 0 <= minutes <= 24 * 60 else None
 
 
 def _parse_schedule(raw: object) -> Optional[ZoneSchedule]:
