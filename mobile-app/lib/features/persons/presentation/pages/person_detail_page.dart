@@ -18,6 +18,7 @@ import '../cubit/person_detail_cubit.dart';
 import '../cubit/persons_cubit.dart';
 import '../widgets/person_formatters.dart';
 import '../widgets/person_photo.dart';
+import '../widgets/role_labels.dart';
 
 /// One registry person's full record: who they are, every violation
 /// attributed to them (each with its snapshot and clip), and their dwell
@@ -251,6 +252,13 @@ class _PersonDetailViewState extends State<_PersonDetailView> {
               const SizedBox(height: 4),
               Text('ID ${person.businessId}',
                   style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              if (person.roleName != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: RoleChip(name: person.roleName!),
+                ),
+              ],
               const SizedBox(height: 2),
               Text(
                 person.createdAt == null

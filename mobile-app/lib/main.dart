@@ -23,6 +23,9 @@ import 'features/overview/presentation/cubit/overview_cubit.dart';
 import 'features/persons/domain/repositories/person_repository.dart';
 import 'features/persons/presentation/cubit/persons_cubit.dart';
 import 'features/persons/presentation/cubit/person_reports_cubit.dart';
+import 'features/persons/domain/repositories/person_role_repository.dart';
+import 'features/persons/presentation/cubit/roles_cubit.dart';
+import 'features/persons/presentation/cubit/role_matrix_cubit.dart';
 import 'features/operations/domain/repositories/operations_repository.dart';
 import 'features/operations/presentation/cubit/operations_cubit.dart';
 import 'features/timeline/domain/repositories/timeline_repository.dart';
@@ -131,6 +134,12 @@ class _ShawafAiAppState extends State<ShawafAiApp> {
             create: (_) => PersonsCubit(repository: sl<IPersonRepository>())),
         BlocProvider<PersonReportsCubit>(
             create: (_) => PersonReportsCubit(repository: sl<IPersonRepository>())),
+        BlocProvider<RolesCubit>(
+            create: (_) => RolesCubit(repository: sl<IPersonRoleRepository>())),
+        BlocProvider<RoleMatrixCubit>(
+            create: (_) => RoleMatrixCubit(
+                repository: sl<IPersonRoleRepository>(),
+                zonesRepository: sl<IZonesRepository>())),
         BlocProvider<OperationsCubit>(
             create: (_) => OperationsCubit(repository: sl<IOperationsRepository>())),
         BlocProvider<TimelineCubit>(

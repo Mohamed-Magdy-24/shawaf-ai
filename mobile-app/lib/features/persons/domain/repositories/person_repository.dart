@@ -17,16 +17,22 @@ import '../entities/track_session.dart';
 /// `/person-registry` in the site subtree; reports under
 /// `/person-reports`.
 abstract class IPersonRepository {
-  /// Everyone enrolled in the site, in enrollment order.
-  Future<List<Person>> getPersons(String siteId);
+  /// Everyone enrolled in the site, in enrollment order. [roleId]
+  /// narrows the list to one role (the server's `?role_id=` filter).
+  Future<List<Person>> getPersons(String siteId, {String? roleId});
 
   Future<Person> getPerson(String siteId, String personId);
 
   /// Enrolls a new person with the operator's own ID and name. The photo,
   /// when there is one, is uploaded separately with [uploadPhoto].
-  Future<Person> createPerson(String siteId, {required String businessId, required String fullName});
+  /// [roleId] assigns the person's role at enrollment; omitted, the
+  /// server lands them in the seeded Worker role — the restrictive
+  /// default, so a forgotten choice fails closed.
+  Future<Person> createPerson(String siteId, {required String businessId, required String fullName, String? roleId});
 
-  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName});
+  /// [roleId], when given, reassigns the person's role (audit-logged
+  /// on the server as PERSON_ROLE_ASSIGNED).
+  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName, String? roleId});
 
   Future<void> deletePerson(String siteId, String personId);
 
@@ -47,6 +53,7 @@ abstract class IPersonRepository {
     String violationId, {
     required String businessId,
     required String fullName,
+    String? roleId,
   });
 
   /// Every violation attributed to the person, newest first. Callers

@@ -8,6 +8,7 @@ import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/entities/person.dart';
 import '../cubit/persons_cubit.dart';
 import '../widgets/person_photo.dart';
+import '../widgets/role_labels.dart';
 
 /// The site's person registry: everyone an operator has enrolled, with
 /// the ID the site knows them by and how many violations are attributed
@@ -61,6 +62,13 @@ class PersonsPage extends StatelessWidget {
                       tooltip: 'Refresh',
                       onPressed: loading ? null : () => context.read<PersonsCubit>().load(siteId),
                       icon: const Icon(AppIcons.refresh),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      key: const Key('persons-roles'),
+                      onPressed: () => context.push('/persons-roles'),
+                      icon: const Icon(AppIcons.safetyRules),
+                      label: const Text('Roles'),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     FilledButton.icon(
@@ -143,6 +151,13 @@ class _PersonRow extends StatelessWidget {
             const SizedBox(height: 2),
             Text('ID ${person.businessId}',
                 style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            if (person.roleName != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: RoleChip(name: person.roleName!),
+              ),
+            ],
           ]),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

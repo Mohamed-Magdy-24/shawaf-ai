@@ -43,6 +43,9 @@ import '../../features/persons/presentation/pages/person_form_page.dart';
 import '../../features/persons/presentation/pages/person_detail_page.dart';
 import '../../features/persons/presentation/pages/person_reports_page.dart';
 import '../../features/persons/presentation/pages/person_track_page.dart';
+import '../../features/persons/domain/entities/person_role.dart';
+import '../../features/persons/presentation/pages/roles_page.dart';
+import '../../features/persons/presentation/pages/role_matrix_page.dart';
 import '../../models/models.dart';
 import 'navigation_shell.dart';
 
@@ -119,6 +122,11 @@ final GoRouter appRouter = GoRouter(
           path: '/persons',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: PersonsPage()),
+        ),
+        GoRoute(
+          path: '/persons-roles',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: RolesPage()),
         ),
         GoRoute(
           path: '/persons/reports',
@@ -240,6 +248,13 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => PersonTrackPage(
         personId: state.pathParameters['id'] ?? '',
         seed: state.extra as Person?,
+      ),
+    ),
+    GoRoute(
+      path: '/persons-roles/:id',
+      builder: (context, state) => RoleMatrixPage(
+        roleId: state.pathParameters['id'] ?? '',
+        seed: state.extra as PersonRole?,
       ),
     ),
     GoRoute(

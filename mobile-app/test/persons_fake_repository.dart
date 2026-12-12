@@ -8,12 +8,14 @@ import 'package:shawaf_ai_mobile/features/persons/domain/entities/track_session.
 import 'package:shawaf_ai_mobile/features/persons/domain/repositories/person_repository.dart';
 import 'package:shawaf_ai_mobile/models/models.dart';
 
-Person person(String id, {String name = 'Ahmed Samy', int violations = 0}) => Person(
+Person person(String id, {String name = 'Ahmed Samy', int violations = 0, String? roleId, String? roleName}) => Person(
       id: id,
       siteId: 's1',
       businessId: 'EMP-$id',
       fullName: name,
       violationCount: violations,
+      roleId: roleId,
+      roleName: roleName,
     );
 
 class FakePersonRepository implements IPersonRepository {
@@ -31,9 +33,10 @@ class FakePersonRepository implements IPersonRepository {
   bool tracking = false;
 
   @override
-  Future<List<Person>> getPersons(String siteId) async {
+  Future<List<Person>> getPersons(String siteId, {String? roleId}) async {
     if (deny) throw Exception('offline');
-    return List.of(stored);
+    if (roleId == null) return List.of(stored);
+    return [for (final p in stored) if (p.roleId == roleId) p];
   }
 
   @override
@@ -41,17 +44,17 @@ class FakePersonRepository implements IPersonRepository {
       stored.firstWhere((p) => p.id == personId);
 
   @override
-  Future<Person> createPerson(String siteId, {required String businessId, required String fullName}) async {
+  Future<Person> createPerson(String siteId, {required String businessId, required String fullName, String? roleId}) async {
     if (deny) throw Exception('business_id already enrolled');
     created++;
-    final p = Person(id: 'new$created', siteId: siteId, businessId: businessId, fullName: fullName);
+    final p = Person(id: 'new$created', siteId: siteId, businessId: businessId, fullName: fullName, roleId: roleId);
     stored = [...stored, p];
     return p;
   }
 
   @override
-  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName}) async {
-    final updated = person(personId, name: fullName);
+  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName, String? roleId}) async {
+    final updated = person(personId, name: fullName, roleId: roleId);
     stored = [for (final p in stored) p.id == personId ? updated : p];
     return updated;
   }
@@ -69,10 +72,10 @@ class FakePersonRepository implements IPersonRepository {
   Future<Uint8List> getPhoto(String siteId, String personId) async => Uint8List.fromList([1, 2, 3]);
 
   @override
-  Future<Person> enrollFromViolation(String siteId, String violationId, {required String businessId, required String fullName}) async {
+  Future<Person> enrollFromViolation(String siteId, String violationId, {required String businessId, required String fullName, String? roleId}) async {
     if (deny) throw Exception('violation not found');
     final p = Person(
-        id: 'enrolled-1', siteId: siteId, businessId: businessId, fullName: fullName, photoEvidenceId: 'ev-9');
+        id: 'enrolled-1', siteId: siteId, businessId: businessId, fullName: fullName, photoEvidenceId: 'ev-9', roleId: roleId);
     stored = [...stored, p];
     assigned.add('$violationId->$siteId/${p.id}');
     return p;

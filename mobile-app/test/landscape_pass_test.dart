@@ -639,16 +639,16 @@ class _FakePersonRepository implements IPersonRepository {
       );
 
   @override
-  Future<List<Person>> getPersons(String siteId) async => [person];
+  Future<List<Person>> getPersons(String siteId, {String? roleId}) async => [person];
 
   @override
   Future<Person> createPerson(String siteId,
-          {required String businessId, required String fullName}) =>
+          {required String businessId, required String fullName, String? roleId}) =>
       throw UnimplementedError();
 
   @override
   Future<Person> updatePerson(String siteId, String personId,
-          {required String businessId, required String fullName}) =>
+          {required String businessId, required String fullName, String? roleId}) =>
       throw UnimplementedError();
 
   @override
@@ -665,7 +665,7 @@ class _FakePersonRepository implements IPersonRepository {
 
   @override
   Future<Person> enrollFromViolation(String siteId, String violationId,
-          {required String businessId, required String fullName}) =>
+          {required String businessId, required String fullName, String? roleId}) =>
       throw UnimplementedError();
 
   @override
