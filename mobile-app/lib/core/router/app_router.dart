@@ -42,6 +42,7 @@ import '../../features/persons/presentation/pages/persons_page.dart';
 import '../../features/persons/presentation/pages/person_form_page.dart';
 import '../../features/persons/presentation/pages/person_detail_page.dart';
 import '../../features/persons/presentation/pages/person_reports_page.dart';
+import '../../features/persons/presentation/pages/unknown_alerts_page.dart';
 import '../../features/persons/presentation/pages/person_track_page.dart';
 import '../../features/persons/domain/entities/person_role.dart';
 import '../../features/persons/presentation/pages/roles_page.dart';
@@ -127,6 +128,11 @@ final GoRouter appRouter = GoRouter(
           path: '/persons-roles',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: RolesPage()),
+        ),
+        GoRoute(
+          path: '/persons/unknown',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: UnknownAlertsPage()),
         ),
         GoRoute(
           path: '/persons/reports',
