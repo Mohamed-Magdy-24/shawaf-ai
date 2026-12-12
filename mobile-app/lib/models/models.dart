@@ -244,6 +244,15 @@ class SurveillanceEvent extends Equatable {
   String? get ruleText => _text(metadata['rule_text']);
   String? get personName => _text(metadata['person_name']) ?? _text(metadata['employee_name']);
   String? get department => _text(metadata['department']);
+
+  /// The role-rule decision snapshot (migration 00040): the role held
+  /// and the rule that fired when this violation was decided. Null on
+  /// legacy violations, which were never role-evaluated.
+  String? get roleName => _text(metadata['role_name']);
+  String? get ruleCode => _text(metadata['rule_code']);
+  String? get identityStatus => _text(metadata['identity_status']);
+  String? get visitId => _text(metadata['visit_id']);
+  bool get hasRoleSnapshot => roleName != null || ruleCode != null;
   static String? _text(dynamic v) => v is String && v.trim().isNotEmpty ? v : null;
   String? get snapshotUrl =>
       (metadata['snapshot_url'] as String?) ??
@@ -311,7 +320,7 @@ class SurveillanceEvent extends Equatable {
       }
     }
     // Live events carry the zone, rule and person at the top level; stored violations carry them in metadata.
-    for (final k in const ['zone_name', 'rule_text', 'employee_name', 'employee_id', 'camera_name', 'incident_id']) {
+    for (final k in const ['zone_name', 'rule_text', 'employee_name', 'employee_id', 'camera_name', 'incident_id', 'role_name', 'rule_code', 'identity_status', 'visit_id', 'rules_version']) {
       if (json[k] != null) meta.putIfAbsent(k, () => json[k]);
     }
     return SurveillanceEvent(

@@ -71,6 +71,13 @@ class PersonsPage extends StatelessWidget {
                       label: const Text('Roles'),
                     ),
                     const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      key: const Key('persons-unknown-queue'),
+                      onPressed: () => context.push('/persons/unknown'),
+                      icon: const Icon(AppIcons.help),
+                      label: const Text('Unknown persons'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
                     FilledButton.icon(
                       key: const Key('persons-add'),
                       onPressed: () => context.push('/persons/new'),

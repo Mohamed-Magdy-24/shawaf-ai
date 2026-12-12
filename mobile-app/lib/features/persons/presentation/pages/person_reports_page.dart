@@ -168,6 +168,62 @@ class _PersonReportsPageState extends State<PersonReportsPage> {
                       _ReportRow(row: row, siteId: siteId),
                       const SizedBox(height: AppSpacing.sm),
                     ],
+                    if (report.byRole.isNotEmpty || report.byRule.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      Text('By role and rule', style: AppTypography.titleLarge),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Counted by the role and rule recorded when each violation was '
+                        'decided. Older violations without that record are not guessed into a role.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _BreakdownCard(
+                        key: const Key('report-by-role-rule'),
+                        lines: [
+                          if (report.byRole.isNotEmpty)
+                            ('By role', byTypeSummary(report.byRole)),
+                          if (report.byRule.isNotEmpty)
+                            ('By rule', byRuleSummary(report.byRule)),
+                        ],
+                      ),
+                    ],
+                    if (!report.unknownAlerts.isEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      Text('Unknown-person alerts', style: AppTypography.titleLarge),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'People the agent could not match to the registry. Alerts accuse '
+                        'nobody, so they are counted here — never inside violation totals.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _BreakdownCard(
+                        key: const Key('report-unknown-alerts'),
+                        lines: [
+                          ('Alerts', '${report.unknownAlerts.total}'),
+                          if (report.unknownAlerts.bySeverity.isNotEmpty)
+                            ('By severity', _labelledCounts(report.unknownAlerts.bySeverity, alertSeverityLabel)),
+                          if (report.unknownAlerts.byCause.isNotEmpty)
+                            ('By cause', _labelledCounts(report.unknownAlerts.byCause, alertCauseLabel)),
+                          if (report.unknownAlerts.byResolution.isNotEmpty)
+                            ('Outcome', _labelledCounts(report.unknownAlerts.byResolution, alertStatusLabel)),
+                        ],
+                      ),
+                      if (report.unknownAlerts.stillPending > 0) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            key: const Key('report-open-unknown-queue'),
+                            onPressed: () => context.push('/persons/unknown'),
+                            icon: const Icon(AppIcons.factCheck),
+                            label: Text(
+                                'Resolve ${report.unknownAlerts.stillPending} waiting'),
+                          ),
+                        ),
+                      ],
+                    ],
                     if (report.hasUnknown) ...[
                       const SizedBox(height: AppSpacing.lg),
                       Text('Unknown persons', style: AppTypography.titleLarge),
@@ -244,10 +300,20 @@ class _ReportRow extends StatelessWidget {
               ],
             ]),
             const SizedBox(height: 2),
-            Text('ID ${row.businessId}', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+            Text(
+              row.roleName.isEmpty
+                  ? 'ID ${row.businessId}'
+                  : 'ID ${row.businessId} · ${row.roleName}',
+              style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+            ),
             if (row.byType.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(byTypeSummary(row.byType),
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
+            ],
+            if (row.byRule.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(byRuleSummary(row.byRule),
                   style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary)),
             ],
             if (row.firstAt != null) ...[
@@ -340,6 +406,47 @@ class _UnknownDwellRow extends StatelessWidget {
               style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
         ]),
       ]),
+    );
+  }
+}
+
+
+/// "Critical ×2 · Routine ×5" with the queue's own labels.
+String _labelledCounts(Map<String, int> counts, String Function(String) label) {
+  final entries = counts.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return entries.map((e) => '${label(e.key)} ×${e.value}').join(' · ');
+}
+
+/// One labelled breakdown card: a label column and its counts.
+class _BreakdownCard extends StatelessWidget {
+  final List<(String, String)> lines;
+
+  const _BreakdownCard({super.key, required this.lines});
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      padding: AppSpacing.p16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (label, value) in lines) ...[
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 110,
+                child: Text(label,
+                    style: AppTypography.bodySmall
+                        .copyWith(color: AppColors.textMuted)),
+              ),
+              Expanded(
+                child: Text(value, style: AppTypography.bodyMedium),
+              ),
+            ]),
+            if (label != lines.last.$1) AppSpacing.vGap8,
+          ],
+        ],
+      ),
     );
   }
 }
