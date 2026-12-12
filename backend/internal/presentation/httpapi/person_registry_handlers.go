@@ -490,6 +490,10 @@ func (s *Server) handlePersonDwell(w http.ResponseWriter, r *http.Request, siteI
 			"exited_at":      ep.ExitedAt.UTC().Format(time.RFC3339),
 			"duration_sec":   ep.DurationSec,
 			"over_threshold": ep.OverThreshold,
+			"limit_sec":      ep.LimitSec,
+			"over_limit":     ep.OverLimit,
+			"role_name":      ep.RoleName,
+			"rule_code":      ep.RuleCode,
 		})
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -497,6 +501,7 @@ func (s *Server) handlePersonDwell(w http.ResponseWriter, r *http.Request, siteI
 			"visits":         summary.Visits,
 			"total_sec":      summary.TotalSec,
 			"over_threshold": summary.OverThreshold,
+			"over_limit":     summary.OverLimit,
 			"longest_sec":    summary.LongestSec,
 		},
 		"episodes": out,
@@ -981,6 +986,13 @@ func (s *Server) handleEdgeDwellEpisode(w http.ResponseWriter, r *http.Request) 
 		EnteredAt     time.Time `json:"entered_at"`
 		ExitedAt      time.Time `json:"exited_at"`
 		OverThreshold bool      `json:"over_threshold"`
+		// Role-rule verdict (slice 6); absent on legacy workers.
+		LimitSec     *float64 `json:"limit_sec"`
+		OverLimit    *bool    `json:"over_limit"`
+		RoleID       string   `json:"role_id"`
+		RoleName     string   `json:"role_name"`
+		RuleCode     string   `json:"rule_code"`
+		RulesVersion string   `json:"rules_version"`
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
 	dec.DisallowUnknownFields()
@@ -988,9 +1000,16 @@ func (s *Server) handleEdgeDwellEpisode(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
 	}
-	if !validDwellEpisode(req.ID, req.SiteID, req.DoorID, req.PersonID, req.ClusterRef, req.EnteredAt, req.ExitedAt) {
+	if !validDwellEpisode(req.ID, req.SiteID, req.DoorID, req.PersonID, req.ClusterRef, req.EnteredAt, req.ExitedAt) ||
+		!validDwellVerdict(req.LimitSec, req.RoleID, req.RoleName, req.RuleCode, req.RulesVersion) {
 		http.Error(w, `{"error":"invalid payload"}`, http.StatusBadRequest)
 		return
+	}
+	// Legacy workers send no verdict: over_limit then mirrors the
+	// door threshold, exactly the pre-slice-6 meaning.
+	overLimit := req.OverThreshold
+	if req.OverLimit != nil {
+		overLimit = *req.OverLimit
 	}
 	if !personEdgeSiteScope(w, r, req.SiteID) {
 		return
@@ -999,6 +1018,9 @@ func (s *Server) handleEdgeDwellEpisode(w http.ResponseWriter, r *http.Request) 
 		ID: req.ID, SiteID: req.SiteID, DoorID: req.DoorID, PersonID: req.PersonID,
 		ClusterRef: req.ClusterRef, EnteredAt: req.EnteredAt, ExitedAt: req.ExitedAt,
 		OverThreshold: req.OverThreshold,
+		LimitSec:      req.LimitSec, OverLimit: overLimit,
+		RoleID: req.RoleID, RoleName: req.RoleName,
+		RuleCode: req.RuleCode, RulesVersion: req.RulesVersion,
 	})
 	if errors.Is(err, ports.ErrNotFound) {
 		http.Error(w, `{"error":"site or person not found"}`, http.StatusNotFound)
@@ -1034,4 +1056,23 @@ func validDwellEpisode(id, siteID, doorID, personID, clusterRef string, enteredA
 		return false
 	}
 	return exitedAt.Sub(enteredAt) <= maxDwellEpisode
+}
+
+// validDwellVerdict bounds the slice-6 role verdict fields. All are
+// optional (legacy workers omit them); when present they must be
+// sane — a verdict naming a rule other than dwell_over_limit, or a
+// negative limit, is refused rather than stored.
+func validDwellVerdict(limitSec *float64, roleID, roleName, ruleCode, rulesVersion string) bool {
+	if limitSec != nil && (*limitSec < 0 || *limitSec > 24*3600) {
+		return false
+	}
+	if roleID != "" {
+		if _, err := uuid.Parse(roleID); err != nil {
+			return false
+		}
+	}
+	if ruleCode != "" && ruleCode != ports.RuleDwellOverLimit {
+		return false
+	}
+	return (roleName == "" || validPersonField(roleName, 100)) && len(rulesVersion) <= 200 && !hasControlChars(rulesVersion)
 }
