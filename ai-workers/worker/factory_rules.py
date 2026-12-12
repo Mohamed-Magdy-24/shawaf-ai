@@ -87,3 +87,87 @@ class SignalVote:
                 self._streak[kind] = 0
                 raised.append(kind)
         return raised
+
+
+# -- PPE candidate association (ROLE_BASED_RULES s.3.2, slice 3) ---------------
+#
+# The factory model's head-cover / face-mask boxes are camera-level
+# signals today. Role rules judge a *person* in a *place*, so a
+# missing-PPE box must be attached to the tracked person it belongs
+# to before the role engine sees it. Association is deliberately
+# conservative: the box centre must sit inside the person's box in
+# its upper part (head region), and when several people qualify the
+# smallest person box wins (the closest, least ambiguous owner).
+# A box nobody owns stays a camera-level signal only — it never
+# accuses a bystander.
+
+#: Factory/main-detector labels that mean a PPE dimension is missing.
+#: ``no_head_cover`` is the factory model's hairnet dimension;
+#: ``person_no_mask`` / ``person_no_hairnet`` are the trained factory
+#: detector's person classes (the box is the person).
+PPE_MISSING_LABELS = {
+    "no_face_mask": "mask",
+    "person_no_mask": "mask",
+    "no_head_cover": "hairnet",
+    "person_no_hairnet": "hairnet",
+}
+PPE_HEAD_REGION = tunable("ROLE_PPE_HEAD_REGION", 0.45)
+
+
+def _person_box(person) -> Tuple[float, float, float, float]:
+    return (float(person.x1), float(person.y1),
+            float(person.x2), float(person.y2))
+
+
+def ppe_candidates(dets: List[dict], people) -> List[Tuple[object, Dict[str, bool]]]:
+    """Attach missing-PPE boxes to tracked people.
+
+    ``dets`` are factory-model dicts ({label, box:[x,y,w,h], score});
+    ``people`` are tracked detections (x1/y1/x2/y2/track_id).
+    Returns [(person, {"mask": bool, "hairnet": bool}), ...] with
+    only the dimensions actually observed missing — absence of a
+    box is not evidence of compliance, so unobserved dimensions
+    stay absent rather than False.
+    """
+    tracked = [p for p in people or ()
+               if int(getattr(p, "track_id", -1)) >= 0]
+    if not tracked:
+        return []
+    by_track: Dict[int, Tuple[object, Dict[str, bool]]] = {}
+    for det in dets or ():
+        dimension = PPE_MISSING_LABELS.get(str(det.get("label") or ""))
+        if dimension is None:
+            continue
+        box = det.get("box") or ()
+        if len(box) != 4:
+            continue
+        cx, cy = _centre(box)
+        owners = []
+        for person in tracked:
+            x1, y1, x2, y2 = _person_box(person)
+            if x1 <= cx <= x2 and y1 <= cy <= y1 + (y2 - y1) * PPE_HEAD_REGION:
+                owners.append(((x2 - x1) * (y2 - y1), person))
+        if not owners:
+            continue
+        owners.sort(key=lambda item: item[0])
+        person = owners[0][1]
+        entry = by_track.setdefault(int(person.track_id), (person, {}))
+        entry[1][dimension] = True
+    return list(by_track.values())
+
+
+def ppe_candidates_from_detections(detections) -> List[Tuple[object, Dict[str, bool]]]:
+    """Main-detector person classes (person_no_mask / person_no_hairnet).
+
+    Those detections *are* the person box with the missing dimension
+    in the label, so association is identity. Untracked detections
+    are skipped: role evaluation is episode-scoped per track.
+    """
+    out: Dict[int, Tuple[object, Dict[str, bool]]] = {}
+    for det in detections or ():
+        dimension = PPE_MISSING_LABELS.get(str(getattr(det, "label", "") or ""))
+        if dimension is None or int(getattr(det, "track_id", -1)) < 0:
+            continue
+        entry = out.setdefault(int(det.track_id), (det, {}))
+        entry[1][dimension] = True
+    return list(out.values())

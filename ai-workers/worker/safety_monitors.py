@@ -35,6 +35,7 @@ class SafetyMonitors:
         keep_clear_source: Optional[KeepClearSource],
         sampler: MultiRateFrameSampler,
         detector,
+        suppressed_kinds=None,
     ):
         self.camera_id = camera_id
         self.extra_models = extra_models
@@ -49,6 +50,12 @@ class SafetyMonitors:
         self.near_miss = NearMissMonitor()
         self._ppe_signal = PpeSignalMonitor()
         self._factory_vote = SignalVote()
+        # Role-rule enforce (ROLE_BASED_RULES slice 3): a callable
+        # returning the factory kinds the role engine now owns
+        # per-person (head_cover / face_mask), so the camera-level
+        # signal does not double-report what enforce judges by
+        # person + place. None / empty = legacy behaviour.
+        self._suppressed_kinds = suppressed_kinds
         self._next_capability = 0.0
         self._keep_clear_area = None
         self._keep_clear = None
@@ -104,9 +111,16 @@ class SafetyMonitors:
                 self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": "ppe_zone",
                                                      "occurred_at_ms": int(time.time() * 1000)})
 
-    def run_factory_model(self, frame, now_mono: float) -> None:
+    def run_factory_model(self, frame, now_mono: float):
         """Factory violation detector (head cover, face mask, smoking, fire and smoke, helmet and vest).
-        Sampled slowly and only when the site switched a rule on that this model is trained for."""
+        Sampled slowly and only when the site switched a rule on that this model is trained for.
+
+        Returns the frame's factory detections when sampled (else
+        None) so the pipeline can attach missing-PPE boxes to
+        tracked people for role-rule evaluation; the camera-level
+        vote/signal behaviour is unchanged, except kinds the role
+        engine owns in enforce mode are not double-reported.
+        """
         if (self.extra_models is not None and self.extra_models.factory is not None and self.safety_reporter is not None
                 and self.safety_source is not None):
             can_run = runnable(self.extra_models.factory, self.safety_source.enabled)
@@ -114,10 +128,21 @@ class SafetyMonitors:
                 can_run.discard("ppe_zone")   # the dedicated helmet and vest model already covers it
             if can_run and self.sampler.should_sample("factory_model", now_mono):
                 try:
-                    raised = self._factory_vote.update(now_mono, active_kinds(self.extra_models.factory.detect(frame), can_run))
+                    dets = self.extra_models.factory.detect(frame)
+                    raised = self._factory_vote.update(now_mono, active_kinds(dets, can_run))
                 except Exception as e:  # a model error must never stop the camera
                     logger.error("Factory model failed on a frame: %s", e)
-                    raised = []
+                    return None
+                suppressed = set()
+                if self._suppressed_kinds is not None:
+                    try:
+                        suppressed = set(self._suppressed_kinds() or ())
+                    except Exception as e:
+                        logger.error("Suppressed-kinds check failed: %s", e)
                 for kind in raised:
+                    if kind in suppressed:
+                        continue
                     self.safety_reporter.submit_payload({"id": str(uuid.uuid4()), "camera_id": self.camera_id, "kind": kind,
                                                          "occurred_at_ms": int(time.time() * 1000)})
+                return dets
+        return None

@@ -146,6 +146,21 @@ class ViolationEvents:
                 self.person_identity.book.coordinator, self.person_identity.book.who, intruders, clip_rel)
         return event_id
 
+    def save_role_evidence(self, name: str, frame: np.ndarray, person, now_mono: float):
+        """Evidence for a role-rule violation / unknown alert.
+
+        Same snapshot + clip discipline as the legacy paths: the
+        snapshot is named after the record (event id / alert name)
+        and a short clip starts beside it. Returns
+        ``(snapshot_rel_path, clip_rel_path)``; the role engine
+        registers this per camera and calls it outside its lock.
+        """
+        rel_path = self.evidence.relative_path(name)
+        self.evidence.save_snapshot(frame, rel_path, [person])
+        clip_rel = os.path.splitext(rel_path)[0] + ".mp4"
+        self.evidence.start_clip(clip_rel, now_mono)
+        return rel_path, clip_rel
+
     def emit_ppe(self, frame: np.ndarray, violation: PPEViolation, timestamp_ms: int, now_mono: float) -> str:
         """Emits one PPE violation event and returns its event id."""
         v = violation
