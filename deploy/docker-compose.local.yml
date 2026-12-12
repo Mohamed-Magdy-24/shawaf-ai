@@ -57,6 +57,7 @@ services:
       - ../backend/internal/infrastructure/postgres/migrations/00038_learning_loop.sql:/docker-entrypoint-initdb.d/04zzzzzzzzzzz-learning-loop.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00039_person_tracking.sql:/docker-entrypoint-initdb.d/04zzzzzzzzzzzz-person-tracking.sql:ro
       - ../backend/internal/infrastructure/postgres/migrations/00040_person_roles.sql:/docker-entrypoint-initdb.d/04zzzzzzzzzzzzz-person-roles.sql:ro
+      - ../backend/internal/infrastructure/postgres/migrations/00041_dwell_role_limits.sql:/docker-entrypoint-initdb.d/04zzzzzzzzzzzzzz-dwell-role-limits.sql:ro
       - ./postgres/seed-data.sql:/docker-entrypoint-initdb.d/05-seed.sql:ro
       - pg_data:/var/lib/postgresql/data
     healthcheck:

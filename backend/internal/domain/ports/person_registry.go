@@ -65,7 +65,11 @@ type PersonDwellSummary struct {
 	Visits        int
 	TotalSec      int64
 	OverThreshold int
-	LongestSec    int64
+	// OverLimit counts stays over the person's role dwell limit
+	// (slice 6); legacy episodes without a verdict count their
+	// door-threshold flag, so the two agree until roles diverge.
+	OverLimit  int
+	LongestSec int64
 }
 
 // PersonDwellEpisode is one completed dwell episode of one person, with
@@ -79,6 +83,12 @@ type PersonDwellEpisode struct {
 	ExitedAt      time.Time
 	DurationSec   int
 	OverThreshold bool
+	// Role-rule verdict snapshot (slice 6); LimitSec nil = no role
+	// limit recorded, RoleName "" = legacy episode.
+	LimitSec  *float64
+	OverLimit bool
+	RoleName  string
+	RuleCode  string
 }
 
 // ViolationAttribution is the identity state of one violation: who it is
@@ -108,6 +118,13 @@ type DwellEpisode struct {
 	ExitedAt      time.Time
 	DurationSec   int
 	OverThreshold bool
+	// Role-rule verdict (slice 6), worker-supplied at ingestion.
+	LimitSec     *float64
+	OverLimit    bool
+	RoleID       string
+	RoleName     string
+	RuleCode     string
+	RulesVersion string
 }
 
 // PersonMonthRow is one person's month: violation totals by type with
@@ -129,6 +146,7 @@ type PersonMonthRow struct {
 	DwellVisits        int
 	DwellTotalSec      int64
 	DwellOverThreshold int
+	DwellOverLimit     int // over the role dwell limit (slice 6)
 	DwellLongestSec    int64
 }
 
