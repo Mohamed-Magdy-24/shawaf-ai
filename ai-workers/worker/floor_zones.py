@@ -285,3 +285,25 @@ class FloorZoneEvaluator:
         if self._engine is None:
             return False
         return self._engine.is_inside(track_id, zone_id)
+
+    def zones_for(self, track_id: int) -> List[ZoneCandidate]:
+        """Zones this track is confirmed inside right now.
+
+        The PPE candidate source's zone lookup (ROLE_BASED_RULES
+        s.3.2): a mask/hairnet observation is judged against the
+        place the person is standing in. ``person`` is None here —
+        the caller holds the detection. Empty when inactive.
+        """
+        self.refresh()
+        if self._engine is None or self._plan is None:
+            return []
+        return [
+            ZoneCandidate(
+                person=None,
+                zone_id=zone.zone_id,
+                zone_name=zone.name or zone.zone_id,
+                zone_type=zone.zone_type.value,
+            )
+            for zone in self._plan.zones
+            if self._engine.is_inside(int(track_id), zone.zone_id)
+        ]
