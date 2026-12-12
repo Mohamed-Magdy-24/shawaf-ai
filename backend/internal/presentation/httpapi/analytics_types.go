@@ -28,6 +28,11 @@ type Violation struct {
 	RuleText   string `json:"rule_text,omitempty"`
 	PersonName string `json:"person_name,omitempty"`
 	Department string `json:"department,omitempty"`
+	// Role-rule snapshot (migration 00040); absent on legacy violations.
+	RoleName       string  `json:"role_name,omitempty"`
+	RuleCode       string  `json:"rule_code,omitempty"`
+	IdentityStatus string  `json:"identity_status,omitempty"`
+	VisitID        *string `json:"visit_id,omitempty"`
 }
 
 // ViolationTypeStat holds violation type count and normalized percentage summing strictly to 100.0%

@@ -162,6 +162,7 @@ func violationFromRecord(rec ports.ViolationRecord) Violation {
 		AcknowledgedBy: rec.AcknowledgedBy, AcknowledgedAt: ts(rec.AcknowledgedAt),
 		ResolvedBy: rec.ResolvedBy, ResolvedAt: ts(rec.ResolvedAt),
 		ZoneID: rec.ZoneID, ZoneName: rec.ZoneName, RuleText: rec.RuleText, PersonName: rec.PersonName, Department: rec.Department,
+		RoleName: rec.RoleName, RuleCode: rec.RuleCode, IdentityStatus: rec.IdentityStatus, VisitID: rec.VisitID,
 	}
 }
 
