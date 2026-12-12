@@ -3,7 +3,7 @@ import '../ui/deep_link.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/alerts/domain/repositories/alert_repository.dart';
 import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
-import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../features/cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/alerts/presentation/pages/violations_board_page.dart';
 import '../../features/timeline/presentation/pages/timeline_page.dart';
@@ -289,21 +289,23 @@ final GoRouter appRouter = GoRouter(
       path: '/cameras/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? '';
-        return DeepLinkScope<CameraStreamCubit>(
+        return DeepLinkScope<CameraManagementCubit>(
           child: DeepLink<Camera>(
             extra: state.extra as Camera?,
             fromState: (c) {
-              final st = c.read<CameraStreamCubit>().state;
-              final list =
-                  st is CameraStreamLoaded ? st.cameras : const <Camera>[];
+              final st = c.read<CameraManagementCubit>().state;
+              final list = st is CameraManagementLoaded
+                  ? st.cameras
+                  : const <Camera>[];
               for (final cam in list) {
                 if (cam.id == id) return cam;
               }
               return null;
             },
             stillLoading: (c) {
-              final st = c.read<CameraStreamCubit>().state;
-              return st is CameraStreamInitial || st is CameraStreamLoading;
+              final st = c.read<CameraManagementCubit>().state;
+              return st is CameraManagementInitial ||
+                  st is CameraManagementLoading;
             },
             notFoundTitle: 'Camera not found',
             builder: (cam) => CameraDetailPage(camera: cam),

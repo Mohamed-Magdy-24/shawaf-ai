@@ -23,7 +23,7 @@ import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../features/alerts/presentation/widgets/clean_violations.dart'
     show isAdminUser;
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
-import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../features/cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../features/employees/presentation/cubit/employee_cubit.dart';
 import '../../features/employees/presentation/widgets/employee_drawer.dart';
 import '../../features/sites/presentation/cubit/site_cubit.dart';
@@ -47,7 +47,7 @@ class NavigationShell extends StatefulWidget {
 class _NavigationShellState extends State<NavigationShell> {
   void _loadSite(SiteLoaded state) {
     context.read<AlertInboxCubit>().loadAlerts(state.selectedSite.id);
-    context.read<CameraStreamCubit>().loadCameras(state.selectedSite.id);
+    context.read<CameraManagementCubit>().loadCameras(state.selectedSite.id);
     context.read<EmployeeCubit>().load(state.selectedSite.id);
   }
 
@@ -199,7 +199,7 @@ class _NavigationShellState extends State<NavigationShell> {
         orElse: () => siteState.selectedSite,
       );
       context.read<AlertInboxCubit>().loadAlerts(site.id);
-      context.read<CameraStreamCubit>().loadCameras(site.id);
+      context.read<CameraManagementCubit>().loadCameras(site.id);
       context.read<EmployeeCubit>().load(site.id);
     }
   }
@@ -209,8 +209,8 @@ class _NavigationShellState extends State<NavigationShell> {
   }
 
   List<Camera> _cameras(BuildContext context) {
-    final s = context.read<CameraStreamCubit>().state;
-    return s is CameraStreamLoaded ? s.cameras : const [];
+    final s = context.read<CameraManagementCubit>().state;
+    return s is CameraManagementLoaded ? s.cameras : const [];
   }
 
   void _openPalette() {
