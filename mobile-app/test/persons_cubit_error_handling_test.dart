@@ -34,9 +34,10 @@ class _ScriptedPersonRepository extends FakePersonRepository {
 
   @override
   Future<Person> createPerson(String siteId,
-      {required String businessId, required String fullName}) async {
+      {required String businessId, required String fullName, String? roleId}) async {
     if (createError != null) throw createError!;
-    return super.createPerson(siteId, businessId: businessId, fullName: fullName);
+    return super.createPerson(siteId,
+        businessId: businessId, fullName: fullName, roleId: roleId);
   }
 
   @override
