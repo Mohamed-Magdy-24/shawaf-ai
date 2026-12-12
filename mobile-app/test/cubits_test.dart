@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
-import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'package:shawaf_ai_mobile/cubits/connectivity_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_cubit.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
@@ -300,23 +299,28 @@ void main() {
       expect(afterAction.alerts.first.state, 'ACKNOWLEDGED');
     });
 
-    test('CameraStreamCubit: loadCameras and registerCamera update list', () async {
-      final cubit = CameraStreamCubit(repository: repository);
+    test('CameraManagementCubit: loadCameras holds the shared list', () async {
+      final cubit = CameraManagementCubit(repository: repository);
       await cubit.loadCameras('11111111-1111-1111-1111-111111111111');
 
-      expect(cubit.state, isA<CameraStreamLoaded>());
-      final loaded = cubit.state as CameraStreamLoaded;
+      expect(cubit.state, isA<CameraManagementLoaded>());
+      final loaded = cubit.state as CameraManagementLoaded;
       expect(loaded.cameras.length, 1);
+      // A list-only load fetches no NVRs and carries none over.
+      expect(loaded.nvrs, isEmpty);
 
-      final registered = await cubit.registerCamera(
-        '11111111-1111-1111-1111-111111111111',
-        name: 'Gate 2 Camera',
-        rtspUrl: 'rtsp://mediamtx:8554/bnf_cam_02',
-        fpsTarget: 10,
-      );
-      expect(registered, isTrue);
-      final afterReg = cubit.state as CameraStreamLoaded;
-      expect(afterReg.cameras.length, 2);
+      // A full load fills the NVRs; a later list-only refresh of the
+      // same site keeps them instead of dropping back to empty.
+      await cubit.load('11111111-1111-1111-1111-111111111111');
+      await cubit.loadCameras('11111111-1111-1111-1111-111111111111');
+      final refreshed = cubit.state as CameraManagementLoaded;
+      expect(refreshed.cameras.length, 1);
+
+      // A different site starts clean: no NVRs or probe leak across.
+      await cubit.loadCameras('22222222-2222-2222-2222-222222222222');
+      final otherSite = cubit.state as CameraManagementLoaded;
+      expect(otherSite.nvrs, isEmpty);
+      expect(otherSite.lastProbeResult, isNull);
     });
 
     test('ConnectivityCubit: transitions between online, degraded, and offline', () {
