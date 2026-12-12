@@ -12,7 +12,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../models/models.dart';
-import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../../cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/entities/operations_snapshot.dart';
 import '../cubit/operations_cubit.dart';
@@ -60,7 +60,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                 Builder(
                   builder: (context) {
                     final opsState = context.watch<OperationsCubit>().state;
-                    final camState = context.watch<CameraStreamCubit>().state;
+                    final camState = context.watch<CameraManagementCubit>().state;
 
                     OperationsSnapshot? snapshot;
                     if (opsState is OperationsLoaded) snapshot = opsState.snapshot;
@@ -72,8 +72,9 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
                     // watched only as a change signal: null while that
                     // cubit has no settled list to compare against.
                     List<Camera>? streamCameras;
-                    if (camState is CameraStreamLoaded) streamCameras = camState.cameras;
-                    if (camState is CameraStreamEmpty) streamCameras = const [];
+                    if (camState is CameraManagementLoaded) {
+                      streamCameras = camState.cameras;
+                    }
 
                     // First visit, a site switch and a changed camera list
                     // each (re)load the snapshot; a load already in flight

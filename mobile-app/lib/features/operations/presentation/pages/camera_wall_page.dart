@@ -13,7 +13,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../models/models.dart';
-import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../../cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/entities/operations_snapshot.dart';
 import '../cubit/operations_cubit.dart';
@@ -91,7 +91,7 @@ class _CameraWallPageState extends State<CameraWallPage> {
 
         return Scaffold(
           backgroundColor: AppColors.canvas,
-          body: BlocBuilder<CameraStreamCubit, CameraStreamState>(
+          body: BlocBuilder<CameraManagementCubit, CameraManagementState>(
             builder: (context, camState) {
               final opsState = context.watch<OperationsCubit>().state;
 
@@ -105,8 +105,9 @@ class _CameraWallPageState extends State<CameraWallPage> {
               // only as a change signal: null while that cubit has no
               // settled list to compare against.
               List<Camera>? streamCameras;
-              if (camState is CameraStreamLoaded) streamCameras = camState.cameras;
-              if (camState is CameraStreamEmpty) streamCameras = const [];
+              if (camState is CameraManagementLoaded) {
+                streamCameras = camState.cameras;
+              }
 
               // First visit, a site switch and a changed camera list each
               // (re)load the snapshot; a load already in flight is left
