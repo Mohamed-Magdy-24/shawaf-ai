@@ -163,6 +163,28 @@ class AlertDetailPage extends StatelessWidget {
                   ],
                   AppSpacing.vGap8,
                   Text('Department: $departmentDisplay', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
+                  if (event.hasRoleSnapshot) ...[
+                    AppSpacing.vGap8,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(AppIcons.idBadge, size: 14, color: AppColors.textMuted),
+                        AppSpacing.hGap4,
+                        Flexible(
+                          child: Text(
+                            [
+                              if (event.roleName != null) event.roleName!,
+                              if (event.ruleCode != null) _ruleCodeLabel(event.ruleCode!),
+                              if (event.zoneName != null) event.zoneName!,
+                              if (event.visitId != null) 'visit',
+                            ].join(' · '),
+                            key: const Key('violation-role-snapshot'),
+                            style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   AppSpacing.vGap12,
                   InkWell(
                     onTap: () {
@@ -594,3 +616,14 @@ class AlertDetailPage extends StatelessWidget {
 String _title(String state) => state.isEmpty
     ? state
     : state[0].toUpperCase() + state.substring(1).toLowerCase();
+
+
+/// The display form of a role-rule code, as recorded on the violation
+/// at decision time. Unknown codes read as stored.
+String _ruleCodeLabel(String code) => switch (code) {
+      'zone_access_denied' => 'Zone access denied',
+      'ppe_mask_missing' => 'Mask missing',
+      'ppe_hairnet_missing' => 'Hairnet missing',
+      'dwell_over_limit' => 'Stayed over the dwell limit',
+      _ => code.replaceAll(RegExp(r'[_.]+'), ' ').trim().toLowerCase(),
+    };
