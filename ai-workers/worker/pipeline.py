@@ -500,6 +500,17 @@ class CameraPipeline:
                     )
                 people = [d for d in cached_detections
                           if "person" in d.label.lower() and d.track_id >= 0]
+                # Dwell-door entries: identify at entry (slice 6) so
+                # the stay can be judged against the role limit when
+                # it closes. Door crossings only — nothing sees inside.
+                by_track = {d.track_id: d for d in people}
+                for event in floor.door_events:
+                    if event.kind == "entry" and event.track_id in by_track:
+                        self.role_engine.observe_dwell_entry(
+                            self.camera_id, event.door_id,
+                            by_track[event.track_id], frame,
+                            wall_local, now_mono,
+                        )
                 self.role_engine.observe_people(
                     self.camera_id, people, frame, wall_local, now_mono
                 )
@@ -714,6 +725,11 @@ class AIWorkerSupervisor:
             config, registry=self.person_registry, embedder=shared_embedder
         )
         self.dwell_tracker: DwellTracker = dwell_tracker_from_config(config)
+        # Dwell role limits (slice 6): the tracker asks the role
+        # engine to judge each closed stay against the entrant's
+        # role. No engine = legacy door-threshold episodes exactly.
+        if self.role_engine is not None:
+            self.dwell_tracker.set_role_verdict(self.role_engine.dwell_verdict)
         # Designated-person tracking relay: polls the backend for the
         # site's live designation and drives the swarm coordinator;
         # sightings flow back through its poster. Inert (None) unless
