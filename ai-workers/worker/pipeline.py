@@ -37,7 +37,10 @@ from worker.incident_clip import IncidentClips
 from worker.identity import Gallery, IdentityCoordinator, IdentityFlags
 from worker.gate_counter import GateCounter, GateLineSource
 from worker.safety_rules import FallDetector, FightMonitor, KeepClearMonitor, NearMissMonitor
-from worker.factory_rules import SignalVote, active_kinds, runnable
+from worker.factory_rules import (
+    SignalVote, active_kinds, ppe_candidates,
+    ppe_candidates_from_detections, runnable,
+)
 from worker.extra_models import ExtraModels, PpeSignalMonitor, VEHICLE_LABELS, load_extra_models
 from worker.safety_runtime import SafetyRulesSource, KeepClearSource
 from worker.heatmap import HeatmapAccumulator
@@ -51,6 +54,7 @@ from worker.persons.dwell import DwellTracker, DwellDoorConfig, parse_dwell_door
 from worker.persons.registry import registry_cache_from_config as person_registry_cache_from_config
 from worker.persons.tracking import track_relay_from_config
 from worker.persons.role_engine import RoleRuleEngine, role_engine_from_config
+from worker.persons.roles import PpeObservation
 from worker.floor_zones import FloorEvaluation, FloorZoneEvaluator
 from worker.zones_sync.client import FloorPlanStore, zones_cache_from_config
 from worker.zones_sync.plan import FloorPlan
@@ -201,11 +205,13 @@ class CameraPipeline:
         # so a default deployment behaves exactly as before.
         self.drift_monitor = drift_monitor
         # Role-based rules (ROLE_BASED_RULES): the supervisor's shared
-        # shadow engine, or None. Fed confirmed floor-zone entries;
-        # slice 2 only counts would-be outcomes — it emits nothing
-        # and the legacy violation path below is untouched either way.
+        # engine, or None. Fed confirmed floor-zone entries and PPE
+        # candidates; shadow counts would-be outcomes, enforce emits
+        # role violations + unknown alerts and owns the floor
+        # intrusion emission (legacy path suppressed then, only then).
         self.role_engine = role_engine
         self._vehicles: List[Detection] = []
+        self._latest_people: List[Detection] = []
 
         # Collaborators (pipeline decomposition). Wiring only — each one
         # owns the behaviour its module documents.
@@ -214,6 +220,7 @@ class CameraPipeline:
         self._safety = SafetyMonitors(
             camera_id, extra_models, safety_source, safety_reporter, capability_reporter,
             keep_clear_source, self.sampler, detector,
+            suppressed_kinds=self._role_owned_factory_kinds,
         )
         self._overlay_pub = OverlayPublisher(
             camera_id, self._zone_presence, self._person_identity, self._safety,
@@ -232,6 +239,11 @@ class CameraPipeline:
             person_attributor=person_attributor,
             swarm_feed=swarm_feed,
         )
+        if self.role_engine is not None:
+            # Role violations / unknown alerts save evidence through
+            # the same snapshot+clip path as legacy violations.
+            self.role_engine.register_evidence_saver(
+                camera_id, self._events.save_role_evidence)
 
     # -- Shared state, exposed as attributes as before the decomposition --
 
@@ -324,6 +336,52 @@ class CameraPipeline:
     def _register_violation_segment(self, dets, clip_rel: str) -> None:
         self._evidence.register_violation_segment(self.identity, self._who, dets, clip_rel)
 
+    # -- Role rules (ROLE_BASED_RULES) --
+
+    def _role_owned_factory_kinds(self):
+        """Factory kinds the role engine owns while enforcing.
+
+        Head-cover / face-mask become per-person role judgments in
+        enforce; the camera-level signal would double-report them.
+        Shadow/off keep the legacy signal exactly as before.
+        """
+        if self.role_engine is not None and self.role_engine.enforcing:
+            return {"head_cover", "face_mask"}
+        return set()
+
+    def _feed_ppe_candidates(self, candidates, frame, now_mono: float) -> None:
+        """Feed (person, {dimension: missing}) candidates to the engine.
+
+        Zone context comes from confirmed floor membership; a person
+        in no drawn zone still feeds with an empty zone (identified:
+        PPE-by-place does not bite; unknown: the alert is the point).
+        One candidate per zone the person stands in.
+        """
+        if self.role_engine is None or not candidates:
+            return
+        wall_local = datetime.now().astimezone()
+        for person, missing in candidates:
+            observation = PpeObservation(
+                missing_mask=True if missing.get("mask") else None,
+                missing_hairnet=True if missing.get("hairnet") else None,
+            )
+            zones = []
+            if self.floor_zones is not None:
+                try:
+                    zones = self.floor_zones.zones_for(int(person.track_id))
+                except Exception as e:
+                    logger.error("PPE zone lookup failed: %s", e)
+            if not zones:
+                self.role_engine.observe_ppe_candidate(
+                    self.camera_id, person, "", "", "", observation,
+                    frame, wall_local, now_mono,
+                )
+            for zone in zones:
+                self.role_engine.observe_ppe_candidate(
+                    self.camera_id, person, zone.zone_id, zone.zone_name,
+                    zone.zone_type, observation, frame, wall_local, now_mono,
+                )
+
     # -- Floor-plane zones (Zone Engine v2) --
 
     def _evaluate_floor(self, detections: List[Detection], now_mono: float) -> Optional[FloorEvaluation]:
@@ -361,6 +419,7 @@ class CameraPipeline:
     def _detect(self, frame: np.ndarray) -> List[Detection]:
         """Runs the detector, gives each person a track id and publishes the live overlay."""
         detections, people, self._vehicles = self._runner.detect(frame)
+        self._latest_people = list(people)
         self._person_identity.observe(frame, people)
         if self._swarm_feed is not None:
             # First sightings only (the bridge tracks generations), so
@@ -421,10 +480,11 @@ class CameraPipeline:
             self.intrusion_evaluator.polygon = self._pixel_zone(fw, fh)
             floor = self._evaluate_floor(cached_detections, now_mono)
             if floor is not None and self.role_engine is not None:
-                # Role-rule shadow: confirmed entries/exits for every
-                # zone type, identified once per episode and counted.
-                # Local wall time: matrix schedules are operator-local
-                # (spec s.2.5); the engine never raises into this loop.
+                # Role rules: confirmed entries/exits for every zone
+                # type, identified once per episode; shadow counts,
+                # enforce emits. Local wall time: matrix schedules
+                # are operator-local (spec s.2.5); the engine never
+                # raises into this loop.
                 wall_local = datetime.now().astimezone()
                 for entry in floor.entries:
                     self.role_engine.observe_entry(
@@ -443,6 +503,13 @@ class CameraPipeline:
                 self.role_engine.observe_people(
                     self.camera_id, people, frame, wall_local, now_mono
                 )
+                # Main-detector PPE person classes (person_no_mask /
+                # person_no_hairnet) are candidates on the same
+                # sampled frame; the engine confirms + dedupes.
+                self._feed_ppe_candidates(
+                    ppe_candidates_from_detections(cached_detections),
+                    frame, now_mono,
+                )
             if floor is not None:
                 # Zone Engine v2 is in charge for this camera: intruders
                 # are the people whose entry into a restricted_entry
@@ -454,7 +521,16 @@ class CameraPipeline:
                 intruders = self.intrusion_evaluator.evaluate(cached_detections, now_mono)
             else:
                 intruders = []
-            if intruders:
+            if intruders and not (
+                floor is not None
+                and self.role_engine is not None
+                and self.role_engine.enforcing
+            ):
+                # In enforce the role path owns floor-zone entries:
+                # denied entries already emitted as role violations,
+                # allowed entries (management) and unknowns must not
+                # also fire the legacy restricted-entry event. Shadow
+                # and off keep the legacy emission byte-for-byte.
                 event_id = self._events.emit_intrusion(frame, intruders, timestamp_ms, now_mono)
                 generated_events.append(event_id)
             if self._evidence.recording:
@@ -466,7 +542,14 @@ class CameraPipeline:
 
         # 2b. Factory violation detector (head cover, face mask, smoking, fire and smoke, helmet and vest).
         # Sampled slowly and only when the site switched a rule on that this model is trained for.
-        self._safety.run_factory_model(frame, now_mono)
+        factory_dets = self._safety.run_factory_model(frame, now_mono)
+        if factory_dets and self.role_engine is not None:
+            # Attach missing mask/hairnet boxes to tracked people:
+            # the PPE candidate source role rules judge (s.3.2).
+            self._feed_ppe_candidates(
+                ppe_candidates(factory_dets, self._latest_people),
+                frame, now_mono,
+            )
 
         # 2. PPE Compliance Rule (FR-AI-002 @ 0.5 FPS)
         if getattr(self.detector, "supports_ppe", False) and self.sampler.should_sample("ppe", now_mono):
@@ -625,7 +708,7 @@ class AIWorkerSupervisor:
         self.person_attributor = person_attributor_from_config(
             config, registry=self.person_registry, embedder=shared_embedder
         )
-        # Role-based rules shadow engine: None unless ROLE_RULES_ENABLED
+        # Role-based rules engine: None unless ROLE_RULES_ENABLED
         # and PERSONS_ENABLED are both set (the builder enforces it).
         self.role_engine = role_engine_from_config(
             config, registry=self.person_registry, embedder=shared_embedder
@@ -855,7 +938,7 @@ class AIWorkerSupervisor:
             try:
                 self.role_engine.stop()
             except Exception as e:
-                logger.error("Failed to stop the role-rule shadow engine: %s", e)
+                logger.error("Failed to stop the role-rule engine: %s", e)
         if self.zones_cache is not None:
             try:
                 self.zones_cache.stop()
