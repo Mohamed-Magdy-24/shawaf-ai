@@ -136,6 +136,13 @@ func (s *Server) handleSiteUnknownAlerts(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		s.writeJSON(w, http.StatusOK, unknownAlertJSON(alert))
+	case len(rest) == 2 && (rest[1] == "snapshot" || rest[1] == "clip"):
+		alertID := rest[0]
+		if _, err := uuid.Parse(alertID); err != nil {
+			s.writeError(w, http.StatusBadRequest, "INVALID_ID", "The alert id is not valid.", nil)
+			return
+		}
+		s.handleUnknownAlertEvidence(w, r, siteID, alertID, rest[1] == "clip", claims)
 	case len(rest) == 2 && (rest[1] == "enroll" || rest[1] == "visit" || rest[1] == "dismiss"):
 		alertID := rest[0]
 		if _, err := uuid.Parse(alertID); err != nil {
@@ -157,6 +164,38 @@ func (s *Server) handleSiteUnknownAlerts(w http.ResponseWriter, r *http.Request,
 	default:
 		s.writeError(w, http.StatusNotFound, "NOT_FOUND", "unknown unknown-alerts resource", nil)
 	}
+}
+
+// handleUnknownAlertEvidence serves the alert's stored snapshot or clip
+// (GET .../unknown-alerts/{id}/snapshot|clip), the same convention as
+// violation evidence: site-scoped by the route, only the persisted path
+// is served, and an explicit download is audited. The clip path is the
+// one stored on the alert, not derived from the snapshot name.
+func (s *Server) handleUnknownAlertEvidence(w http.ResponseWriter, r *http.Request, siteID, alertID string, clip bool, claims *UserClaims) {
+	if r.Method != http.MethodGet && !(clip && r.Method == http.MethodHead) {
+		s.writeError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "GET required", nil)
+		return
+	}
+	alert, err := s.personRoles.FindUnknownAlert(r.Context(), siteID, alertID)
+	if errors.Is(err, ports.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not read the alert.", err)
+		return
+	}
+	path := alert.SnapshotPath
+	kind := "snapshot"
+	if clip {
+		path = alert.ClipPath
+		kind = "clip"
+	}
+	s.serveStoredEvidence(w, r, siteID, path, clip, "unknown-alert-"+safeFileToken(alertID)+"-"+kind, func() {
+		s.LogAuditAction(r.Context(), siteID, claims.UserID, "UNKNOWN_ALERT_EVIDENCE_DOWNLOAD", "unknown_alerts", map[string]interface{}{
+			"alert_id": alertID, "kind": kind, "operator": claims.FullName,
+		})
+	})
 }
 
 func (s *Server) handleListUnknownAlerts(w http.ResponseWriter, r *http.Request, siteID string) {
