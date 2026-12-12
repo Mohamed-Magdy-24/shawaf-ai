@@ -291,10 +291,20 @@ func (d *DB) RecordDwellEpisode(ctx context.Context, siteID string, ep ports.Dwe
 			cluster = ep.ClusterRef
 		}
 		duration := int(ep.ExitedAt.Sub(ep.EnteredAt).Seconds())
+		var limitSec interface{}
+		if ep.LimitSec != nil {
+			limitSec = *ep.LimitSec
+		}
+		var roleID interface{}
+		if ep.RoleID != "" {
+			roleID = ep.RoleID
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO dwell_episodes
-			(id, site_id, door_id, person_id, cluster_ref, entered_at, exited_at, duration_sec, over_threshold)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-			ep.ID, siteID, ep.DoorID, person, cluster, ep.EnteredAt, ep.ExitedAt, duration, ep.OverThreshold)
+			(id, site_id, door_id, person_id, cluster_ref, entered_at, exited_at, duration_sec, over_threshold,
+			 limit_sec, over_limit, role_id, role_name_snapshot, rule_code, rules_version)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (id) DO NOTHING`,
+			ep.ID, siteID, ep.DoorID, person, cluster, ep.EnteredAt, ep.ExitedAt, duration, ep.OverThreshold,
+			limitSec, ep.OverLimit, roleID, ep.RoleName, ep.RuleCode, ep.RulesVersion)
 		return err
 	})
 }
@@ -395,6 +405,7 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 
 		dwell, err := tx.QueryContext(ctx, `SELECT person_id, cluster_ref, COUNT(*),
 			COALESCE(SUM(duration_sec),0), COALESCE(SUM(CASE WHEN over_threshold THEN 1 ELSE 0 END),0),
+			COALESCE(SUM(CASE WHEN over_limit THEN 1 ELSE 0 END),0),
 			COALESCE(MAX(duration_sec),0)
 			FROM dwell_episodes WHERE site_id=$1 AND entered_at >= $2 AND entered_at < $3
 			GROUP BY person_id, cluster_ref`, siteID, from, to)
@@ -404,13 +415,14 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 		type dwellAgg struct {
 			personID, clusterRef string
 			visits, over         int
+			overLimit            int
 			totalSec, longestSec int64
 		}
 		var aggs []dwellAgg
 		for dwell.Next() {
 			var personID, clusterRef sql.NullString
 			var a dwellAgg
-			if err := dwell.Scan(&personID, &clusterRef, &a.visits, &a.totalSec, &a.over, &a.longestSec); err != nil {
+			if err := dwell.Scan(&personID, &clusterRef, &a.visits, &a.totalSec, &a.over, &a.overLimit, &a.longestSec); err != nil {
 				return err
 			}
 			a.personID = personID.String
@@ -443,6 +455,7 @@ func (d *DB) MonthlyPersonReport(ctx context.Context, siteID string, from, to ti
 			row.DwellVisits += a.visits
 			row.DwellTotalSec += a.totalSec
 			row.DwellOverThreshold += a.over
+			row.DwellOverLimit += a.overLimit
 			if a.longestSec > row.DwellLongestSec {
 				row.DwellLongestSec = a.longestSec
 			}
@@ -569,13 +582,15 @@ func (d *DB) PersonDwell(ctx context.Context, siteID, businessID string) (ports.
 			return err
 		}
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(duration_sec),0),
-			COALESCE(SUM(CASE WHEN over_threshold THEN 1 ELSE 0 END),0), COALESCE(MAX(duration_sec),0)
+			COALESCE(SUM(CASE WHEN over_threshold THEN 1 ELSE 0 END),0),
+			COALESCE(SUM(CASE WHEN over_limit THEN 1 ELSE 0 END),0), COALESCE(MAX(duration_sec),0)
 			FROM dwell_episodes WHERE site_id=$1 AND person_id=$2`, siteID, businessID).Scan(
-			&summary.Visits, &summary.TotalSec, &summary.OverThreshold, &summary.LongestSec); err != nil {
+			&summary.Visits, &summary.TotalSec, &summary.OverThreshold, &summary.OverLimit, &summary.LongestSec); err != nil {
 			return err
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT e.id::text, e.door_id, COALESCE(fd.name, ''), e.entered_at, e.exited_at,
-			e.duration_sec, e.over_threshold
+			e.duration_sec, e.over_threshold, e.limit_sec, e.over_limit,
+			COALESCE(e.role_name_snapshot, ''), COALESCE(e.rule_code, '')
 			FROM dwell_episodes e
 			LEFT JOIN floor_doors fd ON fd.site_id = e.site_id AND fd.door_id = e.door_id
 			WHERE e.site_id=$1 AND e.person_id=$2
@@ -586,9 +601,15 @@ func (d *DB) PersonDwell(ctx context.Context, siteID, businessID string) (ports.
 		defer rows.Close()
 		for rows.Next() {
 			var ep ports.PersonDwellEpisode
+			var limitSec sql.NullFloat64
 			if err := rows.Scan(&ep.ID, &ep.DoorID, &ep.DoorName, &ep.EnteredAt, &ep.ExitedAt,
-				&ep.DurationSec, &ep.OverThreshold); err != nil {
+				&ep.DurationSec, &ep.OverThreshold, &limitSec, &ep.OverLimit,
+				&ep.RoleName, &ep.RuleCode); err != nil {
 				return err
+			}
+			if limitSec.Valid {
+				v := limitSec.Float64
+				ep.LimitSec = &v
 			}
 			episodes = append(episodes, ep)
 		}

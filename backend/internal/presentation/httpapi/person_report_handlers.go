@@ -94,6 +94,7 @@ func monthlyReportJSON(rep ports.MonthlyPersonReport) map[string]interface{} {
 				"visits":         p.DwellVisits,
 				"total_sec":      p.DwellTotalSec,
 				"over_threshold": p.DwellOverThreshold,
+				"over_limit":     p.DwellOverLimit,
 				"longest_sec":    p.DwellLongestSec,
 			},
 		})
