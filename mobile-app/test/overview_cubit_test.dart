@@ -78,7 +78,7 @@ void main() {
       final state = cubit.state;
       expect(state, isA<OverviewError>());
       // Byte-identical to the legacy behaviour: SiteCubit, AlertInboxCubit
-      // and CameraStreamCubit surface the thrown message with the
+      // and CameraManagementCubit surface the thrown message with the
       // 'Exception: ' prefix stripped. Overview never had error copy of
       // its own, so the cubit invents none.
       expect((state as OverviewError).message, 'Overview unavailable');

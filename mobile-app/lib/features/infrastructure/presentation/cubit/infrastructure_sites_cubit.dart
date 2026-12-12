@@ -43,7 +43,7 @@ class InfrastructureSitesCubit extends Cubit<InfrastructureSitesState> {
       // rendered SiteCubit's list, and a failed shell load is SiteCubit's
       // error screen, which is untouched). The cubit therefore carries
       // the repository's own message, stripped the way SiteCubit,
-      // AlertInboxCubit and CameraStreamCubit strip theirs, instead of
+      // AlertInboxCubit and CameraManagementCubit strip theirs, instead of
       // inventing a new sentence for this page. The page does not
       // display the message; it renders its empty list, as it did when
       // SiteCubit held no sites.

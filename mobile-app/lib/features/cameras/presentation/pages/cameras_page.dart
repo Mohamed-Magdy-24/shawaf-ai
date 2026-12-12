@@ -15,7 +15,7 @@ import '../../../../models/models.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../../sites/presentation/widgets/site_error_view.dart';
-import '../cubit/camera_stream_cubit.dart';
+import '../cubit/camera_management_cubit.dart';
 import '../widgets/camera_admin_actions.dart';
 
 enum _Filter { all, streaming, other }
@@ -41,10 +41,10 @@ class _CamerasPageState extends State<CamerasPage> {
     if (siteState is SiteError) return SiteErrorView(state: siteState);
     if (siteState is! SiteLoaded) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     final site = siteState.selectedSite;
-    final camState = context.watch<CameraStreamCubit>().state;
+    final camState = context.watch<CameraManagementCubit>().state;
     final alertState = context.watch<AlertInboxCubit>().state;
     final alertsByCamera = alertState.alertsByCameraId;
-    final cams = camState is CameraStreamLoaded ? camState.cameras : <Camera>[];
+    final cams = camState is CameraManagementLoaded ? camState.cameras : <Camera>[];
     final streaming = cams.where((c) => c.healthStatus.toUpperCase() == 'STREAMING').toList();
     final shown = switch (_filter) { _Filter.all => cams, _Filter.streaming => streaming, _Filter.other => cams.where((c) => !streaming.contains(c)).toList() };
 
@@ -78,10 +78,10 @@ class _CamerasPageState extends State<CamerasPage> {
             ]),
           ),
           const SizedBox(height: 18),
-          if (camState is CameraStreamInitial || (camState is CameraStreamLoading && cams.isEmpty))
+          if (camState is CameraManagementInitial || (camState is CameraManagementLoading && cams.isEmpty))
             const ShimmerSkeletonCard()
-          else if (camState is CameraStreamError)
-            ErrorStateView(errorMessage: camState.message, onRetry: () => context.read<CameraStreamCubit>().loadCameras(site.id))
+          else if (camState is CameraManagementError)
+            ErrorStateView(errorMessage: camState.message, onRetry: () => context.read<CameraManagementCubit>().loadCameras(site.id))
           else if (cams.isEmpty)
             _Empty(onAdd: () => context.push('/cameras/add'), code: site.code)
           else if (shown.isEmpty)

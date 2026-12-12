@@ -9,7 +9,7 @@ import '../../../../core/ui/segmented.dart';
 import '../../../../core/ui/soft_card.dart';
 import '../../../../models/models.dart';
 import '../../../alerts/presentation/cubit/alert_inbox_cubit.dart';
-import '../../../cameras/presentation/cubit/camera_stream_cubit.dart';
+import '../../../cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/entities/timeline_snapshot.dart';
 import '../cubit/timeline_cubit.dart';
@@ -50,7 +50,7 @@ class _TimelinePageState extends State<TimelinePage> {
     final siteState = context.watch<SiteCubit>().state;
     final site = siteState is SiteLoaded ? siteState.selectedSite : null;
     final alertState = context.watch<AlertInboxCubit>().state;
-    final camState = context.watch<CameraStreamCubit>().state;
+    final camState = context.watch<CameraManagementCubit>().state;
     final tlState = context.watch<TimelineCubit>().state;
 
     TimelineSnapshot? snapshot;
@@ -63,8 +63,7 @@ class _TimelinePageState extends State<TimelinePage> {
     // only as change signals: null while a cubit has no settled list to
     // compare against.
     List<Camera>? streamCameras;
-    if (camState is CameraStreamLoaded) streamCameras = camState.cameras;
-    if (camState is CameraStreamEmpty) streamCameras = const [];
+    if (camState is CameraManagementLoaded) streamCameras = camState.cameras;
     List<SurveillanceEvent>? inboxAlerts;
     if (alertState is AlertInboxLoaded) inboxAlerts = alertState.alerts;
     if (alertState is AlertInboxDegradedOffline) {

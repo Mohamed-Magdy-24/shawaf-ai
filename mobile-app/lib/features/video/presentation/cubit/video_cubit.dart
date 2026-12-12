@@ -15,10 +15,10 @@ class VideoCubit extends Cubit<VideoState> {
 
   /// Negotiates one WebRTC offer for one camera and returns the answer.
   ///
-  /// This replaces CameraStreamCubit.negotiateWebRTCSdp, which the live
-  /// viewport used as a pure forward to the camera repository. The
+  /// This replaces the former stream cubit's negotiateWebRTCSdp, which
+  /// the live viewport used as a pure forward to the camera repository. The
   /// two-attempt shape is the viewport's own historical behaviour, kept:
-  /// it asked the stream cubit first and, on any failure but a refusal,
+  /// it asked that cubit first and, on any failure but a refusal,
   /// asked the repository once more directly. A ForbiddenException is
   /// never retried — it is the account's answer, not a transient fault.
   /// Every outcome is rethrown with its original type, because the
@@ -33,7 +33,7 @@ class VideoCubit extends Cubit<VideoState> {
   ///
   /// The state mirrors the most recent negotiation; with several
   /// viewports on screen the last one to settle wins it. Callers act on
-  /// the returned future, exactly as they did with the stream cubit's
+  /// the returned future, exactly as they did with the former cubit's
   /// forward — the state is observability, not a second control path.
   Future<SdpNegotiation> negotiateSdp(
     String siteId,

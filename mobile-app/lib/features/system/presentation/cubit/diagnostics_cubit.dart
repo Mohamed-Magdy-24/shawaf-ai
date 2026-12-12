@@ -40,7 +40,7 @@ class DiagnosticsCubit extends Cubit<DiagnosticsState> {
     } catch (e) {
       _failedAt = DateTime.now();
       // The cubit carries the failure's own message, stripped the way
-      // SiteCubit, AlertInboxCubit and CameraStreamCubit strip theirs.
+      // SiteCubit, AlertInboxCubit and CameraManagementCubit strip theirs.
       // The page does not display it: a failed read renders the page's
       // own fixed sentence, exactly as it did before.
       emit(DiagnosticsError(e.toString().replaceAll('Exception: ', '')));

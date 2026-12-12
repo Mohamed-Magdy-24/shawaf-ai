@@ -12,7 +12,6 @@ import 'package:shawaf_ai_mobile/cubits/connectivity_cubit.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:shawaf_ai_mobile/features/sites/presentation/cubit/site_cubit.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_cubit.dart';
-import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_cubit.dart';
 import 'package:shawaf_ai_mobile/features/security/domain/entities/security_summary.dart';
@@ -576,10 +575,6 @@ void main() {
               BlocProvider<AlertInboxCubit>(
                 create: (_) => AlertInboxCubit(repository: repo)
                   ..emit(AlertInboxLoaded(testAlerts)),
-              ),
-              BlocProvider<CameraStreamCubit>(
-                create: (_) => CameraStreamCubit(repository: repo)
-                  ..emit(const CameraStreamLoaded(testCameras)),
               ),
               BlocProvider<CameraManagementCubit>(
                 create: (_) => CameraManagementCubit(repository: repo)

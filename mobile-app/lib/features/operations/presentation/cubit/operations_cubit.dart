@@ -32,7 +32,7 @@ class OperationsCubit extends Cubit<OperationsState> {
       // one (a failed camera read showed the empty state, and the only
       // error screen is SiteCubit's, which is untouched). The cubit
       // therefore carries the repository's own message, stripped the way
-      // SiteCubit, AlertInboxCubit and CameraStreamCubit strip theirs,
+      // SiteCubit, AlertInboxCubit and CameraManagementCubit strip theirs,
       // instead of inventing a new sentence for these pages.
       emit(OperationsError(errorMessage(e)));
     }

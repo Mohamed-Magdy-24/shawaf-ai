@@ -17,7 +17,7 @@ import 'package:shawaf_ai_mobile/features/alerts/presentation/cubit/alert_inbox_
 import 'package:shawaf_ai_mobile/features/alerts/presentation/pages/alert_detail_page.dart';
 import 'package:shawaf_ai_mobile/features/alerts/presentation/pages/inbox_page.dart';
 import 'package:shawaf_ai_mobile/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_stream_cubit.dart';
+import 'package:shawaf_ai_mobile/features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/cubit/employee_cubit.dart';
 import 'package:shawaf_ai_mobile/features/employees/presentation/pages/employee_presence_page.dart';
 import 'package:shawaf_ai_mobile/features/operations/domain/entities/operations_snapshot.dart';
@@ -204,9 +204,10 @@ void main() {
           create: (_) => AlertInboxCubit(repository: repo)
             ..emit(AlertInboxLoaded([testAlert])),
         ),
-        BlocProvider<CameraStreamCubit>(
-          create: (_) => CameraStreamCubit(repository: repo)
-            ..emit(const CameraStreamLoaded(testCameras)),
+        BlocProvider<CameraManagementCubit>(
+          create: (_) => CameraManagementCubit(repository: repo)
+            ..emit(const CameraManagementLoaded(
+                cameras: testCameras, nvrs: [])),
         ),
         BlocProvider<EmployeeCubit>(
           create: (_) => EmployeeCubit(repository: repo)
@@ -279,9 +280,10 @@ void main() {
                 create: (_) => AlertInboxCubit(repository: repo)
                   ..emit(AlertInboxLoaded([testAlert])),
               ),
-              BlocProvider<CameraStreamCubit>(
-                create: (_) => CameraStreamCubit(repository: repo)
-                  ..emit(const CameraStreamLoaded(testCameras)),
+              BlocProvider<CameraManagementCubit>(
+                create: (_) => CameraManagementCubit(repository: repo)
+                  ..emit(const CameraManagementLoaded(
+                      cameras: testCameras, nvrs: [])),
               ),
               BlocProvider<EmployeeCubit>(
                 create: (_) => EmployeeCubit(repository: repo)

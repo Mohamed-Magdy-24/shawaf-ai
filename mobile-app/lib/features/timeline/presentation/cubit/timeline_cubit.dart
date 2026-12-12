@@ -45,7 +45,7 @@ class TimelineCubit extends Cubit<TimelineState> {
       // board, and the only error screen is SiteCubit's, which is
       // untouched). The cubit therefore carries the repository's own
       // message, stripped the way SiteCubit, AlertInboxCubit and
-      // CameraStreamCubit strip theirs, instead of inventing a new
+      // CameraManagementCubit strip theirs, instead of inventing a new
       // sentence for this page.
       emit(TimelineError(e.toString().replaceAll('Exception: ', '')));
     }

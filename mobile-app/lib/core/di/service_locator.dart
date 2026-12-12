@@ -14,7 +14,6 @@ import '../../features/alerts/data/repositories/alert_repository_impl.dart';
 import '../../features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import '../../features/cameras/domain/repositories/camera_repository.dart';
 import '../../features/cameras/data/repositories/camera_repository_impl.dart';
-import '../../features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import '../../features/cameras/presentation/cubit/camera_management_cubit.dart';
 import '../../features/employees/domain/repositories/employee_repository.dart';
 import '../../features/employees/data/repositories/employee_repository_impl.dart';
@@ -145,7 +144,6 @@ void setupServiceLocator() {
   sl.registerFactory<AuthCubit>(() => AuthCubit(repository: sl<IAuthRepository>()));
   sl.registerFactory<SiteCubit>(() => SiteCubit(repository: sl<ISiteRepository>()));
   sl.registerFactory<AlertInboxCubit>(() => AlertInboxCubit(repository: sl<IAlertRepository>()));
-  sl.registerFactory<CameraStreamCubit>(() => CameraStreamCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<CameraManagementCubit>(() => CameraManagementCubit(repository: sl<ICameraRepository>()));
   sl.registerFactory<EmployeeCubit>(() => EmployeeCubit(repository: sl<IEmployeeRepository>()));
   sl.registerFactory<OverviewCubit>(() => OverviewCubit(repository: sl<IOverviewRepository>()));

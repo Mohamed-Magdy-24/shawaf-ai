@@ -9,7 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../models/models.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
-import '../cubit/camera_stream_cubit.dart';
+import '../cubit/camera_management_cubit.dart';
 
 String cameraAdminErrorText(Object e) {
   if (e is ServerException) return e.message;
@@ -96,7 +96,7 @@ class _DeleteCameraDialogState extends State<_DeleteCameraDialog> {
   String? _error;
 
   Future<void> _delete() async {
-    final cubit = context.read<CameraStreamCubit>();
+    final cubit = context.read<CameraManagementCubit>();
     setState(() {
       _busy = true;
       _error = null;
@@ -168,7 +168,7 @@ class _EditCameraDialogState extends State<_EditCameraDialog> {
       _error = null;
     });
     if (_nameError != null || _fpsError != null) return;
-    final cubit = context.read<CameraStreamCubit>();
+    final cubit = context.read<CameraManagementCubit>();
     setState(() => _busy = true);
     try {
       final body = <String, dynamic>{'name': name, 'fps_target': fps};
