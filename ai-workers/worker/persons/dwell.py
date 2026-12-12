@@ -55,6 +55,14 @@ DEFAULT_MAX_OPEN_SEC = 4 * 3600.0
 #: itself knows nothing about registries or journeys.
 IdentityResolver = Callable[[str, int], Tuple[Optional[str], Optional[str]]]
 
+#: Role verdict provider: (door_id, track_id, duration_sec,
+#: door_threshold_sec, entered_wall) -> DwellRoleVerdict or None.
+#: Supplied by the role-rule engine (slice 6); None = no role verdict
+#: (feature off / unknown person — unknowns never dwell-violate).
+RoleVerdictProvider = Callable[
+    [str, int, float, float, datetime], Optional["DwellRoleVerdict"]
+]
+
 
 @dataclass(frozen=True)
 class DwellDoorConfig:
@@ -120,6 +128,24 @@ def parse_dwell_doors(text: str) -> Dict[str, DwellDoorConfig]:
 
 
 @dataclass(frozen=True)
+class DwellRoleVerdict:
+    """The role-rule judgement on one closed stay (spec s.2.4).
+
+    ``limit_sec`` None = the role has no limit; ``over_limit`` is the
+    enforceable fact, distinct from the door-only ``over_threshold``
+    on the episode. ``rule_code`` is "dwell_over_limit" when over.
+    """
+
+    limit_sec: Optional[float]
+    over_limit: bool
+    role_id: str = ""
+    role_name: str = ""
+    rule_code: str = ""
+    rules_version: str = ""
+    person_business_id: str = ""
+
+
+@dataclass(frozen=True)
 class DwellEpisode:
     """One closed dwell episode — the dwell_episodes row, worker half.
 
@@ -140,6 +166,15 @@ class DwellEpisode:
     duration_sec: float
     over_threshold: bool
     end_reason: str
+    # Role-rule verdict (slice 6). Defaults preserve the legacy
+    # episode exactly: no limit recorded, over_limit mirrors the
+    # door threshold, no role snapshot.
+    limit_sec: Optional[float] = None
+    over_limit: bool = False
+    role_id: str = ""
+    role_name: str = ""
+    rule_code: str = ""
+    rules_version: str = ""
 
 
 @dataclass
@@ -172,6 +207,7 @@ class DwellTracker:
         enabled: bool = False,
         max_open_sec: float = DEFAULT_MAX_OPEN_SEC,
         resolver: Optional[IdentityResolver] = None,
+        role_verdict: Optional[RoleVerdictProvider] = None,
     ) -> None:
         if float(max_open_sec) <= 0:
             raise ValueError(f"max_open_sec must be positive, got {max_open_sec!r}")
@@ -180,6 +216,7 @@ class DwellTracker:
         self._enabled = bool(enabled)
         self._max_open = float(max_open_sec)
         self._resolver = resolver
+        self._role_verdict = role_verdict
         self._open: Dict[Tuple[str, int], _OpenEpisode] = {}
 
     @property
@@ -196,6 +233,10 @@ class DwellTracker:
 
     def set_resolver(self, resolver: Optional[IdentityResolver]) -> None:
         self._resolver = resolver
+
+    def set_role_verdict(self, provider: Optional[RoleVerdictProvider]) -> None:
+        """Wire the role-rule engine's dwell verdict (slice 6)."""
+        self._role_verdict = provider
 
     # -- feeding -------------------------------------------------------------
 
@@ -328,17 +369,32 @@ class DwellTracker:
             # it attributable to the door track instead of dropping it.
             opened.cluster_ref = f"door-track:{opened.door_id}:{opened.track_id}"
         duration = max(0.0, float(at_mono) - opened.entered_mono)
+        verdict = None
+        if self._role_verdict is not None:
+            try:
+                verdict = self._role_verdict(
+                    opened.door_id, opened.track_id, duration,
+                    door.threshold_sec, opened.entered_wall,
+                )
+            except Exception as exc:
+                log.error("dwell role verdict failed at %s: %s", opened.door_id, exc)
         episode = DwellEpisode(
             id=opened.episode_id,
             door_id=opened.door_id,
             camera_id=door.camera_id,
-            person_id=opened.person_id,
+            person_id=opened.person_id or (verdict.person_business_id if verdict else None),
             cluster_ref=opened.cluster_ref,
             entered_at=opened.entered_wall,
             exited_at=wall_at,
             duration_sec=duration,
             over_threshold=duration > door.threshold_sec,
             end_reason=reason,
+            limit_sec=verdict.limit_sec if verdict else None,
+            over_limit=verdict.over_limit if verdict else duration > door.threshold_sec,
+            role_id=verdict.role_id if verdict else "",
+            role_name=verdict.role_name if verdict else "",
+            rule_code=verdict.rule_code if verdict else "",
+            rules_version=verdict.rules_version if verdict else "",
         )
         try:
             self._poster.submit(episode)

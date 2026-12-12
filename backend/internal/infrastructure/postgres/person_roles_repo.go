@@ -58,7 +58,7 @@ func ensureSiteRolesTx(ctx context.Context, tx *sql.Tx, siteID string) (bool, er
 			seed.mask_required, seed.hairnet_required, seed.dwell_limit_min, seed.sort_order
 		FROM (VALUES
 			('Worker', 'Restricted to assigned places; PPE where the place requires it.', true, 'denied', true, true, NULL::integer, 0),
-			('Management', 'Not restricted by place; no PPE requirement by default.', true, 'allowed', false, false, NULL::integer, 1),
+			('Management', 'Not restricted by place; no PPE requirement by default.', true, 'allowed', false, false, 0, 1),
 			('Visitor', 'Applied during a marked visit window.', false, 'denied', true, true, NULL::integer, 2)
 		) AS seed(name, description, is_system, default_access, mask_required, hairnet_required, dwell_limit_min, sort_order)
 		ON CONFLICT DO NOTHING`, siteID); err != nil {

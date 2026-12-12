@@ -118,9 +118,12 @@ func (e *AlertResolvedError) Error() string { return ErrAlertResolved.Error() }
 func (e *AlertResolvedError) Unwrap() error { return ErrAlertResolved }
 
 // PersonRole is one operator-defined role: defaults plus an optional
-// dwell limit. DwellLimitMin nil means no role limit (the door threshold
-// is the fallback; for Management the seed leaves it nil and the matrix
-// decides). AssignedCount is filled by list reads.
+// dwell limit. DwellLimitMin nil means inherit (the door threshold is
+// the fallback); 0 means explicitly no limit (the Management seed,
+// migration 00041); a positive value is the limit in minutes. The
+// nil/0 distinction is load-bearing — Worker inherits, Management is
+// unlimited, and both were nil before slice 6. AssignedCount is
+// filled by list reads.
 type PersonRole struct {
 	ID                     string
 	SiteID                 string

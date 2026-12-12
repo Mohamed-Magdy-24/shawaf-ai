@@ -223,8 +223,8 @@ func (b *roleBody) validate(requireName bool) string {
 		return "default_access must be allowed or denied."
 	}
 	if b.DwellLimitMin != nil && *b.DwellLimitMin != nil &&
-		(**b.DwellLimitMin < 1 || **b.DwellLimitMin > maxDwellLimitMin) {
-		return "dwell_limit_min must be between 1 and 1440, or null for no limit."
+		(**b.DwellLimitMin < 0 || **b.DwellLimitMin > maxDwellLimitMin) {
+		return "dwell_limit_min must be between 0 and 1440 (0 = no limit), or null to inherit the door threshold."
 	}
 	if b.SortOrder != nil && (*b.SortOrder < 0 || *b.SortOrder > 10000) {
 		return "sort_order is out of range."
@@ -414,8 +414,8 @@ func (b *roleRuleBody) toRule() (ports.RoleZoneRule, string) {
 	if rule.Access != nil && *rule.Access != ports.RoleAccessAllowed && *rule.Access != ports.RoleAccessDenied {
 		return rule, "access must be allowed or denied."
 	}
-	if rule.DwellLimitMin != nil && (*rule.DwellLimitMin < 1 || *rule.DwellLimitMin > maxDwellLimitMin) {
-		return rule, "dwell_limit_min must be between 1 and 1440."
+	if rule.DwellLimitMin != nil && (*rule.DwellLimitMin < 0 || *rule.DwellLimitMin > maxDwellLimitMin) {
+		return rule, "dwell_limit_min must be between 0 and 1440 (0 = no limit)."
 	}
 	if b.Schedule != nil {
 		if len(b.Schedule.Windows) > maxScheduleWin {

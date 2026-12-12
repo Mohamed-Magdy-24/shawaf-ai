@@ -46,7 +46,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
@@ -55,10 +55,13 @@ from worker.persons.face_embedder import FaceEmbedder, best_face_embedding
 from worker.persons.poster import format_rfc3339
 from worker.persons.quality import FaceQuality
 from worker.persons.registry import IdentityMatch
+from worker.persons.dwell import DwellRoleVerdict
+from worker.persons.dwell_engine import DwellRoleMixin
 from worker.persons.roles import (
     Evaluation,
     PpeObservation,
     evaluate,
+    evaluate_dwell,
 )
 from worker.spool_poster import SpoolPoster
 
@@ -594,7 +597,7 @@ def _box_of(detection) -> Optional[Tuple[float, float, float, float]]:
             return None
 
 
-class RoleRuleEngine:
+class RoleRuleEngine(DwellRoleMixin):
     """Identify-on-candidate + evaluate + count (shadow) / emit (enforce).
 
     One instance per worker, shared by every camera pipeline (the
@@ -647,6 +650,9 @@ class RoleRuleEngine:
         # (camera, zone) -> (alert_key, last_mono) for not_identifiable
         # merge-window reuse (spec s.3.6 anti-spam).
         self._merge_keys: Dict[Tuple[str, str], Tuple[str, float]] = {}
+        # (door_id, track_id) -> dwell-entry episode (slice 6). Door
+        # ids are site-unique in the floor plan, so no camera key.
+        self._dwell_episodes: Dict[Tuple[str, int], _Episode] = {}
         # Cross-camera dedup (spec s.3.3): one violation per person
         # per zone per rule per continuous episode, whichever camera
         # saw the entry. Key -> last-seen mono; entries expire with
@@ -1306,6 +1312,7 @@ class RoleRuleEngine:
         except Exception as exc:
             log.error("role-rule PPE observation failed: %s", exc)
             return None
+
 
     def _confirm_ppe(self, episode: _Episode,
                      ppe: PpeObservation) -> PpeObservation:
