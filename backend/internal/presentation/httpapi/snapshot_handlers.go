@@ -75,51 +75,62 @@ func (s *Server) serveViolationEvidence(w http.ResponseWriter, r *http.Request, 
 			s.writeError(w, 500, "QUERY_FAILED", "snapshot lookup failed", nil)
 			return
 		}
-		// Canonicalize symlinks and verify the file stays within this tenant's folder.
-		root, e := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, site))
-		if e != nil {
-			http.NotFound(w, r)
-			return
-		}
 		if clip && path != "" {
 			path = strings.TrimSuffix(path, filepath.Ext(path)) + ".mp4"
 		}
-		clean := filepath.Clean(path)
-		if path == "" || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
-			http.NotFound(w, r)
-			return
+		kind := "snapshot"
+		if clip {
+			kind = "clip"
 		}
-		full, e := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, clean))
-		if e != nil {
-			http.NotFound(w, r)
-			return
-		}
-		rel, e := filepath.Rel(root, full)
-		if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Cache-Control", "private, no-cache")
-		if r.Method == http.MethodGet && r.URL.Query().Get("download") == "1" {
-			// An explicit download is audited and sent as an attachment. Plain viewing is not.
-			kind := "snapshot"
-			if clip {
-				kind = "clip"
-			}
-			w.Header().Set("Content-Disposition", `attachment; filename="violation-`+safeFileToken(id)+"-"+kind+filepath.Ext(full)+`"`)
+		s.serveStoredEvidence(w, r, site, path, clip, "violation-"+safeFileToken(id)+"-"+kind, func() {
 			s.LogAuditAction(r.Context(), site, actorID, "VIOLATION_EVIDENCE_DOWNLOAD", "violations", map[string]interface{}{
 				"violation_id": id, "kind": kind, "operator": actorName,
 			})
-		}
-		if clip {
-			w.Header().Set("Content-Type", "video/mp4")
-		}
-		// The server's short write limit suits JSON. A clip on a slow link needs longer to finish.
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(evidenceWriteWindow))
-		http.ServeFile(w, r, full)
+		})
 		return
 	}
 	http.NotFound(w, r)
+}
+
+// serveStoredEvidence serves one persisted evidence file, never a
+// caller-selected path: the stored path must stay inside the site's
+// evidence folder after symlink canonicalization, or the answer is the
+// same 404 as a missing file. An explicit ?download=1 is audited via
+// onDownload and sent as an attachment; plain viewing is not.
+func (s *Server) serveStoredEvidence(w http.ResponseWriter, r *http.Request, site, path string, clip bool, downloadName string, onDownload func()) {
+	root, e := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, site))
+	if e != nil {
+		http.NotFound(w, r)
+		return
+	}
+	clean := filepath.Clean(path)
+	if path == "" || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	full, e := filepath.EvalSymlinks(filepath.Join(s.evidenceDir, clean))
+	if e != nil {
+		http.NotFound(w, r)
+		return
+	}
+	rel, e := filepath.Rel(root, full)
+	if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-cache")
+	if r.Method == http.MethodGet && r.URL.Query().Get("download") == "1" {
+		w.Header().Set("Content-Disposition", `attachment; filename="`+downloadName+filepath.Ext(full)+`"`)
+		if onDownload != nil {
+			onDownload()
+		}
+	}
+	if clip {
+		w.Header().Set("Content-Type", "video/mp4")
+	}
+	// The server's short write limit suits JSON. A clip on a slow link needs longer to finish.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(evidenceWriteWindow))
+	http.ServeFile(w, r, full)
 }
 
 // evidenceWriteWindow is how long one snapshot or clip download may take.

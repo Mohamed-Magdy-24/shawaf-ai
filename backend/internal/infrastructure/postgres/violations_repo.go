@@ -30,7 +30,7 @@ func nullTime(n sql.NullTime) *time.Time {
 
 func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (ports.ViolationRecord, bool) {
 	var v ports.ViolationRecord
-	var pID, ackBy, resBy sql.NullString
+	var pID, ackBy, resBy, visitID sql.NullString
 	var ackAt, resAt sql.NullTime
 	found := false
 	_ = d.WithSiteTx(ctx, siteID, func(tx *sql.Tx) error {
@@ -38,7 +38,8 @@ func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (por
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
 				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at,
-				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,'')
+				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,''),
+				COALESCE(v.role_name_snapshot,''), COALESCE(v.rule_code,''), COALESCE(v.identity_status,''), v.visit_id::text
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
@@ -47,7 +48,8 @@ func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (por
 			&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 			&v.Type, &v.SnapshotPath, &v.Status, &v.Notes,
 			&v.CreatedAt, &v.UpdatedAt, &ackBy, &ackAt, &resBy, &resAt,
-			&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department)
+			&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department,
+			&v.RoleName, &v.RuleCode, &v.IdentityStatus, &visitID)
 		if err == nil {
 			found = true
 		}
@@ -55,6 +57,7 @@ func (d *DB) FindViolation(ctx context.Context, siteID, violationID string) (por
 	})
 	v.PersonID, v.AcknowledgedBy, v.ResolvedBy = nullStr(pID), nullStr(ackBy), nullStr(resBy)
 	v.AcknowledgedAt, v.ResolvedAt = nullTime(ackAt), nullTime(resAt)
+	v.VisitID = nullStr(visitID)
 	return v, found
 }
 
@@ -151,7 +154,8 @@ func (d *DB) ListViolations(ctx context.Context, siteID string, f ports.Violatio
 				v.site_id, COALESCE(s.name, v.site_id::text) as site_name,
 				v.type, v.snapshot_path, v.status, v.notes, v.created_at, v.updated_at,
 				v.acknowledged_by, v.acknowledged_at, v.resolved_by, v.resolved_at, v.incident_id::text,
-				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,'')
+				COALESCE(v.zone_id,''), COALESCE(v.zone_name,''), COALESCE(v.rule_text,''), COALESCE(emp.full_name,''), COALESCE(emp.department,''),
+				COALESCE(v.role_name_snapshot,''), COALESCE(v.rule_code,''), COALESCE(v.identity_status,''), v.visit_id::text
 				FROM violations v
 				LEFT JOIN cameras c ON v.site_id = c.site_id AND v.camera_id = c.camera_id
 				LEFT JOIN sites s ON v.site_id = s.id
@@ -195,15 +199,17 @@ func (d *DB) ListViolations(ctx context.Context, siteID string, f ports.Violatio
 		defer rows.Close()
 		for rows.Next() {
 			var v ports.ViolationRecord
-			var pID, ackBy, resBy, incID sql.NullString
+			var pID, ackBy, resBy, incID, visitID sql.NullString
 			var ackAt, resAt sql.NullTime
 			if err := rows.Scan(&v.ID, &pID, &v.CameraID, &v.CameraName, &v.SiteID, &v.SiteName,
 				&v.Type, &v.SnapshotPath, &v.Status, &v.Notes, &v.CreatedAt, &v.UpdatedAt,
 				&ackBy, &ackAt, &resBy, &resAt, &incID,
-				&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department); err != nil {
+				&v.ZoneID, &v.ZoneName, &v.RuleText, &v.PersonName, &v.Department,
+				&v.RoleName, &v.RuleCode, &v.IdentityStatus, &visitID); err != nil {
 				continue
 			}
 			v.PersonID, v.AcknowledgedBy, v.ResolvedBy, v.IncidentID = nullStr(pID), nullStr(ackBy), nullStr(resBy), nullStr(incID)
+			v.VisitID = nullStr(visitID)
 			v.AcknowledgedAt, v.ResolvedAt = nullTime(ackAt), nullTime(resAt)
 			out = append(out, v)
 		}

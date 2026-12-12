@@ -72,6 +72,8 @@ func siteRoutes(site string) []routeCase {
 		{"POST", p + "/unknown-alerts/" + id + "/enroll"},
 		{"POST", p + "/unknown-alerts/" + id + "/visit"},
 		{"POST", p + "/unknown-alerts/" + id + "/dismiss"},
+		{"GET", p + "/unknown-alerts/" + id + "/snapshot"},
+		{"GET", p + "/unknown-alerts/" + id + "/clip"},
 		{"GET", p + "/visits"}, {"POST", p + "/visits"},
 		{"POST", p + "/visits/" + id + "/end"},
 	}

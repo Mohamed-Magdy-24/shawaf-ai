@@ -33,6 +33,10 @@ type ViolationRecord struct {
 	IncidentID                                 *string
 	// What the person was doing and where: the zone and rule as they were when it happened, and who was seen.
 	ZoneID, ZoneName, RuleText, PersonName, Department string
+	// Role-rule snapshot as it was when it happened (migration 00040);
+	// empty/nil on legacy rows that carry none of it.
+	RoleName, RuleCode, IdentityStatus string
+	VisitID                            *string
 }
 
 // ViolationStore reads and transitions violations inside one site's tenant scope.
