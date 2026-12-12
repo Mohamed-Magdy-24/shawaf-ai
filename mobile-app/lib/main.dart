@@ -15,7 +15,6 @@ import 'features/alerts/presentation/cubit/alert_inbox_cubit.dart';
 import 'features/cameras/domain/repositories/camera_repository.dart';
 import 'features/alerts/domain/repositories/alert_repository.dart';
 import 'features/employees/domain/repositories/employee_repository.dart';
-import 'features/cameras/presentation/cubit/camera_stream_cubit.dart';
 import 'features/cameras/presentation/cubit/camera_management_cubit.dart';
 import 'features/employees/presentation/cubit/employee_cubit.dart';
 import 'features/overview/domain/repositories/overview_repository.dart';
@@ -117,9 +116,6 @@ class _ShawafAiAppState extends State<ShawafAiApp> {
         BlocProvider<AlertInboxCubit>(
             create: (_) =>
                 AlertInboxCubit(repository: sl<IAlertRepository>())),
-        BlocProvider<CameraStreamCubit>(
-            create: (_) =>
-                CameraStreamCubit(repository: sl<ICameraRepository>())),
         BlocProvider<CameraManagementCubit>(
             create: (_) => CameraManagementCubit(repository: sl<ICameraRepository>())),
         BlocProvider<EmployeeCubit>(
