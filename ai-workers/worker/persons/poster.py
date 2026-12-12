@@ -174,6 +174,15 @@ def build_dwell_payload(episode, site_id: str) -> dict:
         "entered_at": format_rfc3339(episode.entered_at),
         "exited_at": format_rfc3339(episode.exited_at),
         "over_threshold": bool(episode.over_threshold),
+        # Role-rule verdict (slice 6); absent on legacy episodes the
+        # fields still travel empty/false so the strict decoder sees
+        # one shape. limit_sec null = no role limit recorded.
+        "limit_sec": getattr(episode, "limit_sec", None),
+        "over_limit": bool(getattr(episode, "over_limit", episode.over_threshold)),
+        "role_id": getattr(episode, "role_id", "") or "",
+        "role_name": getattr(episode, "role_name", "") or "",
+        "rule_code": getattr(episode, "rule_code", "") or "",
+        "rules_version": getattr(episode, "rules_version", "") or "",
     }
 
 
@@ -197,6 +206,18 @@ def validate_dwell_payload(payload: dict) -> Optional[str]:
         return "exited_at is not an RFC3339 timestamp"
     if not isinstance(payload.get("over_threshold"), bool):
         return "over_threshold must be a boolean"
+    limit = payload.get("limit_sec")
+    if limit is not None and (
+        isinstance(limit, bool) or not isinstance(limit, (int, float)) or limit < 0
+    ):
+        return "limit_sec must be a non-negative number or null"
+    if not isinstance(payload.get("over_limit"), bool):
+        return "over_limit must be a boolean"
+    for field_name in ("role_id", "role_name", "rule_code", "rules_version"):
+        if not _clean_text(payload.get(field_name), 200, allow_empty=True):
+            return f"{field_name} is too long or has control characters"
+    if payload.get("rule_code") not in ("", "dwell_over_limit"):
+        return "rule_code must be dwell_over_limit or empty"
     return None
 
 
