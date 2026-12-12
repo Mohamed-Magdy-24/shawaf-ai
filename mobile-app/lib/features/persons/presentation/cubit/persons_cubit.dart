@@ -73,10 +73,11 @@ class PersonsCubit extends Cubit<PersonsState> {
     String siteId, {
     required String businessId,
     required String fullName,
+    String? roleId,
     PickedPhoto? photo,
   }) async {
     try {
-      var person = await _repository.createPerson(siteId, businessId: businessId, fullName: fullName);
+      var person = await _repository.createPerson(siteId, businessId: businessId, fullName: fullName, roleId: roleId);
       if (photo != null) {
         try {
           person = await _repository.uploadPhoto(siteId, person.id, UploadFile(photo.name, photo.bytes));
@@ -97,10 +98,11 @@ class PersonsCubit extends Cubit<PersonsState> {
     String personId, {
     required String businessId,
     required String fullName,
+    String? roleId,
     PickedPhoto? photo,
   }) async {
     try {
-      var person = await _repository.updatePerson(siteId, personId, businessId: businessId, fullName: fullName);
+      var person = await _repository.updatePerson(siteId, personId, businessId: businessId, fullName: fullName, roleId: roleId);
       if (photo != null) {
         try {
           person = await _repository.uploadPhoto(siteId, personId, UploadFile(photo.name, photo.bytes));
@@ -139,6 +141,7 @@ class PersonsCubit extends Cubit<PersonsState> {
     String violationId, {
     required String businessId,
     required String fullName,
+    String? roleId,
   }) async {
     try {
       final person = await _repository.enrollFromViolation(
@@ -146,6 +149,7 @@ class PersonsCubit extends Cubit<PersonsState> {
         violationId,
         businessId: businessId,
         fullName: fullName,
+        roleId: roleId,
       );
       _replace(person);
       return (person: person, error: null);

@@ -122,8 +122,11 @@ class PersonRepositoryImpl implements IPersonRepository {
       });
 
   @override
-  Future<List<Person>> getPersons(String siteId) async {
-    final response = await _apiClient.get(_persons(siteId));
+  Future<List<Person>> getPersons(String siteId, {String? roleId}) async {
+    final response = await _apiClient.get(
+      _persons(siteId),
+      queryParams: roleId == null ? null : {'role_id': roleId},
+    );
     return [
       for (final p in _list(response, 'persons'))
         Person.fromJson((p as Map).cast<String, dynamic>()),
@@ -135,21 +138,29 @@ class PersonRepositoryImpl implements IPersonRepository {
       _one(await _apiClient.get(_person(siteId, personId)));
 
   @override
-  Future<Person> createPerson(String siteId, {required String businessId, required String fullName}) async =>
+  Future<Person> createPerson(String siteId, {required String businessId, required String fullName, String? roleId}) async =>
       _one(await _apiClient.post(
         _persons(siteId),
-        body: {'business_id': businessId, 'full_name': fullName},
+        body: {
+          'business_id': businessId,
+          'full_name': fullName,
+          if (roleId != null) 'role_id': roleId,
+        },
       ));
 
   @override
-  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName}) async =>
+  Future<Person> updatePerson(String siteId, String personId, {required String businessId, required String fullName, String? roleId}) async =>
       // The business id is the registry key and never changes: the
       // backend's strict update decoder accepts only the mutable fields
-      // (full_name, the sealed embedding) and rejects business_id outright,
-      // so it is not sent even though the form carries it.
+      // (full_name, the sealed embedding, role_id) and rejects
+      // business_id outright, so it is not sent even though the form
+      // carries it.
       _one(await _apiClient.patch(
         _person(siteId, personId),
-        body: {'full_name': fullName},
+        body: {
+          'full_name': fullName,
+          if (roleId != null) 'role_id': roleId,
+        },
       ));
 
   @override
@@ -177,10 +188,16 @@ class PersonRepositoryImpl implements IPersonRepository {
     String violationId, {
     required String businessId,
     required String fullName,
+    String? roleId,
   }) async =>
       _one(await _apiClient.post(
         '${_persons(siteId)}/enroll-from-violation',
-        body: {'violation_id': violationId, 'business_id': businessId, 'full_name': fullName},
+        body: {
+          'violation_id': violationId,
+          'business_id': businessId,
+          'full_name': fullName,
+          if (roleId != null) 'role_id': roleId,
+        },
       ));
 
   @override
