@@ -16,6 +16,7 @@ import '../../domain/entities/person.dart';
 import '../../domain/repositories/person_repository.dart';
 import '../cubit/persons_cubit.dart';
 import '../widgets/person_photo.dart';
+import '../widgets/role_picker.dart';
 
 /// Enrolls a new person, edits an existing record, or enrolls a person
 /// straight from a violation they committed.
@@ -58,6 +59,7 @@ class _PersonFormPageState extends State<PersonFormPage> {
   final TextEditingController _fullName = TextEditingController();
   PickedPhoto? _pickedPhoto;
   Person? _person;
+  String? _roleId;
   bool _loadingPerson = false;
   bool _saving = false;
   String? _error;
@@ -69,6 +71,7 @@ class _PersonFormPageState extends State<PersonFormPage> {
     if (_person != null) {
       _businessId.text = _person!.businessId;
       _fullName.text = _person!.fullName;
+      _roleId = _person!.roleId;
     } else if (!widget.isNew) {
       _loadPerson();
     }
@@ -98,6 +101,7 @@ class _PersonFormPageState extends State<PersonFormPage> {
         _person = person;
         _businessId.text = person.businessId;
         _fullName.text = person.fullName;
+        _roleId = person.roleId;
         _loadingPerson = false;
       });
     } catch (_) {
@@ -149,6 +153,7 @@ class _PersonFormPageState extends State<PersonFormPage> {
         widget.sourceViolationId!,
         businessId: businessId,
         fullName: fullName,
+        roleId: _roleId,
       );
       if (!mounted) return;
       if (outcome.error != null) {
@@ -164,9 +169,9 @@ class _PersonFormPageState extends State<PersonFormPage> {
       return;
     }
     final message = widget.isNew
-        ? await cubit.createPerson(siteId!, businessId: businessId, fullName: fullName, photo: _pickedPhoto)
+        ? await cubit.createPerson(siteId!, businessId: businessId, fullName: fullName, roleId: _roleId, photo: _pickedPhoto)
         : await cubit.updatePerson(siteId!, widget.personId!,
-            businessId: businessId, fullName: fullName, photo: _pickedPhoto);
+            businessId: businessId, fullName: fullName, roleId: _roleId, photo: _pickedPhoto);
     if (!mounted) return;
     if (message != null) {
       setState(() {
@@ -287,6 +292,14 @@ class _PersonFormPageState extends State<PersonFormPage> {
                         controller: _fullName,
                         decoration: const InputDecoration(labelText: 'Full name'),
                       ),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (siteId != null)
+                        RolePicker(
+                          siteId: siteId,
+                          roleId: _roleId,
+                          enabled: !_saving,
+                          onChanged: (id) => setState(() => _roleId = id),
+                        ),
                       const SizedBox(height: AppSpacing.lg),
                       _photoSection(siteId),
                       if (_error != null) ...[
