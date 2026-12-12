@@ -26,6 +26,10 @@ import '../../features/persons/domain/repositories/person_repository.dart';
 import '../../features/persons/data/repositories/person_repository_impl.dart';
 import '../../features/persons/presentation/cubit/persons_cubit.dart';
 import '../../features/persons/presentation/cubit/person_reports_cubit.dart';
+import '../../features/persons/domain/repositories/person_role_repository.dart';
+import '../../features/persons/data/repositories/person_role_repository_impl.dart';
+import '../../features/persons/presentation/cubit/roles_cubit.dart';
+import '../../features/persons/presentation/cubit/role_matrix_cubit.dart';
 import '../../features/operations/domain/repositories/operations_repository.dart';
 import '../../features/operations/data/repositories/operations_repository_impl.dart';
 import '../../features/operations/presentation/cubit/operations_cubit.dart';
@@ -96,6 +100,7 @@ void setupServiceLocator() {
   final employeeRepo = EmployeeRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
   final overviewRepo = OverviewRepositoryImpl(apiClient: sl<IApiClient>());
   final personRepo = PersonRepositoryImpl(apiClient: sl<IApiClient>(), media: MediaApi(sl<IApiClient>()));
+  final personRoleRepo = PersonRoleRepositoryImpl(apiClient: sl<IApiClient>());
   final operationsRepo = OperationsRepositoryImpl(apiClient: sl<IApiClient>());
   final timelineRepo = TimelineRepositoryImpl(apiClient: sl<IApiClient>());
   final securityRepo = SecurityRepositoryImpl(apiClient: sl<IApiClient>());
@@ -117,6 +122,7 @@ void setupServiceLocator() {
   sl.registerSingleton<IEmployeeProfileRepository>(employeeRepo);
   sl.registerSingleton<IOverviewRepository>(overviewRepo);
   sl.registerSingleton<IPersonRepository>(personRepo);
+  sl.registerSingleton<IPersonRoleRepository>(personRoleRepo);
   sl.registerSingleton<IOperationsRepository>(operationsRepo);
   sl.registerSingleton<ITimelineRepository>(timelineRepo);
   sl.registerSingleton<ISecurityRepository>(securityRepo);
@@ -140,6 +146,8 @@ void setupServiceLocator() {
   sl.registerFactory<OverviewCubit>(() => OverviewCubit(repository: sl<IOverviewRepository>()));
   sl.registerFactory<PersonsCubit>(() => PersonsCubit(repository: sl<IPersonRepository>()));
   sl.registerFactory<PersonReportsCubit>(() => PersonReportsCubit(repository: sl<IPersonRepository>()));
+  sl.registerFactory<RolesCubit>(() => RolesCubit(repository: sl<IPersonRoleRepository>()));
+  sl.registerFactory<RoleMatrixCubit>(() => RoleMatrixCubit(repository: sl<IPersonRoleRepository>(), zonesRepository: sl<IZonesRepository>()));
   sl.registerFactory<OperationsCubit>(() => OperationsCubit(repository: sl<IOperationsRepository>()));
   sl.registerFactory<TimelineCubit>(() => TimelineCubit(repository: sl<ITimelineRepository>()));
   sl.registerFactory<SecurityCubit>(() => SecurityCubit(repository: sl<ISecurityRepository>()));
