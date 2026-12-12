@@ -62,7 +62,7 @@ class AuditCubit extends Cubit<AuditState> {
       _failedAction = action;
       _failedAt = DateTime.now();
       // The cubit carries the repository's own message, stripped the way
-      // SiteCubit, AlertInboxCubit and CameraStreamCubit strip theirs.
+      // SiteCubit, AlertInboxCubit and CameraManagementCubit strip theirs.
       // The page does not display it: a failed read renders the page's
       // own fixed error sentence, exactly as it did before.
       emit(AuditError(e.toString().replaceAll('Exception: ', '')));

@@ -43,7 +43,7 @@ class InfrastructureZonesCubit extends Cubit<InfrastructureZonesState> {
       _failedSiteId = siteId;
       _failedAt = DateTime.now();
       // The cubit carries the repository's own message, stripped the way
-      // SiteCubit, AlertInboxCubit and CameraStreamCubit strip theirs.
+      // SiteCubit, AlertInboxCubit and CameraManagementCubit strip theirs.
       // The page does not display it: a failed read renders the page's
       // own fixed error state, exactly as the future it replaces did.
       emit(InfrastructureZonesError(e.toString().replaceAll('Exception: ', '')));
