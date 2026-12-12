@@ -17,7 +17,6 @@ import '../../../sites/presentation/cubit/site_cubit.dart';
 import '../../domain/onvif_discovery.dart';
 import '../../domain/vendor_stream_path.dart';
 import '../cubit/camera_management_cubit.dart';
-import '../cubit/camera_stream_cubit.dart';
 
 part 'add_camera_probe_view.dart';
 part 'add_camera_helpers.dart';
@@ -214,9 +213,8 @@ class _AddCameraPageState extends State<AddCameraPage> {
             fpsTarget: fps,
           );
       if (mounted) {
-        // The Camera Wall and Cameras list read a separate cubit; refresh it so
-        // the new camera shows up without a manual reload.
-        context.read<CameraStreamCubit>().loadCameras(siteId);
+        // addCamera already reloaded the shared camera list, so the
+        // Camera Wall and Cameras page show the new camera as they are.
         await showAppDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
@@ -235,7 +233,9 @@ class _AddCameraPageState extends State<AddCameraPage> {
     } catch (e) {
       if (mounted) {
         if (e is NetworkException) {
-          context.read<CameraStreamCubit>().loadCameras(siteId);
+          // The registration may still have landed; refresh the shared
+          // list so it cannot keep showing the pre-save cameras.
+          context.read<CameraManagementCubit>().loadCameras(siteId);
         }
         setState(() => _errorMessage = _saveErrorText(e));
       }
