@@ -80,7 +80,7 @@ class _ViolationsPageState extends State<ViolationsPage> {
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
         child: AdaptiveHeader(
           trailingWidth: isAdminUser(context) ? 320 : 200,
-          lead: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+          lead: Text('Violations', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [const CleanViolationsButton(), if (isAdminUser(context)) const SizedBox(width: 10), Segmented<_View>(options: _View.values, selected: _view, label: (v) => v == _View.board ? 'Board' : 'List', icon: (v) => v == _View.board ? AppIcons.kanbanView : AppIcons.tableRows, onChanged: (v) => setState(() => _view = v))]),
         ),
       ),
@@ -295,7 +295,7 @@ class _BoardState extends State<_Board> {
     if (!movable) return body;
     return Draggable<SurveillanceEvent>(
       data: e,
-      feedback: Material(color: Colors.transparent, child: Transform.rotate(angle: 0.025, child: SizedBox(width: 300, child: _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), lifted: true, onOpen: () {})))),
+      feedback: Material(color: AppColors.transparent, child: Transform.rotate(angle: 0.025, child: SizedBox(width: 300, child: _CardBody(event: e, time: DateFormat('MMM d, HH:mm').format(t), lifted: true, onOpen: () {})))),
       childWhenDragging: Opacity(opacity: 0.35, child: body),
       child: MouseRegion(cursor: SystemMouseCursors.grab, child: body),
     );

@@ -195,7 +195,7 @@ class SnapshotLightbox extends StatelessWidget {
         child: Focus(
           autofocus: true,
           child: Material(
-            color: Colors.black,
+            color: AppColors.mediaBackground,
             child: Stack(children: [
               Positioned.fill(
                   child: InteractiveViewer(
@@ -216,9 +216,9 @@ class SnapshotLightbox extends StatelessWidget {
                       key: const Key('lightbox-close'),
                       onPressed: () => Navigator.of(context).pop(),
                       style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.black,
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white)),
+                          backgroundColor: AppColors.mediaBackground,
+                          foregroundColor: AppColors.mediaForeground,
+                          side: const BorderSide(color: AppColors.mediaForeground)),
                       icon: const Icon(AppIcons.close, size: 14),
                       label: const Text('Close (Esc)'),
                     ),
