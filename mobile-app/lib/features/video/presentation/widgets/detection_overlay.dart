@@ -73,11 +73,11 @@ class DetectionOverlayPainter extends CustomPainter {
       path.close();
       // Over live video the overlay is always white: the zone is a white outline, a person inside it a thicker white box.
       canvas.drawPath(
-          path, Paint()..color = Colors.white.withValues(alpha: 0.08));
+          path, Paint()..color = AppColors.mediaForeground.withValues(alpha: 0.08));
       canvas.drawPath(
           path,
           Paint()
-            ..color = Colors.white
+            ..color = AppColors.mediaForeground
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2);
     }
@@ -85,8 +85,8 @@ class DetectionOverlayPainter extends CustomPainter {
       final color = p.violating
           ? AppColors.violationMark
           : p.inZone
-              ? Colors.white
-              : Colors.white.withValues(alpha: 0.6);
+              ? AppColors.mediaForeground
+              : AppColors.mediaForeground.withValues(alpha: 0.6);
       final a = map(p.x1, p.y1), b = map(p.x2, p.y2);
       final rect = Rect.fromPoints(a, b);
       canvas.drawRect(
@@ -99,7 +99,7 @@ class DetectionOverlayPainter extends CustomPainter {
         text: TextSpan(
             text: overlayLabel(p),
             style: p.violating
-                ? AppTypography.overlayTag.copyWith(color: Colors.white)
+                ? AppTypography.overlayTag.copyWith(color: AppColors.mediaForeground)
                 : AppTypography.overlayTag),
         textDirection: TextDirection.ltr,
         maxLines: 1,
