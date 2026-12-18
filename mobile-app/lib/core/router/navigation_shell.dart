@@ -513,7 +513,7 @@ class _RailButton extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: active ? AppColors.pillActiveBg : Colors.transparent,
+                  color: active ? AppColors.pillActiveBg : AppColors.transparent,
                   borderRadius: AppRadius.pillAll),
               child: Stack(clipBehavior: Clip.none, children: [
                 Icon(icon, size: 16, color: fg),

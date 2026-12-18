@@ -160,7 +160,7 @@ class _FocusOutlineState extends State<_FocusOutline> {
         decoration: BoxDecoration(
             borderRadius: AppRadius.pillAll,
             border: Border.all(
-                color: _focused ? AppColors.ink : Colors.transparent,
+                color: _focused ? AppColors.ink : AppColors.transparent,
                 width: 2)),
         child: Padding(
           padding: const EdgeInsets.all(2),
