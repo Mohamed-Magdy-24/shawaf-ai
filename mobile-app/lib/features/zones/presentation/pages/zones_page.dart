@@ -70,7 +70,7 @@ class ZonesPage extends StatelessWidget {
                     Expanded(
                         child: Text('خريطة المناطق والأبواب',
                             style: AppTypography.displayLarge
-                                .copyWith(fontSize: 34))),
+                                .copyWith(fontSize: AppTypography.pageTitleSize))),
                     IconButton(
                       key: const Key('zones-v2-refresh'),
                       tooltip: 'تحديث',

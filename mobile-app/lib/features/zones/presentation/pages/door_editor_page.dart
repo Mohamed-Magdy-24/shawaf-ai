@@ -231,7 +231,7 @@ class _DoorEditorPageState extends State<DoorEditorPage> {
                 Expanded(
                   child: Text(
                     widget.isNew ? 'باب جديد' : 'تعديل باب',
-                    style: AppTypography.displayLarge.copyWith(fontSize: 34),
+                    style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize),
                   ),
                 ),
               ]),
