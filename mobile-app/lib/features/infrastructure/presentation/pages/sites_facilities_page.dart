@@ -56,7 +56,7 @@ class SitesFacilitiesPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: Reveal.stagger([
                 Text('Sites',
-                    style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                    style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                 AppSpacing.vGap4,
                 Text(
                   'The sites on this server.',

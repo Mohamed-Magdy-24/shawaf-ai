@@ -245,7 +245,7 @@ class _CameraWallPageState extends State<CameraWallPage> {
                 children: [
                   Text('Camera Wall Grid',
                       style:
-                          AppTypography.displayLarge.copyWith(fontSize: 34)),
+                          AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                   AppSpacing.hGap8,
                   Container(
                     padding:

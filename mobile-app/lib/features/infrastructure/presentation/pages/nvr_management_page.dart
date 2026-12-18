@@ -196,7 +196,7 @@ class _NvrManagementPageState extends State<NvrManagementPage> {
                                     children: [
                                   Text('NVRs and channels',
                                       style: AppTypography.displayLarge
-                                          .copyWith(fontSize: 34)),
+                                          .copyWith(fontSize: AppTypography.pageTitleSize)),
                                   AppSpacing.vGap4,
                                   Text(
                                     'Register the recorder channels this site uses.',
