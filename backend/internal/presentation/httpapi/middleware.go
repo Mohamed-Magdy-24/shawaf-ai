@@ -463,7 +463,7 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if !allowPerUserRequest(w, claims) {
+		if !s.allowPerUserRequest(w, claims) {
 			return
 		}
 		ctx := context.WithValue(r.Context(), "user_claims", claims)

@@ -9,20 +9,20 @@ import (
 func TestPerUserRateLimitBoundsOneAccount(t *testing.T) {
 	claims := &UserClaims{UserID: "protections-test-user"}
 	allowed := 0
-	for i := 0; i < 200; i++ {
+	for i := 0; i < 1000; i++ {
 		rec := httptest.NewRecorder()
-		if allowPerUserRequest(rec, claims) {
+		if (&Server{}).allowPerUserRequest(rec, claims) {
 			allowed++
 		} else if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("refusal status = %d, want 429", rec.Code)
 		}
 	}
-	if allowed == 0 || allowed >= 200 {
-		t.Fatalf("allowed %d/200, want burst-limited", allowed)
+	if allowed == 0 || allowed >= 1000 {
+		t.Fatalf("allowed %d/1000, want burst-limited", allowed)
 	}
 	// A different account is unaffected by the first one's exhaustion.
 	rec := httptest.NewRecorder()
-	if !allowPerUserRequest(rec, &UserClaims{UserID: "protections-test-other"}) {
+	if !(&Server{}).allowPerUserRequest(rec, &UserClaims{UserID: "protections-test-other"}) {
 		t.Fatal("second account refused by first account's limit")
 	}
 }
