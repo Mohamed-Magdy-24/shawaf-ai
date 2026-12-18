@@ -98,7 +98,7 @@ class _PersonReportsPageState extends State<PersonReportsPage> {
                   Row(children: [
                     Expanded(
                       child: Text('Person reports',
-                          style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                          style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                     ),
                     IconButton(
                       key: const Key('person-reports-refresh'),

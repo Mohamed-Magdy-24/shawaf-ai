@@ -71,7 +71,7 @@ class _UnknownAlertsPageState extends State<UnknownAlertsPage> {
                   Row(children: [
                     Expanded(
                       child: Text('Unknown persons',
-                          style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                          style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                     ),
                     IconButton(
                       key: const Key('unknown-alerts-refresh'),

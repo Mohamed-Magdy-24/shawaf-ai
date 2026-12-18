@@ -24,7 +24,7 @@ class ProductionPage extends StatelessWidget {
         child: SizedBox(
           width: 200,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            Text(value, style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
             const SizedBox(height: 4),
             Text(label, style: AppTypography.titleSmall),
             if (note != null) ...[
@@ -88,7 +88,7 @@ class ProductionPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
       children: [
         Row(children: [
-          Expanded(child: Text('Production', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
+          Expanded(child: Text('Production', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize))),
           IconButton(key: const Key('production-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<ProductionCubit>().load(), icon: const Icon(AppIcons.refresh)),
         ]),
         const SizedBox(height: 6),

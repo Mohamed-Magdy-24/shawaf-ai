@@ -55,7 +55,7 @@ class PersonsPage extends StatelessWidget {
                   Row(children: [
                     Expanded(
                       child: Text('Persons',
-                          style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                          style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                     ),
                     IconButton(
                       key: const Key('persons-refresh'),
