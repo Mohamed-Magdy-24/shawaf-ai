@@ -52,9 +52,10 @@ class MediaApi {
   }
 
   /// Returns the decoded JSON body. A 422 (every file refused) still returns the per-file reasons.
-  Future<Map<String, dynamic>> postFiles(String endpoint, {required String field, required List<UploadFile> files}) async {
+  Future<Map<String, dynamic>> postFiles(String endpoint, {required String field, required List<UploadFile> files, Map<String, String> fields = const {}}) async {
     Future<http.Response> send() async {
       final req = http.MultipartRequest('POST', _uri(endpoint))..headers.addAll(_auth);
+      req.fields.addAll(fields);
       for (final f in files) {
         req.files.add(http.MultipartFile.fromBytes(field, f.bytes, filename: f.name));
       }
