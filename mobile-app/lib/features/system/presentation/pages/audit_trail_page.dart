@@ -43,7 +43,7 @@ class _AuditTrailPageState extends State<AuditTrailPage> {
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
         children: [
           Row(children: [
-            Expanded(child: Text('Audit trail', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
+            Expanded(child: Text('Audit trail', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize))),
             IconButton(
                 key: const Key('audit-refresh'),
                 tooltip: 'Refresh',
