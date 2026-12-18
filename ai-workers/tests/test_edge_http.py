@@ -57,3 +57,36 @@ def test_permanent_rejection_classification(status, permanent):
     assert is_permanent_rejection(EdgeHTTPError(status, "http://x")) is permanent
     assert is_permanent_rejection(ConnectionError("down")) is False
     assert is_permanent_rejection(RuntimeError("boom")) is False
+
+
+def test_redirects_are_refused_and_token_not_forwarded():
+    # A 302 must surface as an error and the redirect target must never be
+    # contacted: urllib's default opener would re-send the Authorization
+    # header to the target, even cross-host.
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append((self.path, self.headers.get("Authorization")))
+            if self.path == "/redir":
+                self.send_response(302)
+                self.send_header("Location", "/target")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        with pytest.raises(EdgeHTTPError) as caught:
+            http_get(base + "/redir", "secret-token")
+        assert caught.value.status == 302
+        assert [path for path, _ in hits] == ["/redir"]
+    finally:
+        server.shutdown()
