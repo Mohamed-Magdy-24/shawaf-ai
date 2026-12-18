@@ -81,6 +81,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   Future<void> confirm(ChatMessage message) async {
     final proposal = message.proposal;
     if (proposal == null || message.proposalResolved) return;
+    if (_alreadyResolved(proposal.id)) return;
     _resolve(message);
     try {
       final answer = await _repo.confirm(_siteId, proposal.id);
@@ -107,6 +108,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   Future<void> reject(ChatMessage message) async {
     final proposal = message.proposal;
     if (proposal == null || message.proposalResolved) return;
+    if (_alreadyResolved(proposal.id)) return;
     _resolve(message);
     try {
       await _repo.reject(_siteId, proposal.id);
@@ -132,6 +134,13 @@ class AssistantCubit extends Cubit<AssistantState> {
       );
     }
   }
+
+  /// The resolved flag lives on the copy in state, not on the message a
+  /// caller may still hold, so a second confirm/reject of the same
+  /// proposal must be stopped by id against state.
+  bool _alreadyResolved(String proposalId) => state.messages.any(
+    (m) => m.proposal?.id == proposalId && m.proposalResolved,
+  );
 
   void _resolve(ChatMessage message) {
     emit(
