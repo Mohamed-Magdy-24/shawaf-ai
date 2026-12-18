@@ -32,6 +32,12 @@ import '../../features/system/presentation/pages/audit_trail_page.dart';
 import '../../features/system/presentation/pages/settings_page.dart';
 import '../../features/security/presentation/pages/security_page.dart';
 import '../../features/learning/presentation/pages/learning_page.dart';
+import '../../features/teaching/presentation/pages/teaching_page.dart';
+import '../../features/teaching/presentation/cubit/teaching_cubit.dart';
+import '../../features/assistant/presentation/pages/assistant_page.dart';
+import '../../features/assistant/presentation/cubit/assistant_cubit.dart';
+import '../../features/agent_chat/presentation/pages/agent_chat_page.dart';
+import '../../features/agent_chat/presentation/cubit/agent_chat_cubit.dart';
 import '../../features/production/presentation/pages/production_page.dart';
 import '../../features/zones/presentation/pages/zones_page.dart';
 import '../../features/zones/presentation/pages/zone_editor_page.dart';
@@ -227,6 +233,27 @@ final GoRouter appRouter = GoRouter(
               const NoTransitionPage(child: LearningPage()),
         ),
         GoRoute(
+          path: '/teaching',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: BlocProvider(
+                  create: (_) => sl<TeachingCubit>(),
+                  child: const TeachingPage())),
+        ),
+        GoRoute(
+          path: '/assistant',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: BlocProvider(
+                  create: (_) => sl<AssistantCubit>(),
+                  child: const AssistantPage())),
+        ),
+        GoRoute(
+          path: '/agent',
+          pageBuilder: (context, state) => NoTransitionPage(
+              child: BlocProvider(
+                  create: (_) => sl<AgentChatCubit>(),
+                  child: const AgentChatPage())),
+        ),
+        GoRoute(
           path: '/production',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: ProductionPage()),
@@ -315,9 +342,8 @@ final GoRouter appRouter = GoRouter(
             extra: state.extra as Camera?,
             fromState: (c) {
               final st = c.read<CameraManagementCubit>().state;
-              final list = st is CameraManagementLoaded
-                  ? st.cameras
-                  : const <Camera>[];
+              final list =
+                  st is CameraManagementLoaded ? st.cameras : const <Camera>[];
               for (final cam in list) {
                 if (cam.id == id) return cam;
               }
@@ -325,8 +351,7 @@ final GoRouter appRouter = GoRouter(
             },
             stillLoading: (c) {
               final st = c.read<CameraManagementCubit>().state;
-              return st is CameraManagementInitial ||
-                  st is CameraManagementLoading;
+              return st is CameraManagementInitial || st is CameraManagementLoading;
             },
             notFoundTitle: 'Camera not found',
             builder: (cam) => CameraDetailPage(camera: cam),

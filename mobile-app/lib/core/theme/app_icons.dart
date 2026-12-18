@@ -60,6 +60,9 @@ class AppIcons {
   static const IconData security = Icons.shield_outlined;
   /// Model learning destination in the shell navigation.
   static const IconData modelLearning = Icons.psychology_outlined;
+  static const IconData teaching = Icons.school_outlined;
+  static const IconData assistant = Icons.chat_bubble_outline;
+  static const IconData agent = Icons.radar_outlined;
   /// Settings destination in the shell navigation.
   static const IconData settings = Icons.settings_outlined;
   /// The shell's "More" grid affordance on compact layouts.
