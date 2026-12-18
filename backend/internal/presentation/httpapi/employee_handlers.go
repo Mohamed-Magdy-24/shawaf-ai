@@ -16,6 +16,7 @@ import (
 
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/textnorm"
 )
 
 const (
@@ -133,6 +134,8 @@ func (s *Server) handleSiteEmployees(w http.ResponseWriter, r *http.Request, sit
 			}
 		}
 
+		fullName = textnorm.NFC(fullName)
+		department = textnorm.NFC(department)
 		if hasControlChars(fullName) || hasControlChars(department) {
 			s.writeError(w, http.StatusBadRequest, "INVALID_TEXT", "Names and departments cannot contain line breaks or control characters.", nil)
 			return
@@ -243,7 +246,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 	if err := json.Unmarshal(bodyBytes, &jsonRecords); err == nil && len(jsonRecords) > 0 {
 		headers = []string{"employee_id", "full_name", "department", "role"}
 		for i, rec := range jsonRecords {
-			dept := rec.Department
+			dept := textnorm.NFC(rec.Department)
 			if dept == "" {
 				dept = domain.DepartmentNotSet
 			}
@@ -254,7 +257,7 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 			rows = append(rows, ParsedRow{
 				RowNumber:  i + 1,
 				EmployeeID: strings.TrimSpace(rec.EmployeeID),
-				FullName:   strings.TrimSpace(rec.FullName),
+				FullName:   textnorm.NFC(rec.FullName),
 				Department: dept,
 				Role:       role,
 			})
@@ -280,11 +283,11 @@ func (s *Server) handleSiteEmployeesImport(w http.ResponseWriter, r *http.Reques
 				empID := strings.TrimSpace(record[0])
 				fullName := ""
 				if len(record) > 1 {
-					fullName = strings.TrimSpace(record[1])
+					fullName = textnorm.NFC(record[1])
 				}
 				dept := domain.DepartmentNotSet
 				if len(record) > 2 && strings.TrimSpace(record[2]) != "" {
-					dept = strings.TrimSpace(record[2])
+					dept = textnorm.NFC(record[2])
 				}
 				role := "WORKER"
 				if len(record) > 3 && strings.TrimSpace(record[3]) != "" {

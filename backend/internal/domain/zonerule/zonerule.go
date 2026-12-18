@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/industrial-ai/surveillance/backend/internal/domain/textnorm"
 )
 
 // Mode says who the zone is closed to.
@@ -49,8 +51,8 @@ type Rule struct {
 
 // Normalize trims text and fills the documented defaults, then validates.
 func (r Rule) Normalize() (Rule, error) {
-	r.Name = strings.TrimSpace(r.Name)
-	r.Label = strings.TrimSpace(r.Label)
+	r.Name = textnorm.NFC(r.Name)
+	r.Label = textnorm.NFC(r.Label)
 	if r.Mode == "" {
 		r.Mode = Forbidden
 	}
@@ -82,14 +84,14 @@ func normalizeDepartments(in []string) ([]string, error) {
 	var out []string
 	seen := map[string]bool{}
 	for _, d := range in {
-		d = strings.TrimSpace(d)
-		if d == "" || seen[strings.ToLower(d)] {
+		d = textnorm.NFC(d)
+		if d == "" || seen[textnorm.Key(d)] {
 			continue
 		}
 		if len(d) > MaxDepartmentLen {
 			return nil, ErrInvalid
 		}
-		seen[strings.ToLower(d)] = true
+		seen[textnorm.Key(d)] = true
 		out = append(out, d)
 	}
 	if len(out) > MaxAllowedDepartments {

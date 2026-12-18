@@ -30,10 +30,21 @@ def _checked(url: str) -> str:
     return url
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: urllib would forward the bearer token to the
+    target, even cross-host. edged answers directly; a 3xx is an error."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise EdgeHTTPError(code, req.full_url)
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def http_get(url: str, token: str, timeout: float = 5) -> dict:
     req = urllib.request.Request(_checked(url), headers={"Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310 - scheme checked above
+        with _opener.open(req, timeout=timeout) as r:  # nosec B310 - scheme checked, redirects refused
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         raise EdgeHTTPError(e.code, url) from e
@@ -43,7 +54,7 @@ def http_post(url: str, token: str, payload: dict, timeout: float = 5) -> None:
     req = urllib.request.Request(_checked(url), data=json.dumps(payload).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310 - scheme checked above
+        with _opener.open(req, timeout=timeout) as r:  # nosec B310 - scheme checked, redirects refused
             if r.status >= 300:
                 raise EdgeHTTPError(r.status, url)
     except urllib.error.HTTPError as e:

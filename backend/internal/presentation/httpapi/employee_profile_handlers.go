@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/application/accounts"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/textnorm"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/photovault"
 )
 
@@ -269,8 +270,8 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request, siteID, 
 		s.writeError(w, http.StatusBadRequest, "INVALID_BODY", "Send full_name and department as JSON.", nil)
 		return
 	}
-	req.FullName = strings.TrimSpace(req.FullName)
-	req.Department = strings.TrimSpace(req.Department)
+	req.FullName = textnorm.NFC(req.FullName)
+	req.Department = textnorm.NFC(req.Department)
 	if !validEmployeeEdit(req.FullName, req.Department) {
 		s.writeError(w, http.StatusBadRequest, "INVALID_EMPLOYEE", "Name is required (up to 128 characters); department up to 128.", nil)
 		return

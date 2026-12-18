@@ -1,0 +1,28 @@
+# gitleaks: default ruleset, plus this repo's own never-commit material.
+# A finding is rotated first, then removed from history — never allowlisted away.
+title = "shawaf-ai"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "shawaf-edge-token"
+description = "Edge/worker bearer token or edged encryption key assigned a literal value"
+regex = '''(?i)(EDGE(_SITE)?_TOKEN|EDGED_ENCRYPTION_KEY|CAMERA_CRED(ENTIAL)?S?_KEY)\s*[:=]\s*["'][^"']{8,}["']'''
+keywords = ["edge_token", "edged_encryption_key"]
+
+[[rules]]
+id = "shawaf-rtsp-credentials"
+description = "RTSP URL with embedded camera credentials"
+regex = '''rtsps?://[^/\s:@"']+:[^/\s@"']+@'''
+keywords = ["rtsp://", "rtsps://"]
+
+[allowlist]
+description = "Obvious placeholders in docs and examples only"
+regexes = [
+  '''(?i)(example|placeholder|change[-_ ]?me|your[-_]|<[^>]+>|\$\{[^}]+\})''',
+]
+paths = [
+  '''(^|/)config\.example$''',
+  '''\.example$''',
+]
