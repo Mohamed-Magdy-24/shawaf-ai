@@ -463,8 +463,11 @@ func (s *Server) authMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		if !allowPerUserRequest(w, claims) {
+			return
+		}
 		ctx := context.WithValue(r.Context(), "user_claims", claims)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		serveIdempotent(w, r.WithContext(ctx), claims, next)
 	}
 }
 
