@@ -160,8 +160,9 @@ class _TeachingPageState extends State<TeachingPage> {
                 icon: Icon(expanded ? AppIcons.close : AppIcons.add),
                 onPressed: () {
                   setState(() => _expandedClassId = expanded ? null : cls.id);
-                  if (!expanded)
+                  if (!expanded) {
                     context.read<TeachingCubit>().loadExamples(cls.id);
+                  }
                 },
               ),
             ],
