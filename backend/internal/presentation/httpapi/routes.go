@@ -175,6 +175,23 @@ func (s *Server) handleSiteSubRoutes(w http.ResponseWriter, r *http.Request) {
 				s.handleSitePersonTracking(w, r, siteID, parts)
 			})(w, r)
 			return
+		case "teaching":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleSiteTeaching(w, r, siteID, parts)
+			})(w, r)
+			return
+		case "assistant":
+			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+				s.handleSiteAssistant(w, r, siteID, parts)
+			})(w, r)
+			return
+		case "agent":
+			if subSubResource == "query" {
+				withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
+					s.handleAgentQuery(w, r, siteID)
+				})(w, r)
+				return
+			}
 		case "person-roles":
 			withSiteAuth(func(w http.ResponseWriter, r *http.Request) {
 				s.handleSitePersonRoles(w, r, siteID, parts)

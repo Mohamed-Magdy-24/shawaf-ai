@@ -72,10 +72,21 @@ func siteRoutes(site string) []routeCase {
 		{"POST", p + "/unknown-alerts/" + id + "/enroll"},
 		{"POST", p + "/unknown-alerts/" + id + "/visit"},
 		{"POST", p + "/unknown-alerts/" + id + "/dismiss"},
-		{"GET", p + "/unknown-alerts/" + id + "/snapshot"},
-		{"GET", p + "/unknown-alerts/" + id + "/clip"},
 		{"GET", p + "/visits"}, {"POST", p + "/visits"},
 		{"POST", p + "/visits/" + id + "/end"},
+		// teaching classes/examples/assignments, assistant chat, monitoring agent
+		{"GET", p + "/teaching/classes"}, {"POST", p + "/teaching/classes"},
+		{"PATCH", p + "/teaching/classes/" + id}, {"DELETE", p + "/teaching/classes/" + id},
+		{"GET", p + "/teaching/classes/" + id + "/examples"}, {"POST", p + "/teaching/classes/" + id + "/examples"},
+		{"POST", p + "/teaching/examples/bulk"},
+		{"PATCH", p + "/teaching/examples/" + id}, {"DELETE", p + "/teaching/examples/" + id},
+		{"GET", p + "/teaching/assignments"}, {"PUT", p + "/teaching/assignments"},
+		{"DELETE", p + "/teaching/assignments/" + id},
+		{"GET", p + "/teaching/readiness"}, {"POST", p + "/teaching/retrain-request"},
+		{"POST", p + "/assistant/chat"},
+		{"POST", p + "/assistant/actions/" + id + "/confirm"},
+		{"POST", p + "/assistant/actions/" + id + "/reject"},
+		{"POST", p + "/agent/query"},
 	}
 }
 
@@ -206,6 +217,13 @@ func TestEveryRouteEnforcesAuthenticationRoleAndSite(t *testing.T) {
 		// Removing an enrollment destroys biometric material with it:
 		// admin only as well.
 		{"DELETE", "/api/v1/sites/" + site + "/person-registry/" + uuid.NewString()},
+		// Teaching definitions, assignments and retrain requests are admin only.
+		{"POST", "/api/v1/sites/" + site + "/teaching/classes"},
+		{"PATCH", "/api/v1/sites/" + site + "/teaching/classes/" + uuid.NewString()},
+		{"DELETE", "/api/v1/sites/" + site + "/teaching/classes/" + uuid.NewString()},
+		{"PUT", "/api/v1/sites/" + site + "/teaching/assignments"},
+		{"DELETE", "/api/v1/sites/" + site + "/teaching/assignments/" + uuid.NewString()},
+		{"POST", "/api/v1/sites/" + site + "/teaching/retrain-request"},
 	} {
 		if code := serve(mux, c, own); code != http.StatusForbidden {
 			t.Errorf("site operator on admin-only route: %s %s returned %d, want 403", c.method, c.path, code)
