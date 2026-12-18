@@ -7,6 +7,9 @@ class AppTypography {
 
   static const String fontFamily = 'Outfit';
 
+  /// Page-title size used with [displayLarge] on top-level screens.
+  static const double pageTitleSize = 34;
+
   // Page Headings
   static TextStyle get displayLarge => TextStyle(
     fontFamily: fontFamily,

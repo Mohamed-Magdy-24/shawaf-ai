@@ -8,7 +8,7 @@ Future<T?> showAppDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
-  final scrim = Theme.of(context).brightness == Brightness.dark ? const Color(0xB3000000) : const Color(0x66000000);
+  final scrim = Theme.of(context).brightness == Brightness.dark ? AppColors.scrimStrong : AppColors.scrim;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,

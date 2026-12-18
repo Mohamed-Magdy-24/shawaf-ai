@@ -147,7 +147,7 @@ class _NavButtonState extends State<_NavButton> {
                 decoration: BoxDecoration(
                     color: (!widget.active && _hover)
                         ? AppColors.pillInactiveBg.withValues(alpha: 0.7)
-                        : Colors.transparent,
+                        : AppColors.transparent,
                     borderRadius: AppRadius.pillAll,
                     border: _focused
                         ? Border.all(color: AppColors.ink, width: 2)

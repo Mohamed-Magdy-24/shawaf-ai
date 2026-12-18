@@ -258,7 +258,7 @@ class _InboxPageState extends State<InboxPage> {
         return Padding(
           padding: const EdgeInsets.only(right: 8),
           child: Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: InkWell(
               onTap: () => setState(() => _selectedSeverity = sev),
               borderRadius: AppSpacing.roundedFull,

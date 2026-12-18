@@ -66,14 +66,14 @@ class _PTZControlPadState extends State<PTZControlPad> {
           color: isActive ? AppColors.statusInfo : AppColors.surfaceRaised,
           borderRadius: BorderRadius.circular(AppDimensions.radiusSmall),
           border: Border.all(
-            color: isActive ? Colors.white : AppColors.borderStrong,
+            color: isActive ? AppColors.mediaForeground : AppColors.borderStrong,
             width: 1.0,
           ),
         ),
         child: Icon(
           icon,
           size: 20.0,
-          color: isActive ? Colors.white : AppColors.textPrimary,
+          color: isActive ? AppColors.mediaForeground : AppColors.textPrimary,
         ),
       ),
     );
