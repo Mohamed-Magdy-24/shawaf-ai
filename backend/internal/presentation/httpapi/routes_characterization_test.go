@@ -16,6 +16,7 @@ var siteSubResources = []string{
 	"journeys", "identity-settings", "presence", "alerts", "embeddings", "zones-v2", "doors",
 	"person-registry", "person-reports",
 	"person-tracking",
+	"teaching", "assistant", "agent",
 }
 
 func newCharacterizationMux() *http.ServeMux {
