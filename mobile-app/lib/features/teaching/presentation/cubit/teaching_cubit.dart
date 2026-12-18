@@ -87,7 +87,7 @@ class TeachingCubit extends Cubit<TeachingState> {
       var zones = state.zones;
       if (_zonesRepo != null) {
         try {
-          zones = await _zonesRepo.getZones(siteId);
+          zones = await _zonesRepo!.getZones(siteId);
         } catch (_) {
           // Zone picker is an aid; assignments still work by camera/site.
         }
@@ -160,7 +160,7 @@ class TeachingCubit extends Cubit<TeachingState> {
 
   Future<void> bulkAssign(String classId, String split, String status) =>
       _run(() async {
-        final ids = [for (final e in state.examples[classId] ?? const []) e.id];
+        final ids = [for (final e in state.examples[classId] ?? const <TeachingExample>[]) e.id];
         await _repo.bulkAssignExamples(_siteId, ids, split, status);
         await loadExamples(classId);
       }, 'Examples assigned to $split / $status.');

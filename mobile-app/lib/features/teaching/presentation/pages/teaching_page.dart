@@ -7,7 +7,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/soft_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
-import '../../../sites/presentation/cubit/site_state.dart';
 import '../../domain/entities/teaching.dart';
 import '../cubit/teaching_cubit.dart';
 

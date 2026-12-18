@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/soft_card.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
-import '../../../sites/presentation/cubit/site_state.dart';
 import '../../domain/entities/assistant.dart';
 import '../cubit/assistant_cubit.dart';
 

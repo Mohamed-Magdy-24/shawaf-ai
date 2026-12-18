@@ -6,7 +6,6 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../cubit/agent_chat_cubit.dart';
 import '../../../sites/presentation/cubit/site_cubit.dart';
-import '../../../sites/presentation/cubit/site_state.dart';
 
 /// "Ask Shawaf" — where is anyone, violations, production, cameras.
 /// English UI copy (app law); questions may be English or Arabic.
