@@ -165,7 +165,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
             SizedBox(
               width: box.maxWidth - 2 * pad - 330 > 260 ? box.maxWidth - 2 * pad - 330 : box.maxWidth - 2 * pad,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Team', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                Text('Team', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                 const SizedBox(height: 4),
                 Row(children: [
                   CountUp(value: list.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),

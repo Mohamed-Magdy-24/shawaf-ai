@@ -41,7 +41,7 @@ class EmployeePresencePage extends StatelessWidget {
                         Row(
                           children: [
                             Text('Presence',
-                                style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                                style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                             AppSpacing.hGap8,
                             Container(
                               padding: const EdgeInsets.symmetric(

@@ -307,7 +307,7 @@ class _Photos extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(left: 6, bottom: 6, child: Text('${p.width}×${p.height}', style: AppTypography.labelSmall.copyWith(color: Colors.white, shadows: const [Shadow(blurRadius: 4)]))),
+          Positioned(left: 6, bottom: 6, child: Text('${p.width}×${p.height}', style: AppTypography.labelSmall.copyWith(color: AppColors.mediaForeground, shadows: const [Shadow(blurRadius: 4)]))),
         ]),
     ]);
   }
