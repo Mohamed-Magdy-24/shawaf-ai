@@ -258,7 +258,7 @@ class _CameraCalibrationPageState extends State<CameraCalibrationPage> {
           Expanded(
             child: Text(
               'معايرة كاميرا${widget.cameraName.isEmpty ? '' : ' — ${widget.cameraName}'}',
-              style: AppTypography.displayLarge.copyWith(fontSize: 34),
+              style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize),
             ),
           ),
         ]),

@@ -156,7 +156,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                 Expanded(
                   child: Text(
                     widget.isNew ? 'منطقة جديدة' : 'تعديل منطقة',
-                    style: AppTypography.displayLarge.copyWith(fontSize: 34),
+                    style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize),
                   ),
                 ),
               ]),

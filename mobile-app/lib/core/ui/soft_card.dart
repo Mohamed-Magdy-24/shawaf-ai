@@ -45,7 +45,7 @@ class _SoftCardState extends State<SoftCard> {
         borderRadius: BorderRadius.circular(widget.radius),
         border: Border.all(
           color: widget.inverted
-              ? (AppColors.dark ? AppColors.borderline : Colors.transparent)
+              ? (AppColors.dark ? AppColors.borderline : AppColors.transparent)
               : (AppColors.dark
                   ? AppColors.borderSubtle
                   : AppColors.cardEdgeLight),

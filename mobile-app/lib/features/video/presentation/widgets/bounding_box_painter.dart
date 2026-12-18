@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../models/models.dart';
 
@@ -16,14 +17,14 @@ class BoundingBoxPainter extends CustomPainter {
   Color _resolveBoxColor(String label) {
     final lower = label.toLowerCase();
     if (lower.contains('fire') || lower.contains('smoke') || lower.contains('restricted') || lower.contains('danger')) {
-      return Colors.white;
+      return AppColors.mediaForeground;
     } else if (lower.contains('no_helmet') ||
         lower.contains('no_vest') ||
         lower.contains('fall') ||
         lower.contains('worker_down')) {
-      return Colors.white.withValues(alpha: 0.75);
+      return AppColors.mediaForeground.withValues(alpha: 0.75);
     } else {
-      return Colors.white.withValues(alpha: 0.55);
+      return AppColors.mediaForeground.withValues(alpha: 0.55);
     }
   }
 
@@ -49,7 +50,7 @@ class BoundingBoxPainter extends CustomPainter {
 
       // Corner accent brackets for industrial HUD look
       final bracketPaint = Paint()
-        ..color = Colors.white
+        ..color = AppColors.mediaForeground
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5;
 
@@ -76,7 +77,7 @@ class BoundingBoxPainter extends CustomPainter {
         final textSpan = TextSpan(
           text: labelText,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.mediaForeground,
             fontSize: 9.0,
             fontWeight: FontWeight.bold,
             fontFamily: AppTypography.fontFamily,

@@ -13,6 +13,10 @@ class AppColors {
   static const Color scrim = Color(0x66000000);
   static const Color scrimLight = Color(0x4D000000);
   static const Color mediaScrim = Color(0xCC000000);
+  static const Color scrimStrong = Color(0xB3000000);
+  /// Fixed foreground/background over camera media: never inverts with the theme.
+  static const Color mediaForeground = Color(0xFFFFFFFF);
+  static const Color mediaBackground = Color(0xFF000000);
   /// The only red in the app: marks a person with an open violation on live video. The rest stays black, white and grey.
   static const Color violationMark = Color(0xFFD92D20);
   static Color get onDarkFaint => dark ? const Color(0x260A0C0C) : const Color(0x26FFFFFF);
@@ -42,17 +46,17 @@ class AppColors {
 
   // Typography Tokens
   /// Glyph and text colour on a surface filled with [ink]: white in light mode, black in dark mode.
-  static Color get onInk54 => onInk.withValues(alpha: 0.54);
+  static Color get onInk54 => onInk.withValues(alpha: 0.62); // 0.54 measured 4.02:1 on ink in dark mode
   static Color get onInk60 => onInk.withValues(alpha: 0.6);
   static Color get onInk70 => onInk.withValues(alpha: 0.7);
   static Color get onInk => dark ? const Color(0xFF0A0C0C) : const Color(0xFFFFFFFF);
   static Color get ink => dark ? const Color(0xFFEAECE7) : const Color(0xFF0A0A0A); // primary charcoal
   static Color get textPrimary => ink;
   static Color get textSecondary => dark ? const Color(0xFFCDCFCA) : const Color(0xFF4A4B47); // medium charcoal / readable secondary
-  static Color get textMuted => dark ? const Color(0xFFAEB0AB) : const Color(0xFF6F706B); // muted metadata
+  static Color get textMuted => dark ? const Color(0xFFAEB0AB) : const Color(0xFF5A5B56); // >=4.5:1 on canvas/panel/sunken in light mode // muted metadata
   static Color get muted => textMuted; // alias for backward compatibility
-  static Color get dim => dark ? const Color(0xFF93958F) : const Color(0xFF787973); // tiny muted metadata
-  static Color get textDisabled => dark ? const Color(0xFF6B6D69) : const Color(0xFFBDBCAF);
+  static Color get dim => dark ? const Color(0xFF93958F) : const Color(0xFF62635E); // >=4.5:1 on canvas/panel/sunken in light mode // tiny muted metadata
+  static Color get textDisabled => dark ? const Color(0xFF6B6D69) : const Color(0xFF8E8F87);
   static Color get textOnDark => onInk;
   static Color get textOnDarkMuted => dark ? const Color(0xFF4A4B47) : const Color(0xFFA1A1AA);
 

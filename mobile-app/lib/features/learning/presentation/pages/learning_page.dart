@@ -77,7 +77,7 @@ class _LearningPageState extends State<LearningPage> {
               Expanded(
                   child: Text('Model learning',
                       style:
-                          AppTypography.displayLarge.copyWith(fontSize: 34))),
+                          AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize))),
               if (loaded != null && loaded.queue.pendingCount > 0) ...[
                 _countBadge(loaded.queue.pendingCount),
                 AppSpacing.hGap8,

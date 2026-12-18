@@ -119,7 +119,7 @@ class _TimelinePageState extends State<TimelinePage> {
             trailingWidth: isAdminUser(context) ? 340 : 220,
             crossAxisAlignment: CrossAxisAlignment.end,
             lead: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+              Text('Timeline', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
               const SizedBox(height: 4),
               Wrap(children: [
                 CountUp(value: dayEvents.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),

@@ -395,7 +395,7 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
           padding: const EdgeInsets.all(24),
           children: Reveal.stagger([
-            Text('Settings', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            Text('Settings', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
             const SizedBox(height: 14),
             Align(
                 alignment: Alignment.centerLeft,

@@ -57,7 +57,7 @@ class _CamerasPageState extends State<CamerasPage> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Cameras', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                  Text('Cameras', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                   const SizedBox(height: 4),
                   Row(children: [
                     CountUp(value: streaming.length, style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),

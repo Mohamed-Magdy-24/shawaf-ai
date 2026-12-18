@@ -425,7 +425,7 @@ class _LiveControlRoomPageState extends State<LiveControlRoomPage> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: Colors.transparent,
+                color: AppColors.transparent,
                 child: InkWell(
                   onTap: () => setState(() => _selectedCameraIndex = idx),
                   borderRadius: AppSpacing.roundedSm,

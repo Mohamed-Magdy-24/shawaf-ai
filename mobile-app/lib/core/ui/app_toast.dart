@@ -50,7 +50,7 @@ class _ToastView extends StatelessWidget {
           curve: AppMotion.spring,
           builder: (context, v, child) => Opacity(opacity: v.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, (1 - v) * 28), child: child)),
           child: Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: Container(
               key: const Key('app-toast'),
               constraints: const BoxConstraints(maxWidth: 560),

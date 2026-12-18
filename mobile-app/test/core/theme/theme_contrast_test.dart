@@ -37,8 +37,13 @@ void main() {
           AppColors.panel,
           4.5
         ),
-        ('textMuted on canvas', AppColors.textMuted, AppColors.canvas, 3.5),
-        ('textMuted on panel', AppColors.textMuted, AppColors.panel, 3.5),
+        ('textMuted on canvas', AppColors.textMuted, AppColors.canvas, 4.5),
+        ('textMuted on panel', AppColors.textMuted, AppColors.panel, 4.5),
+        ('dim on canvas', AppColors.dim, AppColors.canvas, 4.5),
+        ('dim on panel', AppColors.dim, AppColors.panel, 4.5),
+        ('onInk54 on surfaceDark', _flat(AppColors.onInk54, AppColors.surfaceDark), AppColors.surfaceDark, 4.5),
+        ('pillInactiveFg on pillInactiveBg', AppColors.pillInactiveFg, AppColors.pillInactiveBg, 4.5),
+        ('violationMark on canvas (non-text)', AppColors.violationMark, AppColors.canvas, 3),
         ('onInk on surfaceDark', AppColors.onInk, AppColors.surfaceDark, 7),
         ('onInk on fixedInk', AppColors.onInk, AppColors.fixedInk, 7),
         (
@@ -94,16 +99,7 @@ void main() {
   });
 
   test('no raw Colors.white / Colors.black outside media-overlay files', () {
-    const allowed = {
-      'detection_overlay.dart',
-      'bounding_box_painter.dart',
-      'zone_editor.dart',
-      'ptz_control_pad.dart',
-      'violation_media.dart',
-      'employee_drawer.dart',
-      'app_effects.dart',
-      'app_colors.dart',
-    };
+    const allowed = {'app_colors.dart'};
     final bad = <String>[];
     for (final f
         in Directory('lib').listSync(recursive: true).whereType<File>()) {

@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'app.dart';
+import 'core/theme/app_theme.dart';
 import 'core/ui/load_gate.dart';
 import 'core/config/server_settings.dart';
 import 'core/network/trust/local_ca.dart';
@@ -59,12 +60,12 @@ Future<void> main() async {
   // A failure inside one widget (for example a camera player) shows a quiet grey box there
   // instead of blanking the whole app. Uncaught async errors are logged, not fatal.
   ErrorWidget.builder = (details) => Container(
-        color: const Color(0xFFE6E6E6),
+        color: AppColors.panel,
         alignment: Alignment.center,
-        padding: const EdgeInsets.all(12),
-        child: const Text('This part could not be shown. Refresh the page or try again.',
+        padding: AppSpacing.p12,
+        child: Text('This part could not be shown. Refresh the page or try again.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF555555), fontSize: 12, decoration: TextDecoration.none)),
+            style: AppTypography.bodySmall.copyWith(decoration: TextDecoration.none)),
       );
   PlatformDispatcher.instance.onError = (error, stack) {
     debugPrint('Uncaught error: $error');

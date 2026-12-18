@@ -18,7 +18,7 @@ class SecurityPage extends StatelessWidget {
         child: SizedBox(
           width: 200,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$value', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            Text('$value', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
             const SizedBox(height: 4),
             Text(label, style: AppTypography.titleSmall),
             if (note != null) ...[
@@ -47,7 +47,7 @@ class SecurityPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
       children: [
         Row(children: [
-          Expanded(child: Text('Security', style: AppTypography.displayLarge.copyWith(fontSize: 34))),
+          Expanded(child: Text('Security', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize))),
           IconButton(key: const Key('security-refresh'), tooltip: 'Refresh', onPressed: loading ? null : () => context.read<SecurityCubit>().load(), icon: const Icon(AppIcons.refresh)),
         ]),
         const SizedBox(height: 6),

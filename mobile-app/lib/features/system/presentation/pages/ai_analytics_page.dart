@@ -290,7 +290,7 @@ class _AiAnalyticsPageState extends State<AiAnalyticsPage> {
             SizedBox(
               width: wide ? inner - 380 : inner,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Reports', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                Text('Reports', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                 const SizedBox(height: 4),
                 Text('How the site\'s violations fall across the days', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
               ]),

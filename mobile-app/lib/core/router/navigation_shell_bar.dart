@@ -81,7 +81,7 @@ class _FloatingBar extends StatelessWidget {
             height: 8,
             // Offline is a hollow ring, online a filled dot: readable without colour.
             decoration: BoxDecoration(
-                color: isOffline ? Colors.transparent : AppColors.mintOnDark,
+                color: isOffline ? AppColors.transparent : AppColors.mintOnDark,
                 border: isOffline
                     ? Border.all(color: AppColors.onInk, width: 2)
                     : null,
@@ -191,7 +191,7 @@ class _FloatingBar extends StatelessWidget {
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-            color: moreActive ? AppColors.pillActiveBg : Colors.transparent,
+            color: moreActive ? AppColors.pillActiveBg : AppColors.transparent,
             borderRadius: AppRadius.pillAll),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(AppIcons.more,

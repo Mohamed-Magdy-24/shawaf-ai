@@ -269,7 +269,7 @@ class _PersonDetailViewState extends State<_PersonDetailView> {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${violationCount ?? person.violationCount}', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+            Text('${violationCount ?? person.violationCount}', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
             Text('violations', style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted)),
           ]),
         ]),

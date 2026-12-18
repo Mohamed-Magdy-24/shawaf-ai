@@ -13,7 +13,7 @@ class UnavailablePage extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
         children: [
-          Text(title, style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+          Text(title, style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
           const SizedBox(height: 16),
           SoftCard(
             padding: const EdgeInsets.all(24),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_colors.dart';
 
 /// Scrollbars are hidden everywhere unless the mouse is right at the scrollable's right edge.
 /// They paint over the content and never take layout space. Touch devices keep their own behavior.
@@ -48,7 +49,7 @@ class _EdgeScrollbarState extends State<_EdgeScrollbar> {
             onExit: (_) => _set(false),
             child: ScrollbarTheme(
                 data: base.copyWith(
-                    thumbColor: _near ? base.thumbColor : const WidgetStatePropertyAll(Color(0x00000000))),
+                    thumbColor: _near ? base.thumbColor : WidgetStatePropertyAll(AppColors.transparent)),
                 child: Scrollbar(
                     controller: widget.controller,
                     thumbVisibility: _near,
