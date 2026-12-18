@@ -16,7 +16,7 @@ var siteSubResources = []string{
 	"journeys", "identity-settings", "presence", "alerts", "embeddings", "zones-v2", "doors",
 	"person-registry", "person-reports",
 	"person-tracking",
-	"teaching", "assistant", "agent",
+	"teaching", "assistant",
 }
 
 func newCharacterizationMux() *http.ServeMux {
@@ -232,5 +232,21 @@ func TestLoginAndWebSocketRouteBehaviour(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sites/s1/ws-events", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("GET /api/v1/sites/s1/ws-events without a ticket: want 401, got %d", rec.Code)
+	}
+}
+
+// "agent" only answers on its named child (query); the bare resource is not a route.
+func TestSiteAgentRoutes(t *testing.T) {
+	mux := newCharacterizationMux()
+	for path, want := range map[string]int{
+		"/api/v1/sites/s1/agent/query":   http.StatusUnauthorized,
+		"/api/v1/sites/s1/agent":         http.StatusNotFound,
+		"/api/v1/sites/s1/agent/unknown": http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s: want %d, got %d", path, want, rec.Code)
+		}
 	}
 }

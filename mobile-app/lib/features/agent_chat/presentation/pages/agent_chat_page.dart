@@ -43,11 +43,11 @@ class _AgentChatPageState extends State<AgentChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
     final siteState = context.watch<SiteCubit>().state;
     if (siteState is SiteLoaded) {
       context.read<AgentChatCubit>().bindSite(siteState.selectedSite.id);
     }
+    return Scaffold(
       backgroundColor: AppColors.canvas,
       body: Column(children: [
         Padding(
