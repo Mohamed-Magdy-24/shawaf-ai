@@ -126,7 +126,7 @@ class OverviewPage extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('$greeting${name.isEmpty ? '' : ', $name'}', style: AppTypography.displayLarge.copyWith(fontSize: 34)),
+                  Text('$greeting${name.isEmpty ? '' : ', $name'}', style: AppTypography.displayLarge.copyWith(fontSize: AppTypography.pageTitleSize)),
                   const SizedBox(height: 4),
                   Text('${site.code} · ${DateFormat('EEEE, d MMMM').format(now)}', style: AppTypography.bodyMedium.copyWith(color: AppColors.textSecondary)),
                 ]),
