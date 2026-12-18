@@ -41,3 +41,27 @@ employee-photos/
 FACE_MODEL_DIR/
 backups/
 *.pt
+
+# Secrets and credentials: never commit (protections pass 2026-12-18;
+# extends secrets-hardening/gitignore-additions.txt, deduped vs current .gitignore
+# which already covers .env*, *.pem, *.key, *.crt, *.dump, secrets/, backups/,
+# /.local-backups/, enrollment photos, *.npy/*.npz/*.pt)
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+credentials*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+.envrc
+*.db
+*.sqlite
+*.sqlite3
+certs/
+*.der
+*.p8
+id_rsa*
+id_ed25519*
+*.kdbx

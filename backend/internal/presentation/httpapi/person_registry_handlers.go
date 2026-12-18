@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/industrial-ai/surveillance/backend/internal/domain/ports"
+	"github.com/industrial-ai/surveillance/backend/internal/domain/textnorm"
 	"github.com/industrial-ai/surveillance/backend/internal/infrastructure/crypto"
 )
 
@@ -287,8 +288,8 @@ func (e *personBodyError) Error() string { return e.message }
 // enrollPerson validates and stores one enrollment, auditing it. Shared
 // by direct creation and (for its identity half) enroll-from-violation.
 func (s *Server) enrollPerson(r *http.Request, siteID string, claims *UserClaims, body personBody) (ports.Person, error) {
-	businessID := strings.TrimSpace(body.BusinessID)
-	fullName := strings.TrimSpace(body.FullName)
+	businessID := textnorm.NFC(body.BusinessID)
+	fullName := textnorm.NFC(body.FullName)
 	if !validPersonField(businessID, maxBusinessIDLen) {
 		return ports.Person{}, &personBodyError{"INVALID_BUSINESS_ID", "A business id of at most 100 characters is required."}
 	}
@@ -383,7 +384,7 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request, site
 	fields := []string{}
 	var fullName *string
 	if body.FullName != nil {
-		name := strings.TrimSpace(*body.FullName)
+		name := textnorm.NFC(*body.FullName)
 		if !validPersonField(name, maxFullNameLen) {
 			s.writeError(w, http.StatusBadRequest, "INVALID_FULL_NAME", "A full name of at most 200 characters is required.", nil)
 			return
